@@ -29,10 +29,10 @@ from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS, Resolve
 def import_factsheets(db, amc_name: str, files: list[tuple[str, bytes]], *,
                       period: date, today: date, quiet: bool):
     from app.services.analytics.amfi_factsheet_client import (
-        _read_schemes, build_families, match_scheme_families, factsheet_reference_period)
+        _MONTH_END_SLACK, _read_schemes, build_families, match_scheme_families, factsheet_reference_period)
     from app.services.analytics.portfolio_disclosure_client import _filename_as_of_date
     from app.services.analytics.portfolio_disclosure_manual import FileOutcome, ManualImportResult
-    from app.models.reference import Scheme
+    from app.models.reference import Scheme, SchemeFundManager
     from app.schemas.pipelines import SheetRow, UnmatchedSheet
     amc_name = canonical_amc_name(amc_name)
     entry = AMC_RESOLVERS[amc_name]
@@ -69,8 +69,15 @@ def import_factsheets(db, amc_name: str, files: list[tuple[str, bytes]], *,
         origin = 'sheet'
         if found is None:
             found, origin = _filename_as_of_date('https://manual.invalid/' + name), 'file_name'
-        if code == 'ok' and (found is None or (found.year, found.month) != (period.year, period.month)):
-            code = 'wrong_month'
+        if code == 'ok':
+            # The newest date in a factsheet is often a few days into the next month (NAV, riskometer), so
+            # October's file can say 3 November. A month's own file is dated from its last week until the next one's.
+            after = period + timedelta(days=1)
+            next_end = (after.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+            if found is None or not period - _MONTH_END_SLACK <= found < next_end - _MONTH_END_SLACK:
+                code = 'wrong_month'
+            else:
+                found = period
         result.outcomes.append(FileOutcome(name, code, None if code == 'ok' else code, found, origin, other))
         if code != 'ok':
             continue
@@ -103,12 +110,18 @@ def import_factsheets(db, amc_name: str, files: list[tuple[str, bytes]], *,
                         for metric, value in (('portfolio_ytm', reading.ytm), ('modified_duration', reading.modified_duration),
                                               ('macaulay_duration', reading.macaulay_duration), ('average_maturity', reading.average_maturity)):
                             if value is not None:
-                                upsert_debt_metric(db, scheme.id, reference, metric, value,
+                                upsert_debt_metric(db, scheme.id, period, metric, value,
                                                    'factsheet', reading.source_file, reading.page)
         else:
+            # Debt numbers carry the date they are true for, like the daily job's; under the 1st of the next
+            # month they would win over that month's own holdings file.
             import_reported_valuation(db, amc_name, readings, reference,
-                                      debt_periods={name: reference for name, _ in files})
-        import_benchmarks(db, amc_name, read_benchmarks(entry.layout, pages, pages.words), today)
+                                      debt_periods={name: period for name, _ in files})
+        # One benchmark row per fund and no month on it: an older factsheet must not replace a newer one's.
+        newer = (db.query(SchemeFundManager.id).join(Scheme, Scheme.id == SchemeFundManager.scheme_id)
+                 .filter(Scheme.amc_name == amc_name, SchemeFundManager.reference_period > reference).first())
+        if newer is None:
+            import_benchmarks(db, amc_name, read_benchmarks(entry.layout, pages, pages.words), today)
     return result
 
 

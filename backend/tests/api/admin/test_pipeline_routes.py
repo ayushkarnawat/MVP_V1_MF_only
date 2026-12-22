@@ -156,6 +156,22 @@ def test_oversized_body_is_refused_before_read(api, prefix):
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('prefix', [BASE, COLLECTOR])
+def test_upload_without_a_sign_in_is_refused_before_read(api, prefix):
+    async def run():
+        messages = []
+        async def receive():
+            pytest.fail('Request body was read')
+        async def send(message):
+            messages.append(message)
+        await api.app({'type': 'http', 'method': 'POST', 'path': prefix + '/intakes/1/files',
+                       'query_string': b'', 'headers': [(b'content-length', b'1000'),
+                                                        (b'content-type', b'multipart/form-data; boundary=x')]}, receive, send)
+        assert messages[0]['status'] == 401
+        assert json.loads(messages[1]['body']) == {'detail': 'unauthorized'}
+    asyncio.run(run())
+
+
 def test_admin_source_and_missing_intake_errors(api):
     assert api.client.post(BASE + '/intakes', json={**BODY, 'source': 'extension'}).status_code == 422
     response = api.client.get(BASE + '/intakes/999')

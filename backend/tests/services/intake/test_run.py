@@ -427,3 +427,81 @@ def test_saved_count_leaves_out_funds_with_bad_weights(intake_ctx, monkeypatch, 
     run.run_save(row.id)
     db.refresh(row)
     assert (row.status, row.result['matched']) == (status, matched)
+
+
+def test_only_the_month_end_file_is_the_month(db_session):
+    # Bandhan and Edelweiss also publish a file for the 15th; it once passed as the month's portfolio.
+    seed(db_session)
+    from app.models.reference import DisclosureBatch
+    result = detailed(db_session, [('HSBC Small Cap Fund.xlsx', _dated_workbook('15 November 2026'))])
+    assert result.outcomes[0].result == 'wrong_month'
+    assert db_session.query(DisclosureBatch).count() == 0
+
+
+def test_last_working_day_is_the_month_end(db_session):
+    seed(db_session)
+    result = manual.import_manual_files_detailed(db_session, 'ITI Mutual Fund', [('HSBC Small Cap Fund.xlsx', _dated_workbook('30 October 2026'))],
+        as_of=date(2026, 10, 31), today=date(2026, 11, 20), source_tag='manual:i12/', quiet=True)
+    assert result.outcomes[0].result == 'ok' and result.outcomes[0].date_found == date(2026, 10, 31)
+
+
+@pytest.mark.parametrize('source,auto', [('https://example.test/auto.xlsx', False), ('manual:i1/portfolio.xlsx', True)])
+def test_replacing_another_source_is_never_saved_by_itself(intake_ctx, monkeypatch, source, auto):
+    from app.models.enums import DisclosureBatchStatus as Status
+    from app.models.reference import DisclosureBatch, Scheme
+    run, db, _, row = intake_ctx
+    monkeypatch.setattr(run, 'auto_save_blockers', lambda *a: [])
+    db.add(DisclosureBatch(scheme_id=db.query(Scheme).first().id, amc_name=row.amc_name, as_of_date=PERIOD,
+                           status=Status.WRITTEN, source_url=source.replace('i1/', f'i{row.id}/')))
+    db.commit()
+    run.run_check(row.id)
+    db.expire_all()
+    assert row.result['can_auto_save'] is auto
+
+
+def test_status_read_never_reopens_a_save_that_just_ended(intake_ctx, monkeypatch):
+    run, db, _, row = intake_ctx
+    row.status = 'checking'
+    db.commit()
+    real = run._lock
+    def worker_was_faster(session, intake):
+        from sqlalchemy import update
+        from app.models.pipelines import PipelineIntake
+        session.execute(update(PipelineIntake).where(PipelineIntake.id == row.id).values(status='saved'),
+                        execution_options={'synchronize_session': False})
+        return real(session, intake)
+    monkeypatch.setattr(run, '_lock', worker_was_faster)
+    assert run.run_state(db, row) == (False, None)
+    assert row.status == 'saved'
+
+
+def test_check_holds_the_house_lock_before_it_writes(intake_ctx, monkeypatch):
+    run, _, _, row = intake_ctx
+    seen, real = [], run._import
+    monkeypatch.setattr(run, 'lock_house', lambda db, house: seen.append(house))
+    monkeypatch.setattr(run, '_import', lambda *a: (seen.append('import'), real(*a))[1])
+    run.run_check(row.id)
+    assert seen == ['ITI Mutual Fund', 'import']
+
+
+def test_a_file_that_unpacks_too_large_is_refused(monkeypatch):
+    from app.services.analytics import portfolio_disclosure_parsing as parsing
+    body = _dated_workbook('30 November 2026')
+    parsing.check_unpacked_size(body)
+    monkeypatch.setattr(parsing, 'MAX_UNPACKED_BYTES', 100)
+    with pytest.raises(ValueError):
+        parsing.check_unpacked_size(body)
+
+
+def test_uploaded_files_wait_in_their_own_queue(monkeypatch):
+    from types import SimpleNamespace
+    from app import worker_server as worker
+    used = []
+    monkeypatch.setattr(worker.settings, 'admin_worker_token', 'synthetic')
+    monkeypatch.setattr(worker, '_catalogue_command', lambda body: [])
+    for name in ('_pool', '_intake_pool'):
+        monkeypatch.setattr(worker, name, SimpleNamespace(submit=lambda *a, name=name: used.append(name)))
+    monkeypatch.setattr(worker, '_job_submissions', set())
+    for number, job in enumerate(('pipeline-intake', 'gold-rate-daily'), 1):
+        worker.run_job(worker.WorkerJobRequest(job=job, execution_id=number), 'synthetic')
+    assert used == ['_intake_pool', '_pool']

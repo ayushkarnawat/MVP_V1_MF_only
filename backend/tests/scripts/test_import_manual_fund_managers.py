@@ -1,5 +1,7 @@
 # backend/tests/scripts/test_import_manual_fund_managers.py
 from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -377,3 +379,47 @@ def test_a_rejected_file_is_recorded_as_a_quietly_failing_part(tmp_path, db_sess
          patch("app.services.admin.degraded.record_degraded") as record, pytest.raises(SystemExit):
         cli.run(db_session, "Kotak Mahindra Mutual Fund", [f], today=date(2026, 10, 12))
     record.assert_called_once_with("By-hand factsheet import", "not_a_factsheet", "Kotak Mahindra Mutual Fund", "kotak.pdf")
+
+
+def _hdfc(db, monkeypatch, text, period, today):
+    from app.models.reference import Scheme
+    from app.services.analytics.fund_debt_layouts import DebtReading
+    from app.services.analytics.fund_manager_layouts import SchemePage
+    if db.query(Scheme).count() == 0:
+        db.add(Scheme(name='HDFC Synthetic Fund', base_name='HDFC Synthetic Fund', amc_name='HDFC Mutual Fund', sebi_category='Debt'))
+        db.commit()
+    monkeypatch.setattr(cli, 'extract_page_text', lambda data: [text])
+    monkeypatch.setattr(cli, 'extract_page_words', lambda data: [[]])
+    monkeypatch.setitem(cli.LAYOUTS, 'hdfc', lambda page: SchemePage('HDFC Synthetic Fund', [{'name': 'Invented Manager'}]))
+    monkeypatch.setattr(cli, 'read_debt_numbers', lambda *a: [SimpleNamespace(heading='HDFC Synthetic Fund', ytm=Decimal('7.00'),
+        modified_duration=None, macaulay_duration=None, average_maturity=None, source_file='good.pdf', page=1)])
+    benchmarks = []
+    monkeypatch.setattr(cli, 'import_benchmarks', lambda *a: benchmarks.append(a))
+    result = cli.import_factsheets(db, 'HDFC Mutual Fund', [('good.pdf', b'%PDF')], period=period, today=today, quiet=True)
+    db.flush()
+    return result, benchmarks
+
+
+@pytest.mark.parametrize('text,want', [
+    ('Data as on October 31, 2026. NAV as on November 3, 2026', 'wrong_month'),
+    ('Data as on November 30, 2026. NAV as on December 3, 2026', 'ok'),
+    ('Data as on November 30, 2026', 'ok'),
+    ('Data as on November 27, 2026', 'ok'),
+    ('Data as on December 31, 2026', 'wrong_month')])
+def test_factsheet_month_allows_a_later_nav_date(db_session, monkeypatch, text, want):
+    result, _ = _hdfc(db_session, monkeypatch, text, date(2026, 11, 30), date(2027, 1, 5))
+    assert result.outcomes[0].result == want
+    if want == 'ok':
+        assert result.outcomes[0].date_found == date(2026, 11, 30)
+
+
+def test_uploaded_debt_numbers_carry_the_month_of_the_factsheet(db_session, monkeypatch):
+    from app.models.reference import SchemeReportedValuation
+    _hdfc(db_session, monkeypatch, 'Data as on November 30, 2026', date(2026, 11, 30), date(2026, 12, 9))
+    assert db_session.query(SchemeReportedValuation).one().reference_period == date(2026, 11, 30)
+
+
+def test_an_older_factsheet_leaves_the_benchmarks_alone(db_session, monkeypatch):
+    _, first = _hdfc(db_session, monkeypatch, 'Data as on November 30, 2026', date(2026, 11, 30), date(2026, 12, 9))
+    _, older = _hdfc(db_session, monkeypatch, 'Data as on October 31, 2026', date(2026, 10, 31), date(2026, 12, 9))
+    assert len(first) == 1 and older == []

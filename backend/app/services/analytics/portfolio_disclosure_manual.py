@@ -98,7 +98,10 @@ def import_manual_files_detailed(db: Session, amc_name: str, files: list[tuple[s
             if disclosed is None:
                 disclosed = _filename_as_of_date('https://manual.invalid/' + filename)
                 date_from = 'file_name'
-            if disclosed is None or (disclosed.year, disclosed.month) != (as_of.year, as_of.month) or disclosed > today:
+            if disclosed is not None:
+                disclosed = client._sheet_disclosure_date(disclosed)  # the last working day counts as the month end
+            # The day matters too: Bandhan and Edelweiss also publish a file for the 15th.
+            if disclosed != as_of or disclosed > today:
                 if code == 'ok':
                     code = 'wrong_month'
         except ValueError:

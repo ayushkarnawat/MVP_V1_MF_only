@@ -14,7 +14,7 @@ from app.config import settings
 from app.models.pipelines import PipelineIntake
 from app.schemas.pipelines import IntakeFile
 from app.services.admin.degraded import record_degraded
-from app.services.analytics.portfolio_disclosure_parsing import sniff_workbook_format
+from app.services.analytics.portfolio_disclosure_parsing import check_unpacked_size, sniff_workbook_format
 from app.services.import_.file_storage import FileStorage, LocalFileStorage, S3FileStorage
 
 MAX_FILE_BYTES = 60 * 1024 * 1024
@@ -97,6 +97,11 @@ def add_file(db: Session, intake: PipelineIntake, *, name: str, stream: BinaryIO
     data = buffer.getvalue()
     if not _allowed(intake.kind, data):
         raise IntakeError('file_type_not_allowed')
+    if intake.kind == 'holdings':
+        try:
+            check_unpacked_size(data)
+        except ValueError:
+            raise IntakeError('file_too_large') from None
     intake = _lock(db, intake)
     if intake.status not in _ACTIVE:
         raise IntakeError('intake_closed')
