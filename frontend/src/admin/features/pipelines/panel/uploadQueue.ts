@@ -19,7 +19,7 @@ export interface UploadQueue {
 }
 interface Entry { file: File; pct: number; status: "queued" | "sending" | "failed" | "sent" | "rejected" }
 
-export function uploadQueue(api: PanelApi, id: number, period: string, pageUrl: string | null, events: UploadQueueEvents): UploadQueue {
+export function uploadQueue(api: PanelApi, id: number, period: string, pageUrl: string | null, events: UploadQueueEvents, pageUrlFor?: (file: File) => Promise<string | null>): UploadQueue {
   const entries = new Map<string, Entry>();
   const waiting: Entry[] = [];
   let running = false;
@@ -42,7 +42,17 @@ export function uploadQueue(api: PanelApi, id: number, period: string, pageUrl: 
       controller = new AbortController();
       publish();
       try {
-        const response = await api.upload(id, entry.file, pageUrl, pct => { entry.pct = pct; publish(); }, controller.signal);
+        let source = pageUrl;
+        if (pageUrlFor) {
+          source = await pageUrlFor(entry.file);
+          if (disposed || paused || controller.signal.aborted) throw new Error("Upload stopped");
+          if (source !== null) {
+            const url = new URL(source);
+            url.search = ""; url.hash = "";
+            source = url.href;
+          }
+        }
+        const response = await api.upload(id, entry.file, source, pct => { entry.pct = pct; publish(); }, controller.signal);
         if (keepSent) rememberSent(entry.file, period, id);
         if (disposed) break;
         entry.pct = 100;

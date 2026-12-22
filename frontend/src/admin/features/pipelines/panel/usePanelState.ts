@@ -19,8 +19,9 @@ export interface PanelState {
   folderFiles: number;
   busyElsewhere: boolean;
 }
-export interface PanelOptions { source: Source; subfolder: (item: DueItem) => string }
+export interface PanelOptions { source: Source; subfolder: (item: DueItem) => string; pageUrlFor?: (file: File) => Promise<string | null> }
 export interface PanelActions {
+  addNote(note: LocalNote): void;
   openHouse(item: DueItem): Promise<void>;
   notOutYet(item: DueItem): void;
   start(item: DueItem): Promise<void>;
@@ -41,7 +42,7 @@ const initialState = (): PanelState => ({ due: null, intake: null, screen: "list
   savedThisSession: [], offline: false, keyInvalid: false, closed: [], collecting: false,
   folderState: null, folderFiles: 0, busyElsewhere: false });
 const defaultOptions: PanelOptions = { source: "admin_collect", subfolder: () => "" };
-const houseKey = (item: DueItem) => `${item.kind}:${item.amc_name}`;
+const houseKey = (item: Pick<DueItem, "kind" | "amc_name">) => `${item.kind}:${item.amc_name}`;
 type Later = Record<string, number>;
 function readLater(key = "amc-later", fallback: Later = {}): Later {
   try {
@@ -218,7 +219,7 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
         } : incoming, token);
       },
       error: error => { if (current()) failed(error, token); },
-    });
+    }, options().pageUrlFor);
     return queue;
   }
   function stopScanning() {
@@ -372,6 +373,7 @@ function panelMachine(api: PanelApi, folder: FolderAccess | null, options: () =>
     finally { if (valid(token)) checking = false; }
   }
   const actions: PanelActions = {
+    addNote,
     async openHouse(item) {
       closeHouse();
       selected = item;

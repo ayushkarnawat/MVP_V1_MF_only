@@ -41,7 +41,7 @@ export function forgetSent(intakeId: number): void {
   storeSent(sentFiles().filter(row => row.intake_id !== intakeId));
 }
 
-interface DirectoryHandle extends FileSystemDirectoryHandle {
+interface DirectoryHandle extends Omit<FileSystemDirectoryHandle, "values"> {
   queryPermission(options: { mode: "readwrite" }): Promise<PermissionState>;
   requestPermission(options: { mode: "readwrite" }): Promise<PermissionState>;
   values(): AsyncIterableIterator<FileSystemFileHandle | DirectoryHandle>;
@@ -87,7 +87,7 @@ export function folderAccess(): FolderAccess | null {
     try {
       for (const part of sub.split("/").filter(Boolean)) {
         if (part === "." || part === "..") throw new Error("Invalid folder");
-        current = await current.getDirectoryHandle(part) as DirectoryHandle;
+        current = await current.getDirectoryHandle(part) as unknown as DirectoryHandle;
       }
       return current;
     } catch (error) {

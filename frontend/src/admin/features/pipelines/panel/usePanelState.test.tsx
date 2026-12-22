@@ -22,6 +22,20 @@ beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); vi.setSystemTime(ne
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("panel state", () => {
+  it("exposes local notes and forwards per-file provenance", async () => {
+    const upload = vi.fn().mockResolvedValue({ duplicate: false, file: intakeCollecting.files[0], intake: open });
+    const api = apiFake({ upload });
+    const pageUrlFor = vi.fn(async () => "https://house.example/source?private=1");
+    const { result } = renderHook(() => usePanelState(api, null, { ...options, source: "extension", pageUrlFor }));
+    await flush();
+    await act(async () => result.current[1].openHouse(item));
+    act(() => result.current[1].addNote({ kind: "not_from_site", name: "x.xlsx" }));
+    expect(result.current[0].notes).toContainEqual({ kind: "not_from_site", name: "x.xlsx" });
+    await act(async () => result.current[1].dropFiles([new File(["x"], "x.xlsx")]));
+    await flush();
+    expect(pageUrlFor).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0][2]).toBe("https://house.example/source");
+  });
   it("opens without creating, drops with admin_drop, and keeps files on network failure", async () => {
     const start = vi.fn().mockResolvedValue(open);
     const api = apiFake({ start, upload: async () => { throw new PanelApiError(0, null); } });

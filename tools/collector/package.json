@@ -1,0 +1,6 @@
+{
+  "name": "unifolio-collector", "private": true, "version": "1.0.0", "type": "module",
+  "scripts": { "build": "vite build", "test": "vitest run" },
+  "dependencies": { "react": "^19.2.8", "react-dom": "^19.2.8" },
+  "devDependencies": { "@vitejs/plugin-react": "^6.0.4", "typescript": "~6.0.2", "vite": "^8.2.0", "vitest": "^4.1.10" }
+}

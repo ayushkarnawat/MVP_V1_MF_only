@@ -13,7 +13,7 @@ function setup(upload: PanelApi["upload"]) {
   const notes: LocalNote[] = [];
   const progress: PanelUpload[][] = [];
   const results: UploadResult[] = [];
-  const queue = uploadQueue({ upload } as PanelApi, 42, "2026-12-31", null, {
+  const queue = uploadQueue({ upload } as unknown as PanelApi, 42, "2026-12-31", null, {
     uploads: value => progress.push(value), note: value => notes.push(value),
     result: value => results.push(value), error: () => undefined,
   });
@@ -23,6 +23,18 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe("upload queue", () => {
+  it("resolves each file page at sending and strips query and fragment", async () => {
+    const upload = vi.fn().mockResolvedValue(result);
+    const resolve = vi.fn(async (input: File) => `https://house.example/${input.name}?secret=1#part`);
+    const queue = uploadQueue({ upload } as unknown as PanelApi, 42, "2026-12-31", null, {
+      uploads: () => undefined, note: () => undefined, result: () => undefined, error: () => undefined,
+    }, resolve);
+    queue.add([file("one.xlsx"), file("two.xlsx")]);
+    await flush();
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(upload.mock.calls.map(call => call[2])).toEqual(["https://house.example/one.xlsx", "https://house.example/two.xlsx"]);
+    queue.dispose();
+  });
   it("sends one at a time in arrival order, deduplicates and reaches 100", async () => {
     const releases: (() => void)[] = [];
     const names: string[] = [];
@@ -87,7 +99,7 @@ describe("upload queue", () => {
     expect(upload).toHaveBeenCalledTimes(1);
     expect(JSON.parse(localStorage.getItem("amc-sent") ?? "[]")).toContainEqual({ name: "persist.xlsx", size: 1, lastModified: 123, period: "2026-12-31", intake_id: 42 });
     second.queue.dispose();
-    const next = uploadQueue({ upload } as PanelApi, 43, "2027-01-31", null, {
+    const next = uploadQueue({ upload } as unknown as PanelApi, 43, "2027-01-31", null, {
       uploads: () => undefined, note: () => undefined, result: () => undefined, error: () => undefined,
     });
     next.add([file("persist.xlsx")]);
