@@ -22,8 +22,10 @@ def start(db: Session, admin: AdminUser, *, kind: str, amc_name: str,
     age = (today.year - period.year) * 12 + today.month - period.month
     entry = (hr.AMC_DISCLOSURE_RESOLVERS.get(amc_name) if kind == 'holdings'
              else fr.AMC_RESOLVERS.get(amc_name) if kind == 'factsheet' else None)
-    reader = (entry.file_shape if kind == 'holdings' else entry.layout) if entry else None
-    if (reader is None or source not in {'extension', 'admin_collect', 'admin_drop'}
+    # Any registered house's holdings can be read; file_shape only helps to match sheets, and seven by-hand houses
+    # have none. A factsheet needs a reader for its layout.
+    readable = entry is not None and (kind == 'holdings' or entry.layout is not None)
+    if (not readable or source not in {'extension', 'admin_collect', 'admin_drop'}
             or period.day != monthrange(period.year, period.month)[1]
             or period > today or age > 13):
         raise IntakeError('invalid_intake')

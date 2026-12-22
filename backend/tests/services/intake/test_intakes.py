@@ -67,16 +67,21 @@ def test_invalid_intake_is_refused_without_writes(context, overrides):
     assert context[0].scalars(select(PipelineIntake)).all() == []
 
 
-@pytest.mark.parametrize('kind', ['holdings', 'factsheet'])
-def test_house_without_reader_is_refused(context, monkeypatch, kind):
+def test_factsheet_without_reader_is_refused(context, monkeypatch):
     from dataclasses import replace
-    from app.services.analytics import fund_manager_resolvers as fr, portfolio_disclosure_resolvers as hr
-    registry = hr.AMC_DISCLOSURE_RESOLVERS if kind == 'holdings' else fr.AMC_RESOLVERS
-    field = 'file_shape' if kind == 'holdings' else 'layout'
-    monkeypatch.setitem(registry, 'HDFC Mutual Fund', replace(registry['HDFC Mutual Fund'], **{field: None}))
+    from app.services.analytics import fund_manager_resolvers as fr
+    monkeypatch.setitem(fr.AMC_RESOLVERS, 'HDFC Mutual Fund', replace(fr.AMC_RESOLVERS['HDFC Mutual Fund'], layout=None))
     with pytest.raises(IntakeError, match='^invalid_intake$'):
-        start(context, kind=kind)
+        start(context, kind='factsheet')
 
+
+def test_every_house_loaded_by_hand_can_be_started(context):
+    from app.services.analytics import fund_manager_resolvers as fr, portfolio_disclosure_resolvers as hr
+    rows = [('holdings', a) for a, e in hr.AMC_DISCLOSURE_RESOLVERS.items() if e.kind is hr.DisclosureResolverKind.MANUAL]
+    rows += [('factsheet', a) for a, e in fr.AMC_RESOLVERS.items() if e.kind is fr.ResolverKind.MANUAL and e.layout]
+    assert len(rows) > 15
+    for kind, amc in rows:
+        assert start(context, kind=kind, amc_name=amc)[1], (kind, amc)
 
 def test_thirteen_month_boundary_and_new_intake_after_cancel(context):
     from app.services.intake import intakes
