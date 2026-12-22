@@ -17,7 +17,6 @@ filings-book-value 60
 fund-managers-monthly 90
 gold-rate-daily 90
 journal-nightly 90
-manual-factsheets-check 90
 market-cap-half-yearly 90
 monthly-reminders 30
 nav-daily 90
