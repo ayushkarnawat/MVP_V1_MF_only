@@ -1340,6 +1340,14 @@ def _written_source_urls(db: Session, amc_name: str, as_of: date) -> set[str]:
         amc_name=amc_name, as_of_date=as_of, status=DisclosureBatchStatus.WRITTEN) if url}
 
 
+def _by_hand_scheme_ids(db: Session, amc_name: str, as_of: date) -> set:
+    """Schemes whose saved month came from a person (`manual:` source). The daily job never replaces those:
+    the load is often the correction of the very file the house still lists."""
+    return {sid for (sid,) in db.query(DisclosureBatch.scheme_id).filter(
+        DisclosureBatch.amc_name == amc_name, DisclosureBatch.as_of_date == as_of,
+        DisclosureBatch.status == DisclosureBatchStatus.WRITTEN, DisclosureBatch.source_url.like('manual:%'))}
+
+
 def _written_prior_months(db: Session, amc_name: str, target: date) -> set[tuple[str, date]]:
     """(url, as_of) of WRITTEN batches from months before the target month.
 
@@ -1568,6 +1576,10 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             amc_name=amc_name, as_of_date=target, status=DisclosureBatchStatus.WRITTEN)}
                         return any(any(s.id in live_ids for s in f.schemes)
                                    and not any(s.id in written_ids for s in f.schemes) for f in families)
+                    if _by_hand_scheme_ids(db, amc_name, target) and not needs_more(target):
+                        amcs_processed += 1  # a person loaded the whole month: no request to the house
+                        _outcome(amc_name, 'up_to_date', 'nothing_new', target, 0)
+                        continue
                     skip_urls = _written_source_urls(db, amc_name, target)
                     files_seen = written_this_amc = 0
                     failed = False
@@ -1599,6 +1611,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         file_failed = False
                         failed_batches = []
                         written_this_file = 0
+                        by_hand = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
                         try:
                             match_plan = _plan_matches(file, amc_name, families, _parse_file(file, amc_name), file_shape=entry.file_shape)
                             with db.begin_nested():
@@ -1620,6 +1633,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                                 unmatched_names.append(match_key)
                                             continue
                                         family, method, confidence = match
+                                        if any(s.id in by_hand for s in family.schemes):
+                                            continue
                                         # FAILED too: when the first file's figures fail the check, an older version must not stand in.
                                         if file.fill_gaps_only and (
                                                 not any(s.id in live_ids for s in family.schemes) or db.query(DisclosureBatch).filter(
