@@ -80,3 +80,4 @@ tfplan-*
 
 # Local preview-server config for the Claude desktop app (per machine)
 **/.claude/launch.json
+backend/var/intake_files/

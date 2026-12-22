@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     pan_encryption_key: str = ""
     pan_lookup_pepper: str = ""
     cas_file_storage_dir: str = "var/cas_files"
+    intake_file_dir: str = "var/intake_files"
 
     nse_filings_base_url: str = "https://www.nseindia.in"
     vault_master_key: str = ""
