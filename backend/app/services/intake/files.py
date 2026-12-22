@@ -5,7 +5,7 @@ import re
 import zipfile
 from datetime import datetime, timezone
 from typing import BinaryIO
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -106,7 +106,8 @@ def add_file(db: Session, intake: PipelineIntake, *, name: str, stream: BinaryIO
             return _public(entry), True
     name = _last_part(name)
     safe = re.sub(r'[^a-zA-Z0-9.\-_]', '_', name)[:120] or 'file'
-    key = f'intake/{intake.id}/{sha}-{safe}'
+    # Unique per upload: a late delete of a removed file never hits the same file sent again.
+    key = f'intake/{intake.id}/{sha}-{uuid4().hex[:8]}-{safe}'
     file = IntakeFile(name=name, sha256=sha, size=size, page_url=page_url,
                       received_at=datetime.now(timezone.utc), device_id=device_id,
                       label=file_label(name) or name, date_found=None, date_from=None,

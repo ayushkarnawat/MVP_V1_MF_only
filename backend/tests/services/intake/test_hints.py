@@ -6,6 +6,7 @@ import pytest
 @pytest.mark.parametrize('url,expected', [
     ('https://hsbc.co.in/file', True), ('https://assetmanagement.hsbc.co.in/file', True),
     ('https://evilhsbc.co.in', False), ('https://hsbc.co.in.evil.com', False),
+    (r'https://evil.com\@hsbc.co.in/x', False),
     ('http://hsbc.co.in', False), ('https://hsbc.co.in@evil.com', False),
 ])
 def test_host_allowed(url, expected):

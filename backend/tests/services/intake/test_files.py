@@ -143,3 +143,13 @@ def test_removed_file_stays_removed_when_storage_fails(context, monkeypatch):
     files.remove_file(*context, first.sha256)
     assert context[1].files == []
     assert recorded[0]['kind'] == 'storage_cleanup_failed'
+
+
+def test_same_file_sent_again_gets_its_own_object(context):
+    from app.services.intake.files import remove_file
+    data = b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'
+    first, _ = upload(context, data)
+    key = context[1].files[0]['key']
+    remove_file(*context, first.sha256)
+    upload(context, data)
+    assert context[1].files[0]['key'] != key

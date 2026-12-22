@@ -79,6 +79,8 @@ def hint_for(kind: Kind, amc_name: str, period: date) -> HouseInfo:
 
 
 def host_allowed(url: str, hosts: list[str]) -> bool:
+    if '\\' in url:  # a browser reads it as '/', urlsplit does not
+        return False
     try:
         parsed = urlsplit(url)
         host = (parsed.hostname or '').lower()
