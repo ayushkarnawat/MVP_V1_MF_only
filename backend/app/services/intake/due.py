@@ -197,10 +197,14 @@ def _previous_labels(db: Session, period: date) -> dict[_Key, list[str]]:
 
 
 def to_contract(db: Session, intake: PipelineIntake, *, due_labels: list[str] | None = None) -> Intake:
+    from app.services.intake.run import run_state
+    waiting, error = run_state(db, intake)
+    if error:
+        db.commit()
     if due_labels is None:
         due_labels = _previous_labels(db, intake.period).get(
             (intake.kind, intake.amc_name, default_period(intake.period)), [])
-    return _contract(intake, due_labels, _names(db, [intake]))
+    return _contract(intake, due_labels, _names(db, [intake])).model_copy(update={'waiting': waiting, 'error': error})
 
 
 def history(db: Session, period: date) -> list[Intake]:
