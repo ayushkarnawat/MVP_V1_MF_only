@@ -18,6 +18,7 @@ Open these pictures first (light, then dark):
 - Use the live Admin parts where they fit the drawing: `AdminShell`, `Segmented`, `DataTable`, `Banner`, `Chip`, `adminUi.css`. The sidebar and the top bar are live; draw only the content.
 - Data and callbacks come in as props; nothing is fetched here. Dates and times are shown in India time. "Today" comes in as a prop.
 - All strings live in the packet's own `copy` file as functions of data. No sample word in any component file.
+- **Font:** the one the Admin site already has. Set no `font-family` for text (it is inherited); titles drawn in DM Sans use `var(--font-display)`. Load no font.
 - Never add wording, helper text, buttons or tooltips. No new dependency. No git commands.
 
 **Produces:** `MonthTable({ due, selected, onSelect })`; `IntakeHistory({ rows, today, onOpen, onRemove })`; `RemoveDialog({ intake, onConfirm, onCancel })`.
@@ -142,7 +143,7 @@ Only live tokens, never a hex value. The drawing's rules below already use them.
 .mu2{color:var(--ui-text-muted);font-size:12px;line-height:1.45}
 .pb{display:inline-block;padding:6px 12px;border:1px solid var(--ui-disabled-border);border-radius:9px;font-weight:700;font-size:12.5px;background:var(--ui-elevated);color:var(--ui-text)}
 .pb.p{background:var(--pos);border-color:var(--pos);color:var(--ui-on-green)}
-.app{width:1440px;min-height:900px;display:flex;position:relative;background:var(--ui-page);color:var(--ui-text);font-family:Manrope,Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
+.app{width:1440px;min-height:900px;display:flex;position:relative;background:var(--ui-page);color:var(--ui-text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;text-align:left;overflow:hidden}
 ```
 
 ## Mockup adm-1: every element, measured
@@ -154,78 +155,78 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.app |  | 0 | 0 | 1440 | 900 | 14px/400 | 20.3px | --ui-text | --ui-page | – | 0px | 0px | normal |
 | div.mc |  | 224 | 0 | 1216 | 900 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | header.tb |  | 224 | 0 | 1216 | 81 | 14px/400 | 20.3px | --ui-text | --ui-card | – | 0px | 20px 24px | 12px |
-| div.seg |  | 248 | 22 | 254 | 37 | 14px/400 | 20.3px | --ui-text | --ui-card | 1px solid --ui-divider | 10px | 3px | 2px |
-| span.on | This month | 252 | 26 | 94 | 29 | 13px/600 | 18.85px | --ui-text | --ui-elevated | – | 8px | 5px 12px | normal |
-| span | History | 348 | 26 | 68 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
-| span | Collector | 417 | 26 | 80 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
-| span.ob.sel | December 2026 files | 514 | 20 | 300 | 40 | 14px/500 | 20.3px | --ui-text | --ui-card | 1px solid --ui-disabled-border | 12px | 0px 14px | 7px |
-| svg |  | 529 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
-| svg |  | 783 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| div.seg |  | 248 | 22 | 246 | 37 | 14px/400 | 20.3px | --ui-text | --ui-card | 1px solid --ui-divider | 10px | 3px | 2px |
+| span.on | This month | 252 | 26 | 90 | 29 | 13px/600 | 18.85px | --ui-text | --ui-elevated | – | 8px | 5px 12px | normal |
+| span | History | 344 | 26 | 67 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
+| span | Collector | 413 | 26 | 77 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
+| span.ob.sel | December 2026 files | 506 | 20 | 300 | 40 | 14px/500 | 20.3px | --ui-text | --ui-card | 1px solid --ui-disabled-border | 12px | 0px 14px | 7px |
+| svg |  | 521 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| svg |  | 775 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | div.pg |  | 224 | 81 | 1216 | 819 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 24px | normal |
 | div.ph |  | 248 | 105 | 1168 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | 16px |
-| div |  | 248 | 105 | 394 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
-| h1 | Data pipelines | 248 | 105 | 394 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
-| div.sub | 9 of 21 done for December 2026. Click a house to load its files. | 248 | 143 | 394 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
+| div |  | 248 | 105 | 386 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| h1 | Data pipelines | 248 | 105 | 386 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
+| div.sub | 9 of 21 done for December 2026. Click a house to load its files. | 248 | 143 | 386 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
 | div |  | 248 | 187 | 1168 | 374 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px 430px 0px 0px | normal |
 | div.cd |  | 248 | 187 | 738 | 344 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-divider | 14px | 0px | normal |
 | table |  | 249 | 188 | 736 | 342 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | thead |  | 249 | 188 | 736 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | tr |  | 249 | 188 | 736 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| th | Fund house | 249 | 188 | 180 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px 8px 20px | normal |
-| th | What | 429 | 188 | 98 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th.r | Files last month | 527 | 188 | 158 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th | Newest | 685 | 188 | 95 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th | Status | 780 | 188 | 205 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th | Fund house | 249 | 188 | 182 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px 8px 20px | normal |
+| th | What | 431 | 188 | 91 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th.r | Files last month | 522 | 188 | 162 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th | Newest | 684 | 188 | 93 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th | Status | 777 | 188 | 208 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
 | tbody |  | 249 | 221 | 736 | 310 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | tr |  | 249 | 221 | 736 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | Edelweiss | 249 | 221 | 180 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm | Holdings | 429 | 221 | 98 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r | 1 | 527 | 221 | 158 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Dec 2026 | 685 | 221 | 95 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td |  | 780 | 221 | 205 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-ok | Saved | 790 | 233 | 64 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
+| td.b6 | Edelweiss | 249 | 221 | 182 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm | Holdings | 431 | 221 | 91 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r | 1 | 522 | 221 | 162 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Dec 2026 | 684 | 221 | 93 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td |  | 777 | 221 | 208 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-ok | Saved | 787 | 233 | 62 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
 | tr |  | 249 | 265 | 736 | 44 | 13px/400 | 18.85px | --ui-text | --pos-bg | – | 0px | 0px | normal |
-| td.b6 | HSBC | 249 | 265 | 180 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm | Holdings | 429 | 265 | 98 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r | 44 | 527 | 265 | 158 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Nov 2026 | 685 | 265 | 95 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td |  | 780 | 265 | 205 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-w | Due | 790 | 277 | 52 | 21 | 11.5px/700 | 16.675px | --warn-text | --warn-bg | – | 99px | 2px 9px | 5px |
+| td.b6 | HSBC | 249 | 265 | 182 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm | Holdings | 431 | 265 | 91 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r | 44 | 522 | 265 | 162 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Nov 2026 | 684 | 265 | 93 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td |  | 777 | 265 | 208 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-w | Due | 787 | 277 | 51 | 21 | 11.5px/700 | 16.675px | --warn-text | --warn-bg | – | 99px | 2px 9px | 5px |
 | tr |  | 249 | 309 | 736 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | Bandhan | 249 | 309 | 180 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm | Holdings | 429 | 309 | 98 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r | 77 | 527 | 309 | 158 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Nov 2026 | 685 | 309 | 95 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td |  | 780 | 309 | 205 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-w | Due | 790 | 322 | 52 | 21 | 11.5px/700 | 16.675px | --warn-text | --warn-bg | – | 99px | 2px 9px | 5px |
+| td.b6 | Bandhan | 249 | 309 | 182 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm | Holdings | 431 | 309 | 91 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r | 77 | 522 | 309 | 162 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Nov 2026 | 684 | 309 | 93 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td |  | 777 | 309 | 208 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-w | Due | 787 | 322 | 51 | 21 | 11.5px/700 | 16.675px | --warn-text | --warn-bg | – | 99px | 2px 9px | 5px |
 | tr |  | 249 | 354 | 736 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | Kotak | 249 | 354 | 180 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm | Factsheet | 429 | 354 | 98 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r | 1 | 527 | 354 | 158 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Nov 2026 | 685 | 354 | 95 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td |  | 780 | 354 | 205 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-n | Late | 790 | 366 | 54 | 21 | 11.5px/700 | 16.675px | --neg-text | --neg-bg | – | 99px | 2px 9px | 5px |
+| td.b6 | Kotak | 249 | 354 | 182 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm | Factsheet | 431 | 354 | 91 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r | 1 | 522 | 354 | 162 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Nov 2026 | 684 | 354 | 93 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td |  | 777 | 354 | 208 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-n | Late | 787 | 366 | 52 | 21 | 11.5px/700 | 16.675px | --neg-text | --neg-bg | – | 99px | 2px 9px | 5px |
 | tr |  | 249 | 398 | 736 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | SBI | 249 | 398 | 180 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm | Holdings | 429 | 398 | 98 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r | automatic | 527 | 398 | 158 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Nov 2026 | 685 | 398 | 95 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td |  | 780 | 398 | 205 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-n | Automatic run failed | 790 | 410 | 145 | 21 | 11.5px/700 | 16.675px | --neg-text | --neg-bg | – | 99px | 2px 9px | 5px |
+| td.b6 | SBI | 249 | 398 | 182 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm | Holdings | 431 | 398 | 91 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r | automatic | 522 | 398 | 162 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Nov 2026 | 684 | 398 | 93 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td |  | 777 | 398 | 208 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-n | Automatic run failed | 787 | 410 | 143 | 21 | 11.5px/700 | 16.675px | --neg-text | --neg-bg | – | 99px | 2px 9px | 5px |
 | tr |  | 249 | 442 | 736 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | JM Financial | 249 | 442 | 180 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm | Holdings | 429 | 442 | 98 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r | 17 | 527 | 442 | 158 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Nov 2026 | 685 | 442 | 95 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td |  | 780 | 442 | 205 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-w | 1 needs a look | 790 | 455 | 109 | 21 | 11.5px/700 | 16.675px | --warn-text | --warn-bg | – | 99px | 2px 9px | 5px |
+| td.b6 | JM Financial | 249 | 442 | 182 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm | Holdings | 431 | 442 | 91 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r | 17 | 522 | 442 | 162 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Nov 2026 | 684 | 442 | 93 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td |  | 777 | 442 | 208 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-w | 1 needs a look | 787 | 455 | 108 | 21 | 11.5px/700 | 16.675px | --warn-text | --warn-bg | – | 99px | 2px 9px | 5px |
 | tr |  | 249 | 487 | 736 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.b6 | Mahindra Manulife | 249 | 487 | 180 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.sm | Holdings | 429 | 487 | 98 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.r | 1 | 527 | 487 | 158 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm.mu | Dec 2026 | 685 | 487 | 95 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
-| td |  | 780 | 487 | 205 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-ok | Saved | 790 | 499 | 64 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
+| td.b6 | Mahindra Manulife | 249 | 487 | 182 | 44 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.sm | Holdings | 431 | 487 | 91 | 44 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.r | 1 | 522 | 487 | 162 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm.mu | Dec 2026 | 684 | 487 | 93 | 44 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px | normal |
+| td |  | 777 | 487 | 208 | 44 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-ok | Saved | 787 | 499 | 62 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
 | div.sm.mu | Automatic houses appear only when they are late or failed. | 248 | 544 | 738 | 18 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div.spn |  | 1000 | 0 | 440 | 900 | 13px/400 | 18.85px | --ui-text | --ui-elevated | – | 0px | 0px | normal |
 | div.eh | Load files | 1001 | 0 | 439 | 51 | 15px/700 | 21.75px | --ui-text | – | – | 0px | 14px 16px | 8px |
@@ -236,47 +237,47 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.mu2 | December 2026 · 44 files last month | 1017 | 87 | 407 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div.sec |  | 1001 | 119 | 439 | 61 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 14px 16px | normal |
 | div |  | 1017 | 133 | 407 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | 6px |
-| span.pb.p | Collect | 1017 | 133 | 70 | 32 | 12.5px/700 | 18.125px | --ui-on-green | --pos | 1px solid --pos | 9px | 6px 12px | normal |
-| span.pb | Drop files | 1093 | 133 | 84 | 32 | 12.5px/700 | 18.125px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 6px 12px | normal |
+| span.pb.p | Collect | 1017 | 133 | 66 | 32 | 12.5px/700 | 18.125px | --ui-on-green | --pos | 1px solid --pos | 9px | 6px 12px | normal |
+| span.pb | Drop files | 1089 | 133 | 83 | 32 | 12.5px/700 | 18.125px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 6px 12px | normal |
 | div.sec |  | 1001 | 180 | 439 | 87 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 14px 16px | normal |
 | div |  | 1017 | 194 | 407 | 19 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | b | Collecting · 31 of 44 files | 1017 | 194 | 151 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| span.mu2 | Downloads/Unifolio | 1316 | 194 | 108 | 19 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
+| span.mu2 | Downloads/Unifolio | 1319 | 194 | 105 | 19 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div.prog |  | 1017 | 223 | 407 | 6 | 13px/400 | 18.85px | --ui-text | --ui-divider | – | 99px | 0px | normal |
 | i |  | 1017 | 223 | 285 | 6 | 13px/400 | 18.85px | --ui-text | --pos | – | 0px | 0px | normal |
 | div.mu2 | HSBC's page is open in the next tab. Keep this tab open. | 1017 | 235 | 407 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div.sec |  | 1001 | 268 | 439 | 290 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | div.er |  | 1001 | 268 | 439 | 57 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
-| div |  | 1017 | 278 | 347 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | HSBC Midcap Fund | 1017 | 278 | 347 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div.mu2 | 31 Dec 2026 | 1017 | 296 | 347 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
-| span | received | 1374 | 287 | 50 | 17 | 12px/700 | 17.4px | --pos-text | – | – | 0px | 0px | normal |
+| div |  | 1017 | 278 | 350 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div | HSBC Midcap Fund | 1017 | 278 | 350 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div.mu2 | 31 Dec 2026 | 1017 | 296 | 350 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
+| span | received | 1377 | 287 | 47 | 17 | 12px/700 | 17.4px | --pos-text | – | – | 0px | 0px | normal |
 | div.er |  | 1001 | 325 | 439 | 57 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
-| div |  | 1017 | 335 | 347 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | HSBC Small Cap Fund | 1017 | 335 | 347 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div.mu2 | 31 Dec 2026 | 1017 | 354 | 347 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
-| span | received | 1374 | 344 | 50 | 17 | 12px/700 | 17.4px | --pos-text | – | – | 0px | 0px | normal |
+| div |  | 1017 | 335 | 350 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div | HSBC Small Cap Fund | 1017 | 335 | 350 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div.mu2 | 31 Dec 2026 | 1017 | 354 | 350 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
+| span | received | 1377 | 344 | 47 | 17 | 12px/700 | 17.4px | --pos-text | – | – | 0px | 0px | normal |
 | div.er |  | 1001 | 382 | 439 | 57 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
-| div |  | 1017 | 392 | 372 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | HSBC Liquid Fund | 1017 | 392 | 372 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div.mu2 | sending… | 1017 | 411 | 372 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
-| span | 62% | 1399 | 401 | 25 | 17 | 12px/700 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
+| div |  | 1017 | 392 | 373 | 36 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div | HSBC Liquid Fund | 1017 | 392 | 373 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div.mu2 | sending… | 1017 | 411 | 373 | 17 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
+| span | 62% | 1400 | 401 | 24 | 17 | 12px/700 | 17.4px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div.er |  | 1001 | 439 | 439 | 40 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
-| div |  | 1017 | 449 | 352 | 19 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | HSBC Medium to Long Term Fund | 1017 | 449 | 352 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| span | missing | 1379 | 450 | 45 | 17 | 12px/700 | 17.4px | --warn-text | – | – | 0px | 0px | normal |
+| div |  | 1017 | 449 | 354 | 19 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div | HSBC Medium to Long Term Fund | 1017 | 449 | 354 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| span | missing | 1381 | 450 | 43 | 17 | 12px/700 | 17.4px | --warn-text | – | – | 0px | 0px | normal |
 | div.er |  | 1001 | 479 | 439 | 40 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 10px 16px | 10px |
-| div |  | 1017 | 489 | 352 | 19 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| div | HSBC Corporate Bond Fund | 1017 | 489 | 352 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| span | missing | 1379 | 490 | 45 | 17 | 12px/700 | 17.4px | --warn-text | – | – | 0px | 0px | normal |
+| div |  | 1017 | 489 | 354 | 19 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| div | HSBC Corporate Bond Fund | 1017 | 489 | 354 | 19 | 13px/700 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
+| span | missing | 1381 | 490 | 43 | 17 | 12px/700 | 17.4px | --warn-text | – | – | 0px | 0px | normal |
 | div.mu2 | + 11 more missing · 28 more received | 1001 | 519 | 439 | 37 | 12px/400 | 17.4px | --ui-text-muted | – | – | 0px | 10px 16px | normal |
 | div.sec |  | 1001 | 557 | 439 | 131 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 14px 16px | normal |
 | div.hint | The monthly portfolios for 31 December, one per fund. | 1017 | 571 | 407 | 60 | 12.5px/400 | 18.75px | --ui-text-muted | see rules | 1px solid see rules | 10px | 10px 12px | normal |
-| b | What to pick | 1030 | 582 | 76 | 17 | 12.5px/700 | 18.75px | --ui-text-muted | – | – | 0px | 0px | normal |
+| b | What to pick | 1030 | 583 | 75 | 16 | 12.5px/700 | 18.75px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div |  | 1017 | 641 | 407 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | 8px |
-| span.pb.p | Open HSBC's page | 1017 | 641 | 137 | 32 | 12.5px/700 | 18.125px | --ui-on-green | --pos | 1px solid --pos | 9px | 6px 12px | normal |
-| span.pb | Check what I have | 1162 | 641 | 135 | 32 | 12.5px/700 | 18.125px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 6px 12px | normal |
-| span.pb | Stop | 1305 | 641 | 55 | 32 | 12.5px/700 | 18.125px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 6px 12px | normal |
+| span.pb.p | Open HSBC's page | 1017 | 641 | 134 | 32 | 12.5px/700 | 18.125px | --ui-on-green | --pos | 1px solid --pos | 9px | 6px 12px | normal |
+| span.pb | Check what I have | 1159 | 641 | 132 | 32 | 12.5px/700 | 18.125px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 6px 12px | normal |
+| span.pb | Stop | 1299 | 641 | 53 | 32 | 12.5px/700 | 18.125px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 6px 12px | normal |
 
 ## Mockup adm-1: markup, word for word
 
@@ -293,80 +294,80 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.app |  | 0 | 0 | 1440 | 900 | 14px/400 | 20.3px | --ui-text | --ui-page | – | 0px | 0px | normal |
 | div.mc |  | 224 | 0 | 1216 | 900 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | header.tb |  | 224 | 0 | 1216 | 81 | 14px/400 | 20.3px | --ui-text | --ui-card | – | 0px | 20px 24px | 12px |
-| div.seg |  | 248 | 22 | 254 | 37 | 14px/400 | 20.3px | --ui-text | --ui-card | 1px solid --ui-divider | 10px | 3px | 2px |
-| span | This month | 252 | 26 | 92 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
-| span.on | History | 346 | 26 | 69 | 29 | 13px/600 | 18.85px | --ui-text | --ui-elevated | – | 8px | 5px 12px | normal |
-| span | Collector | 417 | 26 | 80 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
-| span.ob.sel | December 2026 files | 514 | 20 | 300 | 40 | 14px/500 | 20.3px | --ui-text | --ui-card | 1px solid --ui-disabled-border | 12px | 0px 14px | 7px |
-| svg |  | 529 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
-| svg |  | 783 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| div.seg |  | 248 | 22 | 246 | 37 | 14px/400 | 20.3px | --ui-text | --ui-card | 1px solid --ui-divider | 10px | 3px | 2px |
+| span | This month | 252 | 26 | 90 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
+| span.on | History | 344 | 26 | 67 | 29 | 13px/600 | 18.85px | --ui-text | --ui-elevated | – | 8px | 5px 12px | normal |
+| span | Collector | 413 | 26 | 77 | 29 | 13px/500 | 18.85px | --ui-text-muted | – | – | 8px | 5px 12px | normal |
+| span.ob.sel | December 2026 files | 506 | 20 | 300 | 40 | 14px/500 | 20.3px | --ui-text | --ui-card | 1px solid --ui-disabled-border | 12px | 0px 14px | 7px |
+| svg |  | 521 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| svg |  | 775 | 32 | 16 | 16 | 14px/500 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
 | div.pg |  | 224 | 81 | 1216 | 819 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 24px | normal |
 | div.ph |  | 248 | 105 | 1168 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | 16px |
-| div |  | 248 | 105 | 363 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
-| h1 | History | 248 | 105 | 363 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
-| div.sub | Every file from every route, who sent it and what it saved. | 248 | 143 | 363 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
+| div |  | 248 | 105 | 352 | 58 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| h1 | History | 248 | 105 | 352 | 30 | 24px/600 | 30px | --ui-text | – | – | 0px | 0px | normal |
+| div.sub | Every file from every route, who sent it and what it saved. | 248 | 143 | 352 | 20 | 14px/400 | 20.3px | --color-text-secondary | – | – | 0px | 0px | normal |
 | div.cd |  | 248 | 187 | 1168 | 349 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-divider | 14px | 0px | normal |
 | table |  | 249 | 188 | 1166 | 347 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | thead |  | 249 | 188 | 1166 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | tr |  | 249 | 188 | 1166 | 32 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| th | Time | 249 | 188 | 105 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px 8px 20px | normal |
-| th | House | 354 | 188 | 254 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th | Files | 607 | 188 | 153 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th | Came through | 760 | 188 | 205 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th | Result | 965 | 188 | 296 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
-| th |  | 1261 | 188 | 154 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th | Time | 249 | 188 | 99 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px 8px 20px | normal |
+| th | House | 348 | 188 | 255 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th | Files | 603 | 188 | 150 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th | Came through | 753 | 188 | 204 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th | Result | 957 | 188 | 302 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
+| th |  | 1260 | 188 | 155 | 32 | 11px/600 | 15.95px | --ui-text-muted | – | – | 0px | 8px 10px | normal |
 | tbody |  | 249 | 221 | 1166 | 314 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
 | tr |  | 249 | 221 | 1166 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.sm.mu | 10:44 | 249 | 221 | 105 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.b6 | Edelweiss · holdings | 354 | 221 | 254 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | 1 file | 607 | 221 | 153 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | Collector · Chrome | 760 | 221 | 205 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td |  | 965 | 221 | 296 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-ok | Saved · 300 schemes | 975 | 242 | 147 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
-| td.r |  | 1261 | 221 | 154 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.btn.o.s | Remove | 1329 | 232 | 76 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
+| td.sm.mu | 10:44 | 249 | 221 | 99 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.b6 | Edelweiss · holdings | 348 | 221 | 255 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | 1 file | 603 | 221 | 150 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | Collector · Chrome | 753 | 221 | 204 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td |  | 957 | 221 | 302 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-ok | Saved · 300 schemes | 967 | 242 | 141 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
+| td.r |  | 1260 | 221 | 155 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.btn.o.s | Remove | 1332 | 232 | 73 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
 | tr |  | 249 | 284 | 1166 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.sm.mu | 10:41 | 249 | 284 | 105 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.b6 | Kotak · factsheet | 354 | 284 | 254 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | 1 file | 607 | 284 | 153 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | Collector · Chrome | 760 | 284 | 205 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td |  | 965 | 284 | 296 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-ok | Saved · 118 funds | 975 | 305 | 128 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
-| td.r |  | 1261 | 284 | 154 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.btn.o.s | Remove | 1329 | 295 | 76 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
+| td.sm.mu | 10:41 | 249 | 284 | 99 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.b6 | Kotak · factsheet | 348 | 284 | 255 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | 1 file | 603 | 284 | 150 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | Collector · Chrome | 753 | 284 | 204 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td |  | 957 | 284 | 302 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-ok | Saved · 118 funds | 967 | 305 | 126 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
+| td.r |  | 1260 | 284 | 155 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.btn.o.s | Remove | 1332 | 295 | 73 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
 | tr |  | 249 | 347 | 1166 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.sm.mu | 10:36 | 249 | 347 | 105 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.b6 | HSBC · holdings | 354 | 347 | 254 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | 44 files | 607 | 347 | 153 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | Collector · Admin | 760 | 347 | 205 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td |  | 965 | 347 | 296 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-ok | Saved · 228 schemes | 975 | 368 | 147 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
-| td.r |  | 1261 | 347 | 154 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.btn.o.s | Remove | 1329 | 358 | 76 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
+| td.sm.mu | 10:36 | 249 | 347 | 99 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.b6 | HSBC · holdings | 348 | 347 | 255 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | 44 files | 603 | 347 | 150 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | Collector · Admin | 753 | 347 | 204 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td |  | 957 | 347 | 302 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-ok | Saved · 228 schemes | 967 | 368 | 141 | 21 | 11.5px/700 | 16.675px | --pos-text | --pos-bg | – | 99px | 2px 9px | 5px |
+| td.r |  | 1260 | 347 | 155 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.btn.o.s | Remove | 1332 | 358 | 73 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
 | tr |  | 249 | 410 | 1166 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.sm.mu | 10:12 | 249 | 410 | 105 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.b6 | JM Financial · holdings | 354 | 410 | 254 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | 15 of 17 files | 607 | 410 | 153 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | Collector · Chrome | 760 | 410 | 205 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td |  | 965 | 410 | 296 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-w | 2 files waiting | 975 | 431 | 108 | 21 | 11.5px/700 | 16.675px | --warn-text | --warn-bg | – | 99px | 2px 9px | 5px |
-| td.r |  | 1261 | 410 | 154 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.btn.o.s | Open | 1346 | 421 | 59 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
+| td.sm.mu | 10:12 | 249 | 410 | 99 | 63 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.b6 | JM Financial · holdings | 348 | 410 | 255 | 63 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | 15 of 17 files | 603 | 410 | 150 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | Collector · Chrome | 753 | 410 | 204 | 63 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td |  | 957 | 410 | 302 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-w | 2 files waiting | 967 | 431 | 106 | 21 | 11.5px/700 | 16.675px | --warn-text | --warn-bg | – | 99px | 2px 9px | 5px |
+| td.r |  | 1260 | 410 | 155 | 63 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.btn.o.s | Open | 1347 | 421 | 58 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
 | tr |  | 249 | 473 | 1166 | 62 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 0px | normal |
-| td.sm.mu | 09:58 | 249 | 473 | 105 | 62 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
-| td.b6 | ITI · holdings | 354 | 473 | 254 | 62 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | 1 file | 607 | 473 | 153 | 62 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td.sm | Dropped | 760 | 473 | 205 | 62 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
-| td |  | 965 | 473 | 296 | 62 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.oc.o-m | Removed: wrong month | 975 | 494 | 163 | 21 | 11.5px/700 | 16.675px | --color-text-secondary | --ui-divider | – | 99px | 2px 9px | 5px |
-| td.r |  | 1261 | 473 | 154 | 62 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
-| span.btn.o.s | Open | 1346 | 484 | 59 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
+| td.sm.mu | 09:58 | 249 | 473 | 99 | 62 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 11px 10px 11px 20px | normal |
+| td.b6 | ITI · holdings | 348 | 473 | 255 | 62 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | 1 file | 603 | 473 | 150 | 62 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td.sm | Dropped | 753 | 473 | 204 | 62 | 12.5px/400 | 18.125px | --ui-text | – | – | 0px | 11px 10px | normal |
+| td |  | 957 | 473 | 302 | 62 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.oc.o-m | Removed: wrong month | 967 | 494 | 162 | 21 | 11.5px/700 | 16.675px | --color-text-secondary | --ui-divider | – | 99px | 2px 9px | 5px |
+| td.r |  | 1260 | 473 | 155 | 62 | 13px/400 | 18.85px | --ui-text | – | – | 0px | 11px 10px | normal |
+| span.btn.o.s | Open | 1347 | 484 | 58 | 32 | 13px/600 | 18.85px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 9px | 0px 12px | 7px |
 | div.ov |  | 0 | 0 | 1440 | 900 | 14px/400 | 20.3px | --ui-text | see rules | – | 0px | 0px | normal |
 | div.dlg |  | 470 | 150 | 500 | 291 | 14px/400 | 20.3px | --ui-text | --ui-elevated | – | 16px | 24px | 16px |
 | div.fb |  | 494 | 174 | 452 | 46 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | 12px |
-| div |  | 494 | 174 | 228 | 46 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
-| div.h2 | Remove this month? | 494 | 174 | 228 | 23 | 18px/600 | 23.4px | --ui-text | – | – | 0px | 0px | normal |
-| div.sm.mu | Edelweiss · holdings · 31 December 2026 | 494 | 201 | 228 | 18 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 0px | normal |
+| div |  | 494 | 174 | 223 | 46 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | normal |
+| div.h2 | Remove this month? | 494 | 174 | 223 | 23 | 18px/600 | 23.4px | --ui-text | – | – | 0px | 0px | normal |
+| div.sm.mu | Edelweiss · holdings · 31 December 2026 | 494 | 201 | 223 | 18 | 12.5px/400 | 18.125px | --ui-text-muted | – | – | 0px | 0px | normal |
 | span.x |  | 914 | 174 | 32 | 32 | 14px/400 | 20.3px | --ui-text-muted | – | – | 8px | 0px | normal |
 | svg |  | 921 | 181 | 18 | 18 | 14px/400 | 20.3px | --ui-text-muted | – | – | 0px | 0px | normal |
 | div.sm.bd | Members see the November holdings of these funds again after the next morning run. The files stay stored, so you can check and save them again. | 494 | 236 | 452 | 36 | 12.5px/400 | 18.125px | --color-text-secondary | – | – | 0px | 0px | normal |
@@ -374,8 +375,8 @@ Pixels from the left and top of the page. Font is size/weight.
 | div.lbl | Reason | 494 | 288 | 452 | 19 | 13px/600 | 18.85px | --ui-text | – | – | 0px | 0px | 6px |
 | div.inp | Wrong file picked | 494 | 313 | 452 | 40 | 14px/400 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 10px | 0px 12px | 8px |
 | div.f |  | 494 | 369 | 452 | 48 | 14px/400 | 20.3px | --ui-text | – | – | 0px | 0px | 10px |
-| span.btn.o | Cancel | 768 | 369 | 81 | 40 | 14px/600 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 10px | 0px 16px | 7px |
-| span.btn | Remove | 859 | 373 | 87 | 40 | 14px/600 | 20.3px | --ui-on-green | --neg-text | 1px solid --neg-text | 10px | 0px 16px | 7px |
+| span.btn.o | Cancel | 775 | 369 | 76 | 40 | 14px/600 | 20.3px | --ui-text | --ui-elevated | 1px solid --ui-disabled-border | 10px | 0px 16px | 7px |
+| span.btn | Remove | 861 | 373 | 85 | 40 | 14px/600 | 20.3px | --ui-on-green | --neg-text | 1px solid --neg-text | 10px | 0px 16px | 7px |
 
 ## Mockup adm-4: markup, word for word
 
