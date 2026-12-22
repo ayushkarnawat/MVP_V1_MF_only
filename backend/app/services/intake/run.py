@@ -47,6 +47,11 @@ def run_state(db: Session, intake: PipelineIntake) -> tuple[bool, str | None]:
     if intake.status == 'checking':
         if (execution is None or execution.status != 'running' or execution.ended_at is not None
                 or _utc(execution.started_at) < datetime.now(timezone.utc) - timedelta(minutes=30)):
+            # The worker may have finished between the two reads above: look again, holding the row.
+            seen = intake.execution_id
+            intake = _lock(db, intake)
+            if intake.status != 'checking' or intake.execution_id != seen:
+                return False, None
             intake.status = 'open'
             if execution is not None:
                 execution.counts = {**execution.counts, 'check_stopped': True}
@@ -137,6 +142,14 @@ def _previous(db: Session, intake: PipelineIntake) -> tuple[int | None, set[str]
     return count or None, set()
 
 
+def _replaces_others(db: Session, intake: PipelineIntake, names: set[str]) -> bool:
+    """Holdings of the same month from another source: Remove cannot bring them back, so a person decides."""
+    return intake.kind == 'holdings' and db.scalar(select(DisclosureBatch.id).join(
+        Scheme, Scheme.id == DisclosureBatch.scheme_id).where(DisclosureBatch.as_of_date == intake.period,
+        DisclosureBatch.status == Status.WRITTEN, Scheme.name.in_(names),
+        ~func.coalesce(DisclosureBatch.source_url, '').startswith(f'manual:i{intake.id}/', autoescape=True)).limit(1)) is not None
+
+
 def run_check(intake_id: int) -> None:
     with SessionLocal() as db:
         intake = db.get(PipelineIntake, intake_id)
@@ -145,6 +158,7 @@ def run_check(intake_id: int) -> None:
         fingerprints = {f['sha256'] for f in intake.files}
         checked_files = list(intake.files)
         previous, failed = _previous(db, intake)
+        lock_house(db, intake.amc_name)  # it writes the house's rows before it rolls back
         try:
             imported = _import(db, intake, intake.files)
         finally:
@@ -161,6 +175,8 @@ def run_check(intake_id: int) -> None:
     result.can_auto_save = not result.blockers
     with SessionLocal() as db:
         intake = _lock(db, db.get(PipelineIntake, intake_id))
+        if result.can_auto_save and _replaces_others(db, intake, {sheet.scheme for sheet in imported.sheets if sheet.scheme}):
+            result.can_auto_save = False
         if intake.status in {'saved', 'removed', 'cancelled'}:
             return
         files = []
@@ -220,7 +236,9 @@ def run_save(intake_id: int) -> None:
             db.flush()
             manifest = {}
             for model, label in ((SchemeFundManager, 'managers'), (SchemeReportedValuation, 'ratios')):
-                query = select(model).where(model.scheme_id.in_(ids), model.reference_period == reference)
+                # Debt numbers are kept under the file's own month end.
+                periods = [reference] if label == 'managers' else [reference, intake.period]
+                query = select(model).where(model.scheme_id.in_(ids), model.reference_period.in_(periods))
                 query = (query.where(model.match_method == 'MANUAL') if label == 'managers'
                          else query.where(model.source_file.in_([f['name'] for f in good]), model.method != 'file_footer'))
                 manifest[label] = {str(row.id): _row_values(row) for row in db.scalars(query)}

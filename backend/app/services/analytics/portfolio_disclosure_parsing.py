@@ -679,7 +679,23 @@ def parse_workbook(data: bytes) -> list[ParsedSheet]:
     return parsed
 
 
-def extract_zip_members(data: bytes) -> list[tuple[str, bytes]]:
+MAX_UNPACKED_BYTES = 500 * 1024 * 1024  # the worker container has 3 GB for everything
+
+
+def check_unpacked_size(data: bytes) -> None:
+    """Refuse a ZIP or .xlsx (itself a ZIP) that would unpack to more than the worker can hold."""
+    if not zipfile.is_zipfile(io.BytesIO(data)):
+        return
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        return [(n, archive.read(n)) for n in archive.namelist()
-                if n.lower().endswith((".xls", ".xlsx")) and not n.endswith("/")]
+        if sum(info.file_size for info in archive.infolist()) > MAX_UNPACKED_BYTES:
+            raise ValueError("The file unpacks to more than 500 MB")
+
+
+def extract_zip_members(data: bytes) -> list[tuple[str, bytes]]:
+    check_unpacked_size(data)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        members = [(n, archive.read(n)) for n in archive.namelist()
+                   if n.lower().endswith((".xls", ".xlsx")) and not n.endswith("/")]
+    for _, body in members:
+        check_unpacked_size(body)
+    return members

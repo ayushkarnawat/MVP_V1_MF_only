@@ -11,6 +11,7 @@ from app.api.admin.deps import require_admin
 from app.db.session import get_db
 from app.models.admin import AdminUser
 from app.schemas.pipelines import CollectorDevice, DueList, Intake, Kind, Sha256, Source, UploadResult
+from app.services.admin.session import ADMIN_COOKIE
 from app.services.intake import devices, due, files, intakes, run
 
 
@@ -35,6 +36,9 @@ class IntakeRoute(APIRoute):
                         raise HTTPException(status_code=400, detail='invalid_content_length') from None
                     if size > 61 * 1024 * 1024:
                         raise intake_http_error(files.IntakeError('file_too_large'))
+                # The form is read before the sign-in is checked: without this anyone could make us store 61 MB.
+                if not (request.cookies.get(ADMIN_COOKIE) or request.headers.get('authorization', '').startswith('Collector ')):
+                    raise HTTPException(status_code=401, detail='unauthorized')
             try:
                 return await handler(request)
             except files.IntakeError as error:
