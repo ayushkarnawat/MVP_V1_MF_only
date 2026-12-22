@@ -26,7 +26,8 @@ function message(extensionId: string, payload: unknown): Promise<unknown> {
   }
 
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), 1000);
+    // A missing extension answers at once; an installed one may first have to be woken by Chrome.
+    const timer = setTimeout(() => resolve(null), 5000);
     try {
       runtime.sendMessage?.(extensionId, payload, (response?: unknown) => {
         clearTimeout(timer);
