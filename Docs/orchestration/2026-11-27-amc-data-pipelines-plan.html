@@ -311,7 +311,7 @@ table.opt td{font-size:13px}
 <li><b>Make failures name the house.</b> An alert when a house is late, blocked or unreadable, through the Admin alerts that already exist. Section 5.</li>
 <li><b>Build the Collector (A2)</b> and the server part behind it: receive, check, save, undo. Section 7.</li>
 <li><b>Finish the Admin "Data pipelines" page with both ways in it:</b> the Collector (A2) and drag and drop (A1). A first version of its screens already exists. Section 8.</li>
-<li><b>Let our server's own browser collect what it can.</b> Tested on 22 Dec: from a laptop it fetched the November file for six of the 21 by-hand items, and six more pages opened. One check on the VM decides which of them it can really take over. Section 8A.</li>
+<li><b>Let our server's own browser collect what it can.</b> Tested on 22 Dec from our server: it can take over three by-hand items (HDFC factsheets, Mahindra Manulife holdings, Bandhan's debt workbook). Five others refused the server and stay with the Collector. Section 8A.</li>
 <li><b>Bring November fully up to date, then December,</b> using the fixed code on the data we already loaded as well. Section 15A.</li>
 <li><b>Check it in January</b> with seven dated reminders by email. Section 15B.</li>
 <li><b>Fix two other pipelines that lose data today:</b> expense ratios and the gold rate. Section 13.</li>
@@ -619,7 +619,7 @@ table.opt td{font-size:13px}
 
 <section id="srv">
 <h2>8A · Our server's own browser</h2>
-<p class="sub">You asked to test this and build it now if it works. <b>It works from a laptop. It is not proven from our server yet.</b></p>
+<p class="sub">You asked to test this and build it now if it works. <b>It works from our server for three items; we build those three.</b></p>
 <p>We already run a real browser (Chromium) on the server to print PDF reports. Some fund houses refuse simple requests from our job but show their page to a browser. For those, the server can open the page, choose the month and save the file, with no person involved.</p>
 <h3>8A.1 What I tested on 22 Dec</h3>
 <p>An ordinary Chromium that gives its own name ("HeadlessChrome"). It read each site's robots.txt first and stopped at any refusal or human check. It ran from your laptop, because the VM did not accept this laptop's key.</p>
@@ -639,7 +639,14 @@ table.opt td{font-size:13px}
 <tr><td>Bandhan holdings</td><td><span class="pill w">page opens</span></td><td>The debt workbook downloaded. The other 76 files are on a second page that shows one fund at a time, under the tab "Monthly and Half Yearly". Choosing each fund is not built yet.</td></tr>
 <tr><td>Bandhan factsheet</td><td><span class="pill r">not tried</span></td><td>Same site; tried when the holdings work.</td></tr>
 </tbody></table></div>
-<div class="callout"><p><b>What is still open.</b> These houses refused our <em>server</em>, not your laptop. A site can refuse the server's address whatever browser it uses. One read-only check on the VM answers this. Your manager runs it: <code>backend/scripts/audit_pipelines/server_browser_check.py</code>. Houses that say no there stay with the Collector.</p></div>
+<h3>8A.1b The same check from our server, 22 Dec, 16:14</h3>
+<p>Your manager ran <code>backend/scripts/audit_pipelines/server_browser_check.py</code> once on the staging server. A site can refuse a server's address whatever browser it uses, so this result decides, not the laptop's.</p>
+<div class="tablewrap"><table><thead><tr><th>House and file</th><th>From our server</th><th>So</th></tr></thead><tbody>
+<tr><td>HDFC factsheets; Mahindra Manulife holdings; Bandhan debt workbook</td><td><span class="pill g">works</span></td><td>Built in R2-d.</td></tr>
+<tr><td>JM Financial holdings and factsheet, Angel One, Bajaj, Trust</td><td><span class="pill r">refused</span></td><td>403 or 406. They stay with the Collector. We do not try another way in.</td></tr>
+<tr><td>Bandhan, 76 scheme files; ICICI and Axis factsheets</td><td><span class="pill w">page opens</span></td><td>More steps are needed. Later, not in this round.</td></tr>
+<tr><td>HSBC holdings</td><td><span class="pill w">no answer</span></td><td>The page did not load in 30 seconds, so this says nothing about a refusal. Stays with the Collector.</td></tr>
+</tbody></table></div>
 <h3>8A.2 Where it fits</h3>
 <ol>
 <li>Each morning the automatic job tries, using the server browser for the houses marked for it.</li>
@@ -661,7 +668,7 @@ table.opt td{font-size:13px}
 <p>Two more decisions of yours, both of 22 Dec:</p>
 <ul>
 <li><b>Bandhan:</b> our browser may open its public page and press Download, as any visitor does. The page uses its own key while it loads. Our code never reads, stores or sends that key. This replaces the 10 October ruling for the browser only. With 76 funds, it goes slowly, one at a time, and stops at the first refusal.</li>
-<li><b>Mahindra Manulife:</b> our browser clicks "I am not a US person/resident of Canada". The text says the fund house relies on this being true, so your manager confirms once that it is true for Keystone Wealthtech LLP. If the wording ever changes, the browser stops and the house goes on the Collector's list.</li>
+<li><b>Mahindra Manulife:</b> our browser clicks "I am not a US person/resident of Canada". The text says the fund house relies on this being true, and your manager confirmed on 22 Dec that it is true for Keystone Wealthtech LLP. If the wording ever changes, the browser stops and the house goes on the Collector's list.</li>
 </ul>
 </section>
 
@@ -1001,7 +1008,7 @@ table.opt td{font-size:13px}
 <tr><td>A site changes its layout</td><td>The house is named in an alert, good data stays (F5), and the stored file is checked again after the fix.</td></tr>
 <tr><td>A new by-hand house does not read the first time</td><td>Expected for Bajaj, WhiteOak, Trust and Angel One. One real file from each is tried in R1.</td></tr>
 <tr><td>Too many alert emails</td><td>One alert per house and reason, grouped, from day 10.</td></tr>
-<tr><td>The server browser works on a laptop but not on the VM</td><td>One VM check comes before any code. Houses that refuse stay with the Collector, which covers all of them.</td></tr>
+<tr><td>The server browser works on a laptop but not on the VM</td><td>Happened for five items (22 Dec check). Only the three that work are built; the rest stay with the Collector, which covers all of them.</td></tr>
 <tr><td>The server browser uses too much memory</td><td>One site at a time, a fresh browser each, before 07:00, with a time limit and an off switch.</td></tr>
 <tr><td>Loading files again damages good data</td><td>F5 goes first, a backup is taken, and the counts are compared before and after.</td></tr>
 <tr><td>R1 is late</td><td>After 31 Dec the job looks for December, so SBI and LIC November are loaded by hand (F3) until 14 Jan.</td></tr>

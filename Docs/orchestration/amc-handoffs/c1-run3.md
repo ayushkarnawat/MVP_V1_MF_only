@@ -12,6 +12,7 @@
 - **`rule`:** `declared±1.5` when the sheet has a declared total, otherwise `90-101`. `our_total` and `file_total` are plain strings of the decimals.
 - **The caller** (`refresh_portfolio_disclosures`, near line 1610): both status checks become `batch_failed(batch)`. The alert, `file_failed` and the archive step then work as they are.
 - `import_manual_files` does not change in this task.
+- **New since this handoff was first written:** the daily job already leaves every month a person loaded alone (`_by_hand_scheme_ids`, added by Claude in c1-run2). Keep it; your change is for the months the job itself saved, and for a second by-hand load that is worse than the first.
 
 **Existing test that states the old rule, and its new values**
 - `test_fix_l3_failed_reparse_replaces_written_rows_and_updates_amc`: rename to `test_f5_failed_reparse_keeps_written_rows`. Same batch id; `amc_name == "Old AMC"`; status WRITTEN; `source_url` is the old one; the number of holdings equals `len(_HOLDINGS)`; `batch_failed(batch)` is true.

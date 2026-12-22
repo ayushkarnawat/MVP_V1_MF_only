@@ -14,4 +14,4 @@
 - **Decide and report:** for a small open choice take the simplest one and list it under "decisions". If the code contradicts the task, stop that part only, and finish everything that does not depend on it.
 - **Do not come back empty.** BLOCKED is only for a question that stops the whole task. A test that cannot run in your sandbox is not a block: finish the code, check what you can, and list that test under "For Claude to run". If a command needs a permission, ask for it in the app and go on when it is given. These lines win over "report BLOCKED" and "stop" in the other two rule files.
 
-**Your report, 10 lines at most:** files changed · tests added and their result · neighbouring test files run and result · decisions · contradictions found · for Claude to run.
+**Your report, 10 lines at most, all of it inside ONE fenced code block** (three backticks) so that the owner can copy it with one click, nothing before or after the block**:** files changed · tests added and their result · neighbouring test files run and result · decisions · contradictions found · for Claude to run.
