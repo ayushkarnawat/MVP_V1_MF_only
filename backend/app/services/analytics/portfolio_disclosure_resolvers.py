@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 
-from app.services.analytics.server_browser import Agree, Choose, Click, ServerBrowserSpec
+from app.services.analytics.server_browser import ServerBrowserSpec
 
 
 class DisclosureResolverKind(str, Enum):
@@ -501,11 +501,8 @@ AMC_DISCLOSURE_RESOLVERS: dict[str, DisclosureResolverEntry] = {
     ),
     'Mahindra Manulife Mutual Fund': DisclosureResolverEntry(
         kind=DisclosureResolverKind.MANUAL,
-        server_browser=ServerBrowserSpec('https://www.mahindramanulife.com/downloads', (
-            Agree('I AM NOT A US PERSON/RESIDENT OF CANADA'), Click('Mandatory Disclosures'),
-            Click('Portfolio Disclosure'), Click('Monthly Portfolio Disclosure'),
-            Choose('Year', '{yyyy}'), Choose('Month', '{month_name}')),
-            r'portfolio.*{month_name}.*{yyyy}.*\.xlsx?', 1),
+        # No server browser: its robots.txt disallows /downloads (seen 23 Dec 2026). The steps wait in
+        # server_browser.MAHINDRA_HOLDINGS until the fund house agrees in writing.
         note="Confirmed across 4 passes -- the investorapi.mahindramanulife.com endpoint returns a genuinely AES-encrypted payload (directly observed, not inferred); real static files exist (/uploads/download/{uuid}.xlsx) but the UUID isn't discoverable without decrypting the API. Per the project's standing constraint against cracking encrypted vendor APIs.",
     ),
     'Invesco Mutual Fund': DisclosureResolverEntry(

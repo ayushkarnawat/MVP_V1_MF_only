@@ -1142,6 +1142,8 @@ def house_has_factsheet(db: Session, amc_name: str, reference_period: date) -> b
 
 
 async def refresh_fund_managers(db: Session, today: date | None = None) -> FundManagerRefreshResult:
+    from app.config import settings
+    from app.services.analytics.house_lock import lock_house
     from app.services.analytics import portfolio_disclosure_client
     from app.services.analytics.house_alerts import alert_kind, close_house, held_by_users, house_detail, new_or_renamed_houses, report_house
     portfolio_disclosure_client._RAW_ARCHIVE_DISABLED = False
@@ -1157,18 +1159,87 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
         users = {}
     manual = stale_manual_houses(db, today)
     stale = {house.amc for house in manual}
+    amcs_processed = amcs_failed = amcs_waiting = schemes_matched = schemes_unmatched = 0
+    if settings.server_browser_enabled:
+        from app.services.analytics.server_browser import BrowserOutcome, visit_house
+        for amc_name, entry in AMC_RESOLVERS.items():
+            if (entry.kind is not ResolverKind.MANUAL or not entry.server_browser or not entry.layout
+                    or house_has_factsheet(db, amc_name, reference_period)):
+                continue
+            visit = await visit_house(db, amc_name, 'factsheet', entry.server_browser, required_month, today)
+            if visit is None:
+                continue
+            cause = None
+            try:
+                if visit.outcome is BrowserOutcome.FILES:
+                    reader = LAYOUTS[entry.layout]
+                    combined, words, sources, numbers = [], [], [], []
+                    needs_boxes = entry.needs_boxes or entry.layout in NEEDS_BOXES or entry.layout in BENCHMARK_NEEDS_BOXES
+                    for name, data in visit.files:
+                        pages = extract_page_text(data)
+                        boxes = extract_page_words(data) if needs_boxes else [[] for _ in pages]
+                        pages = FactsheetPages(pages, boxes)
+                        ok, reason = looks_like_current_factsheet(pages, reader, today,
+                            as_on_pattern=entry.as_on_pattern, min_schemes=entry.min_schemes, required_month=required_month)
+                        if not ok:
+                            raise ValueError(reason)
+                        combined.extend(pages)
+                        words.extend(boxes)
+                        sources.extend([name] * len(pages))
+                        numbers.extend(range(1, len(pages) + 1))
+                    pages = FactsheetPages(combined, words, source_files=sources, page_numbers=numbers)
+                    lock_house(db, amc_name)
+                    db.expire_all()
+                    matched = unmatched = 0
+                    if not house_has_factsheet(db, amc_name, reference_period):
+                        matched, unmatched = import_pages(db, amc_name, pages, reader, reference_period)
+                        if not matched:
+                            raise ValueError('No funds loaded')
+                        readings = read_valuation(entry.layout, pages, pages.words) + read_debt_numbers(entry.layout, pages, pages.words)
+                        import_reported_valuation(db, amc_name, readings, reference_period,
+                            debt_periods=debt_factsheet_periods(pages, today, entry.as_on_pattern))
+                        import_benchmarks(db, amc_name, read_benchmarks(entry.layout, pages, pages.words), today)
+                    await commit_off_loop(db)
+                    lock_house(db, amc_name)
+                    close_house(db, 'factsheet', amc_name)
+                    await commit_off_loop(db)
+                    amcs_processed += 1
+                    schemes_matched += matched
+                    schemes_unmatched += unmatched
+                    manual = [house for house in manual if house.amc != amc_name]
+                    stale.discard(amc_name)
+                elif visit.outcome is BrowserOutcome.REFUSED:
+                    cause = 'http_403'
+                elif visit.outcome is BrowserOutcome.CHANGED:
+                    cause = 'no_file_found'
+            except Exception:
+                db.rollback()
+                cause = 'unreadable_file'
+            if cause:
+                amcs_failed += 1
+                report_house('factsheet', amc_name, alert_kind(cause), house_detail(cause, users.get(amc_name, 0)), today=today)
+            # A browser outcome replaces the ordinary by-hand reminder for this run.
+            if cause or visit.outcome is BrowserOutcome.NOT_OUT_YET:
+                stale.discard(amc_name)
     pending = {amc: entry for amc, entry in AMC_RESOLVERS.items()
                if entry.kind is not ResolverKind.MANUAL and entry.layout is not None
                and not house_has_factsheet(db, amc, reference_period)}
     for amc, entry in AMC_RESOLVERS.items():
         if entry.layout and amc not in pending and amc not in stale:
+            if settings.server_browser_enabled and entry.server_browser and not house_has_factsheet(db, amc, reference_period):
+                continue
+            lock_house(db, amc)
             close_house(db, "factsheet", amc)
+            db.commit()
     db.commit()
     for house in manual:
+        if house.amc not in stale:
+            continue
         report_house("factsheet", house.amc, "due_by_hand",
                      house_detail("manual_upload_pending", users.get(house.amc, 0)), today=today)
     if not pending:
-        return FundManagerRefreshResult(success=True, by_hand=len(manual))
+        return FundManagerRefreshResult(success=True, by_hand=len(manual), amcs_processed=amcs_processed,
+            amcs_failed=amcs_failed, schemes_matched=schemes_matched, schemes_unmatched=schemes_unmatched)
 
     def directory_failed(detail: str) -> None:
         _alert("ALL", "directory_failed", detail)
@@ -1191,8 +1262,6 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
     except Exception:
         db.rollback()
         logger.exception("new_or_renamed_houses failed")
-
-    amcs_processed = amcs_failed = amcs_waiting = schemes_matched = schemes_unmatched = 0
 
     def missing(amc_name: str, reason: str, detail: str, *, cause: str | None = None) -> None:
         cause = cause or reason
@@ -1222,6 +1291,13 @@ async def refresh_fund_managers(db: Session, today: date | None = None) -> FundM
                         amcs_waiting += 1
                     else:
                         amcs_failed += 1
+                    continue
+                lock_house(db, amc_name)
+                db.expire_all()
+                if house_has_factsheet(db, amc_name, reference_period):
+                    close_house(db, 'factsheet', amc_name)
+                    await commit_off_loop(db)
+                    amcs_processed += 1
                     continue
                 matched, unmatched = import_pages(db, amc_name, pages, reader, reference_period)
                 readings = read_valuation(entry.layout, pages, getattr(pages, "words", None))

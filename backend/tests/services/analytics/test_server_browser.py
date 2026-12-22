@@ -15,6 +15,7 @@ import pytest
 
 from app.config import settings
 from app.models.degraded import DegradedPart
+from sqlalchemy.orm import sessionmaker
 
 
 TARGET = date(2026, 11, 30)
@@ -36,7 +37,7 @@ class Tags(HTMLParser):
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
-        if tag in {"a", "button", "option", "select"}:
+        if tag in {"a", "button", "option", "select", "input", "h1", "h2", "h3"}:
             self.current = {"tag": tag, "text": "", **dict(attrs)}
             if tag == "select":
                 self.select = self.current
@@ -60,6 +61,14 @@ class Locator:
 
     def count(self):
         return len(self.nodes)
+
+    def inner_text(self, **kwargs):
+        text = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", self.page.browser.html, flags=re.I | re.S)
+        text = re.sub(r"<[^>]+(?:hidden|display:none)[^>]*>.*?</[^>]+>", "", text, flags=re.I | re.S)
+        return re.sub(r"<[^>]*>", " ", text)
+
+    def is_visible(self):
+        return "hidden" not in self.nodes[0] and "display:none" not in self.nodes[0].get("style", "")
 
     @property
     def first(self):
@@ -112,6 +121,7 @@ class Page:
         self.nodes = []
         self.clicks = []
         self.last_download = None
+        self.request = SimpleNamespace(get=browser.answer)
 
     def goto(self, url, **kwargs):
         result = self.browser.request(url)
@@ -129,11 +139,13 @@ class Page:
             nodes = [n for n in nodes if n.get("aria-controls") == "disclosures-portfolio-disclosure-panel"]
         if "aria-label^=" in selector:
             nodes = [n for n in nodes if n.get("aria-label", "").startswith("Download")]
+        if "type=password" in selector:
+            nodes = [n for n in nodes if n.get("type") == "password"]
         return Locator(self, nodes)
 
     def get_by_role(self, role, *, name, exact=False):
-        return Locator(self, [n for n in self.nodes if (n.get("role", n["tag"]) == role)
-                              and n["text"] == name])
+        return Locator(self, [n for n in self.nodes if (n.get("role", 'heading' if n['tag'] in {'h1', 'h2', 'h3'} else n["tag"]) == role)
+                              and (name.search(n['text']) if isinstance(name, re.Pattern) else n["text"] == name)])
 
     def get_by_text(self, text, *, exact=False):
         return Locator(self, [n for n in self.nodes if n["text"] == text])
@@ -143,7 +155,7 @@ class Page:
 
     @contextmanager
     def expect_download(self, **kwargs):
-        waiting = SimpleNamespace(value=None)
+        waiting = SimpleNamespace(value=None, is_done=lambda: True)
         yield waiting
         if self.last_download is None:
             raise TimeoutError("No download")
@@ -167,6 +179,9 @@ class Response:
 class Browser:
     """Only the browser transport is fake; routes, refusal guards and file checks are real."""
     file_path = None
+    file_status = 200
+    file_host_robots = 403
+
     def __init__(self, html, *, status=200, robots=b"User-agent: *\nAllow: /", data=b"%PDF-saved"):
         self.html, self.status, self.robots, self.data = html, status, robots, data
         self.requests = []
@@ -192,16 +207,21 @@ class Browser:
     def route(self, pattern, handler):
         self.handler = handler
 
+    def answer(self, *, url, max_redirects, **kwargs):
+        assert max_redirects == 0
+        self.requests.append(url)
+        if url.endswith("/robots.txt"):
+            if "//files." in url:
+                return Response(status=self.file_host_robots)
+            return Response(self.robots, headers={"content-type": "text/plain"})
+        if re.search(r"\.(pdf|xlsx)$", url):
+            return Response(self.data, self.file_status, headers={"content-type": "application/pdf"})
+        return Response(self.html.encode(), self.status)
+
     def request(self, url):
         result = []
         def fetch(**kwargs):
-            assert kwargs["max_redirects"] == 0
-            self.requests.append(url)
-            if url.endswith("/robots.txt"):
-                return Response(self.robots, headers={"content-type": "text/plain"})
-            if re.search(r"\.(pdf|xlsx)$", url):
-                return Response(self.data, headers={"content-type": "application/pdf"})
-            return Response(self.html.encode(), self.status)
+            return self.answer(**{"url": url, **kwargs})
         route = SimpleNamespace(request=SimpleNamespace(url=url, resource_type="document"), fetch=fetch,
                                 fulfill=lambda **kw: result.append(kw.get("response")), abort=lambda: None)
         self.handler(route)
@@ -212,8 +232,9 @@ class Browser:
 
 
 @pytest.fixture(autouse=True)
-def download_path(tmp_path, monkeypatch):
+def download_path(tmp_path, monkeypatch, db_session):
     monkeypatch.setattr(Browser, "file_path", tmp_path / "download")
+    monkeypatch.setattr(subject(), "SessionLocal", sessionmaker(bind=db_session.get_bind()), raising=False)
 
 
 def run(monkeypatch, *, html=None, status=200, robots=b"User-agent: *\nAllow: /", data=b"%PDF-saved"):
@@ -271,6 +292,34 @@ def test_robots_also_protects_the_download_path(monkeypatch):
                      robots=b"User-agent: *\nDisallow: /private")
     assert r.outcome is subject().BrowserOutcome.REFUSED
     assert not any("/private/" in url for url in browser.requests)
+
+
+ROBOTS = "User-agent: other\nDisallow: /\n\nUser-agent: *\nAllow: /\nDisallow: /downloads\nDisallow: /a/*secret\nDisallow: /end$\n"
+
+
+@pytest.mark.parametrize("path,allowed", [
+    ("/", True), ("/factsheets", True), ("/downloads", False), ("/downloads/x", False), ("/a/b-secret-c", False),
+    ("/end", False), ("/ending", True)])
+def test_longest_robots_rule_decides(path, allowed):
+    # The shape of Mahindra Manulife's file, 23 Dec 2026: the general Allow stands above the Disallow.
+    assert subject().robots_allow(ROBOTS, ORIGIN + path) is allowed
+    assert subject().robots_allow("User-agent: *\nDisallow:", ORIGIN + path) is True
+
+
+def test_no_job_visits_the_page_mahindra_disallows():
+    from app.services.analytics.portfolio_disclosure_resolvers import AMC_DISCLOSURE_RESOLVERS
+    assert AMC_DISCLOSURE_RESOLVERS["Mahindra Manulife Mutual Fund"].server_browser is None
+
+
+@pytest.mark.parametrize("robots,file,outcome", [(403, 200, "files"), (404, 200, "files"), (403, 403, "refused"), (500, 200, "changed")])
+def test_separate_file_host(monkeypatch, robots, file, outcome):
+    # HDFC: the links open files.hdfcfund.com in a new tab, and that host answers 403 for a robots.txt it lacks.
+    monkeypatch.setattr(Browser, "file_status", file)
+    monkeypatch.setattr(Browser, "file_host_robots", robots)
+    r, browser = run(monkeypatch, html="<a target='_blank' href='https://files.example.test/Factsheet-November-2026.pdf'>x</a>"
+        "<a target='_blank' href='https://files.example.test/Index-Factsheet-November-2026.pdf'>y</a>")
+    assert r.outcome.value == outcome
+    assert browser.requests.count("https://files.example.test/Factsheet-November-2026.pdf") == (0 if robots == 500 else 1)
 
 
 def test_human_check_on_robots_stops_before_page(monkeypatch):
@@ -389,7 +438,8 @@ def test_approved_holdings_specs_follow_saved_steps(monkeypatch, house, fixture)
     sb = subject()
     monkeypatch.setattr(settings, "server_browser_enabled", True)
     browser = Browser((FIXTURES / fixture).read_text())
-    result = sb.fetch_with_browser(AMC_DISCLOSURE_RESOLVERS[house].server_browser, TARGET, launch=browser.launch)
+    spec = AMC_DISCLOSURE_RESOLVERS[house].server_browser or sb.MAHINDRA_HOLDINGS
+    result = sb.fetch_with_browser(spec, TARGET, launch=browser.launch)
     assert result.outcome is sb.BrowserOutcome.FILES
     assert result.files == [("Portfolio-November-2026.xlsx", b"%PDF-saved")]
     if house.startswith("Mahindra"):

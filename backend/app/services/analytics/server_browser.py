@@ -2,15 +2,15 @@
 from __future__ import annotations
 
 import re
+import asyncio
 import threading
 import time
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypeAlias
 from urllib.parse import unquote, urljoin, urlsplit
-from urllib.robotparser import RobotFileParser
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -18,6 +18,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.degraded import DegradedPart
+from app.db.session import SessionLocal
+from app.services.admin.degraded import BOOKKEEPING_FEATURE
+from app.services.analytics.house_lock import lock_house
 
 if TYPE_CHECKING:
     from playwright.sync_api import Browser, Locator, Route
@@ -50,6 +53,14 @@ class ServerBrowserSpec:
     expected_files: int
 
 
+# Not used by any job: robots.txt disallows /downloads. For the day Mahindra Manulife agrees in writing.
+MAHINDRA_HOLDINGS = ServerBrowserSpec("https://www.mahindramanulife.com/downloads", (
+    Agree("I AM NOT A US PERSON/RESIDENT OF CANADA"), Click("Mandatory Disclosures"),
+    Click("Portfolio Disclosure"), Click("Monthly Portfolio Disclosure"),
+    Choose("Year", "{yyyy}"), Choose("Month", "{month_name}")),
+    r"portfolio.*{month_name}.*{yyyy}.*\.xlsx?", 1)
+
+
 class BrowserOutcome(StrEnum):
     FILES = "files"
     NOT_OUT_YET = "not_out_yet"
@@ -74,6 +85,34 @@ _LOGIN = re.compile(r"<input\b[^>]*type\s*=\s*['\"]?password|"
                     r"<title[^>]*>\s*(?:sign[ -]?in|log[ -]?in)", re.I)
 
 
+def robots_allow(text: str, url: str) -> bool:
+    """RFC 9309 for the group "*": the longest matching rule decides, and Allow wins a tie.
+
+    Python's own reader takes the first match, so "Allow: /" above "Disallow: /downloads" let a forbidden page through.
+    """
+    parsed = urlsplit(url)
+    target = unquote(parsed.path or "/") + ("?" + parsed.query if parsed.query else "")
+    ours = in_names = False
+    best = (0, True)
+    for raw in text.splitlines():
+        name, colon, value = raw.split("#", 1)[0].partition(":")
+        name, value = name.strip().casefold(), value.strip()
+        if not colon:
+            continue
+        if name == "user-agent":
+            ours = (ours and in_names) or value == "*"
+            in_names = True
+        elif name in {"allow", "disallow"}:
+            in_names = False
+            if ours and value:
+                rule = re.escape(unquote(value)).replace(r"\*", ".*")
+                if rule.endswith(r"\$"):
+                    rule = rule[:-2] + "$"
+                if re.match(rule, target):
+                    best = max(best, (len(value), name == "allow"))
+    return best[1]
+
+
 def _india_now() -> datetime:
     return datetime.now(ZoneInfo("Asia/Kolkata"))
 
@@ -85,7 +124,7 @@ def may_visit(db: Session, amc_name: str, kind: str, target: date, today: date) 
     if house in {name.strip().casefold() for name in settings.server_browser_blocked_houses.split(",")}:
         return False
     refused_days: set[str] = set()
-    for row in db.scalars(select(DegradedPart).where(DegradedPart.feature == "Server browser")):
+    for row in db.scalars(select(DegradedPart).where(DegradedPart.feature == BOOKKEEPING_FEATURE)):
         if not row.scope_key.startswith(house + "|"):
             continue
         days = set(re.findall(r"\b\d{4}-\d{2}-\d{2}\b", row.last_detail))
@@ -94,6 +133,49 @@ def may_visit(db: Session, amc_name: str, kind: str, target: date, today: date) 
         if row.kind == "refused" and row.scope_key.endswith(f"|{target:%Y-%m}"):
             refused_days.update(days)
     return len(refused_days) < 3
+
+
+def record_day(amc_name: str, kind: str, target: date, today: date, event: str) -> bool:
+    house = amc_name.strip().casefold()
+    scope = f"{house}|{kind}|{target:%Y-%m}"
+    with SessionLocal() as db:
+        lock_house(db, house)
+        if event == "visited" and not may_visit(db, house, kind, target, today):
+            return False
+        row = db.scalar(select(DegradedPart).where(DegradedPart.feature == BOOKKEEPING_FEATURE,
+            DegradedPart.kind == event, DegradedPart.scope_key == scope))
+        now = datetime.now(timezone.utc)
+        if row is None:
+            row = DegradedPart(feature=BOOKKEEPING_FEATURE, kind=event, scope_key=scope,
+                               first_seen=now, count=0, last_detail="")
+            db.add(row)
+        days = set(re.findall(r"\b\d{4}-\d{2}-\d{2}\b", row.last_detail))
+        days.add(today.isoformat())
+        row.last_detail = ",".join(sorted(days)[-10:])
+        row.last_seen = now
+        row.count += 1
+        db.commit()
+    return True
+
+
+async def visit_house(db: Session, amc_name: str, kind: str, spec: ServerBrowserSpec,
+                      target: date, today: date) -> BrowserResult | None:
+    # A UTC job can still be on yesterday during India's permitted visit hours.
+    today = _india_now().date()
+    if not may_visit(db, amc_name, kind, target, today):
+        return None
+    try:
+        if not record_day(amc_name, kind, target, today, "visited"):
+            return None
+    except Exception:
+        return BrowserResult(BrowserOutcome.CHANGED, [], "Could not save the visit record")
+    try:
+        result = await asyncio.to_thread(fetch_with_browser, spec, target)
+        if result.outcome is BrowserOutcome.REFUSED:
+            record_day(amc_name, kind, target, today, "refused")
+        return result
+    except Exception:
+        return BrowserResult(BrowserOutcome.CHANGED, [], "Could not finish the visit")
 
 
 class _Stop(Exception):
@@ -124,10 +206,59 @@ def _fetch(spec: ServerBrowserSpec, target: date, launch: Callable[..., Browser]
     deadline = time.monotonic() + VISIT_SECONDS
     browser = None
     stopped: _Stop | None = None
-    rules: RobotFileParser | None = None
+    rules: dict[str, str] = {}
     robots_url = urljoin(spec.page_url, "/robots.txt")
     values = _values(target)
     pattern = re.compile(spec.file_pattern.format(**values), re.I)
+
+    def origin(url: str) -> str:
+        parsed = urlsplit(url)
+        return f"{parsed.scheme}://{parsed.netloc}"
+
+    # The approved specs all use a www host with a single-label public suffix.
+    site = (urlsplit(spec.page_url).hostname or "").removeprefix("www.")
+
+    def same_site(url: str) -> bool:
+        host = urlsplit(url).hostname or ""
+        return host == site or host.endswith("." + site)
+
+    def file_url(url: str) -> bool:
+        return bool(re.search(r"\.(?:pdf|xlsx?|zip)(?:[?#]|$)", url, re.I))
+
+    def status_check(status: int, *, required: bool, data: bool, robots: bool = False) -> None:
+        if status in _REFUSED_STATUS and (required or data):
+            raise _Stop(BrowserOutcome.REFUSED, f"Site refused: HTTP {status}")
+        if required and status >= 400 and not (robots and status == 404):
+            raise _Stop(BrowserOutcome.CHANGED, f"Site returned HTTP {status}")
+
+    def parse_robots(url: str, response) -> None:
+        if same_site(url) and urlsplit(url).hostname == urlsplit(spec.page_url).hostname:
+            status_check(response.status, required=True, data=False, robots=True)
+        elif response.status >= 500:
+            raise _Stop(BrowserOutcome.CHANGED, f"Site returned HTTP {response.status}")
+        # A separate file host without a robots.txt often answers 403 (S3 does): RFC 9309 reads any 4xx as
+        # "no rules". The file request itself still stops at 401, 403, 406 and 429.
+        text = response.text() if response.status == 200 else ""
+        if _WALL.search(text) or _LOGIN.search(text):
+            raise _Stop(BrowserOutcome.REFUSED, "Human check or sign-in page")
+        rules[origin(url)] = text
+
+    def allowed(fetch: Callable, url: str) -> None:
+        root = origin(url)
+        if root not in rules:
+            robots_address = root + "/robots.txt"
+            response = fetch(url=robots_address, max_redirects=0, timeout=remaining())
+            # A robots redirect cannot silently take us past a site's policy.
+            for _ in range(20):
+                if response.status not in {301, 302, 303, 307, 308}:
+                    break
+                robots_address = urljoin(robots_address, response.headers.get("location", ""))
+                response = fetch(url=robots_address, max_redirects=0, timeout=remaining())
+            else:
+                raise _Stop(BrowserOutcome.CHANGED, "Too many redirects")
+            parse_robots(root + "/robots.txt", response)
+        if not robots_allow(rules[root], url):
+            raise _Stop(BrowserOutcome.REFUSED, "robots.txt disallows the request")
 
     def remaining() -> int:
         if stopped:
@@ -142,34 +273,31 @@ def _fetch(spec: ServerBrowserSpec, target: date, launch: Callable[..., Browser]
         if stopped:
             route.abort()
             return
+        required = False
         try:
-            timeout = remaining()
             url = route.request.url
-            if rules and url != robots_url and urlsplit(url).netloc == urlsplit(spec.page_url).netloc:
-                if not rules.can_fetch("*", url):
-                    raise _Stop(BrowserOutcome.REFUSED, "robots.txt disallows the request")
-            if re.search(r"/(?:login|signin|sign-in)(?:[/?#]|$)", url, re.I):
-                raise _Stop(BrowserOutcome.REFUSED, "Sign-in page")
-            # Each redirect hop must pass this same refusal guard.
-            response = route.fetch(max_redirects=0, timeout=timeout)
-            if response.status in _REFUSED_STATUS:
-                raise _Stop(BrowserOutcome.REFUSED, f"Site refused: HTTP {response.status}")
-            if response.status >= 400 and not (url == robots_url and response.status == 404):
-                raise _Stop(BrowserOutcome.CHANGED, f"Site returned HTTP {response.status}")
-            content_type = response.headers.get("content-type", "").casefold()
-            if url == robots_url and response.status == 200:
-                if _WALL.search(response.text()) or _LOGIN.search(response.text()):
-                    raise _Stop(BrowserOutcome.REFUSED, "Human check or sign-in page")
-                rules = RobotFileParser()
-                rules.parse(response.text().splitlines())
-                if not rules.can_fetch("*", spec.page_url):
+            main = (route.request.resource_type == "document"
+                    and getattr(route.request, "frame", None) == getattr(page, "main_frame", None))
+            is_robots = url == robots_url
+            required = main or is_robots or file_url(url)
+            # Playwright routes only the first hop: fetch redirects ourselves and
+            # check robots BEFORE sending each page/file hop, including CDN hosts.
+            for hop in range(21):
+                if required and not is_robots:
+                    allowed(route.fetch, url)
+                response = route.fetch(**({"url": url} if hop else {}), max_redirects=0, timeout=remaining())
+                status_check(response.status, required=required,
+                             data=same_site(url) and route.request.resource_type in {"fetch", "xhr"}, robots=is_robots)
+                if response.status not in {301, 302, 303, 307, 308}:
+                    break
+                url = urljoin(url, response.headers.get("location", ""))
+            else:
+                raise _Stop(BrowserOutcome.CHANGED, "Too many redirects")
+            if is_robots:
+                parse_robots(robots_url, response)
+                if not robots_allow(rules[origin(robots_url)], spec.page_url):
                     raise _Stop(BrowserOutcome.REFUSED, "robots.txt disallows the page")
-            elif "html" in content_type:
-                text = response.text()
-                visible = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", text, flags=re.I | re.S)
-                if _WALL.search(re.sub(r"<[^>]*>", " ", visible)) or _LOGIN.search(visible):
-                    raise _Stop(BrowserOutcome.REFUSED, "Human check or sign-in page")
-            elif "attachment" in response.headers.get("content-disposition", "") or re.search(r"\.(?:pdf|xlsx?|zip)(?:[?#]|$)", url, re.I):
+            elif "attachment" in response.headers.get("content-disposition", "") or file_url(url):
                 length = response.headers.get("content-length", "0")
                 if int(length) > MAX_FILE_BYTES or len(response.body()) > MAX_FILE_BYTES:
                     raise _Stop(BrowserOutcome.CHANGED, "File exceeds 60 MB")
@@ -180,8 +308,18 @@ def _fetch(spec: ServerBrowserSpec, target: date, launch: Callable[..., Browser]
             route.abort()
         except Exception:
             # Never copy a URL, body, site key or browser exception into a result or log.
-            stopped = _Stop(BrowserOutcome.CHANGED, "Could not read the page")
+            if required:
+                stopped = _Stop(BrowserOutcome.CHANGED, "Could not read the page")
             route.abort()
+
+    def visible_check() -> None:
+        remaining()
+        text = page.locator("body").inner_text(timeout=remaining())
+        passwords = page.locator("input[type=password]")
+        headings = page.get_by_role("heading", name=re.compile(r"^(?:sign[ -]?in|log[ -]?in)$", re.I))
+        if (_WALL.search(text) or any(passwords.nth(i).is_visible() for i in range(passwords.count()))
+                or any(headings.nth(i).is_visible() for i in range(headings.count()))):
+            raise _Stop(BrowserOutcome.REFUSED, "Human check or sign-in page")
 
     def click(locator: Locator) -> None:
         if not locator.count():
@@ -192,6 +330,9 @@ def _fetch(spec: ServerBrowserSpec, target: date, launch: Callable[..., Browser]
     def download(locator: Locator) -> tuple[str, bytes]:
         with page.expect_download(timeout=remaining()) as waiting:
             click(locator)
+            while not waiting.is_done():  # a refused file never becomes a download: stop now, not at the deadline
+                remaining()
+                page.wait_for_timeout(100)
         remaining()
         got = waiting.value
         try:
@@ -206,6 +347,21 @@ def _fetch(spec: ServerBrowserSpec, target: date, launch: Callable[..., Browser]
         finally:
             got.delete()
 
+    def fetch_file(url: str, name: str) -> tuple[str, bytes]:
+        """A listed file link. It may open in a new tab, where no download event reaches this page."""
+        for _ in range(21):
+            allowed(page.request.get, url)
+            response = page.request.get(url=url, max_redirects=0, timeout=remaining())
+            status_check(response.status, required=True, data=False)
+            if response.status not in {301, 302, 303, 307, 308}:
+                break
+            url = urljoin(url, response.headers.get("location", ""))
+        else:
+            raise _Stop(BrowserOutcome.CHANGED, "Too many redirects")
+        if int(response.headers.get("content-length", "0")) > MAX_FILE_BYTES or len(response.body()) > MAX_FILE_BYTES:
+            raise _Stop(BrowserOutcome.CHANGED, "File exceeds 60 MB")
+        return name, response.body()
+
     try:
         # Match PDF export launch options; leave Chromium's identity unchanged.
         browser = launch(timeout=VISIT_SECONDS * 1000)
@@ -218,7 +374,7 @@ def _fetch(spec: ServerBrowserSpec, target: date, launch: Callable[..., Browser]
         remaining()
         page.goto(spec.page_url, wait_until="domcontentloaded", timeout=remaining())
         page.wait_for_timeout(min(6000, remaining()))
-        remaining()
+        visible_check()
         for step in spec.steps:
             context.set_default_timeout(remaining())
             if isinstance(step, Agree):
@@ -242,6 +398,7 @@ def _fetch(spec: ServerBrowserSpec, target: date, launch: Callable[..., Browser]
                     raise _Stop(BrowserOutcome.NOT_OUT_YET, "Target month is not listed yet")
             remaining()
             page.wait_for_timeout(min(2500, remaining()))
+            visible_check()
         files = []
         if urlsplit(spec.page_url).path == "/downloads/portfolio-summary/monthly":
             row = page.locator(
@@ -260,11 +417,11 @@ def _fetch(spec: ServerBrowserSpec, target: date, launch: Callable[..., Browser]
             links = page.locator("a[href]")
             candidates = links.evaluate_all("els => els.map(a => ({url: a.href, name: a.textContent}))")
             seen = set()
-            for i, candidate in enumerate(candidates):
+            for candidate in candidates:
                 name = unquote(urlsplit(candidate["url"]).path.rsplit("/", 1)[-1])
                 if pattern.search(name) and candidate["url"] not in seen:
                     seen.add(candidate["url"])
-                    files.append(download(links.nth(i)))
+                    files.append(fetch_file(candidate["url"], name))
                     if len(files) == spec.expected_files:
                         break
             if not candidates:
