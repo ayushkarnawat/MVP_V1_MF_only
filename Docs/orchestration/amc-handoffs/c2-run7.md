@@ -1,9 +1,9 @@
 # Handoff c2-run7: Due list and history
 
-**Worker:** Codex (back end only). **Folder:** `C:\Users\Dell\lanes\unifolio-amc-c2`. **Branch:** `batch/amc-r3-c2b` (new; Claude has switched the folder to it: your R3-1 and R3-3, plus both alert modules' part A and the date check).
+**Worker:** Codex (back end only). **Folder:** `C:\Users\Dell\lanes\unifolio-amc-c2`. **Branch:** `batch/amc-r3-c2b` (new; Claude has switched the folder to it: your R3-1 and R3-3 together with your alert work and Release 1).
 **Rules, in this order:** `Docs/orchestration/ui-common-rules-codex.md`, `Docs/orchestration/wave-common-rules.md` (wins where they differ), `Docs/orchestration/2026-12-22-amc-common-rules-codex.md` (wins over both).
 **Task text:** `Docs/superpowers/plans/2026-12-22-amc-pipelines-backend-plan.md`, only `### Task R3-2`. Do not read the rest of the plan or the artifact. Skip the commit step. This handoff wins where the two differ.
-**Create only** `app/services/intake/due.py` and `tests/services/intake/test_due.py`. The shapes in `app/schemas/pipelines.py` are frozen; the examples are `tests/fixtures/pipelines/due_list.json`, `due_list_admin.json` and `history.json`.
+**Create** `app/services/intake/due.py` and `tests/services/intake/test_due.py`; change nothing else except the one setting in point 10. The shapes in `app/schemas/pipelines.py` are frozen; the examples are `tests/fixtures/pipelines/due_list.json`, `due_list_admin.json` and `history.json`.
 
 **Decided by Claude, so you need not ask**
 1. **`period` is always the month end** (`2026-12-31`), for factsheets too. Holdings use it as it is. In the database a factsheet of 31 December stands under `factsheet_reference_period(period)` = 1 January (`amfi_factsheet_client`); convert both ways, so `newest_period` is a month end again.
@@ -15,7 +15,7 @@
 7. **`intake_id`:** the active intake of the period, else the newest `saved` one, else null. **`saved_at`:** that intake's `saved_at`, else the newest `written_at` of the period's batches; when the period has nothing, the same for `newest_period` (see the fixture); factsheets without an intake give null.
 8. **`last_month_files`** (labels, in the order received, no doubles): the `label`s of the newest `saved` intake of the previous month end; without one, `file_label` of the file names in the `source_url`s of last month's `WRITTEN` batches (query part removed, URL decoding, sorted). Factsheets without an intake give `[]`.
 9. **Order:** `needs_look`, `auto_failed`, `late` and `due` first, most `held_by_users` first, then `short_name`, then holdings before factsheet; `saved` last, in the same order. **Counts:** `done` = `saved`, `needs_look` = `needs_look`, `to_do` = all others.
-10. **`environment` and `auto_save`** come from the settings (R3-1 put them in `app/config.py`; read what is there, and if one is missing stop and report it).
+10. **`environment` and `auto_save`:** `environment` is `production` when `settings.environment` is `production`, otherwise `staging`. `auto_save` is a new setting `intake_auto_save: bool = False` in `app/config.py`, with a line in `deploy/leapswitch/.env.example`; nothing else reads it yet.
 11. **`history`** gives the intakes of the period with status `saved` or `removed`, newest `saved_at` first, as the contract type `Intake`. So write `to_contract(db, intake, *, due_labels=None) -> Intake` in `due.py`, used later by the routes: names of admins from `admin_users` (the same display name the Admin uses elsewhere; an e-mail address only if nothing else exists), `expected_labels` = `last_month_files`, `missing_labels` = expected minus received (compare without case), `saved_count` = `result.matched` for a saved one, `waiting` and `error` false and null for now (R3-4 fills them). The history loads names and labels with one query each, not one per row.
 12. **Queries:** one per table for the whole list, none per house. Test it by counting statements with 2 and with 20 houses.
 
