@@ -111,6 +111,7 @@ type Source = "extension" | "admin_collect" | "admin_drop";
 type AlertKind = "refused" | "no_file_found" | "date_not_readable" | "could_not_read" | "weights_do_not_add_up" | "due_by_hand";
 type DueStatus = "due" | "late" | "auto_failed" | "needs_look" | "saved";
 type FileResult = "received" | "ok" | "wrong_month" | "wrong_house" | "no_table" | "unreadable";
+type Blocker = "wrong_house" | "wrong_month" | "date_from_file_name" | "unreadable" | "few_matched" | "weight_failure";
 type IntakeStatus = "open" | "checking" | "ready" | "needs_look" | "saved" | "removed" | "cancelled";
 
 interface DueItem {
@@ -136,11 +137,11 @@ interface CheckResult {
   weight_failures: { scheme: string; our_total: string; file_total: string | null; is_new: boolean }[];
   sheets: { file: string; sheet: string; scheme: string | null; rows: number; our_total: string | null }[];
   unmatched: { file: string; sheet: string }[];
-  can_auto_save: boolean; blockers: string[];
+  can_auto_save: boolean; blockers: Blocker[];
 }
 interface Intake {
   id: number; kind: Kind; amc_name: string; short_name: string; period: string; source: Source;
-  status: IntakeStatus; waiting: boolean; error: string | null;
+  status: IntakeStatus; waiting: boolean; error: "check_stopped" | null;
   files: IntakeFile[]; expected_labels: string[]; missing_labels: string[]; result: CheckResult | null;
   created_by_name: string; created_at: string; saved_at: string | null; saved_by_name: string | null;
   saved_count: number | null; removed_at: string | null; removed_reason: string | null;
@@ -149,9 +150,11 @@ interface UploadResult { duplicate: boolean; file: IntakeFile; intake: Intake; }
 interface CollectorDevice { id: string; name: string; connected_at: string; last_used_at: string | null; files_this_month: number; expires_at: string; revoked_at: string | null; }
 ```
 
+**Built on 22 Dec on `batch/amc-r3-int`; the code is now the reference.** "31 of 44 files" is 30 files on the server plus the one being sent, which only the browser knows; a label being sent is not counted as missing. `error` is a code; its words are in the front end.
+
 Rules that go with them: percentages are strings with one decimal (`"88.4"`); `saved` with `saved_by_name: null` means saved by the rules; `waiting` is true while another check or save holds the worker; error bodies are `{"detail": "<code>"}` with codes `file_too_large`, `file_type_not_allowed`, `check_out_of_date`, `intake_closed`, `storage_unavailable`, `collector_key_invalid`, `origin_denied`.
 
-Fixtures, in `backend/tests/fixtures/pipelines/` and imported by the front-end tests: `due_list.json`, `intake_ready_edelweiss.json`, `intake_collecting_hsbc.json`, `intake_problems_jm.json`, `intake_needs_look_hsbc.json`, `intake_error.json`, `history.json`, `collectors.json`, `due_list_empty.json`. **Their values are exactly the values drawn in the mockups** (300 schemes, 31 of 44 files, 88.4%, 228 schemes, 9 of 21 done), so a built screen can be compared with its mockup.
+Fixtures, in `backend/tests/fixtures/pipelines/` and imported by the front-end tests: `due_list.json`, `intake_ready_edelweiss.json`, `intake_collecting_hsbc.json`, `intake_problems_jm.json`, `intake_needs_look_hsbc.json`, `intake_error.json`, `history.json`, `collectors.json`, `due_list_empty.json`, `due_list_admin.json` (the Admin table, where Edelweiss is already saved and Kotak is late). **Their values are exactly the values drawn in the mockups** (300 schemes, 31 of 44 files, 88.4%, 228 schemes, 9 of 21 done), so a built screen can be compared with its mockup.
 
 ---
 
@@ -185,7 +188,7 @@ The mockups are drawn by script inside `.desk[data-k="A2C"]` (6 states) and `.de
 
 ### Task M-2: Freeze the contracts
 
-**Files:** Create `backend/app/schemas/pipelines.py`, the nine fixtures, `backend/tests/services/intake/test_pipeline_contracts.py`, `frontend/src/admin/features/pipelines/panel/types.ts`, `frontend/src/admin/features/pipelines/panel/contracts.test.ts`.
+**Files:** Create `backend/app/schemas/pipelines.py`, the ten fixtures, `backend/tests/services/intake/test_pipeline_contracts.py`, `frontend/src/admin/features/pipelines/panel/types.ts`, `frontend/src/admin/features/pipelines/panel/contracts.test.ts`.
 
 - [ ] **Step 1:** Write the Python test: each fixture parses with its model, `model_dump(mode="json")` equals the file, and unknown fields are refused (`extra="forbid"`). Write the TypeScript test: each fixture is assigned to its type with `satisfies`, and `Object.keys` of the first item equals the key list in the contract.
 - [ ] **Step 2:** Run both, expect FAIL. Write models, types and fixtures. Run both, expect PASS.

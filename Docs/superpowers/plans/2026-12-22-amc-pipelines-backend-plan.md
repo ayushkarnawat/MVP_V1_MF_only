@@ -449,7 +449,7 @@ def test_fund_with_bad_weights_keeps_last_month_and_others_save(): ...
 def test_remove_takes_back_only_this_intake(): ...           # another intake and an automatic batch of the same house stay
 def test_remove_factsheet_takes_back_managers_and_ratios_of_that_month_only(): ...
 def test_second_action_waits_and_says_so(): assert intake.waiting is True
-def test_worker_restart_does_not_leave_checking(): ...        # [RF 2] execution ended, or older than 30 minutes -> status "open", error "The check stopped. Press Check again."
+def test_worker_restart_does_not_leave_checking(): ...        # [RF 2] execution ended, or older than 30 minutes -> status "open", error "check_stopped"
 def test_blockers():                                          # parametrized, Q19's five rules
     # wrong house · wrong date or date only from the file name · unreadable file · 89% of last month matched · a new weight failure
 def test_auto_save_off_never_saves_by_itself(): ...           # INTAKE_AUTO_SAVE=false (default)
@@ -485,8 +485,8 @@ export interface PanelApi { due(period?: string): Promise<DueList>; start(kind: 
 export function adminPanelApi(): PanelApi;                                   // cookie, /admin/api/pipelines
 export function collectorPanelApi(base: string, key: string): PanelApi;      // key, /admin/api/collector
 export interface FolderAccess { state(): Promise<"ready" | "ask" | "none">; choose(): Promise<void>; list(sub: string): Promise<FileSystemFileHandle[]>; clear(sub: string): Promise<number>; }
-export type LocalNote = { kind: "duplicate" | "not_from_site" | "too_large" | "wrong_type" | "send_failed"; name: string };
-export interface PanelState { due: DueList | null; intake: Intake | null; screen: "list" | "collect" | "check" | "problems" | "saved"; uploads: { name: string; label: string; pct: number }[]; notes: LocalNote[]; savedThisSession: Intake[]; offline: boolean; keyInvalid: boolean; }
+// LocalNote and PanelUpload are already in types.ts
+export interface PanelState { due: DueList | null; intake: Intake | null; screen: "list" | "collect" | "check" | "problems" | "saved"; uploads: PanelUpload[]; notes: LocalNote[]; savedThisSession: Intake[]; offline: boolean; keyInvalid: boolean; }
 export function usePanelState(api: PanelApi, folder: FolderAccess | null): [PanelState, PanelActions];
 ```
 `PanelActions`: `openHouse`, `notOutYet`, `checkNow`, `saveNow`, `cancel`, `markClosed(label)`, `retry(name)`, `sendWaiting`, `clearFolder`, `back`, `dropFiles(File[])`.
