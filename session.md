@@ -11,12 +11,12 @@ orchestration records. Read this file, then `CLAUDE.md` and `AGENTS.md`, before 
 ## 1. One-paragraph state
 
 The web app is feature complete for the current scope and **deployed to the one staging environment** (LeapSwitch VM,
-`ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag **`qa-fixes-rc2`** (`36a7d8f1dae94b14ff848be238dd5c7fedda85e8`,
+`ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag **`qa3-rc1`** (`305578e4`); the QA round 3 base was `qa-fixes-rc2` (`36a7d8f1dae94b14ff848be238dd5c7fedda85e8`,
 deployed by the manager on 18 Dec 2026, no migration in that release; since 21 Dec that code is merged into `leapswitch-redesign`). QA round 3 is under way:
 the automated half is done and passed; the owner's 45-minute manual list (M-01 to M-23) is the open gate.
 No production environment exists.
 
-**22 Dec 2026:** AMC pipelines Release 1 (Alembic head **0101**) is merged into `leapswitch-redesign` but **not deployed**; staging still runs `qa-fixes-rc2`. It must be on staging before the 02:20 run of 31 Dec. Releases 2 and 3 are being built on `batch/amc-*` branches; see `Docs/superpowers/plans/2026-12-22-amc-pipelines-master-plan.md` and `Docs/orchestration/delegation-log.md`.
+**22 Dec 2026:** AMC pipelines Release 1 (Alembic head **0101**) is merged into `leapswitch-redesign` but **not deployed**; staging runs `qa3-rc1` (`305578e4`, Alembic 0100, confirmed on the VM on 22 Dec). Tag to deploy: `amc-r1-rc1` (`40847fae`), guide `Docs/orchestration/2026-12-22-staging-deploy-guide-amc-r1.md`, run by the manager. It must be on staging before the 02:20 run of 31 Dec. Releases 2 and 3 are being built on `batch/amc-*` branches; see `Docs/superpowers/plans/2026-12-22-amc-pipelines-master-plan.md` and `Docs/orchestration/delegation-log.md`.
 
 ## 2. What is built (modules)
 
@@ -43,7 +43,7 @@ Not built: see `DEFERRED_FEATURES.md` section A (SMS provider, GA4, Connected Ac
 
 ## 3. Code and release state
 
-- **Code truth:** branch `leapswitch-redesign` (the one working line). Tag `qa-fixes-rc2` = `36a7d8f1` (17 Dec 2026) is what staging runs; Alembic head **0099** (`stamp_duty_rule_source`).
+- **Code truth:** branch `leapswitch-redesign` (the one working line). Tag `qa3-rc1` = `305578e4` (21 Dec 2026) is what staging runs, Alembic **0100**; the branch head is **0101**.
   Earlier in the QA round: `qa-fixes-rc1` = `8492aff0` (migrations 0098 admin reminders, 0099 Maharashtra stamp-duty rule source), `staging-rc8` = `f2dde553` (0097).
 - **Branch clean-up (21 Dec 2026, owner approved):** `release/qa-fixes-2` was merged into `leapswitch-redesign` (merge `f2fd9624`; only docs conflicted; the app code, front end and migrations are byte-identical to `qa-fixes-rc2`), then deleted. GitHub now has exactly five branches: `leapswitch-redesign` (working line, LeapSwitch VM), `feat/enhanced-ui` (AWS staging, frozen), `feat/leapswitch-staging` (old `ls-staging` link, frozen), `main` and `production` (unchanged since 26 Sep; not moved until the AWS move). Thirteen merged branches deleted on GitHub (unique files from `ui-round-2` and `batch/mf-m0` were first copied in, `94fd353a`); all local lane branches, all extra worktrees (Windows, `.claude/worktrees`, WSL), the five Aug-Sep stashes and about 19 GB of WSL test copies removed (WSL home keeps `~/cr6-fe` and `~/qa-venv`). Tags untouched. Full backup of every ref and stash from before: `D:\git-backups\2026-12-21\`. Rule: `AGENTS.md` "Branches and environments". The VM checkout stays on its local `leapswitch-redesign` at `qa-fixes-rc2`; the next deploy fetches a tag from the trunk.
 - **Tag history and meaning:** `Docs/Operations-and-Deployment.md` section 11.
@@ -54,7 +54,7 @@ Not built: see `DEFERRED_FEATURES.md` section A (SMS provider, GA4, Connected Ac
 
 | Environment | State |
 |---|---|
-| Staging (LeapSwitch VM `unifolio-staging-1`, `ls-redesign.unifolio.in`, `ls-staging-api.unifolio.in`, `admin.unifolio.in`) | `qa-fixes-rc2`, Alembic 0099, deployed 18 Dec 2026 after a backup (214 MB). Health 200 on API, app and admin; no tracebacks. First admin Owner exists. Flags `gold` and `real_estate` ON; `explore.score_visible` and the five `explore.rank_visible.*` TRUE; Vault consent and asset consent published. |
+| Staging (LeapSwitch VM `unifolio-staging-1`, `ls-redesign.unifolio.in`, `ls-staging-api.unifolio.in`, `admin.unifolio.in`) | `qa3-rc1`, Alembic 0100 (confirmed 22 Dec 2026). Before it `nov-amc-rc1` and `qa-fixes-rc2` (18 Dec, backup 214 MB). Health 200 on API, app and admin; no tracebacks. First admin Owner exists. Flags `gold` and `real_estate` ON; `explore.score_visible` and the five `explore.rank_visible.*` TRUE; Vault consent and asset consent published. |
 | Old link `ls-staging.unifolio.in` | Returns 404 (owner decision) |
 | Earlier AWS staging | Historical; state of leftover resources unverified |
 | Production | Not built |
