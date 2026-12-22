@@ -1254,3 +1254,7 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 
 - **22 Dec 2026, Collector, Chrome test part 1:** a chosen `Downloads/Unifolio` folder can be read from the side panel in real Chrome (xlsx, zip). PDFs need Chrome's one-time setting "Download PDFs"; without it the viewer saves them outside the folder. The design stays as planned; the setting, the read after a restart and the page without the extension are still to be confirmed.
 - **22 Dec 2026, gold rate:** refilling a missed day never e-mails; a day that cannot be filled goes into the daily digest.
+- **22 Dec 2026, Chrome test complete:** Chrome reads xlsx, zip and pdf files in the chosen folder, also after a restart, with one click for permission. The Collector is built as planned. The page without the extension is still to be tried.
+- **22 Dec 2026, gold rate history:** 14 weekdays of 2026 have no rate and no Gold ETF price either; they look like market holidays, so nothing is refilled by hand.
+- **22 Dec 2026, last working day:** a holdings file dated the last working day of a month is saved under the month end for every fund house.
+- **22 Dec 2026, AMC Release 1** is merged into `leapswitch-redesign`. The staging guide is written only on the owner's word; the manager deploys.
