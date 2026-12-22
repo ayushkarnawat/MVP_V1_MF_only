@@ -1042,3 +1042,10 @@ Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and
 - Next: c1-run2 (R1-2), c2-run3 (R2-2, started early), c3-run2 (R2-7).
 - 22 Dec, U1, U5a, U6 (Antigravity): 60 tests, types, lint and guards passed on the first run. The comparison with the drawings found what tests cannot see: grey table text drawn black, button rows 8 px short, one badge colour in dark, the dialog's edge and shadow, and the focused Reason box without a border (a global style in `index.css`). Fixed by Claude; light and dark now match. Accepted: buttons in table rows are centred, the drawing has them 4 px higher. Merged on `batch/amc-r3-red`.
 - Next Antigravity packets: U3 and U4. The lessons above are now in the packet tool's house rules.
+- 22 Dec, c1-run2 (R1-2), c2-run3 (R2-2), c3-run2 (R2-7): one Sonnet review for all three. Real files through the by-hand importer on a scratch database: Angel One 11 of 11 files, all 16 funds; Bajaj 25 of 25 sheets, all 108 funds (November); Trust 3 of 3 and WhiteOak 3 of 3 (September samples; no November file on this laptop).
+- c1 fix by Claude: the daily job could replace a by-hand load when the house lists a file under another address. A month a person loaded is now left alone, and the job does not even open the house when nothing is missing.
+- c2 fixes by Claude: a factsheet that matches no fund counted as done and was never reported; the month check accepted any December date, but the real November files of ICICI (3 and 10 Dec) and JM (1 Dec) carry one, so it now asks for the month's last week; a failed download was reported as "not out yet".
+- c3: no findings. For the manager with the Release 2 guide: `tests/functional_postgres/test_scorer_v2_monthly.py`.
+- At the merge of c3-run3: add `gold-rate-daily-retry` to `job-minutes.txt` (that file is on lane 2).
+- To check by hand before R3-5: the factsheet pages of ITI and WhiteOak; their hints point to the home page.
+- Next: c1-run3 (R1-3), c2-run4 (R3-1, on `batch/amc-r3-c2`), c3-run3 (R2-6).

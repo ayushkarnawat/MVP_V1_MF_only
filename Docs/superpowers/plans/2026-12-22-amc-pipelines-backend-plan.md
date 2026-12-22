@@ -188,7 +188,7 @@ def test_f6_28_february_2027(): ...                          # also a Sunday; 26
 
 **Files:** Modify `A/amfi_factsheet_client.py` (`looks_like_current_factsheet` 590, `refresh_fund_managers` 1120), `scripts/jobs/refresh_fund_managers_monthly.py`, `deploy/leapswitch/crontab.leapswitch`, `job_catalog.py:99`. Test `TA/test_amfi_factsheet_client.py`.
 
-**Produces:** `looks_like_current_factsheet(..., required_month: date | None = None)`: when given (a month end), an "as on" date before that month gives `(False, "stale_month")`; a later date passes, because some houses print a riskometer or NAV date of the new month in the right file. `refresh_fund_managers(db, today: date | None = None)`. `factsheet_reference_period(period: date) -> date` (first day of the next month). `house_has_factsheet(db, amc_name, reference_period) -> bool`.
+**Produces:** `looks_like_current_factsheet(..., required_month: date | None = None)`: when given (a month end), the newest "as on" date must be in that month's last week or later, else `(False, "stale_month")`. The first day of the month is not enough: the real November files of ICICI and JM carry dates up to 10 December (checked 22 Dec). `refresh_fund_managers(db, today: date | None = None)`. `factsheet_reference_period(period: date) -> date` (first day of the next month). `house_has_factsheet(db, amc_name, reference_period) -> bool`.
 
 - [ ] **Step 1: Failing tests**
 
@@ -363,9 +363,10 @@ def add_file(db, intake: PipelineIntake, *, name: str, stream: BinaryIO, page_ur
 def read_file(intake: PipelineIntake, sha256: str) -> bytes
 def remove_file(db, intake: PipelineIntake, sha256: str) -> None
 def file_label(name: str) -> str            # "Monthly_Portfolio_HSBC Small Cap Fund_31Dec2026.xlsx" -> "HSBC Small Cap Fund"
-def hint_for(kind: Kind, amc_name: str) -> HouseHint     # page_url, allowed_hosts, pick, avoid
+def hint_for(kind: Kind, amc_name: str, period: date) -> HouseHint     # short_name, page_url, allowed_hosts, pick, avoid
+def host_allowed(url: str, hosts: list[str]) -> bool
 ```
-- [ ] **Step 1: Failing tests.** 60 MB accepted, one byte more refused `file_too_large`; `.exe` renamed to `.xlsx` refused by content, not name; the same bytes under another name are `duplicate=True` and stored once; a second upload while a check runs is accepted; storage failure raises `storage_unavailable` and leaves no file entry; `file_label` gives equal labels for one house's November and December names, for all 116 names of the November files; every house in either registry that is by-hand has a hint with an `https` page and at least one host.
+- [ ] **Step 1: Failing tests.** 60 MB accepted, one byte more refused `file_too_large`; `.exe` renamed to `.xlsx` refused by content, not name; the same bytes under another name are `duplicate=True` and stored once; a second upload while a check runs is accepted; storage failure raises `storage_unavailable` and leaves no file entry; `file_label` gives equal labels for one house's November and December names, for all names in `tests/fixtures/intake/november_2026_names.tsv`; every house in either registry that is by-hand has a hint with an `https` page and at least one host.
 - [ ] **Step 2:** FAIL, implement, PASS. Read the upload in chunks; never hold two copies in memory. Key `intake/<id>/<sha256>-<safe name>`. A new file sets `open` again and makes an earlier result out of date.
 - [ ] **Step 3:** Commit `intake: tables, stored files, house hints (0102)`.
 
