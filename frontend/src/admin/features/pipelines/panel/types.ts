@@ -122,4 +122,6 @@ export interface PanelUpload {
 export interface LocalNote {
   kind: "duplicate" | "not_from_site" | "too_large" | "wrong_type" | "send_failed";
   name: string;
+  /** Only with "duplicate": the label of the file we already have. */
+  label?: string;
 }
