@@ -1234,7 +1234,7 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Tested from a laptop:** Mahindra's November workbook and Bandhan's debt workbook download. Bandhan's other 76 files need one choice per fund. The VM check is `backend/scripts/audit_pipelines/server_browser_check.py`, run by the manager.
 - **21 Dec files:** the owner's two ZIPs hold all 116 November files of six houses, but 16 of Bandhan's 77.
 
-### 22 Dec 2026: AMC pipelines, implementation plans written (artifact v15)
+## 2026-12-22 (late night): AMC pipeline implementation plans written (plan v15)
 - **Owner:** the outside server-down service (Q36) is skipped for now. Nothing tells us when the whole server is down until something like it is added.
 - **Owner:** Claude orchestrates, Codex builds the back end, Antigravity builds the front end from packets. Nothing is built until the owner says so.
 - **Plans:** `Docs/superpowers/plans/2026-12-22-amc-pipelines-{master,backend,frontend-packets}-plan.md`: three releases, 29 Dec, 7 to 20 Jan, before 10 Feb.
