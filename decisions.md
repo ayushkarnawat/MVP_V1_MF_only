@@ -1281,3 +1281,9 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Owner:** the 31 Oct hold on stopped SIPs is lifted. They are built with the load times, as batch D. Nothing starts without the owner's word.
 - **Owner:** four new texts approved: "Last paid 05 Aug 2026", "Expected", "No SIPs this month." and the PDF column "Last paid".
 - **Known effect (Claude, from one real statement read in memory with the owner's permission):** a SIP that skips two payments and then carries on shows as Stopped in between.
+
+## 2026-12-23: load times plan v6, owner requests
+- **Owner:** slow parts are shown on the admin panel, per week (LT-12). It replaces the log-only version and needs one small table (`page_speed`). The texts of the page still need the owner's yes.
+- **Owner:** the long PDF should be simplified (LT-3). The plan proposes simpler print lists for Common Holdings, All Stocks, Top Holdings by Fund and Top Fund Pairs; the exact look still needs the owner's yes. All other sections keep the rule of 25 Nov (look exactly as today).
+- **Owner:** the light and the dark logo both stay (LT-8). Only their size changes.
+- **Owner:** compressing or remembering data must never change what the screens show or show wrong data. The plan has the rule and its checks in section 4. Nothing is built yet.
