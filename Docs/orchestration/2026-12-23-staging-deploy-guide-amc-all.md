@@ -4,7 +4,7 @@
 
 **When: as soon as possible. Last chance: before the 02:20 run on 31 Dec**, with Part D done the same day. From 1 January the holdings job looks for December, and SBI's and LIC's November files can then only be loaded by hand, until 14 January.
 
-**Run by the manager's Claude, start to finish.** Stop only at a STOP or a GATE. At the end write ONE report (see "Final report"). Plan: `Docs/orchestration/2026-11-27-amc-data-pipelines-plan.html`.
+**Run by the manager's Claude, start to finish.** Stop only at a STOP or a GATE. At the end write ONE report (see "Final report") and then do the "Last step". Everything needed is in the repo, except the fund house files of 21 Dec (Part E) and the November factsheets (F3). Plan: `Docs/orchestration/2026-11-27-amc-data-pipelines-plan.html`.
 
 ## One-screen summary
 - **New Admin page "Data pipelines":** the files due this month, upload, check, save, remove, history. It works by drag and drop, by picking up `Downloads/Unifolio`, or with the Collector (a Chrome side panel).
@@ -278,15 +278,53 @@ sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGR
 Send `waiting.txt` with the report. An old last price means a closed fund.
 
 
-**F3. Admin, the new page (terminal B, the owner).**
+**F3. Admin, the new page (terminal B, the owner, or the manager with an owner account).**
 1. Menu, **Data pipelines**: November 2026 is shown with the houses still due. After Part E the seven houses loaded there are not due.
 2. Open a house whose **factsheet** is still due, tab **Drop files**, drop its November file, wait for the check, press **Save**. The owner has all ten November factsheets. JM's and Bandhan's right files are the ones named "December 2026".
 3. **History** shows the save with the owner's name. Admin, Jobs lists `pipeline-intake` runs with status ok.
 4. If the check never ends: `sudo docker compose logs --tail 60 worker </dev/null`, and report it.
 5. Load the other factsheets still due the same way.
 
-**F4. The Collector (the owner's Chrome).** Chrome, `chrome://extensions`, Developer mode, **Load unpacked**, folder `Downloads\Unifolio - Collector (staging)` on the owner's laptop. Admin, Data pipelines, tab **Collector**, **Connect this browser**. Then open the panel, choose the folder `Downloads/Unifolio`, and collect one house that is still due (Trust, or HSBC to see many files). If nothing is due, connecting and seeing the list is enough for today. A "403" on connect means C1's extension line is wrong or the backend was not recreated.
-Do not save over a house loaded in Part E just to test: Remove cannot bring the earlier rows back.
+**F4. Install the Collector (the Chrome side panel). Needs a person; about 5 minutes per laptop.** Do this once C6 to C9 have passed. It is needed on every laptop that will do the monthly round.
+
+First, terminal A (WSL on the laptop where it is installed), unpack the ready-made version. It is in the repo, nothing has to be built:
+```bash
+git fetch origin
+WINHOME="$(wslpath "$(cd /mnt/c && cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")"; ls -d "$WINHOME/Downloads"
+git show origin/leapswitch-redesign:Docs/orchestration/amc-collector/unifolio-collector-staging-1.0.0.zip > /tmp/collector.zip
+sha256sum /tmp/collector.zip   # c3e2a521f0af17884ea28d8efd702aeadb161e7d0370d03188adb61b2c549634
+mkdir -p "$WINHOME/Downloads/Unifolio" "$WINHOME/Downloads/Unifolio - Collector (staging)"
+python3 -m zipfile -e /tmp/collector.zip "$WINHOME/Downloads/Unifolio - Collector (staging)"
+ls "$WINHOME/Downloads/Unifolio - Collector (staging)"   # manifest.json must be in this list
+```
+STOP if the hash differs. If `Downloads` was moved to another place, ask the manager where Chrome saves files and use that folder.
+
+**GATE: then show the manager this message, word for word, and wait for "done" or a problem:**
+
+> **Staging is live. One step needs you: install the Collector in Chrome (about 5 minutes).** It is the side panel that picks up the fund house files you download.
+> 1. In Chrome, open `chrome://extensions` and switch on **Developer mode** (top right).
+> 2. If "Unifolio Collector (REHEARSAL)" or "Unifolio Chrome test" is in the list, remove it.
+> 3. Click **Load unpacked** and choose the folder `Downloads\Unifolio - Collector (staging)`. Choose that folder itself, not one inside it. "Unifolio Collector" appears in the list.
+> 4. Open `chrome://settings/content/pdfDocuments` and choose **Download PDFs**. Without this, factsheets open in a tab and are not picked up.
+> 5. Open `https://admin.unifolio.in` and sign in. In the menu open **Data pipelines**, then the tab **Collector**, and press **Connect this browser**. It should say "This browser is connected until ..." with a date about 90 days away.
+> 6. Click the puzzle icon next to the address bar, then **Unifolio Collector**. A panel opens on the right.
+> 7. In the panel press **Choose folder**, pick `Downloads\Unifolio` (the plain one) and allow access. You should see the list of fund houses.
+> 8. To try it: click a house that is still due, press **Start collecting**, open its page and download the file. When the check ends, read it and press **Save** only if the month and the number of schemes look right.
+>
+> Do not delete the folder `Unifolio - Collector (staging)`: Chrome runs the panel from there. Do not save over a house that is already loaded just to test: Remove cannot bring the earlier data back.
+> The owner needs the same steps on their own laptop; they already have the folder. Please pass this message on.
+> Reply "done", or tell me the step number and what you see.
+
+If something fails:
+| What the person sees | What to do |
+|---|---|
+| "Manifest file is missing or unreadable" | The wrong folder was chosen: pick the one that holds `manifest.json` |
+| No "Data pipelines" in the menu | The account may not run pipelines: sign in with an owner account |
+| "The Collector is not installed in this browser" | Reload the Admin page once. Then check that the extension is switched on, in the same Chrome profile |
+| Connecting works, but the panel cannot load the list | Check C1's `COLLECTOR_EXTENSION_ORIGIN` line (no slash at the end) and recreate the backend as in C6 |
+| A downloaded file does not appear | Press **Start collecting** first; check step 4; the file must land in `Downloads\Unifolio` |
+
+If the manager cannot do it now, go on with the guide, write "Collector: not installed yet" in the report, and **show the same message again at the very end**. The deploy does not depend on it: **Drop files** on the Admin page works without the Collector.
 
 **F5. Explore (terminal B).** A fund page shows a real price date, not simply today's, and the fund size reads "as on" with a month.
 
@@ -314,6 +352,17 @@ Expect `restore_exit=0` and nearly equal counts (staging moves on after the dump
 
 **G2. Switch the server browser on. GATE, only after Parts D and F1 looked right.** In `sudo nano .env` set `SERVER_BROWSER_ENABLED=true`, then `sudo docker compose up -d --force-recreate backend worker </dev/null` and check health as in C6. It visits HDFC's and Bandhan's pages only inside the early morning jobs, and stops at any refusal. First real use: the January runs. To switch it off again, set `false`.
 
+## Last step: tell the manager what people still have to do
+After the final report, show the manager this list, leaving out what is already done:
+> 1. **Collector:** installed and connected on your laptop and on the owner's (steps in F4).
+> 2. **Factsheets for November** still due on the Data pipelines page: load them there. JM's and Bandhan's right files are named "December 2026". The owner has all ten.
+> 3. **By 14 January:** the 30 November holdings of Bajaj Finserv, Angel One, Trust and WhiteOak, loaded on the same page.
+> 4. **Test email:** all three people confirmed it arrived.
+> 5. **Tomorrow after 06:30 IST:** the check in F6.
+> 6. **If not done today:** Part E (by 14 January) and Part G (before 1 January).
+
+If the Collector is not installed yet, show the F4 message again right after this list.
+
 ## Rollback (only on the owner's word)
 Order matters: the database step needs the new code's migration files.
 1. **Cron first:** `sudo crontab ~/crontab.before-amc-all`. If anything was loaded by hand (Parts E, F), comment out its `portfolio-disclosures-daily` line before installing it: the old code can replace those rows and wipe good ones on a failed re-read.
@@ -323,4 +372,4 @@ Order matters: the database step needs the new code's migration files.
 5. A full database restore (`restore.sh`) is the last resort and needs the owner.
 
 ## Final report (one message, in ONE code block)
-1. Part A: tag hash, migrations up, down, up, test counts and failure names. 2. Hash on the VM, Alembic head, health codes, containers, backup file name. 3. Job time limits: every `CHECK` line. The old index line. 4. C1: which settings were added (names only), number of recipients, whether all three got the test email. C7's output. 5. The cron diff and C9's three results. 6. Part D: exit code, the SBI, LIC, Groww, Zerodha and AlphaGrep lines, the summary line. 7. Part E: files per house, any file taken out and why, each load's result line, the storage counts, E6's result. 8. Part F: the before and after table, the rows still waiting, what the owner saw on the new page, the Collector and Explore, and F6 (or "due tomorrow"). 9. Part G: the restore counts, and whether the server browser is on. 10. Anything that differs from this guide, with the exact line. 11. Which gates were approved, by whom and when. Mask all e-mail addresses.
+1. Part A: tag hash, migrations up, down, up, test counts and failure names. 2. Hash on the VM, Alembic head, health codes, containers, backup file name. 3. Job time limits: every `CHECK` line. The old index line. 4. C1: which settings were added (names only), number of recipients, whether all three got the test email. C7's output. 5. The cron diff and C9's three results. 6. Part D: exit code, the SBI, LIC, Groww, Zerodha and AlphaGrep lines, the summary line. 7. Part E: files per house, any file taken out and why, each load's result line, the storage counts, E6's result. 8. Part F: the before and after table, the rows still waiting, what the owner or manager saw on the new page and in Explore, on which laptops the Collector is installed and connected, and F6 (or "due tomorrow"). 9. Part G: the restore counts, and whether the server browser is on. 10. Anything that differs from this guide, with the exact line. 11. Which gates were approved, by whom and when. Mask all e-mail addresses.
