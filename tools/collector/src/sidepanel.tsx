@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PanelShell } from "@panel/PanelShell";
 import { PanelNotice } from "@panel/PanelNotice";
+import { PanelButton } from "@panel/PanelButton";
 import { HouseList } from "@panel/HouseList";
 import { StartCollecting } from "@panel/StartCollecting";
 import { CollectView } from "@panel/CollectView";
@@ -84,15 +85,15 @@ export function Panel({ api }: { api: PanelApi }) {
     {state.screen === "collect" && selected && <>
       {!state.collecting && <StartCollecting item={selected} intake={intake} uploads={state.uploads} notes={state.notes} closed={state.closed} onStart={() => void actions.start(selected)} onOpenPage={() => openPage(selected.page_url)} onCheck={() => void actions.checkNow()} onStop={actions.stop} />}
       <FileNotes section notes={state.notes} house={selected.short_name} onRetry={name => void actions.retry(name)} />
-      {!state.collecting && intake && <div className="amc-sec"><button type="button" onClick={() => void actions.start(selected)}>{startCollectingLabel}</button></div>}
-      {state.collecting && intake && <><CollectView intake={intake} uploads={state.uploads} notes={state.notes} closed={state.closed} onCheck={() => void actions.checkNow()} onClosed={labels => labels.forEach(actions.markClosed)} /><div className="amc-sec"><button type="button" onClick={actions.stop}>{stopLabel}</button></div></>}
+      {!state.collecting && intake && <div className="amc-sec"><PanelButton onClick={() => void actions.start(selected)}>{startCollectingLabel}</PanelButton></div>}
+      {state.collecting && intake && <><CollectView intake={intake} uploads={state.uploads} notes={state.notes} closed={state.closed} onCheck={() => void actions.checkNow()} onClosed={labels => labels.forEach(actions.markClosed)} /><div className="amc-sec"><PanelButton onClick={actions.stop}>{stopLabel}</PanelButton></div></>}
     </>}
     {state.screen === "check" && intake && (sheets ? <SheetsTable sheets={intake.result?.sheets ?? []} onBack={() => showSheets(false)} /> : <CheckResultView key={state.failures} intake={intake} allowedHosts={selected?.allowed_hosts ?? []} autoSaveOn={state.due?.auto_save ?? false} onSave={() => void actions.saveNow()} onCancel={() => void actions.cancel()} onSeeSheets={() => showSheets(true)} />)}
     {state.screen === "problems" && intake && <ProblemsView key={`${intake.result?.checked_at ?? ""}:${state.failures}`} intake={intake} notes={state.notes} onOpenPage={() => selected && openPage(selected.page_url)} onSaveGood={() => void actions.saveNow()} onRetry={name => void actions.retry(name)} />}
     {state.screen === "saved" && <SavedView saved={state.savedThisSession} next={state.due?.items.find(row => ["due", "late", "auto_failed"].includes(row.status) && !(row.amc_name === selected?.amc_name && row.kind === selected.kind)) ?? null} folderFiles={state.folderFiles} onNext={open} onHistory={() => openPage(`${__COLLECTOR_BASE__}/admin/pipelines?tab=history`)} onClearFolder={() => void actions.clearFolder()} />}
     <div className="amc-sec amc-next-actions">
-      {state.screen !== "list" && <button type="button" onClick={() => { actions.back(); select(null); }}>{backLabel}</button>}
-      <button type="button" onClick={() => void actions.chooseFolder(true)}>{settingsCopy.folderButtonLabel}</button>
+      {state.screen !== "list" && <PanelButton onClick={() => { actions.back(); select(null); }}>{backLabel}</PanelButton>}
+      <PanelButton onClick={() => void actions.chooseFolder(true)}>{settingsCopy.folderButtonLabel}</PanelButton>
     </div>
   </div>;
 }

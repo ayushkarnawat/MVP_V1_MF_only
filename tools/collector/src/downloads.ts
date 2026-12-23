@@ -86,7 +86,9 @@ export async function determineFilename(item: Download, suggest: Suggest, stores
       const left = rows.filter(row => row.house !== active.amc_name || plainName(row.name) !== name);
       if (left.length !== rows.length) await stores.local.set({ quarantined: left });
     }
-    await stores.session.set({ placed: [...placed, { path: placedPath, pageUrl: cleanPage(item.referrer), host: fileUrl.hostname }].slice(-200), confirmations });
+    // Some sites hide the page a download came from; the file's own trusted address still names the site.
+    const pageUrl = cleanPage(item.referrer) ?? (trusted ? `https://${fileUrl.hostname}/` : null);
+    await stores.session.set({ placed: [...placed, { path: placedPath, pageUrl, host: fileUrl.hostname }].slice(-200), confirmations });
     result = { filename: placedPath, conflictAction: "uniquify" };
   } catch { /* Chrome keeps the original filename if storage is unavailable. */ }
   finally { if (result) suggest(result); else suggest(); }

@@ -137,3 +137,9 @@ it("a good file of the same name from the house's own site ends the block", asyn
   await determineFilename({ url: "https://kotak.com/x.xlsx", finalUrl: "https://kotak.com/x.xlsx", referrer: "https://kotak.com/page", filename: "x.xlsx" }, vi.fn(), { session, local });
   expect(local.data.quarantined).toEqual([{ name: "x.xlsx", house: "Other", host: "cdn.example" }]);
 });
+
+it("names the site when a page hides where the download came from", async () => {
+  const session = storage({ active });
+  await determineFilename({ ...item, referrer: "" }, vi.fn(), { session, local: storage() });
+  expect((session.data.placed as { pageUrl: string | null }[]).at(-1)?.pageUrl).toBe("https://kotak.com/");
+});
