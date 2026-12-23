@@ -176,7 +176,7 @@ Expect exactly this, and nothing else:
 | `manual-factsheets-check` | `0 6 15 * *` | removed (the factsheet job does it now) |
 | `portfolio-disclosures-daily` | `45 5 1-20 * *` | `45 5 1-25 * *` |
 
-STOP if anything else differs, and show it. After the yes: `sudo crontab ~/crontab.amc-all && sudo crontab -l | grep -cE "^[0-9].*(gold-rate-daily|ter-daily|fund-managers-monthly|portfolio-disclosures-daily)"`, which must print `5`.
+STOP if anything else differs, and show it. After the yes: `sudo crontab ~/crontab.amc-all && sudo crontab -l | grep -cE "^[0-9].* (gold-rate-daily|ter-daily|fund-managers-monthly|portfolio-disclosures-daily)"`, which must print `5`.
 
 **C9. Prove three jobs.**
 ```bash
