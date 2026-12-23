@@ -38,6 +38,8 @@ def test_every_by_hand_house_has_a_hint_of_its_own():
     ('holdings', 'Edelweiss Mutual Fund', '"Monthly Portfolio - December 2026 (all schemes, xlsx)".', 'Not the fortnightly debt file.'),
     ('factsheet', 'Kotak Mahindra Mutual Fund', 'The factsheet for December 2026 (pdf).', None),
     ('factsheet', 'HDFC Mutual Fund', 'The factsheets for December 2026 (pdf).', None),
+    ('factsheet', 'JM Financial Mutual Fund', 'The factsheet named "January 2027" (pdf). It has December\'s data.', None),
+    ('factsheet', 'Bandhan Mutual Fund', 'The factsheet named "January 2027" (pdf). It has December\'s data.', None),
 ])
 def test_hint_texts(kind, name, pick, avoid):
     from app.services.intake.hints import hint_for
