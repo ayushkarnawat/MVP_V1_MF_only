@@ -30,7 +30,7 @@ _BY_HAND: dict[tuple[str, str], tuple[str, str, str, str]] = {
     ('holdings', 'Edelweiss Mutual Fund'): ('Edelweiss', 'https://www.edelweissmf.com/statutory/portfolio-of-schemes', 'edelweissmf.com', 'E'),
     ('holdings', 'HSBC Mutual Fund'): ('HSBC', 'https://www.assetmanagement.hsbc.co.in/en/mutual-funds/investor-resources/information-library', 'assetmanagement.hsbc.co.in', 'P'),
     ('holdings', 'Invesco Mutual Fund'): ('Invesco', 'https://www.invescomutualfund.com/literature-forms/monthly-holdings/equity', 'invescomutualfund.com', 'P'),
-    ('holdings', 'ITI Mutual Fund'): ('ITI', 'https://www.itiamc.com/statuory-disclosure?type=Scheme', 'itiamc.com', 'W'),
+    ('holdings', 'ITI Mutual Fund'): ('ITI', 'https://www.itiamc.com/statuory-disclosure?type=Portfolio%20Disclosures', 'itiamc.com', 'W'),
     ('holdings', 'JM Financial Mutual Fund'): ('JM Financial', 'https://www.jmfinancialmf.com/downloads/Portfolio-Disclosure', 'jmfinancialmf.com', 'P'),
     ('holdings', 'Mahindra Manulife Mutual Fund'): ('Mahindra Manulife', 'https://www.mahindramanulife.com/downloads', 'mahindramanulife.com', 'W'),
     ('holdings', 'Trust Mutual Fund'): ('Trust', 'https://www.trustmf.com/downloads/?activeTab=portfolio-of-scheme', 'trustmf.com', 'W'),
