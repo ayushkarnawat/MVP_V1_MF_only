@@ -1,0 +1,5 @@
+cd ~/sip-lab; PY=~/cr-venv/bin/python; export MFAPI_BLOCKED=1; O=/tmp/lab5; mkdir -p $O
+i=0
+for t in tests/services/dashboard/test_sip.py tests/services/analytics/test_investment_withdrawal.py tests/services/events/test_generators.py "tests/api/test_sip_ist_date_threading.py tests/api/test_dashboard_sips_route.py tests/api/test_portfolio_insights_routes.py"; do i=$((i+1)); (cd b3; timeout 85 $PY -m pytest $t -q -p no:cacheprovider 2>&1 | grep -E "^FAILED|passed|failed|no tests" | cut -c1-200 | sed "s/^/T$i /") & done
+for f in r1_first_jobber_riya_3yr.pdf r2_couple_rohan_priya_10yr.pdf r3_family_minor_suresh_13yr.pdf big_family_ayush_anand_7yr.pdf p20_20yr.pdf p10_10yr.pdf; do for b in backend b3; do ( cd $b; V=1 TAG=$b F=$f timeout 85 $PY -m pytest tests/test_big.py -s -q -p no:cacheprovider 2>&1 | grep -E "RES|^ +(active|stopped)|^FAILED|^E  " | sort > $O/$b.$f.txt ) & done; done
+wait; cat $O/*.txt | grep -E "RES|FAILED|^E"; diff $O/backend.big*.txt $O/b3.big*.txt; echo ---; grep -h stopped $O/b3.r1*.txt $O/b3.r2* | head
