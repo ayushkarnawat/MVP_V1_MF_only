@@ -29,6 +29,8 @@ MANUAL_JOB_SCRIPTS = {
     "scripts/jobs/import_manual_portfolio_disclosures.py",
     # Refits gold rate calibrations and fills the gold ETF NAV gap by hand after a data gap (16 Dec).
     "scripts/jobs/recalibrate_gold.py",
+    # Checks or saves one Admin upload; only the worker starts it, never a schedule or "Run now".
+    "scripts/jobs/pipeline_intake.py",
     # Vault key rotation; catalogued as @manual (admin "Run now" only).
     "scripts/jobs/vault_rewrap_keys.py",
 }

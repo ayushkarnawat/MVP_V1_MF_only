@@ -12,6 +12,55 @@ from app.models.reference import DisclosureBatch, Scheme, SchemeHolding
 from app.services.analytics import portfolio_disclosure_manual as manual
 
 
+def _dated_workbook(day):
+    wb = openpyxl.load_workbook(io.BytesIO(workbook()))
+    wb.active.insert_rows(1)
+    wb.active.cell(1, 1, f'Portfolio as on {day}')
+    buf = io.BytesIO()
+    wb.save(buf)
+    wb.close()
+    return buf.getvalue()
+
+
+def test_f4_wrong_month_stops_the_file(db_session):
+    with pytest.raises(ValueError, match='file.xlsx: the file says 31 October 2026, expected 30 November 2026'):
+        manual.import_manual_files(db_session, 'ITI Mutual Fund',
+            [('file.xlsx', _dated_workbook('31 October 2026'))], date(2026, 11, 30), date(2026, 12, 3))
+    assert db_session.query(DisclosureBatch).count() == 0
+
+
+def test_f4_no_date_in_sheet_uses_the_file_name():
+    sheets = manual.parse_workbook(workbook())
+    assert manual.check_file_date('file.xlsx', date(2026, 11, 30), sheets) == (date(2026, 11, 30), 'file_name')
+
+
+def test_f4_two_dates_in_one_file_stops(db_session):
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as archive:
+        archive.writestr('a.xlsx', _dated_workbook('31 October 2026'))
+        archive.writestr('b.xlsx', _dated_workbook('30 November 2026'))
+    with pytest.raises(ValueError, match='file.zip: has two different dates, 31 October 2026 and 30 November 2026'):
+        manual.import_manual_files(db_session, 'ITI Mutual Fund', [('file.zip', buf.getvalue())],
+            date(2026, 11, 30), date(2026, 12, 3))
+    assert db_session.query(DisclosureBatch).count() == 0
+
+
+def test_f4_sheet_date_without_filename_and_business_day(db_session):
+    seed(db_session)
+    result = manual.import_manual_files(db_session, 'ITI Mutual Fund',
+        [('file.xlsx', _dated_workbook('29 January 2027'))], None, date(2027, 2, 3))
+    assert result == {'matched': 1, 'unmatched': 0, 'schemes_written': 1}
+    assert db_session.query(DisclosureBatch).one().as_of_date == date(2027, 1, 31)
+
+
+def test_f4_allow_any_date_uses_named_date(db_session):
+    seed(db_session)
+    manual.import_manual_files(db_session, 'ITI Mutual Fund',
+        [('file.xlsx', _dated_workbook('31 October 2026'))], date(2026, 11, 30), date(2026, 12, 3), allow_any_date=True)
+    assert db_session.query(DisclosureBatch).one().as_of_date == date(2026, 11, 30)
+
+
 def _cached_navall_text():
     """The committed real AMFI NAVAll snapshot (16 Dec 2026) that the run4c client checks read too, instead of
     the hand-kept, git-ignored backend/.cache copy (skipped in a clean checkout, drifted with every refresh)."""
@@ -306,3 +355,13 @@ def test_f11_storage_failure_alerts_and_still_loads(db_session, monkeypatch, buc
     result = manual.import_manual_files(db_session, 'ITI Mutual Fund', [('portfolio.xlsx', workbook())], date(2026, 11, 30), date(2026, 12, 29))
     assert result['schemes_written'] == 1 and db_session.query(SchemeHolding).count() == 1
     assert calls == ([('AMC holdings', 'storage_failed', 'ITI Mutual Fund')] if bucket else [])
+
+
+def test_queue_rows_are_committed_house_by_house_under_the_house_lock(db_session, monkeypatch):
+    from app.services.analytics import house_lock
+    events = []
+    monkeypatch.setattr(house_lock, 'lock_house', lambda db, name: events.append('lock'))
+    real = db_session.commit
+    monkeypatch.setattr(db_session, 'commit', lambda: (events.append('commit'), real())[1])
+    manual.ensure_manual_queue_rows(db_session, date(2026, 10, 3))
+    assert len(events) > 2 and events == ['lock', 'commit'] * (len(events) // 2)

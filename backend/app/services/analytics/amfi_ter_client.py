@@ -42,6 +42,8 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import httpx
+from app.services.analytics.ter_page_store import TerPageStore
+from app.services.admin import degraded
 
 from app.services.source_watch.hooks import client_hooks
 from sqlalchemy.orm import Session
@@ -60,14 +62,9 @@ AMFI_TER_REFERER = "https://www.amfiindia.com/ter-of-mf-schemes"
 _PAGE_SIZE = 500
 _RESOLVED_PLAN_VARIANTS = (PlanNameVariant.DIRECT, PlanNameVariant.REGULAR)
 
-# Caps how many of AMFI's 380+ TER pages are in flight at once (live-verified
-# 2026-08-20: fetching them one at a time was a ~4 minute sequential network
-# wait, the dominant cost behind a reported post-fix "still slow" regression).
-# Originally 20, on the assumption this endpoint had no documented rate
-# limit -- live-verified 2026-08-21 that assumption was wrong: 20 concurrent
-# requests got a 429 from AMFI. Lowered to 5; failed refreshes are
-# retried by the next daily TER job, with no retry-on-429 layer here.
-_TER_FETCH_CONCURRENCY = 5
+# Fetch sequentially, one second apart. Honour 429 waits for at most twenty
+# minutes, preserving successful pages for the following day's run.
+_sleep = asyncio.sleep
 
 
 def _current_financial_year(today: date) -> str:
@@ -143,6 +140,8 @@ class _TerRows(list[dict]):
         super().__init__()
         self.pages_total = 0
         self.pages_failed = 0
+        self.incomplete_days = 0
+        self.resumed = False
 
 
 class _TerPageError(httpx.HTTPError):
@@ -160,68 +159,109 @@ async def _fetch_ter_rows(month: str) -> list[dict]:
     # row (the true root cause behind the "stray non-dict row" symptom
     # `_rows_by_code`'s isinstance guard was added for).
     rows = _TerRows()
+    store = TerPageStore()
+    stored = store.load(month)
+    waited = 0
+    stopped = False
+    requested = False
     async with httpx.AsyncClient(event_hooks=client_hooks("amfi_ter"), timeout=_TER_HTTP_TIMEOUT) as client:
 
         async def get_page(page: int) -> dict:
+            nonlocal waited, stopped, requested
             rows.pages_total += 1
+            if requested:
+                await _sleep(1)
+            requested = True
             try:
-                resp = await client.get(
-                    AMFI_TER_DATA_URL,
-                    params={
-                        "MF_ID": "All",
-                        "Month": month,
-                        "strCat": -1,
-                        "strType": -1,
-                        "page": page,
-                        "pageSize": _PAGE_SIZE,
-                    },
-                    headers={"Referer": AMFI_TER_REFERER},
-                )
-                resp.raise_for_status()
-                return resp.json()
+                while True:
+                    try:
+                        resp = await client.get(
+                            AMFI_TER_DATA_URL,
+                            params={'MF_ID': 'All', 'Month': month, 'strCat': -1,
+                                    'strType': -1, 'page': page, 'pageSize': _PAGE_SIZE},
+                            headers={'Referer': AMFI_TER_REFERER},
+                        )
+                        resp.raise_for_status()
+                        payload = resp.json()
+                        data = payload.get('data') if isinstance(payload, dict) else payload
+                        if not isinstance(data, list):
+                            raise ValueError('Invalid TER page')
+                        if isinstance(payload, dict) and payload.get('meta') is not None:
+                            count = payload['meta'].get('pageCount', 1)
+                            if not isinstance(count, int) or count < 1:
+                                raise ValueError('Invalid TER page count')
+                        return payload
+                    except httpx.HTTPStatusError as exc:
+                        if exc.response.status_code != 429:
+                            raise
+                        if waited >= 1200:
+                            stopped = True
+                            raise
+                        try:
+                            delay = int(exc.response.headers.get('Retry-After', '60'))
+                        except ValueError:
+                            delay = 60
+                        delay = min(max(delay, 1), 300, 1200 - waited)
+                        await _sleep(delay)
+                        waited += delay
             except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
                 rows.pages_failed += 1
                 raise _TerPageError(rows.pages_total, rows.pages_failed) from exc
 
-        first = await get_page(1)
-        first_rows = first.get("data") if isinstance(first, dict) else first
-        if not first_rows:
+        try:
+            first = await get_page(1)
+        except _TerPageError:
+            rows.incomplete_days = store.incomplete_days(month, True)
             return rows
-        rows.extend(first_rows)
+        first_rows = first.get("data") if isinstance(first, dict) else first
         meta = first.get("meta") if isinstance(first, dict) else None
 
         if meta is None:
+            rows.extend(first_rows or [])
+            first_rows = first_rows or []
             # No envelope (never observed live, defensive fallback only) --
             # page count can't be known upfront, so this path stays
             # sequential, terminating on a short page like before.
             page = 2
             while len(first_rows) >= _PAGE_SIZE:
-                payload = await get_page(page)
+                try:
+                    payload = await get_page(page)
+                except _TerPageError:
+                    rows.incomplete_days = store.incomplete_days(month, True)
+                    return rows
                 page_rows = payload if not isinstance(payload, dict) else payload.get("data")
                 if not page_rows:
                     break
                 rows.extend(page_rows)
                 first_rows = page_rows
                 page += 1
+            store.incomplete_days(month, False)
             return rows
 
         page_count = meta.get("pageCount", 1)
-        semaphore = asyncio.Semaphore(_TER_FETCH_CONCURRENCY)
-
-        async def get_page_bounded(page: int) -> dict:
-            async with semaphore:
-                return await get_page(page)
-
-        remaining = await asyncio.gather(*(get_page_bounded(p) for p in range(2, page_count + 1)),
-                                         return_exceptions=True)
-        if rows.pages_failed:
-            raise _TerPageError(rows.pages_total, rows.pages_failed)
-        for payload in remaining:
-            if isinstance(payload, BaseException):
-                raise payload
-            page_rows = payload.get("data") if isinstance(payload, dict) else payload
-            if page_rows:
-                rows.extend(page_rows)
+        if any(payload.get('meta', {}).get('pageCount') != page_count for payload in stored.values()):
+            stored = {}
+        pages = {p: payload for p, payload in stored.items() if 1 <= p <= page_count}
+        rows.resumed = any(p > 1 for p in pages)
+        pages[1] = first
+        store.save(month, 1, first)
+        for page in range(2, page_count + 1):
+            if page in pages:
+                continue
+            try:
+                payload = await get_page(page)
+                if not isinstance(payload, dict):
+                    continue
+                pages[page] = payload
+                store.save(month, page, payload)
+            except _TerPageError:
+                if stopped:
+                    break
+        rows.pages_total = page_count
+        rows.pages_failed = page_count - len(pages)
+        for page in sorted(pages):
+            rows.extend(pages[page]['data'])
+        rows.incomplete_days = store.incomplete_days(month, bool(rows.pages_failed))
         return rows
 
 
@@ -302,6 +342,7 @@ class TerRefreshResult:
     seconds: float = 0.0
     pages_total: int = 0
     pages_failed: int = 0
+    incomplete_days: int = 0
 
 
 async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult:
@@ -310,7 +351,8 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
     resolved Direct/Regular plan (`R_TER` for REGULAR, `D_TER` for
     DIRECT — `Scheme_Name` is plan-generic, one row covers both plans;
     UNRESOLVED-plan schemes are skipped, since which column applies can't
-    be known). Never fuzzy: a missing link or code clears this month's TER.
+    be known). Never fuzzy: a missing link or code clears this month's TER
+    only when one run has read every page. Partial and resumed runs keep it.
     `month` ("MM-YYYY") processes that month instead of the latest one; the
     deploy rebuilds last month first, whose feed is complete (8 Oct).
     Returns success=False on any fetch failure or empty result — same
@@ -332,7 +374,15 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
         logger.warning("refresh_ter_data: fetch failed: %r", exc)
         return TerRefreshResult(success=False, month=month)
-    counts = dict(pages_total=getattr(rows, "pages_total", 0), pages_failed=getattr(rows, "pages_failed", 0))
+    counts = dict(pages_total=getattr(rows, "pages_total", 0), pages_failed=getattr(rows, "pages_failed", 0),
+                  incomplete_days=getattr(rows, 'incomplete_days', 0))
+    partial = bool(counts['pages_failed'])
+    # AMFI's list can shift between two days, so a fund missing from a run that reused stored pages may only
+    # have moved to another page. Its ratio is kept until a run reads every page itself.
+    keep_unmatched = partial or getattr(rows, 'resumed', False)
+    if partial and counts['incomplete_days'] >= 3:
+        degraded.record_degraded('Expense ratios', 'incomplete', month,
+                        f"{counts['pages_failed']} of {counts['pages_total']} pages missing")
     if not rows:
         logger.warning("refresh_ter_data: AMFI returned no rows for month %s", month)
         return TerRefreshResult(success=False, month=month, **counts)
@@ -369,14 +419,15 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
                 new_links += 1
         ter_value = _ter_value(scheme, by_code.get(scheme.ter_scheme_code)) if scheme.ter_scheme_code else None
         if ter_value is None:
-            _mark_checked_no_match(db, existing, scheme.id, reference_period)
+            if not keep_unmatched:
+                _mark_checked_no_match(db, existing, scheme.id, reference_period)
             no_match += 1
         else:
             _upsert_scheme_ter(db, existing, scheme.id, reference_period, ter_value)
             matched += 1
 
     await commit_off_loop(db)
-    return TerRefreshResult(success=True, month=month, schemes=len(schemes), matched=matched,
+    return TerRefreshResult(success=not partial, month=month, schemes=len(schemes), matched=matched,
                             no_match=no_match, new_links=new_links, seconds=round(time.perf_counter() - started, 1),
                             **counts)
 

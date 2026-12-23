@@ -12,6 +12,7 @@ vi.mock("./features/audit/AuditPage", () => ({ AuditPage: () => <h1>Audit page</
 vi.mock("./features/admins/AdminsPage", () => ({ AdminsPage: () => <h1>Admins page</h1> }));
 // AD2-20 route contracts: isolate page mounting from each module's API tests.
 vi.mock("./features/results/ResultsPage", () => ({ ResultsPage: () => <h1>ResultsPage mounted</h1> }));
+vi.mock("./features/pipelines/PipelinesPage", () => ({ PipelinesPage: () => <h1>PipelinesPage mounted</h1> }));
 vi.mock("./features/quality/QualityPage", () => ({ QualityPage: () => <h1>QualityPage mounted</h1> }));
 vi.mock("./features/sources/SourcesPage", () => ({ SourcesPage: () => <h1>SourcesPage mounted</h1> }));
 vi.mock("./features/settings/SettingsPage", () => ({ SettingsPage: () => <h1>SettingsPage mounted</h1> }));
@@ -85,10 +86,10 @@ it.each([
   expect(within(shell).queryByText(/not built in this branch/i)).not.toBeInTheDocument();
   expect(window.location.pathname).toBe(path);
 });
-it("keeps the pipelines placeholder inside the shell", async () => {
+it("mounts pipelines inside the shell", async () => {
   open("/admin/pipelines");
   const shell = await screen.findByTestId("mf-ad-shell");
-  expect(await within(shell).findByText(/not built in this branch/i)).toBeVisible();
+  expect(await within(shell).findByRole("heading", { name: "PipelinesPage mounted" })).toBeVisible();
   expect(window.location.pathname).toBe("/admin/pipelines");
 });
 it.each(["support", "ops"] as const)("does not mount the Admins page for %s on a direct URL", async role => {

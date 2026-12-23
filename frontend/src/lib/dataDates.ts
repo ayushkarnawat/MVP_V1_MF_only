@@ -3,6 +3,7 @@ export type DataDateKind =
   | "holdings"
   | "ratios"
   | "fees"
+  | "fundSize"
   | "marketCapList"
   | "factsheet"
   | "managerDetails"
@@ -76,6 +77,7 @@ const KIND_FORMAT: Record<DataDateKind, KindFormat> = {
   ratios: { tier: "day", noun: "Ratios", prep: "as on" },
   holdings: { tier: "month", noun: "Holdings", prep: "as on" },
   fees: { tier: "month", noun: "Fees", prep: "as on" },
+  fundSize: { tier: "month", noun: "Fund size", prep: "as on" },
   factsheet: { tier: "month", noun: "Factsheet", prep: "as on" },
   managerDetails: { tier: "month", noun: "Manager details", prep: "as on" },
   marketCapList: { tier: "day", noun: "Market-cap list", prep: "effective" },

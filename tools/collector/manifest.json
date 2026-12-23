@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Unifolio Collector",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "downloads", "storage"],
+  "host_permissions": ["__COLLECTOR_BASE__/*"],
+  "externally_connectable": { "matches": ["__COLLECTOR_BASE__/*"] },
+  "key": "__COLLECTOR_KEY__",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "src/sidepanel.html" },
+  "action": { "default_title": "Collector" }
+}

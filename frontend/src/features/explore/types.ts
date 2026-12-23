@@ -65,7 +65,7 @@ export interface OverviewResult {
   scheme_id: string; as_of: string; computed_at: string;
   glance: OverviewGlance;
   facts: {
-    nav: string | null; nav_date: string | null; size: string | null; cost: string | null;
+    nav: string | null; nav_date: string | null; size: string | null; size_date?: string | null; cost: string | null;
     return_3y_pct: string | null; low_52_week: string | null; high_52_week: string | null;
     first_price_date: string | null;
   };
@@ -132,7 +132,7 @@ export const fitSchema = either(fitReady, obj<FitUnavailable>({ status: lit("una
 export const fitConsentSchema = obj<FitConsent>({ document_type: lit("explore_portfolio_fit"), document_version: str, content: str, accepted: bool });
 export const overviewSchema = obj<OverviewResult>({ scheme_id: uuid, as_of: date, computed_at: timestamp,
   glance: { check: (value, path) => glanceSchema.check(value, path) },
-  facts: obj<OverviewResult["facts"]>({ nav: money, nav_date: nullable(date), size: money, cost: money,
+  facts: obj<OverviewResult["facts"]>({ nav: money, nav_date: nullable(date), size: money, size_date: optional(nullable(date)), cost: money,
     return_3y_pct: money, low_52_week: money, high_52_week: money, first_price_date: nullable(date) }),
   report_card: { check: (value, path) => either(reportCardSchema, reportUnavailableSchema).check(value, path) },
   what_changed: { check: (value, path) => either(whatChangedSchema, reportUnavailableSchema).check(value, path) },

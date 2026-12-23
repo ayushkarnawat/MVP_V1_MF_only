@@ -75,6 +75,16 @@ def test_no_two_real_routes_share_a_method_and_path():
     assert not [pair for pair, count in pairs.items() if count > 1]
 
 
+@pytest.mark.parametrize('prefix', ['/admin/api/pipelines', '/admin/api/collector'])
+def test_pipeline_and_collector_routes_are_in_the_real_app(prefix):
+    _, flat = _real_routes()
+    mounted = _signatures(flat)
+    assert {('GET', prefix + '/due'), ('POST', prefix + '/intakes'),
+            ('GET', prefix + '/intakes/{id}'), ('POST', prefix + '/intakes/{id}/files'),
+            ('DELETE', prefix + '/intakes/{id}/files/{sha}'),
+            ('POST', prefix + '/intakes/{id}/cancel')} <= mounted
+
+
 @pytest.mark.parametrize("method,path", [
     ("GET", "/contacts"),
     ("GET", "/contacts/suggestions"),

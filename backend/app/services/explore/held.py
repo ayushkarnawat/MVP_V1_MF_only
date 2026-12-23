@@ -16,7 +16,7 @@ from app.models.user import HouseholdMember
 from app.services.lot_rules import LOT_ADDING_TYPES, LOT_CONSUMING_TYPES
 
 
-def _held_members(user_id: UUID, scheme_ids: Collection[UUID] | None = None):
+def _folio_balances(user_id: UUID | None = None, scheme_ids: Collection[UUID] | None = None):
     zero = Decimal("0")
     delta = case(
         (Transaction.type.in_(LOT_ADDING_TYPES), Transaction.units),
@@ -33,12 +33,15 @@ def _held_members(user_id: UUID, scheme_ids: Collection[UUID] | None = None):
     rows = select(
         Folio.id.label("folio_id"), Folio.scheme_id,
         HouseholdMember.id.label("member_id"), HouseholdMember.name,
+        HouseholdMember.user_id,
         delta.label("delta"),
         func.sum(delta).over(partition_by=Folio.id, order_by=order,
                              rows=(None, 0)).label("running_units"),
     ).select_from(Transaction).join(Folio, Folio.id == Transaction.folio_id).join(
         HouseholdMember, HouseholdMember.id == Folio.household_member_id,
-    ).where(HouseholdMember.user_id == user_id)
+    )
+    if user_id is not None:
+        rows = rows.where(HouseholdMember.user_id == user_id)
     if scheme_ids is not None:
         rows = rows.where(Folio.scheme_id.in_(scheme_ids))
     running = rows.subquery()
@@ -47,15 +50,20 @@ def _held_members(user_id: UUID, scheme_ids: Collection[UUID] | None = None):
     # folios. Round to the schema's unit scale for SQLite's SUM arithmetic.
     minimum = func.min(running.c.running_units)
     balances = select(
-        running.c.scheme_id, running.c.member_id, running.c.name,
+        running.c.scheme_id, running.c.member_id, running.c.name, running.c.user_id,
         func.round(func.sum(running.c.delta) - case(
             (minimum < zero, minimum), else_=zero,
         ), 3).label("units"),
     ).group_by(running.c.folio_id, running.c.scheme_id,
-               running.c.member_id, running.c.name).subquery()
+               running.c.member_id, running.c.name, running.c.user_id).subquery()
+    return balances
+
+
+def _held_members(user_id: UUID, scheme_ids: Collection[UUID] | None = None):
+    balances = _folio_balances(user_id, scheme_ids)
     return select(balances.c.scheme_id, balances.c.member_id, balances.c.name).group_by(
         balances.c.scheme_id, balances.c.member_id, balances.c.name,
-    ).having(func.sum(balances.c.units) > zero)
+    ).having(func.sum(balances.c.units) > Decimal("0"))
 
 
 def held_scheme_ids(db: Session, user_id: UUID) -> frozenset[UUID]:

@@ -8,6 +8,7 @@ import { FlagsPage } from "./features/flags/FlagsPage";
 import { JobsPage } from "./features/jobs/JobsPage";
 import { MfCentralPage } from "./features/mf-central/MfCentralPage";
 import { PrivacyPage } from "./features/privacy/PrivacyPage";
+import { PipelinesPage } from "./features/pipelines/PipelinesPage";
 import { QualityPage } from "./features/quality/QualityPage";
 import { ScorerReviewPage } from "./features/scorer-review/ScorerReviewPage";
 import { ReferencePage } from "./features/reference/ReferencePage";
@@ -29,15 +30,6 @@ type AuthState =
   | { status: "loading" }
   | { status: "unauthenticated" }
   | { status: "ready"; me: AdminMe };
-
-function UnbuiltModulePage({ name }: { name: string }) {
-  return (
-    <div>
-      <h1>{name}</h1>
-      <p>This module is not built in this branch.</p>
-    </div>
-  );
-}
 
 function NotAllowedPage() {
   return (
@@ -94,7 +86,7 @@ function ProtectedAdminLayout() {
           element={can(me, "admins.manage") ? <AdminsPage me={me} /> : <NotAllowedPage />}
         />
         <Route path="results" element={<ResultsPage me={me} />} />
-        <Route path="pipelines" element={<UnbuiltModulePage name="pipelines" />} />
+        <Route path="pipelines" element={<PipelinesPage me={me} />} />
         <Route path="imports" element={<QualityPage me={me} />} />
         <Route path="sources" element={<SourcesPage me={me} />} />
         <Route path="settings" element={<SettingsPage me={me} />} />

@@ -1,11 +1,12 @@
 """Know when a part of the app is quietly broken.
 
 A guard that skips a failing tile keeps the page working for the user, but hides the problem from us. Every such
-guard also calls `record_degraded`. A job turns the rows into one email to the owner admins, and Admin Today shows
+guard also calls `record_degraded`. A job turns the rows into one email to the alert recipients, and Admin Today shows
 them. Nothing here may ever break the request that called it, and no personal data is stored."""
 from __future__ import annotations
 
 import logging
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -27,6 +28,8 @@ OPEN_WINDOW = timedelta(days=3)   # a part not seen for this long is treated as 
 REMIND_AFTER = timedelta(hours=24)  # still failing: remind once a day
 BURST_COUNT = 20                  # this many new failures since the last email ...
 BURST_AFTER = timedelta(hours=1)  # ... and at least this long since it: email now, once an hour at most
+BOOKKEEPING_FEATURE = "Server browser"
+_FAILURES = DegradedPart.feature != BOOKKEEPING_FEATURE
 
 
 def _utc(value: datetime) -> datetime:
@@ -85,10 +88,11 @@ class DegradedGroup:
     last_seen: datetime
     samples: tuple[str, ...]
     detail: str
+    houses: tuple[tuple[str, str, datetime], ...] = ()
 
 
 def open_groups(db: Session, now: datetime) -> list[DegradedGroup]:
-    rows = db.scalars(select(DegradedPart).where(DegradedPart.last_seen >= now - OPEN_WINDOW)
+    rows = db.scalars(select(DegradedPart).where(_FAILURES, DegradedPart.last_seen >= now - OPEN_WINDOW)
                       .order_by(DegradedPart.feature, DegradedPart.kind, DegradedPart.scope_key)).all()
     return _group(rows)
 
@@ -100,17 +104,20 @@ def _group(rows: list[DegradedPart]) -> list[DegradedGroup]:
     result = []
     for (feature, kind), items in sorted(grouped.items()):
         newest = max(items, key=lambda row: _utc(row.last_seen))
+        samples = tuple(row.scope_key for row in items if row.scope_key)
         result.append(DegradedGroup(
             feature=feature, kind=kind, scopes=len(items), count=sum(row.count for row in items),
             first_seen=min(_utc(row.first_seen) for row in items), last_seen=_utc(newest.last_seen),
-            samples=tuple(row.scope_key for row in items if row.scope_key)[:3], detail=newest.last_detail))
+            samples=samples if feature in {"AMC holdings", "AMC factsheets"} else samples[:3], detail=newest.last_detail,
+            houses=tuple((row.scope_key, row.last_detail, _utc(row.last_seen)) for row in items)
+            if feature in {"AMC holdings", "AMC factsheets"} else ()))
     return result
 
 
 def due_for_email(db: Session, now: datetime) -> list[DegradedPart]:
     """Rows to put in this run's single email: new, still failing after a day, or in a burst."""
     due = []
-    for row in db.scalars(select(DegradedPart).where(DegradedPart.last_seen >= now - OPEN_WINDOW)):
+    for row in db.scalars(select(DegradedPart).where(_FAILURES, DegradedPart.last_seen >= now - OPEN_WINDOW)):
         if row.last_emailed_at is None:
             due.append(row)
             continue
@@ -129,7 +136,33 @@ def owner_emails(db: Session) -> str:
 
 
 def build_email(groups: list[DegradedGroup], now: datetime) -> tuple[str, str]:
+    amc_lines: dict[str, dict[str, tuple[str, datetime]]] = defaultdict(dict)
+    for group in groups:
+        if group.feature not in {"AMC holdings", "AMC factsheets"}:
+            continue
+        from app.services.analytics.house_alerts import PLAIN
+        houses = group.houses or tuple((house, group.detail, group.last_seen) for house in group.samples)
+        for house, detail, seen in houses:
+            previous = amc_lines[group.feature].get(house)
+            if previous is None or seen >= previous[1]:
+                users = re.search(r"; held by \d+ of our users", detail)
+                plain = PLAIN.get(group.kind, detail)
+                amc_lines[group.feature][house] = (plain + (users[0] if users and group.kind in PLAIN else ""), seen)
+
+    def held_count(detail: str) -> int:
+        match = re.search(r"held by (\d+) of our users", detail)
+        return int(match[1]) if match else 0
+
+    emitted: set[str] = set()
     def line(group: DegradedGroup) -> str:
+        if group.feature in amc_lines:
+            if group.feature in emitted:
+                return ""
+            emitted.add(group.feature)
+            houses = amc_lines[group.feature]
+            return f"- {group.feature}:\n" + "\n".join(
+                f"{house}: {detail}" for house, (detail, _) in sorted(
+                    houses.items(), key=lambda item: (-held_count(item[1][0]), item[0])))
         where = f" (for example {', '.join(group.samples)})" if group.samples else ""
         return (f"- {group.feature}: {group.kind}. {group.scopes} place{'s' if group.scopes != 1 else ''}, "
                 f"{group.count} time{'s' if group.count != 1 else ''}, first {group.first_seen:%d %b %Y}, "
@@ -137,7 +170,7 @@ def build_email(groups: list[DegradedGroup], now: datetime) -> tuple[str, str]:
     subject = (f"Unifolio: {groups[0].feature} is quietly failing" if len(groups) == 1
                else f"Unifolio: {len(groups)} parts are quietly failing")
     body = ("These parts of the app were skipped or caught an error, so the page still worked for the user:\n\n"
-            + "\n".join(line(group) for group in groups)
+            + "\n".join(filter(None, (line(group) for group in groups)))
             + "\n\nThey are also listed on Admin, Today. Each is emailed once, then once a day while it keeps "
               "failing, and once an hour at most during a burst. A part not seen for 3 days counts as fixed.")
     return subject, body
@@ -148,7 +181,8 @@ def send_digest(db: Session, now: datetime) -> int:
     due = due_for_email(db, now)
     if not due:
         return 0
-    recipient = owner_emails(db)
+    from app.services.admin.recipients import alert_recipients
+    recipient = ",".join(alert_recipients(db))
     if not recipient:
         return 0
     from app.services.auth.email_provider import get_email_provider

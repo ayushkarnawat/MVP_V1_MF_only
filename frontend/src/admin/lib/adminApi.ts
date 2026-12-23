@@ -28,6 +28,8 @@ export class AdminRequestError extends Error {
 
 let onSignedOut: () => void = () => {};
 export function setOnSignedOut(fn: () => void): void { onSignedOut = fn; }
+/** For a caller with its own requests (file uploads): the server answered that the session has ended. */
+export function signalSignedOut(): void { onSignedOut(); }
 
 async function readDetail(response: Response): Promise<string | undefined> {
   try {

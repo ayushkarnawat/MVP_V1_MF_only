@@ -26,6 +26,105 @@ from app.services.analytics.fund_debt_layouts import read_debt_numbers
 from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS, ResolverKind, canonical_amc_name
 
 
+def import_factsheets(db, amc_name: str, files: list[tuple[str, bytes]], *,
+                      period: date, today: date, quiet: bool):
+    from app.services.analytics.amfi_factsheet_client import (
+        _MONTH_END_SLACK, _read_schemes, build_families, match_scheme_families, factsheet_reference_period)
+    from app.services.analytics.portfolio_disclosure_client import _filename_as_of_date
+    from app.services.analytics.portfolio_disclosure_manual import FileOutcome, ManualImportResult
+    from app.models.reference import Scheme, SchemeFundManager
+    from app.schemas.pipelines import SheetRow, UnmatchedSheet
+    amc_name = canonical_amc_name(amc_name)
+    entry = AMC_RESOLVERS[amc_name]
+    reader = LAYOUTS[entry.layout]
+    families = build_families(db.query(Scheme).filter_by(amc_name=amc_name).all())
+    result = ManualImportResult()
+    accepted = []
+    for name, data in files:
+        found, origin, other = None, None, None
+        code = 'ok'
+        try:
+            text = extract_page_text(data)
+            boxes = extract_page_words(data) if (entry.needs_boxes or entry.layout in NEEDS_BOXES
+                                                 or entry.layout in BENCHMARK_NEEDS_BOXES) else [[] for _ in text]
+            pages = FactsheetPages(text, boxes, source_files=[name] * len(text))
+            readings = [(i, page) for i, text in enumerate(pages)
+                        for page in _read_schemes(reader, text, pages.words[i])]
+            if not readings:
+                code = 'no_table'
+        except Exception:
+            code = 'unreadable'
+        if code in {'no_table', 'unreadable'}:
+            result.outcomes.append(FileOutcome(name, code, code, None, None, None))
+            continue
+        if not any(match_scheme_families(page, families) for _, page in readings):
+            for house in AMC_RESOLVERS:
+                if house == amc_name:
+                    continue
+                others = build_families(db.query(Scheme).filter_by(amc_name=house).all())
+                if any(match_scheme_families(page, others) for _, page in readings):
+                    code, other = 'wrong_house', house
+                    break
+        found = _file_as_on(pages, entry, today)
+        origin = 'sheet'
+        if found is None:
+            found, origin = _filename_as_of_date('https://manual.invalid/' + name), 'file_name'
+        if code == 'ok':
+            # The newest date in a factsheet is often a few days into the next month (NAV, riskometer), so
+            # October's file can say 3 November. A month's own file is dated from its last week until the next one's.
+            after = period + timedelta(days=1)
+            next_end = (after.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+            if found is None or not period - _MONTH_END_SLACK <= found < next_end - _MONTH_END_SLACK:
+                code = 'wrong_month'
+            else:
+                found = period
+        result.outcomes.append(FileOutcome(name, code, None if code == 'ok' else code, found, origin, other))
+        if code != 'ok':
+            continue
+        accepted.append(pages)
+        for i, page in readings:
+            matches = match_scheme_families(page, families)
+            if not matches:
+                result.unmatched.append(UnmatchedSheet(file=name, sheet=str(i + 1)))
+            for family, _, _ in matches:
+                result.sheets.append(SheetRow(file=name, sheet=str(i + 1), scheme=family.schemes[0].name,
+                                              rows=len(page.managers), our_total=None))
+    pages = FactsheetPages([p for group in accepted for p in group],
+        [words for group in accepted for words in group.words],
+        source_files=[name for group in accepted for name in group.source_files],
+        page_numbers=[number for group in accepted for number in group.page_numbers])
+    if accepted:
+        reference = factsheet_reference_period(period)
+        result.matched, _ = import_pages(db, amc_name, pages, reader, reference, manual=True)
+        readings = read_valuation(entry.layout, pages, pages.words) + read_debt_numbers(entry.layout, pages, pages.words)
+        from app.services.analytics.fund_valuation_layouts import ValuationReading
+        if quiet and not any(isinstance(reading, ValuationReading) for reading in readings):
+            # The shared importer also sends a missing-P/E alert in this case. A check must have no alerts.
+            from app.services.analytics.fund_manager_layouts import SchemePage
+            from app.services.analytics.portfolio_disclosure_writer import upsert_debt_metric
+            for reading in readings:
+                for family, method, _ in match_scheme_families(SchemePage(reading.heading, []), families):
+                    if method not in {'EXACT', 'ISIN'}:
+                        continue
+                    for scheme in family.schemes:
+                        for metric, value in (('portfolio_ytm', reading.ytm), ('modified_duration', reading.modified_duration),
+                                              ('macaulay_duration', reading.macaulay_duration), ('average_maturity', reading.average_maturity)):
+                            if value is not None:
+                                upsert_debt_metric(db, scheme.id, period, metric, value,
+                                                   'factsheet', reading.source_file, reading.page)
+        else:
+            # Debt numbers carry the date they are true for, like the daily job's; under the 1st of the next
+            # month they would win over that month's own holdings file.
+            import_reported_valuation(db, amc_name, readings, reference,
+                                      debt_periods={name: period for name, _ in files})
+        # One benchmark row per fund and no month on it: an older factsheet must not replace a newer one's.
+        newer = (db.query(SchemeFundManager.id).join(Scheme, Scheme.id == SchemeFundManager.scheme_id)
+                 .filter(Scheme.amc_name == amc_name, SchemeFundManager.reference_period > reference).first())
+        if newer is None:
+            import_benchmarks(db, amc_name, read_benchmarks(entry.layout, pages, pages.words), today)
+    return result
+
+
 def _file_as_on(pages, entry, today: date) -> date | None:
     if entry.as_on_pattern is None:
         return _latest_as_on(pages, today)
@@ -83,6 +182,8 @@ def run(db, amc_name: str, pdfs: list[Path], today: date,
     all_pages = FactsheetPages(all_pages, [words for pages in pages_per_file for words in pages.words],
                                source_files=[source for pages in pages_per_file for source in pages.source_files],
                                page_numbers=[number for pages in pages_per_file for number in pages.page_numbers])
+    from app.services.analytics.house_lock import lock_house
+    lock_house(db, amc_name)
     matched, unmatched = import_pages(db, amc_name, all_pages, reader, today.replace(day=1), manual=True)
     readings = read_valuation(entry.layout, all_pages, all_pages.words)
     readings += read_debt_numbers(entry.layout, all_pages, all_pages.words)

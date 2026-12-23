@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from app.services.analytics.server_browser import ServerBrowserSpec
+
 
 class ResolverKind(Enum):
     STATIC_LINK = "static_link"  # factsheet link found on a landing page (AMFI's, or landing_url)
@@ -35,6 +37,7 @@ class ResolverEntry:
     documents: tuple[str, ...] = ()         # every required document pattern must validate
     as_on_pattern: str | None = None        # AMC-specific caption; replaces the shared scan
     min_schemes: int = 3                    # single-fund AMCs explicitly lower the content gate
+    server_browser: ServerBrowserSpec | None = None
 
 
 AMC_RESOLVERS: dict[str, ResolverEntry] = {
@@ -83,7 +86,9 @@ AMC_RESOLVERS: dict[str, ResolverEntry] = {
         endpoint_url='https://www.franklintempletonindia.com/api/literature/v1/responseLitJson?type=download',
         note='10 Oct 2026: own main script GET responseLitJson?type=download HTTP 200 PageType tree, FUND-FACTSHEETS literatureHref prefixed /download; August 31 2026 PDF current. Positional multi-scheme reader coverage 38/42 (90.5%); Credit Risk, Dynamic Accrual and Short-Term Income Plan segregated families have no current manager page; Liquid Fund- Institution is an unresolved separate family/option.'),
     "Groww Mutual Fund": ResolverEntry(ResolverKind.STATIC_LINK, "Groww Asset Management Limited", layout="groww", landing_url="https://www.growwmf.in/downloads/fact-sheet", link_pattern=r"Monthly\s+Factsheet"),  # 10 Oct: latest August 2026; 62/62 live families (100%); individual scheme pages, no summary pairing.
-    "HDFC Mutual Fund": ResolverEntry(ResolverKind.MANUAL, "HDFC Asset Management Company Limited", layout="hdfc", note="2026-10-09: http://hdfcfund.com/downloads/monthly-fact-sheet returned HTTP 403 and no PDF links. Ops imports two files monthly: active and passive factsheets (Task 21)."),
+    "HDFC Mutual Fund": ResolverEntry(ResolverKind.MANUAL, "HDFC Asset Management Company Limited", layout="hdfc", note="2026-10-09: http://hdfcfund.com/downloads/monthly-fact-sheet returned HTTP 403 and no PDF links. Ops imports two files monthly: active and passive factsheets (Task 21).",
+        server_browser=ServerBrowserSpec('https://www.hdfcfund.com/mutual-funds/factsheets', (),
+                                       r'Factsheet.*{month_name}.*{yyyy}.*\.pdf', 2)),
     "Helios Mutual Fund": ResolverEntry(ResolverKind.STATIC_LINK, "Helios Capital Asset Management (India) Pvt. Ltd.", layout="helios", landing_url="https://www.heliosmf.in/downloads"),  # 10 Oct: September 2026; 8/8 live families (100%); no misses.
     "HSBC Mutual Fund": ResolverEntry(ResolverKind.STATIC_LINK, "HSBC Asset Management (India) Private Ltd.", layout="hsbc", landing_url="https://www.assetmanagement.hsbc.co.in/en/mutual-funds/investor-resources?Doc=fund-factsheets", link_pattern="the-asset|The Asset", note="10 Oct 2026 Run 9: August file; 44/45 live families, Ultra Short to Short Term fragmented manager text refused. 117 manager rows: unparsed non-NULL dates 6 -> 0; five dates trimmed; the comma-joined date pair for Mayank Chaturvedi/Dipan S. Parikh cannot be attributed, both NULL."),
     "ICICI Prudential Mutual Fund": ResolverEntry(ResolverKind.MANUAL, "ICICI Prudential Asset Management Company Limited", layout="icici", needs_boxes=True, note="2026-10-10: bot-protected source; user imports monthly via import_manual_fund_managers.py. One supplied September 2026 file covers active/passive; manager tables use character boxes."),  # 152/158 live families (96.20%); six Cash/Dividend-labelled legacy NAVAll families do not share canonical names with printed headings.

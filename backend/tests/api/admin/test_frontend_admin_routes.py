@@ -24,15 +24,6 @@ EXTRA = {
 # once its route is built; the test fails if an entry here starts to exist.
 KNOWN_MISSING = {
     ("POST", "/email/suppressions"),   # no "add a suppression" route; GET only
-    # Pipelines is deliberately unbuilt (AdminApp shows UnbuiltModulePage and
-    # test_admin_modules_wiring asserts no /pipelines route); its API file stays.
-    ("GET", "/pipelines/due"),
-    ("GET", "/pipelines/intake/{p}"),
-    ("POST", "/pipelines/intake/{p}/choose"),
-    ("POST", "/pipelines/intake/{p}/commit"),
-    ("POST", "/pipelines/intake/{p}/dry-run"),
-    ("POST", "/pipelines/intake/{p}/reject"),
-    ("POST", "/pipelines/intake/{p}/undo"),
 }
 
 CALL = re.compile(r"adminFetch(?:<[^>]*>)?\(\s*(`[^`]*`|\"[^\"]*\")([^;]*)")

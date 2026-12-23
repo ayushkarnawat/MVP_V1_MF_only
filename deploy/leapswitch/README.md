@@ -38,12 +38,18 @@ Background and decisions: `Docs/orchestration/leapswitch-staging-plan.html`. Ste
 | `restore.sh <dump.sql.gz>` | Destructive restore of a dump into the running Postgres. Only with the owner's yes. |
 | `clean-db.sh` | Wipes user-domain data, keeps reference/platform data. For fresh-signup test rounds. Only with the owner's yes. |
 | `run-job.sh <name> <args>` | Runs one scheduled job with `docker compose run`, one run per job at a time, records the run (`record-wrap.sh`), and emails `OPS_ALERT_EMAIL` on a non-zero exit or when the output contains one of the job-level alert tokens (`*_ALERT` list inside the script). |
+| `job-minutes.txt` | Time limits for jobs launched by `run-job.sh`, in `<job name> <minutes>` form. Each is three times the catalogue's `expected_minutes`, including the disabled Vault inbox worker for when it is enabled. Unknown names use 90 minutes. The job runs inside the container as `timeout --kill-after=60 <minutes>m python ...`; recording and alert helper commands keep their existing behaviour. A timeout exits 124 and sends one failure email. |
 | `record-wrap.sh` | Records host-level jobs (backup, host stats) in the job registry even when the backend is down. |
 | `nav-digest.sh` | 14:10 IST email of the day's `NAV_SUMMARY` / `NAV_PROBLEM` / `NAV_NOTE` lines from `/var/log/unifolio-nav.log` (subject says OK or ATTENTION). |
 | `check-memory.sh` | Memory watch during the 05:40 to 06:35 batch window; alerts by email. |
 | `check-disk.sh` | Alerts at 80% disk used, 09:00 and 18:00 IST. |
 | `host-stats.sh` | Every 15 minutes: host CPU, memory, disk figures for the Admin console. |
 | `snapshot-crontab.sh` | Saves a copy of the installed crontab (daily 09:00 and at every deploy) so the Admin drift view can compare installed against `crontab.leapswitch`. |
+
+`OPS_ALERT_EMAIL` accepts comma-separated addresses for job failures, missed runs, source checks and the quietly
+failing parts digest. The digest uses active owner admins when the setting is empty. Before Release 2, compare
+catalogue `expected_minutes` against the last 30 days of `job_executions` and raise estimates that are too low;
+update `scripts/job-minutes.txt` to three times those estimates.
 
 ## First-time setup on a new VM
 

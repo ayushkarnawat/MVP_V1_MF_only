@@ -58,6 +58,15 @@ def test_params_are_whitelisted_and_typed():
         run_now.validate_params(spec, {"mode": "held; invented"})
 
 
+def test_pipeline_intake_worker_requires_both_parameters():
+    spec = run_now.catalogue_job('pipeline-intake', internal=True)
+    assert run_now.command(spec, {'action': 'save', 'intake_id': 12}, False) == [
+        'scripts/jobs/pipeline_intake.py', '--action', 'save', '--intake-id', '12']
+    for params in ({}, {'action': 'check'}, {'intake_id': 12}):
+        with pytest.raises(ValueError):
+            run_now.validate_params(spec, params)
+
+
 def test_run_now_is_recorded_audited_and_sent_to_worker(db, actor, requests):
     execution_id = run_now.queue(db, actor, "news-refresh", {"hours": 7}, dry_run=True, reason="Test run")
     row = db.get(JobExecution, execution_id)

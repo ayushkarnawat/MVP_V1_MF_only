@@ -6,6 +6,7 @@ from uuid import UUID
 
 import httpx
 import pytest
+from unittest.mock import AsyncMock
 
 from app.models.enums import SchemePlanType
 from app.models.reference import Scheme, SchemeTer
@@ -15,6 +16,8 @@ from scripts.jobs import refresh_ter_daily as job
 
 @pytest.fixture
 def feed(db_session, monkeypatch):
+    monkeypatch.setattr(ter, '_sleep', AsyncMock())
+    monkeypatch.delenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET', raising=False)
     db_session.add(Scheme(id=UUID(int=721), name='Example Bond Direct Growth',
                           amc_name='Example AMC', sebi_category='Corporate Bond Fund',
                           plan_type=SchemePlanType.DIRECT, ter_scheme_code='SYN-721'))
@@ -53,7 +56,7 @@ def test_failed_page_exits_nonzero(feed):
     db, install = feed
     install((5,))
     assert job.main(['--month', '11-2026']) == 1
-    assert db.query(SchemeTer).one().ter_value == Decimal('0.50')
+    assert db.query(SchemeTer).one().ter_value == Decimal('0.38')
 
 
 def test_all_pages_ok_exits_zero(feed, capsys):
@@ -68,12 +71,12 @@ def test_alert_line_has_counts_and_no_url(feed, capsys):
     _, install = feed
     install((3, 5))
     job.main(['--month', '11-2026'])
-    assert capsys.readouterr().err == 'ALERT ter-daily: 2 of 6 pages failed\n'
+    assert capsys.readouterr().err == 'ALERT ter-daily: 4 of 6 pages failed\n'
 
 
 @pytest.mark.parametrize('failed,envelope,total,failures', [
-    ((), True, 6, 0), ((1,), True, 1, 1), ((5,), True, 6, 1),
-    ((3, 5), True, 6, 2), ((), False, 6, 0), ((5,), False, 5, 1),
+    ((), True, 6, 0), ((1,), True, 1, 1), ((5,), True, 6, 2),
+    ((3, 5), True, 6, 4), ((), False, 6, 0), ((5,), False, 5, 1),
 ])
 def test_result_counts_pages_total_and_failed(feed, failed, envelope, total, failures):
     db, install = feed

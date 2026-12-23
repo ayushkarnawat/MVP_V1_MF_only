@@ -165,7 +165,8 @@ def test_catalog_lists_every_gre_job():
 
     catalog = {job.name: job for job in CATALOG}
     for name, (script, schedule) in JOBS.items():
-        assert catalog[name].argv == (script,)
+        # The gold rate asks early at 07:00; its 10:30 retry runs without the flag (R2-6).
+        assert catalog[name].argv == ((script, "--early") if name == "gold-rate-daily" else (script,))
         assert catalog[name].schedule == schedule
         # Future lanes supply the executable and cron together.
         if not (ROOT / script).is_file():
