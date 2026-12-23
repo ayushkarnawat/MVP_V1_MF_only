@@ -115,7 +115,7 @@ export function buildCheckLines(intake: Intake, result: CheckResult, hosts: stri
   const matchedNote =
     result.last_month_matched !== null
       ? `${result.matched} · last month ${result.last_month_matched}`
-      : `${result.matched}`;
+      : `${result.matched} · no earlier month to compare`;
   lines.push({
     key: "matched",
     tone: result.blockers.includes("few_matched") ? "warn" : "ok",
