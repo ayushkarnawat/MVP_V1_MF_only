@@ -1275,3 +1275,9 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **23 Dec 2026, daily holdings job:** each file is committed by itself. A house that fails halfway keeps the files already read, and the next run takes the rest.
 - **23 Dec 2026, two more texts (owner approved):** the check screen's warning "This replaces holdings already saved" (`423ac55f`); and for JM and Bandhan the factsheet hint 'The factsheet named "December 2026" (pdf). It has November's data.', because both name the file after the month of issue (`33cac9ea`).
 - **23 Dec 2026, one more text (owner approved):** "21 · no earlier month to compare" on the check screen when nothing was saved for the month before.
+
+## 2026-12-23: stopped SIPs, owner answers (load times and stopped SIPs plan v5)
+- **Owner:** a SIP is Stopped after 2 missed payments, each counted 7 days after its due date. Replaces #11 of 5 Oct (more than 3 missed monthly instalments). It still becomes active again by itself with the next payment. Not built yet; until then the code follows #11.
+- **Owner:** the 31 Oct hold on stopped SIPs is lifted. They are built with the load times, as batch D. Nothing starts without the owner's word.
+- **Owner:** four new texts approved: "Last paid 05 Aug 2026", "Expected", "No SIPs this month." and the PDF column "Last paid".
+- **Known effect (Claude, from one real statement read in memory with the owner's permission):** a SIP that skips two payments and then carries on shows as Stopped in between.
