@@ -255,8 +255,8 @@
       "has_dry_run": false,
       "job": "fund-managers-monthly",
       "last_run_at": null,
-      "next_at": "2026-12-10T00:30:00Z",
-      "schedule_text": "10th, 06:00",
+      "next_at": "2026-12-08T00:30:00Z",
+      "schedule_text": "06:00, days 8–25",
       "status": "ok",
       "took_seconds": null,
       "warnings": []
@@ -270,6 +270,19 @@
       "last_run_at": null,
       "next_at": "2026-12-05T01:30:00Z",
       "schedule_text": "07:00",
+      "status": "ok",
+      "took_seconds": null,
+      "warnings": []
+    },
+    {
+      "can_run_now": true,
+      "display_name": "Gold rate daily retry",
+      "group": "gold-rate-daily-retry",
+      "has_dry_run": false,
+      "job": "gold-rate-daily-retry",
+      "last_run_at": null,
+      "next_at": "2026-12-05T05:00:00Z",
+      "schedule_text": "10:30",
       "status": "ok",
       "took_seconds": null,
       "warnings": []
@@ -296,19 +309,6 @@
       "last_run_at": null,
       "next_at": "2026-12-04T21:00:00Z",
       "schedule_text": "02:30",
-      "status": "ok",
-      "took_seconds": null,
-      "warnings": []
-    },
-    {
-      "can_run_now": true,
-      "display_name": "Manual factsheets check",
-      "group": "manual-factsheets-check",
-      "has_dry_run": false,
-      "job": "manual-factsheets-check",
-      "last_run_at": null,
-      "next_at": "2026-12-15T00:30:00Z",
-      "schedule_text": "15th, 06:00",
       "status": "ok",
       "took_seconds": null,
       "warnings": []
@@ -459,6 +459,19 @@
       "warnings": []
     },
     {
+      "can_run_now": false,
+      "display_name": "Pipeline intake",
+      "group": "pipeline-intake",
+      "has_dry_run": false,
+      "job": "pipeline-intake",
+      "last_run_at": null,
+      "next_at": null,
+      "schedule_text": "By hand",
+      "status": "ok",
+      "took_seconds": null,
+      "warnings": []
+    },
+    {
       "can_run_now": true,
       "display_name": "Portfolio disclosures daily",
       "group": "portfolio-disclosures-daily",
@@ -595,8 +608,8 @@
       "has_dry_run": false,
       "job": "ter-daily",
       "last_run_at": null,
-      "next_at": "2026-12-05T00:50:00Z",
-      "schedule_text": "06:20",
+      "next_at": "2026-12-05T03:30:00Z",
+      "schedule_text": "09:00",
       "status": "ok",
       "took_seconds": null,
       "warnings": []

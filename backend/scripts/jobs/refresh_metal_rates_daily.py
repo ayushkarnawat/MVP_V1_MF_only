@@ -17,15 +17,30 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
-from app.models.metals import GoldEtfBacking, MetalRateAnchor, MetalRateCalibration
+from app.models.metals import GoldEtfBacking, MetalRate, MetalRateAnchor, MetalRateCalibration
 from app.models.reference import DisclosureBatch, NavHistory, Scheme, SchemeHolding
 from app.services.analytics.scheme_universe import SchemeUniverseClient, _parse_nav_all
+from app.services.admin import degraded
 from app.services.metals.history import backfill, load_annual_statistics
 from app.services.metals.calibration import calibrate_anchor, copy_disclosure_backing, reestimate_drift, stored_anchor
 from app.services.metals.provider import RateQuote
 from app.services.metals.rate_engine import RateUnavailable, daily_rate, eligible_etf_scheme_ids
 
 logger = logging.getLogger(__name__)
+
+
+class NoGoldEtfNav(RateUnavailable):
+    pass
+
+
+def missing_rate_dates(db: Session, end: date, days: int = 10) -> list[date]:
+    stored = select(MetalRate.rate_date).where(MetalRate.metal == 'gold',
+        MetalRate.purity_code == '24k', MetalRate.method == 'etf_nav_derived')
+    dates = db.scalars(select(NavHistory.date).where(
+        NavHistory.scheme_id.in_(eligible_etf_scheme_ids(db)), NavHistory.nav > 0,
+        NavHistory.date >= end-timedelta(days=days-1), NavHistory.date <= end,
+        NavHistory.date.not_in(stored)).distinct().order_by(NavHistory.date))
+    return [day for day in dates if day.weekday() < 5]
 
 
 def _copy_disclosures(db: Session, ids: list[UUID], on: date) -> None:
@@ -59,7 +74,7 @@ def run(db: Session, *, on: date, navall_text: str) -> list[RateQuote]:
         elif db.get(NavHistory, (sid, on)) is not None:
             raise RateUnavailable('Gold ETF NAV is not verified by AMFI NAVAll for the requested date')
     if not verified:
-        raise RateUnavailable('No gold ETF NAV dated the requested date in AMFI NAVAll')
+        raise NoGoldEtfNav('No gold ETF NAV dated the requested date in AMFI NAVAll')
     for sid, nav in verified.items():
         row = db.get(NavHistory, (sid, on))
         if row is None:
@@ -103,6 +118,7 @@ def main(argv=None, *, on=None, downloader=None) -> int:
     parser.add_argument('--file', type=Path)
     parser.add_argument('--backfill-from', type=date.fromisoformat)
     parser.add_argument('--annual-file', type=Path)
+    parser.add_argument('--early', action='store_true')
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
     # Morning job computes yesterday, whose NAV was published in the evening.
@@ -111,9 +127,33 @@ def main(argv=None, *, on=None, downloader=None) -> int:
         logger.info('weekend: no NAV expected, nothing to do')
         return 0
     try:
-        text = args.file.read_text(encoding='utf-8-sig') if args.file else (
-            downloader() if downloader else asyncio.run(SchemeUniverseClient()._fetch_nav_all_text()))
         with SessionLocal() as db:
+            if not (args.on or args.file or args.backfill_from):
+                try:
+                    gaps = missing_rate_dates(db, end=target-timedelta(days=1))
+                except Exception:
+                    db.rollback()
+                    logger.exception('gold-rate-daily look-back failed date=%s', target)
+                    degraded.record_degraded('Gold rate', 'lookback_failed', target.isoformat())
+                    gaps = []
+                for day in gaps:
+                    try:
+                        backfill(db, start=day, end=day, alert=False)
+                        db.commit()
+                        if db.get(MetalRate, (day, 'gold', '24k', 'etf_nav_derived')) is None:
+                            degraded.record_degraded('Gold rate', 'gap_not_filled', day.isoformat())
+                    except Exception:
+                        db.rollback()
+                        logger.exception('gold-rate-daily look-back failed date=%s', day)
+                        degraded.record_degraded('Gold rate', 'gap_not_filled', day.isoformat())
+                purities = set(db.scalars(select(MetalRate.purity_code).where(
+                    MetalRate.rate_date == target, MetalRate.metal == 'gold',
+                    MetalRate.method == 'etf_nav_derived')))
+                if purities == {'24k', '22k', '18k', '14k'}:
+                    logger.info('gold-rate-daily already stored date=%s', target)
+                    return 0
+            text = args.file.read_text(encoding='utf-8-sig') if args.file else (
+                downloader() if downloader else asyncio.run(SchemeUniverseClient()._fetch_nav_all_text()))
             quotes = run(db, on=target, navall_text=text)
             if args.backfill_from:
                 if args.annual_file:
@@ -125,6 +165,12 @@ def main(argv=None, *, on=None, downloader=None) -> int:
         if any(q.low_confidence for q in quotes):
             logger.error('METAL_RATE_LOW_CONFIDENCE date=%s; rates stored, operator review required', target)
             return 1  # run-job.sh emails even though the indicative rates were stored.
+    except NoGoldEtfNav:
+        if args.early:
+            logger.info('gold-rate-daily waiting date=%s', target)
+            return 0
+        logger.exception('gold-rate-daily failed date=%s', target)
+        return 1
     except Exception:
         logger.exception('gold-rate-daily failed date=%s', target)
         return 1

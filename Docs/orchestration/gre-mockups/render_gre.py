@@ -11,15 +11,15 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-def render(state_html: Path) -> None:
-    """Write light/dark PNGs and visible-element trees."""
+def render(state_html: Path, allow: tuple[str, ...] = ("file:",)) -> None:
+    """Write light/dark PNGs and visible-element trees. `allow`: URL prefixes that may load (fonts for AMC)."""
     state_html = state_html.resolve(strict=True)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
             page = browser.new_page(viewport={"width": 1440, "height": 810})
             # Block external fonts and every other non-file request.
-            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(allow) else route.abort())
             page.goto(state_html.as_uri(), wait_until="load")
             page.evaluate("() => document.fonts.ready")
             for theme in ("light", "dark"):

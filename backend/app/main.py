@@ -21,6 +21,7 @@ from app.api import reports
 from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
 from app.api.admin import email as admin_email, content as admin_content
 from app.api.admin import scorer_v2 as admin_scorer_v2
+from app.api.admin import pipelines as admin_pipelines, collector as admin_collector
 from app.api import site_banner
 from app.api.admin import results as admin_results, system as admin_system, quality as admin_quality, sources as admin_sources, settings_view as admin_settings_view, tax_rules as admin_tax_rules, flags_view as admin_flags_view, mf_central as admin_mf_central, reference as admin_reference, users as admin_users, search as admin_search, privacy as admin_privacy
 from app.api.admin.origin import AdminOriginMiddleware
@@ -298,6 +299,8 @@ app.include_router(admin_reference.router)
 app.include_router(admin_users.router)
 app.include_router(admin_search.router)
 app.include_router(admin_privacy.router)
+app.include_router(admin_pipelines.router)
+app.include_router(admin_collector.router)
 app.include_router(site_banner.router)
 app.include_router(explore_api.router)
 for _gre_router in (gre_assets, gre_gold, gre_metals, gre_networth, gre_places, gre_real_estate):  # Gold and Real Estate program

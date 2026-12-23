@@ -5,6 +5,7 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
 import httpx
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -27,6 +28,178 @@ def _session():
     )
     Base.metadata.create_all(engine)
     return sessionmaker(autoflush=False, bind=engine)()
+
+
+@pytest.fixture(autouse=True)
+def no_ter_wait_or_storage(monkeypatch):
+    from app.services.analytics import amfi_ter_client as ter
+    monkeypatch.setattr(ter, '_sleep', AsyncMock(), raising=False)
+    monkeypatch.delenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET', raising=False)
+
+
+@pytest.fixture
+def paged_feed(monkeypatch):
+    from app.services.analytics import amfi_ter_client as ter
+    saved, calls, slept = {}, [], []
+
+    class Store:
+        def load(self, month):
+            return dict(saved)
+
+        def save(self, month, page, payload):
+            saved[page] = payload
+
+        def incomplete_days(self, month, incomplete):
+            return 3 if incomplete else 0
+
+    monkeypatch.setattr(ter, 'TerPageStore', Store, raising=False)
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    monkeypatch.setattr(ter, '_sleep', sleep, raising=False)
+
+    def install(count=6, fail=(), once=False):
+        def handler(request):
+            page = int(request.url.params['page'])
+            calls.append(page)
+            if page in fail and (not once or calls.count(page) == 1):
+                return httpx.Response(429, headers={'Retry-After': '30'})
+            return httpx.Response(200, json={'data': [_feed_row('Example Fund', 'E/1')],
+                                            'meta': {'pageCount': count}})
+        real_client = httpx.AsyncClient
+        monkeypatch.setattr(ter.httpx, 'AsyncClient',
+                            lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
+
+    return saved, calls, slept, install
+
+
+def _paged_db():
+    db = _session()
+    _master(db, 'Example Fund Direct', 'Example Fund', SchemePlanType.DIRECT, code='E/1')
+    return db
+
+
+def test_429_on_page_5_then_success(paged_feed):
+    saved, calls, slept, install = paged_feed
+    install(count=5, fail=(5,), once=True)
+    result = asyncio.run(refresh_ter(_paged_db(), month='01-2027'))
+    assert result.success and calls.count(5) == 2
+    assert [s for s in slept if s != 1] == [30]
+    assert slept.count(1) == 4
+
+
+def test_429_all_day_keeps_the_other_pages(paged_feed):
+    saved, calls, slept, install = paged_feed
+    install(count=5, fail=(5,))
+    result = asyncio.run(refresh_ter(_paged_db(), month='01-2027'))
+    assert set(saved) == {1, 2, 3, 4}
+    assert not result.success and result.matched > 0
+    assert sum(s for s in slept if s != 1) == 1200
+
+
+def test_next_day_asks_only_for_missing_pages(paged_feed):
+    saved, calls, slept, install = paged_feed
+    for page in range(1, 5):
+        saved[page] = {'data': [_feed_row('Example Fund', 'E/1')], 'meta': {'pageCount': 6}}
+    install()
+    assert asyncio.run(refresh_ter(_paged_db(), month='01-2027')).success
+    assert calls == [1, 5, 6]
+
+
+def test_changed_page_count_starts_again(paged_feed):
+    saved, calls, slept, install = paged_feed
+    for page in range(1, 5):
+        saved[page] = {'data': [_feed_row('Example Fund', 'E/1')], 'meta': {'pageCount': 6}}
+    install(count=7)
+    assert asyncio.run(refresh_ter(_paged_db(), month='01-2027')).success
+    assert calls == [1, 2, 3, 4, 5, 6, 7]
+
+
+def test_partial_run_never_clears_a_ratio(paged_feed):
+    saved, calls, slept, install = paged_feed
+    install(count=5, fail=(5,))
+    db = _paged_db()
+    unseen = _master(db, 'Unseen Direct', 'Unseen', SchemePlanType.DIRECT, code='U/1')
+    db.add(SchemeTer(scheme_id=unseen.id, reference_period=date(2027, 1, 1), ter_value=Decimal('0.52')))
+    db.commit()
+    result = asyncio.run(refresh_ter(db, month='01-2027'))
+    assert not result.success and result.matched == 1
+    assert db.get(SchemeTer, (unseen.id, date(2027, 1, 1))).ter_value == Decimal('0.52')
+
+
+def test_alert_after_three_incomplete_days(paged_feed, monkeypatch):
+    from app.services.admin import degraded
+    saved, calls, slept, install = paged_feed
+    install(count=5, fail=(5,))
+    alerts = []
+    monkeypatch.setattr(degraded, 'record_degraded', lambda *args: alerts.append(args[:3]))
+    result = asyncio.run(refresh_ter(_paged_db(), month='01-2027'))
+    assert result.incomplete_days == 3
+    assert alerts == [('Expense ratios', 'incomplete', '01-2027')]
+
+
+def test_resumed_run_never_clears_a_ratio(paged_feed):
+    saved, calls, slept, install = paged_feed
+    for page in range(1, 5):
+        saved[page] = {'data': [_feed_row('Example Fund', 'E/1')], 'meta': {'pageCount': 6}}
+    install()
+    db = _paged_db()
+    unseen = _master(db, 'Unseen Direct', 'Unseen', SchemePlanType.DIRECT, code='U/1')
+    db.add(SchemeTer(scheme_id=unseen.id, reference_period=date(2027, 1, 1), ter_value=Decimal('0.52')))
+    db.commit()
+    assert asyncio.run(refresh_ter(db, month='01-2027')).success
+    assert db.get(SchemeTer, (unseen.id, date(2027, 1, 1))).ter_value == Decimal('0.52')
+
+
+def test_page_store_saves_metadata_and_ignores_old_pages(monkeypatch):
+    import io
+    import json
+    from datetime import datetime, timedelta, timezone
+    from app.services.analytics import ter_page_store as storage
+    objects = {}
+
+    class Client:
+        def put_object(self, *, Bucket, Key, Body):
+            objects[Key] = Body
+
+        def get_object(self, *, Bucket, Key):
+            return {'Body': io.BytesIO(objects[Key])}
+
+        def get_paginator(self, name):
+            return self
+
+        def paginate(self, *, Bucket, Prefix):
+            return [{'Contents': [{'Key': key} for key in objects if key.startswith(Prefix)]}]
+
+    monkeypatch.setenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET', 'synthetic-bucket')
+    monkeypatch.setattr(storage, 'build_s3_client', Client)
+    store = storage.TerPageStore()
+    payload = {'data': [], 'meta': {'pageCount': 6}}
+    store.save('01-2027', 1, payload)
+    stored = json.loads(objects['ter/01-2027/page-1.json'])
+    assert stored['page_count'] == 6 and stored['saved_at']
+    assert store.load('01-2027') == {1: payload}
+    assert store.load('02-2027') == {}
+    assert store.incomplete_days('01-2027', True) == 1
+    assert store.load('01-2027') == {1: payload}  # an unfinished run is resumed
+    assert store.incomplete_days('01-2027', False) == 0
+    assert store.load('01-2027') == {}  # a complete one is not reused the next day
+    store.incomplete_days('01-2027', True)
+    stored['saved_at'] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    objects['ter/01-2027/page-1.json'] = json.dumps(stored).encode()
+    assert store.load('01-2027') == {}  # left by yesterday's complete run, not by today's unfinished one
+    stored['saved_at'] = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+    objects['ter/01-2027/page-1.json'] = json.dumps(stored).encode()
+    assert store.load('01-2027') == {}
+
+
+def test_page_store_without_bucket_is_noop(monkeypatch):
+    from app.services.analytics import ter_page_store as storage
+    monkeypatch.setattr(storage, 'build_s3_client', lambda: pytest.fail('No storage without bucket'))
+    store = storage.TerPageStore()
+    store.save('01-2027', 1, {'data': [], 'meta': {'pageCount': 1}})
+    assert store.load('01-2027') == {}
 
 
 def _scheme(db, name, plan_name_variant, base_name=None):
@@ -100,11 +273,8 @@ def test_fetch_ter_rows_unwraps_data_meta_envelope_and_paginates():
     assert [r["Scheme_Name"] for r in rows] == ["HDFC Flexi Cap Fund", "ICICI Prudential Bluechip Fund"]
 
 
-def test_fetch_ter_rows_fetches_pages_beyond_the_first_concurrently():
-    """Page count is known from page 1's `meta` envelope upfront -- pages
-    2..N must all be fetched (not just page 2), and in page order, even
-    though they're gathered concurrently rather than one at a time (the
-    ~4-minute sequential-fetch regression this replaces)."""
+def test_fetch_ter_rows_fetches_pages_one_at_a_time_in_order():
+    """Fetch every page one at a time, in order."""
     page_count = 5
     pages = {
         p: {

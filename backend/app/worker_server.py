@@ -44,6 +44,9 @@ app = FastAPI()
 # 4th concurrent recompute queues behind these 3.
 MAX_CONCURRENT_RECOMPUTES = 3
 _pool = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_RECOMPUTES)
+# Uploaded files are checked one at a time anyway (advisory lock 7103): waiting here, not in _pool,
+# keeps the three recompute slots for members.
+_intake_pool = ThreadPoolExecutor(max_workers=1)
 
 # Matches EcsRunTaskDispatcher's own staleness ceiling (dispatch.py / the
 # should_dispatch_recompute 15-minute self-heal) -- a hung recompute here
@@ -117,7 +120,7 @@ _job_submissions: set[int] = set()
 
 
 def _catalogue_command(body: WorkerJobRequest) -> list[str]:
-    spec = run_now.catalogue_job(body.job)
+    spec = run_now.catalogue_job(body.job, internal=True)
     values = run_now.decode_params(spec, body.params)
     argv = run_now.command(spec, values, body.dry_run)
     with SessionLocal() as db:
@@ -141,7 +144,7 @@ def _run_catalogue_job(body: WorkerJobRequest) -> None:
             argv = _catalogue_command(body)
         except (ValueError, run_now.RunDenied, run_now.RunConflict):
             return
-        spec = run_now.catalogue_job(body.job)
+        spec = run_now.catalogue_job(body.job, internal=True)
         try:
             result = subprocess.run(argv, capture_output=True, text=True, timeout=spec.expected_minutes * 3 * 60,
                                     env={**os.environ, "JOB_EXECUTION_ID": str(body.execution_id)})
@@ -180,7 +183,7 @@ def run_job(body: WorkerJobRequest, x_worker_token: str | None = Header(default=
             raise HTTPException(409, "execution_already_submitted")
         _job_submissions.add(body.execution_id)
     try:
-        _pool.submit(_run_catalogue_job, body)
+        (_intake_pool if body.job == "pipeline-intake" else _pool).submit(_run_catalogue_job, body)
     except Exception:
         with _job_submission_lock:
             _job_submissions.discard(body.execution_id)

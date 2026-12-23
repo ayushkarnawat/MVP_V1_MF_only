@@ -27,16 +27,18 @@ class DispatchError(Exception):
     pass
 
 
-def catalogue_job(name: str) -> JobSpec:
+def catalogue_job(name: str, *, internal: bool = False) -> JobSpec:
     spec = next((row for row in CATALOG if row.name == name), None)
     if spec is None:
         raise ValueError("Unknown job")
-    if not spec.run_now:
+    if not spec.run_now and not (internal and spec.internal_only):
         raise RunDenied("Job cannot be run from the panel")
     return spec
 
 
 def validate_params(spec: JobSpec, params: Mapping[str, Any]) -> list[str]:
+    if spec.internal_only and set(params) != set(spec.params):
+        raise ValueError('Missing internal job parameter')
     if any(key not in spec.params for key in params):
         raise ValueError("Unknown job parameter")
     result = []
@@ -138,6 +140,13 @@ def queue(db: Session, actor: AdminUser, job: str, params: Mapping[str, Any], *,
         raise
     # Commit before dispatch: the worker must see the reservation. An ambiguous
     # HTTP failure retains it, preventing an immediate duplicate run.
+    dispatch(job, execution_id, suffix, dry_run)
+    return execution_id
+
+
+def dispatch(job: str, execution_id: int, suffix: list[str], dry_run: bool) -> None:
+    if not settings.worker_container_url or not settings.admin_worker_token:
+        raise DispatchError('Worker is not configured')
     try:
         response = httpx.post(settings.worker_container_url.rstrip("/") + "/jobs/run",
                               json={"job": job, "execution_id": execution_id, "params": suffix, "dry_run": dry_run},
@@ -145,4 +154,3 @@ def queue(db: Session, actor: AdminUser, job: str, params: Mapping[str, Any], *,
         response.raise_for_status()
     except httpx.HTTPError:
         raise DispatchError("Worker dispatch could not be confirmed") from None
-    return execution_id

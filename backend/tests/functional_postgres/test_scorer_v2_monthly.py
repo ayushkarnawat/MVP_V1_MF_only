@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.models.enums import SchemePlanType
-from app.models.reference import FundScoreV2, Scheme
+from app.models.reference import FundScoreV2, Scheme, SchemeTer
 from app.services.analytics.scorer_v2.pipeline import FundResult
 from app.services.analytics.scorer_v2.universe import PeerGroup, SchemeRef
 from scripts.jobs import scorer_v2_monthly as job
@@ -28,6 +28,7 @@ def test_database_group_error_isolated_by_savepoint(monkeypatch):
             connection.execute(text(f'SET LOCAL search_path TO "{schema}", public'))
             Scheme.__table__.create(connection)
             FundScoreV2.__table__.create(connection)
+            SchemeTer.__table__.create(connection)
             groups = [PeerGroup('Equity Scheme - Large Cap Fund', plan,
                                 [SchemeRef(uuid4(), str(100001+i), plan, 85)], [], 'none', {})
                       for i, plan in enumerate(('DIRECT', 'REGULAR'))]
@@ -38,6 +39,8 @@ def test_database_group_error_isolated_by_savepoint(monkeypatch):
                     db.add(Scheme(id=ref.scheme_id, amfi_code=ref.amfi_code, name='Cedar Growth',
                                   amc_name='Cedar', sebi_category=group.category_key,
                                   plan_type=SchemePlanType(group.plan_type.lower())))
+                    db.add(SchemeTer(scheme_id=ref.scheme_id, reference_period=month,
+                                     ter_value=Decimal('0.70')))
                 db.flush()
                 monkeypatch.setattr(job, 'build_universe', lambda *_: groups)
                 def load(db, group, as_of):

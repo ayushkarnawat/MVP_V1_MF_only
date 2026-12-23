@@ -33,7 +33,7 @@ import httpx
 from app.services.source_watch.hooks import client_hooks
 import openpyxl
 import xlrd
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.db.session import commit_off_loop
@@ -44,7 +44,7 @@ from app.services.analytics.portfolio_disclosure_matching import (
     disclosure_families, live_scheme_ids, match_scheme_name,
 )
 from app.services.analytics.portfolio_disclosure_parsing import (
-    extract_zip_members, parse_workbook, sniff_workbook_format, read_index_sheet,
+    check_unpacked_size, parse_workbook, sniff_workbook_format, read_index_sheet,
 )
 from app.services.analytics.portfolio_disclosure_resolvers import (
     AMC_DISCLOSURE_RESOLVERS, DisclosureFileShape, DisclosureResolverEntry, DisclosureResolverKind,
@@ -95,6 +95,7 @@ class PortfolioDisclosureRefreshResult:
     seconds: float = 0.0  # elapsed time only; never a financial value
     # Houses whose target-month file is not out yet but still within SEBI's 10 days.
     amcs_waiting: int = 0
+    by_hand: int = 0
 
 
 def save_raw_disclosure(amc_key: str, month: date, filename: str, content: bytes) -> bool:
@@ -573,14 +574,43 @@ def _month_end_disclosure(disclosed: date | None, as_of: date) -> date | None:
     return disclosed
 
 
+def _sheet_disclosure_date(day: date) -> date:
+    return _month_end_disclosure(day, date(day.year, day.month, calendar.monthrange(day.year, day.month)[1]))
+
+
+def _date_free_identity(text: str | None, as_of: date | None = None) -> str | None:
+    if text is None:
+        return None
+    # Only whole dates go. "Nifty 50" and "Nifty 500", or "Gilt Apr 2028" and "Gilt Jun 2028", are different funds.
+    sep = r'[\s._,/-]*'
+    day = r'(?<!\d)\d{1,2}(?:st|nd|rd|th)?'
+    for pattern in (rf'{day}{sep}{_MONTH_PATTERN}{sep}(?:\d{{4}}|\d{{2}})(?!\d)',
+                    rf'(?<![a-z]){_MONTH_PATTERN}{sep}{day}{sep}\d{{4}}(?!\d)',
+                    r'(?<!\d)\d{4}[._/-]\d{1,2}[._/-]\d{1,2}(?!\d)', r'(?<!\d)\d{1,2}[._/-]\d{1,2}[._/-]\d{2,4}(?!\d)',
+                    r'(?<!\d)\d{8}(?!\d)'):
+        text = re.sub(pattern, '', text, flags=re.I)
+    if as_of is not None:  # "January 2027" without a day: only the file's own month, never a maturity month
+        text = re.sub(rf'(?<![a-z]){as_of:%b}[a-z]*{sep}{as_of.year}(?!\d)', '', text, flags=re.I)
+    return re.sub(r'[\W_]+', '', text).lower()
+
+
+def _file_identity(url: str, hint: str | None, as_of: date) -> str:
+    return _date_free_identity(hint or urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit('/', 1)[-1]), as_of)
+
+
 async def _fetch_dated_records(client, records, as_of, *, keep_all=True):
     """Source metadata can date opaque URLs; an undated source never gets a default."""
     records = list(records)
+    # Only a file we can use may replace the last-working-day one.
+    exact = {_file_identity(url, hint, as_of) for url, disclosed, hint in records
+             if disclosed == as_of and url and _WORKBOOK_URL.search(url)}
     undated = sum(disclosed is None for _, disclosed, _ in records)
     if records and undated == len(records):
         _UNDATED_LISTING.set(True)
     results, seen = [], set()
     for url, disclosed, hint in records:
+        if url and disclosed != as_of and _month_end_disclosure(disclosed, as_of) == as_of and _file_identity(url, hint, as_of) in exact:
+            continue
         disclosed = _month_end_disclosure(disclosed, as_of)
         if not url or disclosed != as_of or not _date_allowed(disclosed) or url in seen or not _WORKBOOK_URL.search(url):
             continue
@@ -1409,6 +1439,16 @@ async def _iter_located_files(client, entry, scheme_rows, skip_urls: set[str], s
         references = await _locate_and_fetch(client, entry, scheme_rows)
     finally:
         _DISCOVERY_ONLY.reset(token)
+    def reference_identity(ref):
+        return _file_identity(ref.source_url, None, ref.as_of_date)
+    exact = {(ref.as_of_date, reference_identity(ref)) for ref in references
+             if ref.as_of_date == _sheet_disclosure_date(ref.as_of_date)}
+    references = [ref for ref in references
+                  if ref.as_of_date == _sheet_disclosure_date(ref.as_of_date)
+                  or (_sheet_disclosure_date(ref.as_of_date), reference_identity(ref)) not in exact]
+    # A file dated the last working day (29 January 2027, a Friday) is that month-end's portfolio for every
+    # house, not only for the locators that go through _fetch_dated_records.
+    references = [replace(ref, as_of_date=_sheet_disclosure_date(ref.as_of_date)) for ref in references]
     if entry.prefer_site_variants:
         groups = {}
         host = urllib.parse.urlsplit(entry.landing_url).netloc
@@ -1511,6 +1551,7 @@ def _zip_members(data: bytes, amc_name: str):
 
 def _parse_file(file: LocatedFile, amc_name: str):
     """Yield member name and parsed sheets; an invalid ZIP member cannot stop peers."""
+    check_unpacked_size(file.data)
     try:
         sniff_workbook_format(file.data)
     except ValueError:
@@ -1522,6 +1563,7 @@ def _parse_file(file: LocatedFile, amc_name: str):
                 yield name, [], {'__parse_error__': 'unreadable ZIP member'}
                 continue
             try:
+                check_unpacked_size(data)
                 sheets = parse_workbook(data)
                 index_map = read_index_sheet(data)
             except Exception as exc:
@@ -1539,6 +1581,13 @@ def _parse_file(file: LocatedFile, amc_name: str):
 
 
 async def refresh_portfolio_disclosures(db: Session, today: date | None = None) -> PortfolioDisclosureRefreshResult:
+    from app.config import settings
+    from app.services.analytics.house_lock import lock_house
+    from app.services.analytics import house_alerts
+    from app.services.admin import degraded
+    from app.models.degraded import DegradedPart
+    from sqlalchemy import delete
+
     global _RAW_ARCHIVE_DISABLED
     _RAW_ARCHIVE_DISABLED = False
     started = time.perf_counter()
@@ -1547,10 +1596,118 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
     target = _latest_month_end(today) if today is not None else _latest_month_end()
     token = _RUN_TODAY.set(today)
     amcs_processed = amcs_failed = amcs_not_onboarded = amcs_waiting = schemes_written = 0
+    by_hand = 0
+    try:
+        users = house_alerts.held_by_users(db)
+    except Exception:
+        db.rollback()
+        logger.exception('held_by_users failed')
+        degraded.record_degraded('AMC holdings', 'alert_helper_failed', 'All fund houses', 'Could not count users holding funds')
+        users = {}
+
+    def report(amc_name: str, cause: str) -> None:
+        try:
+            house_alerts.report_house('holdings', amc_name, house_alerts.alert_kind(cause),
+                house_alerts.house_detail(cause, users.get(amc_name, 0)), today=effective_today)
+        except Exception:
+            logger.exception('report_house failed')
+            degraded.record_degraded('AMC holdings', 'alert_helper_failed', amc_name, 'Could not report the fund house')
+
+    def close(amc_name: str) -> None:
+        try:
+            lock_house(db, amc_name)
+            with db.begin_nested():
+                house_alerts.close_house(db, 'holdings', amc_name)
+        except Exception:
+            logger.exception('close_house failed')
+            degraded.record_degraded('AMC holdings', 'alert_helper_failed', amc_name, 'Could not clear the fund house alert')
+
+    def browser_month_missing(amc_name: str, has_month: bool) -> bool:
+        if amc_name != 'Bandhan Mutual Fund':
+            return not has_month
+        schemes = db.query(Scheme).filter_by(amc_name=amc_name, is_active=True).all()
+        families = build_families(schemes)
+        live_ids = live_scheme_ids(db, families, target)
+        written = {sid for (sid,) in db.query(DisclosureBatch.scheme_id).filter_by(
+            amc_name=amc_name, as_of_date=target, status=DisclosureBatchStatus.WRITTEN)}
+        return any(any(s.id in live_ids and (s.sebi_category or '').startswith('Debt Scheme') for s in f.schemes)
+                   and not any(s.id in written for s in f.schemes) for f in families)
+
     try:
         async with httpx.AsyncClient(event_hooks=client_hooks("portfolio_disclosures"), timeout=_HTTP_TIMEOUT, headers=_HEADERS, follow_redirects=True) as http_client:
             for amc_name, entry in AMC_DISCLOSURE_RESOLVERS.items():
                 if entry.kind is DisclosureResolverKind.MANUAL:
+                    waiting = db.query(DisclosureBatch).filter_by(amc_name=amc_name, as_of_date=target,
+                        status=DisclosureBatchStatus.AWAITING_MANUAL_UPLOAD).count()
+                    # Rows of closed funds wait for ever (21 Dec 2026: 54 for HSBC with all its files loaded), so a
+                    # house is late only while nothing of the month is saved: the same rule as the due list.
+                    has_month = db.query(DisclosureBatch.id).filter_by(amc_name=amc_name, as_of_date=target,
+                        status=DisclosureBatchStatus.WRITTEN).first() is not None
+                    part = by_person = False
+                    if entry.server_browser and has_month:
+                        files = dict(db.query(DisclosureBatch.as_of_date, func.count(func.distinct(DisclosureBatch.source_url)))
+                                     .filter(DisclosureBatch.amc_name == amc_name, DisclosureBatch.status == DisclosureBatchStatus.WRITTEN,
+                                             DisclosureBatch.as_of_date.in_([target, target.replace(day=1) - timedelta(days=1)]))
+                                     .group_by(DisclosureBatch.as_of_date).all())
+                        part = house_alerts.only_part_loaded(files.get(target, 0), files.get(target.replace(day=1) - timedelta(days=1), 0))
+                    if settings.server_browser_enabled and entry.server_browser and browser_month_missing(amc_name, has_month):
+                        from app.services.analytics.server_browser import BrowserOutcome, visit_house
+                        visit = await visit_house(db, amc_name, 'holdings', entry.server_browser, target, effective_today)
+                        # Not listed long after the month end usually means the house renamed its file: a person looks.
+                        overdue = (visit is not None and visit.outcome is BrowserOutcome.NOT_OUT_YET
+                                   and (effective_today - target).days > house_alerts.BROWSER_WAIT_DAYS)
+                        by_person = overdue
+                        if visit is not None and not overdue:
+                            try:
+                                if visit.outcome is BrowserOutcome.FILES:
+                                    written = 0
+                                    from app.services.analytics.portfolio_disclosure_manual import import_manual_files
+                                    lock_house(db, amc_name)
+                                    db.expire_all()
+                                    saved = db.query(DisclosureBatch).filter_by(amc_name=amc_name, as_of_date=target,
+                                        status=DisclosureBatchStatus.WRITTEN).all()
+                                    if browser_month_missing(amc_name, bool(saved)):
+                                        # The Bandhan file may fill debt gaps beside an equity upload;
+                                        # an upload of debt while the browser ran keeps priority.
+                                        protected_debt = any((batch.source_url or '').startswith('manual:i') and
+                                            (db.get(Scheme, batch.scheme_id).sebi_category or '').startswith('Debt Scheme')
+                                            for batch in saved)
+                                        # Funds the upload left out are for a person: reported below.
+                                        by_person = protected_debt
+                                        has_month = bool(saved)
+                                        imported = (None if protected_debt else
+                                            import_manual_files(db, amc_name, visit.files, as_of=target, today=effective_today))
+                                        if imported is not None:
+                                            written = imported['schemes_written']
+                                            if not written:
+                                                raise ValueError('No funds loaded')
+                                    await commit_off_loop(db)
+                                    if not by_person:
+                                        schemes_written += written
+                                        close(amc_name)
+                                        await commit_off_loop(db)
+                                        amcs_processed += 1
+                                elif visit.outcome is BrowserOutcome.REFUSED:
+                                    amcs_failed += 1
+                                    report(amc_name, 'http_403')
+                                elif visit.outcome is BrowserOutcome.CHANGED:
+                                    amcs_failed += 1
+                                    report(amc_name, 'no_file_found')
+                                else:
+                                    amcs_waiting += 1
+                            except Exception:
+                                db.rollback()
+                                amcs_failed += 1
+                                report(amc_name, 'unreadable_file')
+                                continue
+                            if not by_person:
+                                continue
+                    if part or by_person or (waiting and not has_month):
+                        by_hand += 1
+                        report(amc_name, 'manual_upload_pending')
+                    else:
+                        close(amc_name)
+                    await commit_off_loop(db)
                     if _alert_due(effective_today):
                         waiting = db.query(DisclosureBatch).filter_by(amc_name=amc_name, as_of_date=target,
                             status=DisclosureBatchStatus.AWAITING_MANUAL_UPLOAD).count()
@@ -1567,6 +1724,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                'registry key has no scheme_master rows (has AMFI renamed this fund house?)')
                         amcs_failed += 1
                         _outcome(amc_name, 'failed', 'name_not_in_scheme_master', target, 0)
+                        report(amc_name, 'name_not_in_scheme_master')
                         continue
                     families = build_families(scheme_rows)
                     live_ids = live_scheme_ids(db, families, target)
@@ -1583,6 +1741,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     if _by_hand_scheme_ids(db, amc_name, target) and not needs_more(target):
                         amcs_processed += 1  # a person loaded the whole month: no request to the house
                         _outcome(amc_name, 'up_to_date', 'nothing_new', target, 0)
+                        close(amc_name)
+                        await commit_off_loop(db)
                         continue
                     skip_urls = _written_source_urls(db, amc_name, target)
                     files_seen = written_this_amc = 0
@@ -1616,7 +1776,10 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                         failed_batches = []
                         good_batches = 0
                         written_this_file = 0
-                        by_hand = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
+                        lock_house(db, amc_name)
+                        db.expire_all()
+                        by_hand_ids = _by_hand_scheme_ids(db, amc_name, file.as_of_date)
+                        sheet_date_alerted = False
                         try:
                             match_plan = _plan_matches(file, amc_name, families, _parse_file(file, amc_name), file_shape=entry.file_shape)
                             with db.begin_nested():
@@ -1629,6 +1792,11 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                             _alert(amc_name, 'parse_error', f'file={member} sheet={sheet.sheet_name} {sheet.error}')
                                         if not sheet.holdings:
                                             continue
+                                        if sheet.as_on is not None and not sheet_date_alerted:
+                                            first = _sheet_disclosure_date(sheet.as_on)
+                                            if first != file.as_of_date:
+                                                _alert(amc_name, 'sheet_date_differs', f'file={file.source_url} sheet={first} file_date={file.as_of_date}')
+                                                sheet_date_alerted = True
                                         parse_errors = ([{'file': member, 'sheet': sheet.sheet_name, 'error': sheet.error}]
                                                         if sheet.error else None)
                                         match_key = sheet.scheme_title or file.scheme_hint or index_map.get(sheet.sheet_name, sheet.sheet_name)
@@ -1638,7 +1806,7 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                                                 unmatched_names.append(match_key)
                                             continue
                                         family, method, confidence = match
-                                        if any(s.id in by_hand for s in family.schemes):
+                                        if any(s.id in by_hand_ids for s in family.schemes):
                                             continue
                                         # FAILED too, while the file that failed is still listed: an older version must not
                                         # stand in for it. This same file, a replaced one or a by-hand load does not block,
@@ -1682,6 +1850,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                             # Nothing in the file could be used; without this the log says "nothing new".
                             failed = True
                             failure_causes.append('failed_sum_check')
+                        # Per file: keeps the link to a failed file, and frees the house while the next file downloads.
+                        await commit_off_loop(db)
                         written_this_amc += written_this_file
                         del file
                     if unmatched_names:
@@ -1711,6 +1881,12 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     if (entry.kind is DisclosureResolverKind.WAYBACK_LOCATE and newest
                             and newest < target and _alert_due(effective_today)):
                         _alert(amc_name, 'stale_wayback_capture', f'newest={newest}')
+                    if not failed and not waiting:
+                        if db.query(DisclosureBatch).filter_by(amc_name=amc_name, as_of_date=target,
+                                status=DisclosureBatchStatus.WRITTEN).first():
+                            close(amc_name)
+                        else:
+                            report(amc_name, 'target_month_not_published')
                     await commit_off_loop(db)
                     if written_this_amc and newest:
                         for line in debt_house_alerts(db, amc_name, newest, since=run_started):
@@ -1719,6 +1895,8 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     if failed:
                         amcs_failed += 1
                         _outcome(amc_name, 'failed', _summarise_causes(failure_causes), target, written_this_amc)
+                        cause = min(set(failure_causes), key=lambda c: (-failure_causes.count(c), c)) if failure_causes else 'parse_or_code_error'
+                        report(amc_name, cause)
                     elif waiting:
                         amcs_waiting += 1
                         _outcome(amc_name, 'waiting', 'target_month_not_published_yet', target, 0)
@@ -1732,10 +1910,18 @@ async def refresh_portfolio_disclosures(db: Session, today: date | None = None) 
                     _alert(amc_name, 'error', f'cause={cause} {type(exc).__name__}: {exc}'[:300])
                     amcs_failed += 1
                     _outcome(amc_name, 'failed', cause, target, 0)
+                    report(amc_name, cause)
     finally:
         _RUN_TODAY.reset(token)
+    if _RAW_ARCHIVE_DISABLED:
+        degraded.record_degraded('AMC holdings', 'storage_failed', 'All fund houses', 'The original files could not be kept')
+    else:
+        db.execute(delete(DegradedPart).where(DegradedPart.feature == 'AMC holdings',
+            DegradedPart.kind == 'storage_failed', DegradedPart.scope_key == 'All fund houses'))
+        degraded._last_written.pop(('AMC holdings', 'storage_failed', 'All fund houses'), None)
+    await commit_off_loop(db)
     return PortfolioDisclosureRefreshResult(
-        success=True, amcs_processed=amcs_processed, amcs_failed=amcs_failed,
+        success=not (amcs_failed and not (amcs_processed or amcs_waiting)), amcs_processed=amcs_processed, amcs_failed=amcs_failed,
         amcs_not_onboarded=amcs_not_onboarded, schemes_written=schemes_written,
-        seconds=round(time.perf_counter() - started, 1), amcs_waiting=amcs_waiting,
+        seconds=round(time.perf_counter() - started, 1), amcs_waiting=amcs_waiting, by_hand=by_hand,
     )

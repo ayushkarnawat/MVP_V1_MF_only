@@ -48,6 +48,8 @@ class SourceEntry:
 
 
 IGNORED_HOSTS: dict[str, str] = {
+    "www.edelweissmf.com": "Data pipelines page: a link an admin opens by hand; the app never requests it.",
+    "www.itiamc.com": "Data pipelines page: a link an admin opens by hand; the app never requests it.",
     "localhost": "Local development browser/API origin, not an outside source.",
     "127.0.0.1": "Loopback development browser/API origin, not an outside source.",
     "worker": "Internal container service name in a configuration example.",

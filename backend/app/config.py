@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     auth_guard_window_minutes: int = 10
 
     admin_origin: str = ""
+    collector_extension_origin: str = ""
     admin_hash_pepper: str = ""
     admin_worker_token: str = ""
     admin_ip_allowlist: str = ""
@@ -43,6 +44,8 @@ class Settings(BaseSettings):
     pan_encryption_key: str = ""
     pan_lookup_pepper: str = ""
     cas_file_storage_dir: str = "var/cas_files"
+    intake_file_dir: str = "var/intake_files"
+    intake_auto_save: bool = False
 
     nse_filings_base_url: str = "https://www.nseindia.in"
     vault_master_key: str = ""
@@ -59,6 +62,8 @@ class Settings(BaseSettings):
     unsubscribe_secret: str = ""
     ses_feedback_topic_arn: str = ""
     source_check_enabled: bool = True
+    server_browser_enabled: bool = False
+    server_browser_blocked_houses: str = ""
 
     # /auth/otp/verify with no `flow` and no pending_token used to create a
     # phone-only account on the spot, with no consent and no email step. Every

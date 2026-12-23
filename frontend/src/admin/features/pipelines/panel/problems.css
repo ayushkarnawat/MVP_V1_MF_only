@@ -1,0 +1,64 @@
+.amc-ck-note {
+  overflow-wrap: anywhere;
+}
+
+.amc-ck-retry {
+  margin-top: 6px;
+}
+
+.amc-settings-group {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.amc-settings-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--ui-text);
+  cursor: pointer;
+}
+
+/* index.css strips the native look of every input, which leaves a radio button invisible. */
+.amc-settings-radio input[type="radio"] {
+  margin: 0;
+  appearance: auto;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--pos);
+  cursor: pointer;
+}
+
+[data-theme="dark"] .amc-settings-radio input[type="radio"] {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .amc-settings-radio input[type="radio"] {
+    color-scheme: dark;
+  }
+}
+
+.amc-settings-radio input[type="radio"]:focus-visible {
+  outline: 2px solid var(--pos);
+  outline-offset: 2px;
+  border-color: var(--pos) !important;
+  box-shadow: 0 0 0 2px var(--pos-bg) !important;
+}
+
+.amc-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.amc-settings-folder {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

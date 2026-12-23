@@ -303,7 +303,7 @@ def test_alert_after_three_incomplete_days(): assert degraded_calls == [("Expens
 
 ### Task R2-9: Server browser (section 8A) — Opus review — by 10 January
 
-**Scope, from the manager's check on the VM (22 Dec 2026, 16:14 IST):** build three only: HDFC factsheets (2 files), Mahindra Manulife holdings (1), Bandhan's debt workbook (1 of Bandhan's 77: it goes through the gap-filling path, and the house stays on the due list for the other 76). JM holdings and factsheet, Angel One, Bajaj and Trust refused the server (403 or 406): no `ServerBrowserSpec` for them. ICICI, Axis and Bandhan's 76 files only opened, and HSBC timed out: later.
+**Scope, from the manager's check on the VM (22 Dec 2026, 16:14 IST):** build three only: HDFC factsheets (2 files), Mahindra Manulife holdings (1), Bandhan's debt workbook (1 of Bandhan's 77: it goes through the gap-filling path, and the house stays on the due list for the other 76). JM holdings and factsheet, Angel One, Bajaj and Trust refused the server (403 or 406): no `ServerBrowserSpec` for them. ICICI, Axis and Bandhan's 76 files only opened, and HSBC timed out: later. **Corrected 23 Dec:** two only. Mahindra's robots.txt disallows `/downloads`; no job visits it.
 
 **Files:** Create `A/server_browser.py`, `tests/services/analytics/test_server_browser.py`, `tests/fixtures/server_browser/<house>.html`. Modify `A/portfolio_disclosure_resolvers.py`, `A/fund_manager_resolvers.py`, both refresh clients, `app/config.py`, `Docs/adr/ADR-023-Reference-Data-Sourcing-Policy.md` (dated amendment, same change).
 

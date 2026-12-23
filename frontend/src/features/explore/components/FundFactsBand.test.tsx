@@ -34,3 +34,19 @@ it("uses the plural too-new note for two years", () => {
   render(<FundFactsBand facts={{ ...overview.facts, return_3y_pct: null, first_price_date: "2024-11-30" }} asOf={overview.as_of} />);
   expect(screen.getByTestId("ex-state-too-new")).toHaveTextContent(copy.states.tooNewPlural.replace("{years}", "2"));
 });
+it("dates the band by the newest price, never by the day of the visit", () => {
+  const { unmount } = render(<FundFactsBand facts={{ ...overview.facts, nav_date: "2026-12-18" }} asOf="2026-12-22" />);
+  const band = screen.getByTestId("ex-fund-facts");
+  expect(band).toHaveTextContent(formatDate("2026-12-18"));
+  expect(band).not.toHaveTextContent(formatDate("2026-12-22"));
+  unmount();
+  render(<FundFactsBand facts={{ ...overview.facts, nav: null, nav_date: null }} asOf="2026-12-22" />);
+  expect(screen.getByTestId("ex-fund-facts")).not.toHaveTextContent(formatDate("2026-12-22"));
+});
+it("says which month the fund size belongs to, and nothing for an older server", () => {
+  const { unmount } = render(<FundFactsBand facts={{ ...overview.facts, size_date: "2026-09-30" }} asOf={overview.as_of} />);
+  expect(screen.getAllByTestId("ex-fund-tile")[1]).toHaveTextContent("as on September 2026");
+  unmount();
+  render(<FundFactsBand facts={{ ...overview.facts, size_date: undefined }} asOf={overview.as_of} />);
+  expect(screen.getAllByTestId("ex-fund-tile")[1]).not.toHaveTextContent("as on");
+});

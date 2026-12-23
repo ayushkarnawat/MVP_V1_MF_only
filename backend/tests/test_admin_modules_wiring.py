@@ -3,7 +3,7 @@ import importlib
 from app.services.admin import today
 
 MODULES = ('results', 'system', 'quality', 'sources', 'settings_view', 'tax_rules',
-           'flags_view', 'mf_central', 'reference', 'users', 'search', 'privacy', 'email', 'content')
+           'flags_view', 'mf_central', 'reference', 'users', 'search', 'privacy', 'email', 'content', 'pipelines', 'collector')
 
 def test_every_admin_module_is_mounted():
     from app.main import app
@@ -11,7 +11,7 @@ def test_every_admin_module_is_mounted():
     for name in MODULES:
         router = importlib.import_module('app.api.admin.' + name).router
         assert {(r.path, method) for r in router.routes for method in r.methods} <= mounted, name
-    assert not any('/pipelines' in path for path, _ in mounted)
+    assert ('/admin/api/pipelines/due', 'GET') in mounted
 
 def test_admin_module_routes_are_mounted_once(monkeypatch):
     import warnings

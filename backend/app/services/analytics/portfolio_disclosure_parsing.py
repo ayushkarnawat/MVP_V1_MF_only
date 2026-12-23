@@ -119,6 +119,38 @@ def find_header_row(rows: list[list], max_scan: int = 40) -> tuple[int, dict[str
     return None
 
 
+def read_as_on(rows: list[list]) -> date | None:
+    header = find_header_row(rows)
+    limit = min(15, header[0]) if header else 15
+    phrase = re.compile(r'\b(?:as\s*on|as\s+at|as\s+of|period\s+ended|month\s+ended)\b\s*(?:date\b)?\s*[:\-]?\s*', re.I)
+    date_text = re.compile(r'^(?:[A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?\s*,?\s+\d{4}|[A-Za-z]+\s+\d{1,2},\d{4}|\d{1,2}(?:st|nd|rd|th)?[\s./-]+(?:[A-Za-z]+|\d{1,2})[\s,./-]+\d{4})(?!\d)', re.I)
+    for row in rows[:limit]:
+        for col, cell in enumerate(row):
+            for match in phrase.finditer(_text(cell)):
+                if re.search(r'\bNAV\b[^:]*$', _text(cell)[:match.start()], re.I):
+                    continue  # a price date, often the first of the next month
+                value = _text(cell)[match.end():].strip()
+                if not value:
+                    value = next((c for c in row[col + 1:] if _text(c)), None)
+                if isinstance(value, (date, int, float)) and not isinstance(value, bool):
+                    parsed = _maturity_cell([value], {'maturity_date': 0})
+                else:
+                    token = date_text.match(_text(value))
+                    parsed = None
+                    if token:
+                        text = re.sub(r'(\d)(?:st|nd|rd|th)\b', r'\1', token[0], flags=re.I)
+                        text = re.sub(r'[\s,./-]+', ' ', text).strip()
+                        for fmt in ('%B %d %Y', '%b %d %Y', '%d %B %Y', '%d %b %Y', '%d %m %Y'):
+                            try:
+                                parsed = datetime.strptime(text, fmt).date()
+                                break
+                            except ValueError:
+                                continue
+                if parsed is not None:
+                    return parsed
+    return None
+
+
 def _to_decimal(cell):
     if cell is None or isinstance(cell, bool):
         return None
@@ -307,6 +339,7 @@ class ParsedSheet:
     scheme_title: str | None = None
     title_candidates: tuple[str, ...] = ()
     footer: DebtFooter | None = None
+    as_on: date | None = None
 
 
 def _title_candidates(rows):
@@ -612,6 +645,7 @@ def parse_workbook(data: bytes) -> list[ParsedSheet]:
         if header is None:
             continue
         index, columns = header
+        as_on = read_as_on(rows[:index])
         scheme_title = next((m.group(1).strip() for row in rows[:index] for cell in row
                              if (m := re.match(r'^SCHEME\s*:\s*(.+)$', _text(cell), re.I))), None)
         titles = _title_candidates(rows[:index])
@@ -639,13 +673,29 @@ def parse_workbook(data: bytes) -> list[ParsedSheet]:
                 total *= declared_scale
                 if not explicit_percent and declared_scale != scale and any(h.pct_to_nav for h in unscaled):
                     raise ValueError("declared total scale disagrees with row weights")
-            parsed.append(ParsedSheet(name, holdings, None, total, scheme_title, titles, read_debt_footer(list(rows) + list(getattr(rows, "trailer", ())))))
+            parsed.append(ParsedSheet(name, holdings, None, total, scheme_title, titles, read_debt_footer(list(rows) + list(getattr(rows, "trailer", ()))), as_on))
         except Exception as exc:
-            parsed.append(ParsedSheet(name, holdings, f"{type(exc).__name__}: {exc}", total, scheme_title, titles))
+            parsed.append(ParsedSheet(name, holdings, f"{type(exc).__name__}: {exc}", total, scheme_title, titles, as_on=as_on))
     return parsed
 
 
-def extract_zip_members(data: bytes) -> list[tuple[str, bytes]]:
+MAX_UNPACKED_BYTES = 500 * 1024 * 1024  # the worker container has 3 GB for everything
+
+
+def check_unpacked_size(data: bytes) -> None:
+    """Refuse a ZIP or .xlsx (itself a ZIP) that would unpack to more than the worker can hold."""
+    if not zipfile.is_zipfile(io.BytesIO(data)):
+        return
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        return [(n, archive.read(n)) for n in archive.namelist()
-                if n.lower().endswith((".xls", ".xlsx")) and not n.endswith("/")]
+        if sum(info.file_size for info in archive.infolist()) > MAX_UNPACKED_BYTES:
+            raise ValueError("The file unpacks to more than 500 MB")
+
+
+def extract_zip_members(data: bytes) -> list[tuple[str, bytes]]:
+    check_unpacked_size(data)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        members = [(n, archive.read(n)) for n in archive.namelist()
+                   if n.lower().endswith((".xls", ".xlsx")) and not n.endswith("/")]
+    for _, body in members:
+        check_unpacked_size(body)
+    return members

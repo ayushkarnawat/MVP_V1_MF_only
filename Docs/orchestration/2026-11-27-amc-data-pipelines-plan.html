@@ -311,7 +311,7 @@ table.opt td{font-size:13px}
 <li><b>Make failures name the house.</b> An alert when a house is late, blocked or unreadable, through the Admin alerts that already exist. Section 5.</li>
 <li><b>Build the Collector (A2)</b> and the server part behind it: receive, check, save, undo. Section 7.</li>
 <li><b>Finish the Admin "Data pipelines" page with both ways in it:</b> the Collector (A2) and drag and drop (A1). A first version of its screens already exists. Section 8.</li>
-<li><b>Let our server's own browser collect what it can.</b> Tested on 22 Dec from our server: it can take over three by-hand items (HDFC factsheets, Mahindra Manulife holdings, Bandhan's debt workbook). Five others refused the server and stay with the Collector. Section 8A.</li>
+<li><b>Let our server's own browser collect what it can.</b> Tested on 22 Dec from our server: it can take over two by-hand items (HDFC factsheets and Bandhan's debt workbook). Mahindra Manulife's robots.txt does not allow its downloads page, so that file stays with the Collector (corrected 23 Dec), like the five that refused the server. Section 8A.</li>
 <li><b>Bring November fully up to date, then December,</b> using the fixed code on the data we already loaded as well. Section 15A.</li>
 <li><b>Check it in January</b> with seven dated reminders by email. Section 15B.</li>
 <li><b>Fix two other pipelines that lose data today:</b> expense ratios and the gold rate. Section 13.</li>
@@ -634,7 +634,7 @@ table.opt td{font-size:13px}
 <tr><td>HSBC holdings</td><td><span class="pill w">page opens</span></td><td>Other files download, but the scheme portfolios listed there stop at August 2026. The page with the newer ones still has to be found. After several visits the site stopped answering, so I left it alone.</td></tr>
 <tr><td>Kotak factsheet</td><td><span class="pill r">refused</span></td><td>Human check (captcha). We never solve these.</td></tr>
 <tr><td>WhiteOak</td><td><span class="pill r">refused</span></td><td>403 even for the browser.</td></tr>
-<tr><td>Mahindra Manulife holdings</td><td><span class="pill g">works</span></td><td>It clicked "I am not a US person/resident of Canada", as you decided, chose Monthly, 2026 and November, and downloaded the workbook.</td></tr>
+<tr><td>Mahindra Manulife holdings</td><td><span class="pill r">not allowed</span></td><td><b>Corrected 23 Dec:</b> its robots.txt disallows <code>/downloads</code>; the check of 22 Dec misread that file. By hand until they agree in writing. What happened on 22 Dec: it clicked "I am not a US person/resident of Canada", as you decided, chose Monthly, 2026 and November, and downloaded the workbook.</td></tr>
 <tr><td>Edelweiss, Invesco, ITI</td><td><span class="pill r">not tried</span></td><td>They refused, or showed a human check to, a server browser or script in earlier tests.</td></tr>
 <tr><td>Bandhan holdings</td><td><span class="pill w">page opens</span></td><td>The debt workbook downloaded. The other 76 files are on a second page that shows one fund at a time, under the tab "Monthly and Half Yearly". Choosing each fund is not built yet.</td></tr>
 <tr><td>Bandhan factsheet</td><td><span class="pill r">not tried</span></td><td>Same site; tried when the holdings work.</td></tr>
@@ -642,7 +642,7 @@ table.opt td{font-size:13px}
 <h3>8A.1b The same check from our server, 22 Dec, 16:14</h3>
 <p>Your manager ran <code>backend/scripts/audit_pipelines/server_browser_check.py</code> once on the staging server. A site can refuse a server's address whatever browser it uses, so this result decides, not the laptop's.</p>
 <div class="tablewrap"><table><thead><tr><th>House and file</th><th>From our server</th><th>So</th></tr></thead><tbody>
-<tr><td>HDFC factsheets; Mahindra Manulife holdings; Bandhan debt workbook</td><td><span class="pill g">works</span></td><td>Built in R2-d.</td></tr>
+<tr><td>HDFC factsheets; Bandhan debt workbook</td><td><span class="pill g">works</span></td><td>Built in R2-d.</td></tr>
 <tr><td>JM Financial holdings and factsheet, Angel One, Bajaj, Trust</td><td><span class="pill r">refused</span></td><td>403 or 406. They stay with the Collector. We do not try another way in.</td></tr>
 <tr><td>Bandhan, 76 scheme files; ICICI and Axis factsheets</td><td><span class="pill w">page opens</span></td><td>More steps are needed. Later, not in this round.</td></tr>
 <tr><td>HSBC holdings</td><td><span class="pill w">no answer</span></td><td>The page did not load in 30 seconds, so this says nothing about a refusal. Stays with the Collector.</td></tr>
@@ -668,7 +668,7 @@ table.opt td{font-size:13px}
 <p>Two more decisions of yours, both of 22 Dec:</p>
 <ul>
 <li><b>Bandhan:</b> our browser may open its public page and press Download, as any visitor does. The page uses its own key while it loads. Our code never reads, stores or sends that key. This replaces the 10 October ruling for the browser only. With 76 funds, it goes slowly, one at a time, and stops at the first refusal.</li>
-<li><b>Mahindra Manulife:</b> our browser clicks "I am not a US person/resident of Canada". The text says the fund house relies on this being true, and your manager confirmed on 22 Dec that it is true for Keystone Wealthtech LLP. If the wording ever changes, the browser stops and the house goes on the Collector's list.</li>
+<li><b>Mahindra Manulife (not in use since 23 Dec: robots.txt does not allow the page):</b> if they agree in writing, our browser clicks "I am not a US person/resident of Canada". The text says the fund house relies on this being true, and your manager confirmed on 22 Dec that it is true for Keystone Wealthtech LLP. If the wording ever changes, the browser stops and the house goes on the Collector's list.</li>
 </ul>
 </section>
 
@@ -681,7 +681,7 @@ table.opt td{font-size:13px}
 <tr><td>Invesco</td><td>Holdings</td><td class="n">52</td><td class="n">254</td><td class="n">1.89%</td><td>Refuses even a server browser</td><td>yes</td><td>no</td></tr>
 <tr><td>HSBC</td><td>Holdings</td><td class="n">44</td><td class="n">282</td><td class="n">1.80%</td><td>Page needs a real browser</td><td>yes</td><td>page opens; needs one more step</td></tr>
 <tr><td>WhiteOak</td><td>Holdings</td><td class="n">new</td><td class="n">82</td><td class="n">0.51%</td><td>Refuses (403)</td><td>yes</td><td>no</td></tr>
-<tr><td>Mahindra Manulife</td><td>Holdings</td><td class="n">1</td><td class="n">122</td><td class="n">0.44%</td><td>Protected list, legal declaration</td><td>yes</td><td><b>yes</b>, if the VM check passes</td></tr>
+<tr><td>Mahindra Manulife</td><td>Holdings</td><td class="n">1</td><td class="n">122</td><td class="n">0.44%</td><td>Protected list, legal declaration</td><td>yes</td><td><b>no</b>: robots.txt does not allow the page</td></tr>
 <tr><td>Bajaj</td><td>Holdings</td><td class="n">new</td><td class="n">108</td><td class="n">0.43%</td><td>Refuses (403)</td><td>yes</td><td><b>yes</b>, if the VM check passes</td></tr>
 <tr><td>JM Financial</td><td>Holdings</td><td class="n">17</td><td class="n">178</td><td class="n">0.15%</td><td>Refuses simple requests</td><td>yes</td><td><b>yes</b>, if the VM check passes</td></tr>
 <tr><td>ITI</td><td>Holdings</td><td class="n">1</td><td class="n">114</td><td class="n">0.14%</td><td>Human check</td><td>yes</td><td>no</td></tr>

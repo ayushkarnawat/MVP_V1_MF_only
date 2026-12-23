@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from app.db.session import SessionLocal
+from scripts.job_summary import emit_summary
 from app.services.analytics.portfolio_disclosure_client import (
     _alert, _alert_due, monthly_zero_batch_summary, refresh_portfolio_disclosures,
 )
@@ -19,7 +20,7 @@ from app.services.analytics.portfolio_disclosure_retention import prune_old_batc
 logger = logging.getLogger(__name__)
 
 
-async def main_async(db) -> None:
+async def main_async(db) -> int:
     today = date.today()
     ensure_manual_queue_rows(db, today)
     db.commit()
@@ -40,6 +41,8 @@ async def main_async(db) -> None:
         result.success, result.amcs_processed, result.amcs_failed, result.amcs_waiting,
         result.amcs_not_onboarded, result.schemes_written, pruned, result.seconds,
     )
+    emit_summary(done=result.amcs_processed, waiting=result.amcs_waiting, failed=result.amcs_failed,
+                 by_hand=getattr(result, 'by_hand', 0), schemes_saved=result.schemes_written)
     if _alert_due(today):
         waiting = {amc: n for amc, n in manual_queue_summary(db, today).items() if n}
         if waiting:
@@ -48,13 +51,14 @@ async def main_async(db) -> None:
         missing = monthly_zero_batch_summary(db, today)
         if missing:
             _alert("ALL", "monthly_zero_batch_summary", ", ".join(missing))
+    return 0 if result.success else 1
 
 
-def main() -> None:
+def main() -> int:
     logging.basicConfig(level=logging.INFO)
     with SessionLocal() as db:
-        asyncio.run(main_async(db))
+        return asyncio.run(main_async(db))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

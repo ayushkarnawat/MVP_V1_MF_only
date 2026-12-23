@@ -13,7 +13,8 @@ const owner = ownerJson as AdminMe;
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("finds pages by their name or a word people use for them", () => {
-  const first = (q: string) => matchPages(ADMIN_NAV.filter(n => n.id !== "pipelines"), q)[0]?.to;
+  const first = (q: string) => matchPages(ADMIN_NAV, q)[0]?.to;
+  expect(first("pipelines")).toBe("/admin/pipelines");
   expect(first("users")).toBe("/admin/users");
   expect(first("settings")).toBe("/admin/settings");
   expect(first("vault")).toBe("/admin/content");
