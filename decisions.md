@@ -1287,3 +1287,10 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Owner:** the long PDF should be simplified (LT-3). The plan proposes simpler print lists for Common Holdings, All Stocks, Top Holdings by Fund and Top Fund Pairs; the exact look still needs the owner's yes. All other sections keep the rule of 25 Nov (look exactly as today).
 - **Owner:** the light and the dark logo both stay (LT-8). Only their size changes.
 - **Owner:** compressing or remembering data must never change what the screens show or show wrong data. The plan has the rule and its checks in section 4. Nothing is built yet.
+
+## 2026-12-23: load times and stopped SIPs plan v7, owner answers
+- **Owner:** every load time fix is tested first in a throw-away copy. It is built only if the tests pass, the screens show the same data and loading is faster than today, even a little. If not, the original stays. A fix that brings nothing on staging is taken out again.
+- **Owner:** the old XIRR calculator is removed once the fast one has passed its tests (LT-2). It is not kept as a test reference; its answers stay in the tests as fixed numbers.
+- **Owner:** a SIP is Stopped after **3** missed payments, each counted 7 days after its due date. Replaces the 2 chosen earlier the same day, and #11 of 5 Oct. Not built yet; until then the code follows #11.
+- **Known effect:** a stopped quarterly SIP shows as Stopped only after a little over 9 months. The Journal follows the same limit and is never ahead of the SIP card (Claude, so that both agree).
+- **Owner:** approved: the simpler look of the four long PDF lists with the line "All funds are Direct Plan - Growth unless another plan is named."; the texts of the admin page "Page speed"; the speed targets in section 9. Top Holdings by Fund and Top Fund Pairs are shown to the owner before they go in.
