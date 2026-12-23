@@ -36,12 +36,12 @@ _BY_HAND: dict[tuple[str, str], tuple[str, str, str, str]] = {
     ('holdings', 'Trust Mutual Fund'): ('Trust', 'https://www.trustmf.com/downloads/?activeTab=portfolio-of-scheme', 'trustmf.com', 'W'),
     ('holdings', 'WhiteOak Capital Mutual Fund'): ('WhiteOak', 'https://mf.whiteoakamc.com/regulatory-disclosures/scheme-portfolios', 'whiteoakamc.com', 'P'),
     ('factsheet', 'Axis Mutual Fund'): ('Axis', 'https://www.axismf.com/downloads', 'axismf.com', 'F'),
-    ('factsheet', 'Bandhan Mutual Fund'): ('Bandhan', 'https://bandhanmutual.com/downloads/factsheets', 'bandhanmutual.com', 'F'),
+    ('factsheet', 'Bandhan Mutual Fund'): ('Bandhan', 'https://bandhanmutual.com/downloads/factsheets', 'bandhanmutual.com', 'FN'),
     ('factsheet', 'HDFC Mutual Fund'): ('HDFC', 'https://www.hdfcfund.com/mutual-funds/factsheets', 'hdfcfund.com', 'FF'),
     ('factsheet', 'ICICI Prudential Mutual Fund'): ('ICICI Prudential', 'https://www.icicipruamc.com/media-center/downloads', 'icicipruamc.com', 'F'),
     ('factsheet', 'Invesco Mutual Fund'): ('Invesco', 'https://www.invescomutualfund.com/literature-forms/factsheets', 'invescomutualfund.com', 'F'),
     ('factsheet', 'ITI Mutual Fund'): ('ITI', 'https://www.itiamc.com/', 'itiamc.com', 'F'),
-    ('factsheet', 'JM Financial Mutual Fund'): ('JM Financial', 'https://www.jmfinancialmf.com/downloads/Factsheet/Factsheet', 'jmfinancialmf.com', 'F'),
+    ('factsheet', 'JM Financial Mutual Fund'): ('JM Financial', 'https://www.jmfinancialmf.com/downloads/Factsheet/Factsheet', 'jmfinancialmf.com', 'FN'),
     ('factsheet', 'Kotak Mahindra Mutual Fund'): ('Kotak', 'https://www.kotakmf.com/Information/forms-and-downloads', 'kotakmf.com', 'F'),
     ('factsheet', 'Trust Mutual Fund'): ('Trust', 'https://www.trustmf.com/downloads/?activeTab=factsheets', 'trustmf.com', 'F'),
     ('factsheet', 'WhiteOak Capital Mutual Fund'): ('WhiteOak', 'https://mf.whiteoakamc.com/', 'whiteoakamc.com', 'F'),
@@ -53,12 +53,15 @@ _MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
 def _text(code: str, period: date) -> HouseHint:
     month = f'{_MONTHS[period.month - 1]} {period.year}'
     day = f'{period.day} {_MONTHS[period.month - 1]}'
+    issued = f'{_MONTHS[period.month % 12]} {period.year + period.month // 12}'
     pick, avoid = {
         'W': (f'The monthly portfolio of all schemes for {day}.', None),
         'P': (f'The monthly portfolios for {day}, one per fund.', None),
         'B': (f'The tab "Monthly and Half Yearly", month {month}.', 'Not the fortnightly files.'),
         'E': (f'"Monthly Portfolio - {month} (all schemes, xlsx)".', 'Not the fortnightly debt file.'),
         'F': (f'The factsheet for {month} (pdf).', None),
+        # These houses name the file after the month they publish it in.
+        'FN': (f'The factsheet named "{issued}" (pdf). It has {_MONTHS[period.month - 1]}\'s data.', None),
         'FF': (f'The factsheets for {month} (pdf).', None),
     }[code]
     return HouseHint(pick=pick, avoid=avoid)
