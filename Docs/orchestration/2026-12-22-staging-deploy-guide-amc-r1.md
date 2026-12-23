@@ -1,6 +1,6 @@
 # Staging deploy guide: AMC pipelines Release 1, 22 Dec 2026
 
-> **ON HOLD (22 Dec 2026). Do not run this guide.** The owner decided to stage all three releases together before 31 December, with one combined guide that comes later. If you have already started, stop at the next GATE and tell the owner how far you are.
+> **REPLACED (23 Dec 2026). Do not run this guide.** Everything goes out together with `2026-12-23-staging-deploy-guide-amc-all.md`.
 
 **Tag: `amc-r1-rc1` = `40847faeb93c55f6b4a4f1286379c5007863fe56` (branch `leapswitch-redesign`, pushed). Alembic head moves `0100` to `0101`: seven rows added to `admin_reminders`, no table or column changed.** Staging now runs `qa3-rc1` (`305578e4b064cd1eb9e373f5819ef9edcbb9b84b`, Alembic `0100`).
 
