@@ -145,17 +145,217 @@ tr:last-child td{border-bottom:0}
 </style>
 
 <div class="wrap">
-<nav><a href="#summary">Summary</a><a href="#how">How MFC works</a><a href="#arch">Architecture</a><a href="#security">Secrets: manual vs Claude</a><a href="#backend">Backend</a><a href="#db">Database</a><a href="#frontend">Frontend + mockups</a><a href="#adapter">Data mapping</a><a href="#tests">UAT tests</a><a href="#rollout">Phases + production</a><a href="#open">Open questions</a></nav>
+<nav><a href="#update">22 Dec update</a><a href="#summary">Summary</a><a href="#how">How MFC works</a><a href="#arch">Architecture</a><a href="#security">Secrets: manual vs Claude</a><a href="#backend">Backend</a><a href="#db">Database</a><a href="#frontend">Frontend + mockups</a><a href="#adapter">Data mapping</a><a href="#tests">UAT tests</a><a href="#rollout">Phases + production</a><a href="#open">Open questions</a></nav>
 
 <h1>MFCentral CAS integration plan</h1>
-<p class="lead">Execution-level plan, nothing built yet. Test mode (UAT) first, then production. Written against MFC's files, the 24 Nov call and a read of this codebase (<code>leapswitch-redesign</code>, Alembic head 0054). Updated 26 Nov 2026.</p>
-<div class="box ok"><h3 style="margin-top:0">Where we stand (26 Nov 2026)</h3>
+<p class="lead">Execution-level plan. Nothing that talks to MF Central is built yet. Test mode (UAT) first, then production. Sections 1 to 11 were written 23 to 26 Nov; section 0 (22 Dec 2026) checks the plan against the code as built and wins wherever they differ.</p>
+<h2 id="update">0. Update of 22 Dec 2026: this plan against the code as built</h2>
+<p>Sections 1 to 11 were written 23 to 26 Nov, before the source layer, the hit quota, the feature flag and the other modules were built. <b>Where this section and a later section disagree, this section wins.</b> Sources: three read-only audits on 22 Dec (an Opus audit of the import code, a Sonnet inventory of the platform pieces, a Sonnet read of the planning and legal documents). Code snapshot: trunk <code>leapswitch-redesign</code>, Alembic head 0101. Staging runs <code>qa-fixes-rc2</code> at 0099; AMC Release 1 (0100, 0101) is merged but not deployed. An independent Opus review of this page is listed in 0.10.</p>
+
+<div class="box ok"><h3 style="margin-top:0">0.1 Where we stand</h3>
+<ul>
+<li><b>Nothing talks to MF Central yet.</b> No client, no encryption or signature code, no adapter, no customer route, no QR or return page, no token job. Checked by search of the whole backend and front end.</li>
+<li><b>A lot of support is built and must be reused</b> (0.2): the source layer (matching, facts, coverage), the hit quota, the <code>mfcentral</code> flag, the Admin page, the freshness screens, a dialog shell, test fixtures.</li>
+<li><b>Not recorded anywhere in the repo</b> (ask the owner, do not assume): the agreement is signed, the redline went to CAMS and KFin, UAT secrets are installed on staging, any MF Central email after 26 Nov, the follow-up questions were sent.</li>
+<li><b>The 26 Nov hold is lifted for planning</b> (owner, 22 Dec: start the MF Central integration). Building against a mock needs no secrets and no MFC contact. Anything that uses UAT secrets, touches staging or sends mail to MFC still waits for the owner's go (0.8).</li>
+<li><b>No production import before the legal redline</b> (item J6 of the 14 Dec counsel list: the agreement's "shall not store" clause).</li>
+</ul></div>
+
+<h3>0.2 Already built: reuse, do not rebuild</h3>
+<div class="tw"><table>
+<tr><th>Piece</th><th>Where</th><th>What to know</th></tr>
+<tr><td>Source type <code>mfcentral</code></td><td>migration 0059, <code>models/enums.py</code>, <code>parser.py:68</code></td><td>Exists. No new value needed.</td></tr>
+<tr><td>Row normaliser</td><td><code>import_/source_rows.py</code></td><td><code>SourceRow</code> and <code>normalise_row</code> take typed input (dates, <code>TransactionType</code>, Decimal). Amounts become absolute; stamp duty is subtracted only if the row says it is included. Today only tests call it.</td></tr>
+<tr><td>Matching</td><td><code>confirm_people.py _match_rows</code> (1164-1318), <code>matching.py</code></td><td>By <code>external_ref</code> first, then exact key, then count (no running balance), then near match; ambiguous rows are held for Admin. Unique index (folio, external_ref, date). Defects in 0.5.</td></tr>
+<tr><td>After-import work</td><td><code>post_import.py</code>, <code>coverage.py</code>, <code>facts.py</code>, <code>folio_observations.py</code>, <code>after_confirm.py</code></td><td>Confirm runs these for any source. The adapter calls none of them itself. A newer pull with nothing new still confirms and moves the covered-to date.</td></tr>
+<tr><td>Hit quota</td><td><code>services/mfc_quota.py</code>, table <code>mfc_hits</code></td><td><code>check</code> (allowed, wait_until, budget_low, budget_spent, off), <code>reserve_hit</code> (once per member and request reference, locks the member, refuses past the limit), <code>usage</code>. Defaults in Admin: 12,500 a year with 500 reserved, 2 pulls per member per 30 days, 6 per family per month, warnings at 70 and 90 percent. <b>No production code calls <code>reserve_hit</code> yet</b>, so the Admin counter stays at zero.</td></tr>
+<tr><td>Feature flag</td><td><code>settings.py</code> (<code>mfcentral</code>)</td><td>Per account, with an allow-list, approved in Admin, 60-second cache. Missing row means off. The old <code>MFC_ENABLED</code> is replaced by this.</td></tr>
+<tr><td>Freshness and update menu</td><td><code>freshness.py</code>, <code>freshness_reminders.py</code>, <code>UpdateMenu.tsx</code></td><td>Chooses which routes to offer. <code>mfc_is_responding()</code> is a stub that always returns true.</td></tr>
+<tr><td>Admin</td><td><code>api/admin/mf_central.py</code>, <code>mfc_admin.py</code>, Today tile</td><td>Read-only usage page and a "MF Central hits" tile. The page returns 404 unless the flag is on globally, so an allow-list-only flag hides it (UNSURE if intended).</td></tr>
+<tr><td>Erasure and export</td><td><code>services/admin/user_data.py</code></td><td>Has <code>mfc_hits</code> and the source-layer tables. A test fails if a new user table is not registered.</td></tr>
+<tr><td>Front end</td><td><code>MfCentralFetchDialog.tsx</code>, Family page, Overview, home, menus</td><td>A dialog shell and buttons only. <b>No API call anywhere.</b> The Family dialog collects the PAN and contact, drops them, and opens the PDF upload. Only two Family-page paths open the dialog; Add member, the home greeting and the no-statements prompt go straight to the import.</td></tr>
+<tr><td>Tests and fixtures</td><td><code>tests/fixtures/mfcentral/</code>, <code>mfc_mock.py</code></td><td>Invented payloads in a nested shape that MFC does not use (0.4).</td></tr>
+<tr><td>Deletion</td><td><code>import_/deletion.py</code></td><td>Source neutral. A member who owns gold or property is never auto-removed.</td></tr>
+</table></div>
+
+<h3>0.3 Corrections to sections 1 to 11</h3>
+<div class="tw"><table>
+<tr><th>Older text</th><th>Now</th></tr>
+<tr><td><code>MFC_ENABLED</code> setting</td><td>The <code>mfcentral</code> flag. Its per-account allow-list is the pilot rollout (Q9). Server settings hold only environment, hosts and secret paths.</td></tr>
+<tr><td>Q7: 5 requests a day per user</td><td><code>mfc_quota</code> as built, plus one active request per member. When <code>reserve_hit</code> runs is decision 3 in 0.8.</td></tr>
+<tr><td>Migration 0055</td><td>0055 is taken. Head is 0101. The next free number is assigned at merge, and <code>tests/test_migrations.py</code> hard-codes <code>HEAD_REVISION</code>, so that test changes with it. New enum values use <code>ALTER TYPE ... ADD VALUE IF NOT EXISTS</code> under a Postgres guard (precedents 0068, 0077).</td></tr>
+<tr><td>Dedup is count matching only</td><td>By <code>external_ref</code> (AMC, folio, <code>userTrxnNo</code>) first, then exact key, then count, then near match. Rows without <code>userTrxnNo</code> (all KFin folios for now) carry no reference.</td></tr>
+<tr><td><code>raw_json</code> holds the MFC response</td><td>It must have the casparser shape the readers expect, with the PAN removed (0.4). Never the top-level <code>pan</code> or <code>investorDetails</code>.</td></tr>
+<tr><td>Entry points: Add data and onboarding</td><td>Also the update menu, Family page, Overview, home greeting and the no-statements prompts. Upload CAS is always offered. With the flag off, no MF Central wording appears anywhere (not only <code>finishCopy.ts</code>: <code>folioHealthCopy.ts</code> lines 5, 26, 29 and 47 and <code>XirrDisclaimerModal.tsx:88</code> also mention MF Central and are not flag-gated today).</td></tr>
+<tr><td>No table for nominee, KYC, contact</td><td>Tables exist for CAS facts. Whether MF Central data may go into them is the open legal point. Until counsel answers, the adapter parses these fields and drops them.</td></tr>
+<tr><td>Consent names <code>cas_mfcentral_retrieval</code>, <code>mfc_data_sharing_notice</code></td><td>Proposals only; the code has none. The key <code>mfcentral_fetch</code> is only a display name in Admin content; the 4 Dec owner guide says not to publish it and tests check that it is not seeded. Use a new key with wording from counsel. Gold and Real Estate chose a separate feature consent plus a Privacy Policy line; MF Central follows the same.</td></tr>
+<tr><td>Table <code>mfc_api_calls</code> and a hit counter in this plan</td><td><code>mfc_hits</code> is the counter. A call log without bodies stays optional for support tickets. Every new table with a user link goes into the <code>USER_DATA</code> registry with a cascade test, and also into the hard-coded cleanup set of <code>prepare_erasure</code> and the handling in <code>_remove_member</code> and <code>merge_member_into</code>: the registry alone deletes nothing.</td></tr>
+<tr><td>New host, job, alert</td><td>Every literal MFC web address in a Python file under <code>backend/app</code> needs a <code>source_watch</code> registry entry, or an <code>IGNORED_HOSTS</code> entry with a reason (that suits an authenticated API better than a daily probe), or a test fails. A host that comes only from an empty setting default is not caught. The token refresh needs a <code>job_catalog</code> entry, a script and a cron line. Settings use <code>register_setting_spec</code>, alerts use <code>register_today_provider</code>, mail uses <code>notify()</code> with new kinds (none exist for MF Central).</td></tr>
+<tr><td>Fact source names</td><td>Code uses <code>mfcentral_detailed</code>, <code>mfcentral_summary</code>, <code>cas_cams</code>, <code>cas_kfintech</code>. The code wins.</td></tr>
+<tr><td>UI says "a member can be fetched once a day"</td><td>Wrong against the policy (2 per 30 days). The strings at <code>addMemberCopy.ts:60</code> and <code>freshnessCopy.ts:18</code> must read the setting (line 12 already points to Admin).</td></tr>
+<tr><td>Fund Scorer</td><td>No scorer work and no scorer trigger. Scores are looked up by <code>scheme_id</code>, so a wrong scheme match shows a wrong score. Needed: the same folio by CAS and by MF Central gives the same <code>scheme_id</code> (a test), <code>valuation_nav</code> and <code>valuation_date</code> filled from <code>nav</code> and <code>lastNavDate</code>, and <code>planMode</code> and <code>schemeOption</code> used only as a cross-check. Never guess an unknown plan type.</td></tr>
+<tr><td>Stale docs</td><td><code>AGENTS.md</code> says head 0099 (it is 0101). <code>session.md</code> and the TDD say an MF Central route or client exists (it does not). <code>PRD-01</code> is right. Fix these three in the same change as the first merge.</td></tr>
+</table></div>
+
+<h3>0.4 What the adapter must produce</h3>
+<p>The adapter is new code in <code>services/import_/mfc/</code>. Its output is the same <code>ParseResult</code> the PDF parser gives, started with <code>start_import_session</code>. MFC's real payload is <b>flat</b> (<code>dtTransaction</code> rows and <code>dtSummary</code> rows), not the nested folios, schemes, transactions of the current fixtures.</p>
+<div class="tw"><table>
+<tr><th>MFC field</th><th>Our field</th><th>Rule</th></tr>
+<tr><td><code>dtSummary</code> row (amc, folio, scheme, schemeName, isin)</td><td>one <code>ParsedScheme</code> per folio, AMC and ISIN or name</td><td><b>Join each transaction row to its summary row by folio, AMC and scheme code, then by name.</b> A transaction whose key has no <code>ParsedScheme</code> is silently never imported. In MFC's older v2.2 sample the same folio has scheme code 8920 in the transaction and D246G in the summary, with no ISIN in the transaction, so adding a scheme seen only in transactions would split the ledger. A row that cannot be joined is held, never given a second scheme.</td></tr>
+<tr><td><code>openingBal</code>, <code>closingBalance</code></td><td><code>open_units</code> (never empty), <code>close_units</code></td><td>If <code>openingBal</code> is unmapped and becomes 0, an existing CAS opening can be deleted. Refuse to build the result when the field is missing.</td></tr>
+<tr><td><code>costValue</code>, <code>nav</code>, <code>lastNavDate</code></td><td><code>valuation_cost</code>, <code>valuation_nav</code>, <code>valuation_date</code></td><td>The date must be ISO, or reconciliation and deletion raise. <code>costValue</code> is the total cost of units held (MFC, 26 Nov).</td></tr>
+<tr><td><code>trxnAmount</code>, <code>trxnUnits</code></td><td><code>amount</code>, <code>units</code></td><td>Signed in MFC (negative for redemption, switch-out, rejection and reversal). Take absolute values; direction comes from the type. Amount is net of stamp duty, so <code>amount_includes_stamp_duty</code> stays False. Both must be non-null; give explicit zeros or skip zero-unit rows.</td></tr>
+<tr><td><code>stampDuty</code>, <code>sttTax</code></td><td><code>stamp_duty</code>; STT carried but stored nowhere</td><td>Gross cost = amount + stamp duty is applied later by <code>lot_rules.py</code>.</td></tr>
+<tr><td><code>purchasePrice</code></td><td><code>nav</code></td><td>The fixtures say <code>trxnNav</code>; MFC says <code>purchasePrice</code>.</td></tr>
+<tr><td><code>trxnTypeFlag</code></td><td><code>txn_type</code></td><td>Two data tables from MFC's CAMS and KFin sheets. The RTA comes from <code>rtaCode</code> in <code>dtSummary</code>, joined by folio and scheme. A reversal row (code ends in R) needs <code>txn_type=REVERSAL</code> <b>and</b> <code>is_reversal=True</code>.</td></tr>
+<tr><td><code>userTrxnNo</code></td><td><code>external_ref</code> = AMC, folio, number</td><td>If absent, leave the reference empty. Do not copy the mock: a null number becomes the text "None" (every such row in a folio then shares one reference and only the first survives), and an absent key raises an error.</td></tr>
+<tr><td><code>trxnDate</code></td><td><code>txn_date</code></td><td>Working choice, flagged until MFC says which date is the NAV date. A gap over 3 days against a CAS row with no saved reference would create duplicates.</td></tr>
+<tr><td><code>folio</code> and <code>checkDigit</code></td><td>folio string</td><td>MFC sends them separately; the fixtures use one string. How to join them is settled in UAT by comparing with a CAS of the same folio. Compare with spaces removed (strip them in the rows and in the raw output).</td></tr>
+<tr><td><code>brokerCode</code>, <code>planMode</code>, <code>schemeOption</code></td><td><code>arn_code</code>, plan hints</td><td><code>arn_code</code> only if it looks like <code>ARN-digits</code> or <code>INAdigits</code>; a bare number is dropped. Plan fields are a cross-check. The Detailed sample lacked them, so the first UAT payload decides.</td></tr>
+<tr><td>request dates</td><td><code>statement_from</code>, <code>statement_to</code></td><td>Without <code>statement_from</code> openings are skipped; without <code>statement_to</code> no facts are written.</td></tr>
+<tr><td>top-level <code>pan</code>, <code>investorDetails</code></td><td><code>investor</code> (name, pan, masked pan; email and mobile left empty), one person</td><td>Never into the raw output. After import, <code>after_confirm.py</code> writes the investor email and mobile as facts on every folio, so leaving them empty is what keeps decision 5 true. Name and any drafts also sit in the encrypted preview state.</td></tr>
+</table></div>
+<p><b>Raw output shape</b> (read by coverage, reconciliation, opening restore and Admin quality): <code>{"cas_type", "parse_warnings", "folios": [{"folio", "amc", "schemes": [{"scheme", "isin", "amfi", "open", "close", "valuation": {"cost", "nav", "date"}}]}]}</code>. <b>PDF-less confirm:</b> <code>confirm_people.py:397-399</code> always stores a PDF, so it fails with none. That is the only hard break in confirm; it needs a small change (skip when there is no file). Consent has no path either: neither consent enum has an MF Central value. The consent record for an MF Central import needs its own evidence, since the PDF route sets a file hash that does not exist here.</p>
+
+<p><b>Field names.</b> The names above come from MFC's newer integration PDF (kept outside the repo) and the 24 and 26 Nov emails. The repo holds only the older v2.2 text, whose sample uses different names (for example <code>amcName</code>) and lacks <code>userTrxnNo</code>, <code>checkDigit</code> and <code>rtaCode</code>. Task B2 copies only scrubbed sample rows from the newer PDF into the fixtures, and the first UAT payload is the final check.</p>
+<h3>0.5 Defects in the existing code to fix first</h3>
+<p>The audit found these by reading, and ran the pure functions for some. They sit in the <b>shared importer</b>, so fixing them changes the CAS path too and needs the full regression gate (scenarios S1 to S16 and the synthetic CAS set).</p>
+<div class="tw"><table>
+<tr><th>#</th><th>Defect</th><th>Why it matters</th><th>Affects CAS</th></tr>
+<tr><td>D1</td><td>A second row with the same <code>external_ref</code> in one folio is silently dropped (<code>confirm_people.py:1187-1192</code>).</td><td>If a rejection reuses the original's <code>userTrxnNo</code>, the reversal is lost and units are overstated, inside one file and also when it arrives in a later pull (match by reference links it to the saved original and drops it). Whether MFC reuses the number is unknown (question 2, 0.9).</td><td>No</td></tr>
+<tr><td>D2</td><td>Near match is looser than rule T4. The 3-day branch ignores type; the type-family branch has no date limit. A single such match is linked and the new row is lost.</td><td>A redemption can match a purchase of equal units and amount two days earlier. A SIP matched a purchase 10 months earlier in a test.</td><td>Yes</td></tr>
+<tr><td>D3</td><td>Reversals only ever remove units (<code>lot_rules.py</code>, <code>coverage_gap.py</code>).</td><td>A reversed redemption would remove units again. MFC signs reversals, but the sign is discarded.</td><td>Yes</td></tr>
+<tr><td>D4</td><td>Reversal pairing is not one-to-one: two reversals against one original both count as paired.</td><td>Units drift.</td><td>Yes</td></tr>
+<tr><td>D5</td><td>Removing a member who has <code>mfc_hits</code> fails (member id not null, no delete rule). A strict xfail waits for an owner decision.</td><td>Account and member removal break once hits are reserved.</td><td>No</td></tr>
+<tr><td>D6</td><td>Member merge ignores <code>member_coverage</code>, <code>source_differences</code>, <code>mfc_hits</code> and facts of merged folios (by reading).</td><td>Merge probably fails for a member with a post-0059 import. Test now.</td><td>Yes</td></tr>
+<tr><td>D7</td><td>Deleting an import marks its open held rows "discard", and a discard is permanent for that row.</td><td>Re-import counts them as held but opens nothing for review.</td><td>Yes</td></tr>
+<tr><td>D8</td><td>Folio-level email and mobile are overwritten by the single investor email and mobile.</td><td>Matters only if MFC sends per-folio contacts.</td><td>Yes</td></tr>
+<tr><td>D9</td><td>Any MF Central confirm expires a waiting CAMS email request for that member.</td><td>Decision 8 in 0.8.</td><td>Yes</td></tr>
+<tr><td>D10</td><td>Units are rounded to 3 places per row but the units check tolerates 0.001 in total.</td><td>The import-health reconciliation has no tolerance after rounding, so drift shows there first (UNSURE if MFC sends 4 places).</td><td>Yes</td></tr>
+<tr><td>D11</td><td>A summary confirm writes mixed fact sources (confirm hard-codes <code>mfcentral_detailed</code>).</td><td>Only matters if a facts-only Summary pull is allowed (decision 2).</td><td>No</td></tr>
+<tr><td>D12</td><td>Quota: <code>reserve_hit</code> never called; <code>QuotaRefused</code> has no handler; <code>mfc_hits</code> has no outcome column, so an abandoned or failed pull counts forever and nothing can mark it; <code>mfc_is_responding</code> is a stub.</td><td>The hit counter and "not responding" message cannot work yet.</td><td>No</td></tr>
+<tr><td>D13</td><td>Fixtures and mock are invented: nested shape, <code>trxnNav</code>, positive reversal, gross amounts, no <code>checkDigit</code>, <code>costValue</code> or plan fields.</td><td>They would pass while real data fails. Rebuild from MFC's flat shape (B2).</td><td>No</td></tr>
+</table></div>
+
+<h3>0.5b Gaps found by the independent review (22 Dec)</h3>
+<p>A second Opus reader checked section 0 against the code. These are the items it found that the first pass missed, in order of risk. Each has an owner task or decision in 0.7 and 0.8.</p>
+<div class="tw"><table>
+<tr><th>#</th><th>Gap</th><th>Rule in this plan</th></tr>
+<tr><td>G1</td><td>Transaction rows may not join to summary rows (different scheme codes, no ISIN in the row).</td><td>Explicit join order in 0.4; unjoinable rows are held. Confirm with the first UAT payload.</td></tr>
+<tr><td>G2</td><td>Investor email and mobile would reach folio facts even though decision 5 says "parse and drop".</td><td>The adapter leaves them empty (0.4). Gate the write if MF Central contacts are ever wanted.</td></tr>
+<tr><td>G3</td><td>A pending PAN claim lasts 65 minutes, the QR lasts 24 hours. Claiming at start can expire, claiming permanently stores an unverified PAN. For Self, claiming at start also ends "first upload" status. If another member or account already holds the PAN, that must be found before a hit is spent.</td><td>Decision 12 (0.8). Check PAN conflicts before reserving a hit.</td></tr>
+<tr><td>G4</td><td>Reusing the <code>imports</code> placeholder row collides with the CAMS helpers: none filters by source, so an MF Central request would show as a CAMS request, <code>initiate_cams_request</code> could take it over, and a CAS upload would expire it.</td><td>No placeholder row. State lives only in <code>mfc_requests</code> (section 3 corrected below).</td></tr>
+<tr><td>G5</td><td><code>reserve_hit</code> holds a member lock and a global advisory lock until commit. Calling MFC inside that transaction would block every reservation.</td><td>Reserve and commit, then call MFC, then record the outcome (decision 3).</td></tr>
+<tr><td>G6</td><td>The cap is 2 pulls per 30 days with no refund. Two wrong OTPs, or picking Summary twice, lock a member out for a month.</td><td>Failures before a QR exists count against the yearly budget, not the member cap (decision 3). Summary is caught before the hit where MFC allows it.</td></tr>
+<tr><td>G7</td><td>The preview lasts 60 minutes; the QR lasts 24 hours.</td><td>The upload route allows a repeat on the same request within 24 hours with no new hit.</td></tr>
+<tr><td>G8</td><td>MFC may take up to 3 minutes to prepare data. One synchronous upload request cannot wait that long.</td><td>A "still preparing" state with polling; no database session or token lock held while waiting.</td></tr>
+<tr><td>G9</td><td>Flags are keyed by the app environment; MFC has its own uat or prod value. Nobody has decided where a pilot runs.</td><td>Decision 11.</td></tr>
+<tr><td>G10</td><td>Member merge moves rows into the twin folio; two rows with the same reference and date but different values break the unique index, and a dropped twin's reference is lost.</td><td>Add to the D6 test (B0d).</td></tr>
+<tr><td>G11</td><td><code>get_data_user</code> checks only the Terms. The start route needs a feature gate like <code>get_asset_user</code>, and the consent enum values belong in the first migration.</td><td>B1.</td></tr>
+<tr><td>G12</td><td>AGENTS.md rules: every guard calls <code>degraded.record_degraded</code> (no personal data); any cache carries a data version; the "is MF Central responding" signal lives in the database, not in one worker's memory.</td><td>B3, B6.</td></tr>
+<tr><td>G13</td><td>Smaller: demat rows (<code>isDemat</code> Y) have no rule; <code>brokerCode</code> values like <code>INZ...</code> are dropped by the ARN filter; the v2.2 text lists 403 and 429 answers that the client rules do not cover; the QR upload needs its own 2 MB limit (the web server allows 30 MB); the token job needs its catalogue entry, cron line and coverage test together.</td><td>B3 and B6; a rule for demat rows is added to 0.9 only if UAT shows them.</td></tr>
+</table></div>
+<h3>0.6 Settled since 26 Nov (documents)</h3>
+<ul>
+<li>One model for both routes: both write the same tables; any feature reads only those tables (new-features plan v12).</li>
+<li>Facts merge: newest date wins; on the same date the richer source wins (KYC, tax status, lien, units available and redeem or switch allowed from MF Central; nominee, registrar, email and mobile from CAS); "not provided" never erases a known value.</li>
+<li>A CAS that arrives after a newer MF Central pull with no new transactions is accepted as a facts-only import when it adds facts (2 Dec rule).</li>
+<li>Both routes resolve to the same <code>scheme_id</code>: ISIN first, then AMFI code. Explore's one fund-option normaliser (growth, IDCW payout, IDCW reinvest, bonus) must give the same values for MF Central.</li>
+<li>Debt and Tax need, from both routes: TDS as its own type, IDCW payout kept separate from reinvest, switch and merger links, segregated units, STT. The mock maps <code>totalTax</code> to TDS; confirm in UAT.</li>
+<li>Quota numbers are placeholders until the agreement sets them; Upload CAS is always offered; the flag stays off until the pilot.</li>
+</ul>
+
+<h3>0.7 Execution plan</h3>
+<p>Three tracks run side by side. <b>Track B</b> builds against a mock and needs no secrets. <b>Track U</b> needs the UAT secrets and the owner's go. <b>Track L</b> is owner, founders and counsel work that blocks the pilot, not the build. Workers follow the project's model-orchestration rules: Codex builds the backend and Gemini the front end, each with a handoff document and an adversarial review before anything counts as done. Opus reviews the design-critical parts (signature and encryption, matching, the shared-importer fixes, the final plan-against-code check). Sonnet does mechanical work (fixtures, copy, Admin screens). Sizes are S (about a day), M (2 to 4 days), L (about a week); they are rough and are refined after the 0.10 review.</p>
+<h4>Track B: build now against the mock</h4>
+<div class="tw"><table>
+<tr><th>ID</th><th>Task</th><th>Worker</th><th>Size</th><th>Needs</th><th>Done when</th></tr>
+<tr><td>B0a</td><td>PDF-less confirm, the zero-opening guard, a consent evidence path without a file hash</td><td>Codex, Opus review</td><td>S</td><td>Owner go</td><td>Failing-then-passing tests; the CAS gate below is unchanged</td></tr>
+<tr><td>B0b</td><td>D2: near match brought back to rule T4 (type family or 3 days, and both limits)</td><td>Codex, Opus review</td><td>M</td><td>Owner go</td><td>Tests for the redemption-vs-purchase and the SIP-vs-old-purchase cases</td></tr>
+<tr><td>B0c</td><td>D4: one-to-one reversal pairing. D3 (the direction of a reversed redemption) and D1 (same reference) are held until UAT shows how MFC signs and numbers them</td><td>Codex, Opus review</td><td>M</td><td>Owner go</td><td>Tests for two reversals against one original</td></tr>
+<tr><td>B0d</td><td>D6 merge test and fix (including reference collisions on merge, G10); D5 before B3 makes <code>reserve_hit</code> live; D7, D8, D10</td><td>Codex, Opus review</td><td>M</td><td>Owner go</td><td>Merge and removal tests green; Postgres-only tests run</td></tr>
+<tr><td colspan="6">Gate for every B0 task: scenarios S1 to S16 and the synthetic CAS set give the same CAS results as before, run on the frozen old fixtures (B2 adds the new set beside them; B4 deletes the old one).</td></tr>
+<tr><td>B1</td><td>Foundation: migration (<code>mfc_requests</code>, <code>mfc_api_tokens</code>, optional call log), server settings and boot check, secrets by file path, <code>crypto.py</code>, <code>jws.py</code> with known-answer tests, <code>source_watch</code>, <code>job_catalog</code>, <code>USER_DATA</code>, <code>HEAD_REVISION</code>. <b>All schema changes land here:</b> the hit outcome column, a nullable member id on hits, the MF Central consent enum values, the notification kinds, the erasure cleanup sets, and a feature consent gate like <code>get_asset_user</code></td><td>Codex, Opus reviews crypto, signature and token locking</td><td>M</td><td>Owner go</td><td>Tests green; erasure test covers new tables; no secret in code or logs</td></tr>
+<tr><td>B2</td><td>Mock MFC server (signed and encrypted) and fixtures rebuilt in MFC's flat shape from scrubbed rows of the newer PDF: negative signs, reversal pairs, rows without <code>userTrxnNo</code>, CAMS and KFin flags, a summary-only response, a 202, error bodies</td><td>Sonnet</td><td>M</td><td>Nothing</td><td>New set added beside the old; B3 and B4 tests use it</td></tr>
+<tr><td>B3</td><td>Client, token store with lock, error mapping, service, customer routes (start, status, return, qr, cancel), <code>reserve_hit</code> wiring, a health signal for <code>mfc_is_responding</code> kept in the database, expiry job. The hit is reserved and committed before the MFC call, no lock is held over the network, the data wait is a "still preparing" state, the QR upload has a 2 MB limit, 403 and 429 are handled, and every guard calls <code>record_degraded</code></td><td>Codex, Opus reviews locking and token code</td><td>L</td><td>B1, B2</td><td>Backend tests green against the mock; log-redaction test passes</td></tr>
+<tr><td>B4</td><td>Adapter with the explicit row-to-summary join (folio, AMC, scheme code, then name; hold a row that cannot be joined), CAMS and KFin type tables, parity tests (the same investor by CAS and MF Central gives the same units, rows and <code>scheme_id</code>), scenarios S3, S4, S10</td><td>Codex, Opus review</td><td>L</td><td>B0, B2</td><td>Parity tests green; unknown type becomes MISC with a warning; not called done until one redacted CAMS and one redacted KFin Detailed payload from UAT have gone through it</td></tr>
+<tr><td>B5</td><td>Front end: dialog sends PAN and contact to the new route (never drops them), popup and redirect, waiting view, QR upload, return page <code>/import/mfc/return</code>, summary screen, copy read from the policy, flag gating, onboarding text</td><td>Gemini, Claude review</td><td>L</td><td>B3 route contract; final copy waits for L2</td><td>Type check, lint and vitest green; flag off shows no MF Central wording</td></tr>
+<tr><td>B6</td><td>Admin and alerts: requests and outcomes view without PAN, token health, hit outcome, new <code>notify()</code> kinds, Today alert line</td><td>Sonnet</td><td>M</td><td>B3</td><td>Admin tests green; allow-list admins can open the page (or the choice is recorded)</td></tr>
+<tr><td>B7</td><td>Reviews: adversarial review per task, a security review (secrets, logging, QR handling, the <code>postMessage</code> origin check), an Opus plan-against-code review before UAT, full regression</td><td>Opus</td><td>M</td><td>B0 to B6</td><td>No open high findings</td></tr>
+</table></div>
+<h4>Track U: needs UAT secrets and the owner's go</h4>
+<div class="tw"><table>
+<tr><th>ID</th><th>Task</th><th>Owner</th><th>Done when</th></tr>
+<tr><td>U0</td><td>UAT secrets into the password manager (two holders), installed on the staging VM by hand as root-only files; nothing in chat or repo. Rotate after UAT.</td><td>Owner, manager</td><td>Two holders named; smoke script prints only status and types</td></tr>
+<tr><td>U1</td><td>Known-answer vectors from MFC's <code>/api/test/encrypt</code> and <code>/generateSignature</code> with fake input only</td><td>Owner</td><td>Our output equals MFC's</td></tr>
+<tr><td>U2</td><td>Sanity run outside the repo: token, request, redirect opens, QR, <code>validateQRCode</code>. Record which key verifies MFC's reply.</td><td>Owner</td><td>A redacted shape of each response</td></tr>
+<tr><td>U3</td><td>Replace fixtures with real shapes and settle: plan fields in Detailed, folio plus check digit, whether a reversal reuses <code>userTrxnNo</code>, the sign of a reversed redemption, <code>trxnDate</code> against the CAS date, full-history <code>fromDate</code>, whether fully redeemed schemes appear, opening balance of zero</td><td>Claude, from the redacted shapes</td><td>Adapter and defect D1 closed</td></tr>
+<tr><td>U4</td><td>Test matrix T1 to T20 on the eight PANs</td><td>Owner, manager</td><td>Deploy record with results</td></tr>
+<tr><td>U5</td><td>Send MFC the sign-off payload and ask who receives it and how</td><td>Owner</td><td>MFC confirms sign-off</td></tr>
+<tr><td>U6</td><td>Real-data parity pilot: the same investor by CAS and by MF Central, folio by folio, then a small allow-list. Only after L1, L2, L3 and U5 (real investors need production credentials).</td><td>Owner</td><td>Parity accepted; error rate watched for a week</td></tr>
+</table></div>
+<p><b>U1 and U2 need only U0</b> and run outside the repo. Run them as soon as U0 is done, ahead of B3: they remove most of B4's guesses.</p>
+<h4>Track L: owner, founders and counsel (parallel from day one)</h4>
+<div class="tw"><table>
+<tr><th>ID</th><th>Task</th><th>Blocks</th></tr>
+<tr><td>L0</td><td>ADR-004 follow-up and <code>decisions.md</code> entries: where the PAN is held during the 24-hour flow, how long <code>mfc_requests</code> rows are kept (proposal 90 days), no raw MFC payload kept, what happens to a request in progress when the flag goes off or a deploy runs. Claude drafts, the owner approves.</td><td>B3 (not B0, B1 or B2)</td></tr>
+<tr><td>L1</td><td>Agreement redline to CAMS and KFin including the no-storage clause (counsel J6: storage with consent for the investor's own view, who answers to MFC and AMFI, the ARN and company description). Not recorded as sent.</td><td>Any production import or pilot</td></tr>
+<tr><td>L2</td><td>MF Central consent wording and a Privacy Policy line, published from Admin under a new key</td><td>The pilot</td></tr>
+<tr><td>L3</td><td>Agreement signed; production credentials; production return URL and host. MFC said no whitelisting for UAT, but the agreement still asks for server IPs, so settle it for production.</td><td>Production</td></tr>
+<tr><td>L4</td><td>Whether bank, nominee and KYC from MF Central may be stored (after L1)</td><td>MF Central facts</td></tr>
+<tr><td>L5</td><td>Final quota numbers (after the agreement)</td><td>Nothing; defaults hold</td></tr>
+</table></div>
+<p><b>Order.</b> B0, B1 and B2 start together (separate files). B3 follows B1 and B2; B4 follows B0 and B2; B5 follows the B3 route contract. U0 starts when the owner says so and is independent of Track B until B7. Staging and UAT use only code that passed B7. The pilot (U6) waits for L1 and L2.</p>
+
+<h3>0.8 Decisions only the owner can make</h3>
+<div class="tw"><table>
+<tr><th>#</th><th>Decision</th><th>My recommendation</th></tr>
+<tr><td>1</td><td>Start Track B now (mock only: no secrets, no MFC contact, no staging)?</td><td>Yes.</td></tr>
+<tr><td>2</td><td>A Summary pull: refuse (as Q2), or accept as a facts-only update for Folio Health (mobile, lien, units available, redeem and switch allowed come only from Summary)?</td><td>Refuse in v1. Revisit after UAT shows whether Detailed carries those flags. It costs a hit and needs the mixed-source fix (D11).</td></tr>
+<tr><td>3</td><td>When does a hit count in our books? MFC counts a generated QR, which we cannot see.</td><td>Reserve and commit before the MFC call (safe against double clicks; no lock is held over the network), record the outcome (used, abandoned, failed) in a new column, never refund, and compare with MFC's own count monthly. Failures before a QR exists count against the yearly budget but not the member's cap, so two wrong OTPs do not lock a member out for 30 days.</td></tr>
+<tr><td>4</td><td>Removing a member who has hits (D5)</td><td>Keep the hit for the budget and cut the link to the member (nullable member id, delete sets null).</td></tr>
+<tr><td>5</td><td>Bank, nominee and KYC from MF Central</td><td>Parse and drop until counsel answers (L4).</td></tr>
+<tr><td>6</td><td>Consent</td><td>A separate MF Central consent plus a Privacy Policy line, wording from counsel, no pilot before both are published.</td></tr>
+<tr><td>7</td><td>Run UAT before the legal redline is done?</td><td>Yes. UAT touches only test data. The pilot with real investors does not.</td></tr>
+<tr><td>8</td><td>An MF Central import expires a waiting CAMS email request for that member (D9)</td><td>Keep that direction. Decide the other one too: a CAS upload during an open MF Central request should leave the request alone, not expire it.</td></tr>
+<tr><td>9</td><td>Who installs the UAT secrets on the staging VM</td><td>The manager, by hand, as in the earlier deploys; rotate after UAT.</td></tr>
+<tr><td>10</td><td>Keep the <code>mfcentral</code> flag off everywhere until the pilot?</td><td>Yes. Until B5 lands, the buttons it shows do nothing useful. Also decide whether an allow-list-only flag should open the Admin page.</td></tr>
+<tr><td>11</td><td>Where does the pilot run, and with which credentials? (The app has no production environment; MFC has its own uat and prod values.)</td><td>UAT on the staging VM with UAT secrets. Production credentials only when production exists and L3 is done.</td></tr>
+<tr><td>12</td><td>The PAN during the 24-hour flow: a pending claim lasts 65 minutes, a permanent claim stores an unverified PAN.</td><td>Hold the PAN encrypted on the request row (ADR-004 style), claim it at QR upload, and check for conflicts before reserving a hit.</td></tr>
+<tr><td>13</td><td>Retention of <code>mfc_requests</code> rows</td><td>90 days, then purge identifiers (as proposed in section 6).</td></tr>
+<tr><td>14</td><td>A request in progress when the flag goes off or a deploy runs</td><td>Let an accepted request finish; refuse new ones.</td></tr>
+<tr><td>15</td><td>The ADR-004 follow-up is needed before B3 (task L0)</td><td>Approve L0's draft; B0 to B2 do not wait for it.</td></tr>
+</table></div>
+
+<h3>0.9 Questions for MF Central (ready to email)</h3>
+<p>Only what MFC alone can answer. Everything else is settled by UAT (U3). Several items from the 26 Nov follow-up list are dropped for that reason (see below).</p>
+<ol>
+<li>How should a transaction row be matched to its scheme row in the summary? In the older sample the scheme codes differ between the two. Can the transaction row carry the ISIN?</li>
+<li>For a rejected or reversed transaction, does the reversal row carry the same <code>userTrxnNo</code> as the original? Can one <code>userTrxnNo</code> cover several rows? How should we pair them, and if a redemption is reversed, is the reversal row positive?</li>
+<li>What is the difference between <code>trxnDate</code> and <code>postedDate</code>? Which is the date of the NAV used? (Asked on 26 Nov; no answer.)</li>
+<li>When will <code>userTrxnNo</code> be available for KFin folios in UAT and in production? Is the number the same each time the same transaction is fetched again, for example in a new request?</li>
+<li>How are minors' folios returned: under the guardian's PAN, or not at all? (Unifolio tracks minors as household members.)</li>
+<li>Is there a rate limit, what is the earliest allowed <code>fromDate</code>, and do the 24-hour and 3-minute limits also apply in production?</li>
+<li><i>Lower priority:</i> can the Detailed response carry the flags that appear in Summary (mobile, lien units, available units, redemption allowed, switch allowed) and the investor's tax status? Matters only if decision 2 changes.</li>
+</ol>
+<p><b>Dropped or held, with the reason:</b> the reply-signature key (U2 tries the key, and MFC's v2.2 text already says to verify with the supplied public key; ask only if that fails); whether a repeated validate, a failed OTP or an unused QR counts as a hit (a hit is a generated QR, so none of them does); redirect encryption check (UAT shows it); completion-message address (UAT shows <code>event.origin</code>; production host asked with production credentials); second-holder joint folios (MFC said only single-holder details return; handle as a known limit and a UI note); sign-off logistics (asked at U5). <b>Business questions for you, not MFC:</b> whether ARN 371400's partner can share registrar feeds for its tagged folios (R7), and whether CAMS, KFintech or CAMSfinserv offer a consented statement API (R8).</p>
+
+<h3>0.10 How sure this update is</h3>
+<ul>
+<li><b>Checked in code by an audit:</b> the shapes, files and line references above. The Opus audit ran the pure functions in memory for D2, D4 and the mock-reference defect; the rest of the defects come from reading only.</li>
+<li><b>Not checked:</b> whether the manager has installed any secret on staging (the VM was not touched); the signing contract and any email after 26 Nov (not in the repo); the behaviour of MFC itself (UAT only).</li>
+<li><b>UNSURE items:</b> D10 rounding, the Admin page 404 on an allow-list-only flag, whether MFC reuses <code>userTrxnNo</code> on reversals.</li>
+<li><b>Reviewed on 22 Dec by an independent Opus reader</b> against the code and documents. Its corrections are in 0.3 to 0.5 and its extra items in 0.5b, and the task order, questions and decisions in 0.7 to 0.9 were changed to match. It confirmed D1 to D9, D11 and D12 as written. Still UNVERIFIED: MFC field names beyond the newer PDF sample and the emails, because the repo holds only the older v2.2 text, and <code>Docs/MF Central API.pdf</code> is not the spec. The tests were not run (the review shell has no pytest).</li>
+<li><b>Next:</b> the owner answers the decisions in 0.8. Track B then starts with B0a, B0b, B0d, B1 and B2; B4 is not finalised before the first UAT payloads.</li>
+</ul>
+
+<div class="box"><h3 style="margin-top:0">History: where we stood on 26 Nov 2026 (kept for the record)</h3>
 <ul>
 <li><b>Done:</b> UAT credentials received, the 24 Nov call held, MFC's files read three times (including an independent Opus read), and the <b>reply email with 12 questions sent on 26 Nov at 13:16</b>. <b>MFC replied inline at 15:00 the same day</b> (answers summarised in section 10).</li>
 <li><b>Settled by MFC's files and the call:</b> the exact encryption key rule, the detached signature format, the token rules, the CAMS and KFin type tables, what comes back (closed folios, demat, no-transaction folios), the 30-character <code>clientRefNo</code>, one QR generated = one hit.</li>
 <li><b>MFC's reply of 26 Nov:</b> 6 of the 12 answered clearly (transaction ID, signs and stamp duty, the dates screen, IP whitelisting, test PANs, schemas), 4 answered in part (opening cost, scheme code, time limits, completion message) and 2 not answered or unclear (<code>trxnDate</code> vs <code>postedDate</code>, joint holders). One answer changes the plan: rejection and reversal rows do appear (section 8).</li>
 <li><b>Not ours to settle here:</b> the agreement's no-storage clause (section 6). It is with the founders and legal.</li>
-<li><b>Execution is on hold (decided 26 Nov).</b> Nothing in section 10 starts until MFC replies and the list of new features to be deployed is added, because both can change the plan. Tasks H1 to H4, C1 and C2 are the ones that could start without MFC's reply, but they wait too.</li>
+<li><b>Execution was on hold (decided 26 Nov); lifted for planning on 22 Dec, see section 0.</b> Nothing in section 10 starts until MFC replies and the list of new features to be deployed is added, because both can change the plan. Tasks H1 to H4, C1 and C2 are the ones that could start without MFC's reply, but they wait too.</li>
 <li><b>Follow-up questions for MFC (to send in one later email, together with any new ones from the new features):</b> (a) which key verifies the signature on MFC's replies, and is the <code>PublicKey</code> in our credentials file ours or MFC's; (b) confirm the redirect-URL encryption as the PDF describes it (raw URL key, random IV, <code>ivhex:cipherhex</code>), since the PDF is the only source; (c) the sign-off payload logistics, once we have a payload (held back on purpose); (d) <code>trxnDate</code> versus <code>postedDate</code>, which MFC did not answer; (e) how a rejection or reversal row pairs with its original row; (f) when KFin gets <code>userTrxnNo</code>, and whether it is stable across re-fetches; (g) is a joint folio returned when our investor is the second holder (MFC said only "single holder details are returned"); (h) the exact address the completion message comes from, in UAT and production. Testing in UAT would answer (a) and (b) for free, but a failed test would then cost a 2 to 3 working day round trip, so asking first is cheaper.</li>
 </ul></div>
 
@@ -234,11 +434,11 @@ sequenceDiagram
 <h3>Key design decisions</h3>
 <ul>
 <li><b>The browser is never trusted for outcome.</b> The <code>postMessage</code> and redirect params are UI hints. Truth is a successful <code>validateQRCode</code> for a request we created, owned by that user.</li>
-<li><b>Reuse the CAMS placeholder pattern.</b> An <code>imports</code> row in <code>WAITING_FOR_USER</code> with an expiry is already hidden from history and already swept by the daily expiry job.</li>
+<li><b>Superseded (22 Dec): do not reuse the CAMS placeholder.</b> No CAMS helper filters by source, so an MF Central row would show and be taken over as a CAMS request, and a CAS upload would expire it. State lives only in <code>mfc_requests</code>.</li>
 <li><b>Return mode</b> <span class="tag c">Decided Q6</span>. Desktop: popup, with a full redirect as the fallback if the popup is blocked or closed. Mobile web and any in-app WebView: full redirect (popups and downloads are unreliable there). No iframe in v1, so we do not need MFC to allow framing; we only need the completion-message origin and a registered return URL.</li>
 <li><b>Never store the QR image or log it.</b> The QR is the bearer credential for that consent. It is read, sent, and dropped.</li>
 <li><b>Environment lock.</b> Each request row stores <code>environment</code> (uat or prod). A request made in one is rejected in the other.</li>
-<li><b>Kill switch.</b> <code>MFC_ENABLED</code> (bool setting, same pattern as <code>news_enabled</code>) hides the card and rejects the routes.</li>
+<li><b>Kill switch.</b> The per-account <code>mfcentral</code> flag (set in Admin, read through <code>/auth/me</code>) hides the card and rejects the routes.</li>
 </ul>
 
 <h2 id="security">4. Secrets: the manual plan and the Claude-safe plan</h2>
@@ -279,16 +479,17 @@ sequenceDiagram
 </ul>
 
 <h2 id="backend">5. Backend changes</h2>
+<div class="box warn"><p><b>Superseded in part by section 0 (22 Dec 2026).</b> Use the <code>mfcentral</code> flag instead of a new enabled setting, <code>mfc_quota</code> instead of a new daily cap, and the adapter contract in 0.4. The file list below is still the right shape; check each name against the trunk before building.</p></div>
 <h3>New module <code>backend/app/services/import_/mfc/</code></h3>
 <div class="tw"><table>
 <tr><th>File</th><th>Responsibility</th></tr>
-<tr><td><code>settings</code> (in <code>config.py</code>)</td><td><code>mfc_enabled</code>, <code>mfc_environment</code>, <code>mfc_api_base_url</code>, <code>mfc_redirect_base_url</code>, <code>mfc_redirect_origin</code> (for the frontend), <code>mfc_client_id</code>, <code>mfc_client_secret</code>, <code>mfc_username</code>, <code>mfc_password</code>, <code>mfc_encryption_key</code>, <code>mfc_iv</code>, <code>mfc_url_encryption_key</code>, <code>mfc_private_key_path</code>, <code>mfc_public_key_path</code>. Secrets default <code>""</code>; boot check fails fast outside development when enabled but incomplete (same idea as <code>_assert_pan_keys_configured</code>).</td></tr>
+<tr><td><code>settings</code> (in <code>config.py</code>)</td><td><code>mfc_environment</code>, <code>mfc_api_base_url</code>, <code>mfc_redirect_base_url</code>, <code>mfc_redirect_origin</code> (for the frontend), <code>mfc_client_id</code>, <code>mfc_client_secret</code>, <code>mfc_username</code>, <code>mfc_password</code>, <code>mfc_encryption_key</code>, <code>mfc_iv</code>, <code>mfc_url_encryption_key</code>, <code>mfc_private_key_path</code>, <code>mfc_public_key_path</code>. Secrets default <code>""</code>; boot check fails fast outside development when enabled but incomplete (same idea as <code>_assert_pan_keys_configured</code>).</td></tr>
 <tr><td><code>crypto.py</code></td><td><code>api_encrypt / api_decrypt</code> (AES-256-CBC, key = first 32 characters of the lowercase hex of SHA-256 of the shared key as UTF-8 bytes, IV = the MFC string as UTF-8 bytes, PKCS7, Base64 with + to - and / to _, "=" kept) and <code>url_encrypt</code> (raw 32-byte key, random IV, <code>hex:hex</code>). Uses the existing <code>cryptography</code> package.</td></tr>
 <tr><td><code>jws.py</code></td><td>Detached compact RS256 JWS built by hand with <code>cryptography</code> (about 30 lines): header <code>{alg RS256, kid, b64:false}</code>, signing input = base64url(header) + "." + the encrypted string as raw bytes, sent as <code>header..signature</code>. No data wrapper, no <code>iat</code>. Verify of MFC's reply uses the key found in task H4. Avoids adding PyJWT to the fully pinned <code>requirements.txt</code>; decide if you prefer the dependency.</td></tr>
-<tr><td><code>client.py</code></td><td><code>httpx</code> client (existing pattern, 30 s timeout). <code>get_token()</code>, <code>new_cas_request()</code>, <code>validate_qr()</code>. Rules: 401 then refresh token once and retry once; 5xx or network error on <code>newCasRequest</code> marks the row failed (retry makes a new <code>clientRefNo</code>); 202 on validate then up to 3 short retries and a "still preparing" state; 400 maps MFC's message to a user message; 422 is our bug and is logged with trace id.</td></tr>
+<tr><td><code>client.py</code></td><td><code>httpx</code> client (existing pattern, 30 s timeout). <code>get_token()</code>, <code>new_cas_request()</code>, <code>validate_qr()</code>. Rules: 401 then refresh token once and retry once; 5xx or network error on <code>newCasRequest</code> marks the row failed (retry makes a new <code>clientRefNo</code>); 202 on validate: a "still preparing" state, polled for up to 3 minutes (MFC, 26 Nov), with no database session or lock held while waiting; repeating the same call within 24 hours is safe; 400 maps MFC's message to a user message; 422 is our bug and is logged with trace id.</td></tr>
 <tr><td><code>token_store.py</code></td><td>Token cached in the DB (encrypted with the existing <code>encrypt_bytes</code>), refreshed by a daily cron when under 3 days left and on 401, guarded by a lock so the 3 uvicorn workers do not each mint one. MFC confirmed a new token cancels the old one, so exactly one place mints, under the lock. Nobody mints from Postman against the same credentials while staging runs.</td></tr>
 <tr><td><code>adapter.py</code>, <code>txn_map.py</code></td><td>JSON to <code>ParseResult</code>, see section 8.</td></tr>
-<tr><td><code>service.py</code></td><td>Orchestration: start, qr, cancel, expire. Enforces one active request per member, a daily cap per user (proposal 5), ownership, environment lock.</td></tr>
+<tr><td><code>service.py</code></td><td>Orchestration: start, qr, cancel, expire. Enforces one active request per member, the built quota (<code>mfc_quota</code>) instead of a new daily cap, ownership, environment lock.</td></tr>
 <tr><td><code>errors.py</code></td><td>Codes: <code>mfc_unavailable, mfc_not_configured, mfc_request_failed, mfc_otp_pending, mfc_qr_invalid, mfc_qr_mismatch, mfc_summary_only, mfc_no_holdings, mfc_expired, mfc_rate_limited</code>. Same <code>detail={code,message}</code> shape as imports.</td></tr>
 </table></div>
 <h3>New routes (<code>backend/app/api/mfc_imports.py</code>, all behind <code>get_data_user</code>)</h3>
@@ -297,7 +498,7 @@ sequenceDiagram
 <tr><td><code>POST /imports/mfc/requests</code></td><td>Body: <code>household_member_id, channel (email|mobile), contact (optional, defaults to profile), notice_version</code>. Validates the member's PAN exists (claimed via existing <code>pan_claims</code>), records consent, calls MFC, returns <code>{request_id, redirect_url, expires_at, mode_hint}</code>. If the member has no PAN yet, the UI asks for it first through the existing PAN claim step.</td></tr>
 <tr><td><code>GET /imports/mfc/requests/{id}</code></td><td>Status for the UI and for returning from a redirect.</td></tr>
 <tr><td><code>POST /imports/mfc/requests/{id}/return</code></td><td>Records the hint from <code>postMessage</code> or redirect (status, type, error code). Informational only; moves the row to <code>mfc_completed</code> or <code>failed</code>.</td></tr>
-<tr><td><code>POST /imports/mfc/requests/{id}/qr</code></td><td>Multipart image. Checks size (proposal 2 MB), PNG or JPEG magic bytes, ownership, state. Calls <code>validateQRCode</code> once, runs the adapter, calls <code>start_import_session</code>, returns the same body as <code>/imports/parse</code> so the existing prompts and preview work.</td></tr>
+<tr><td><code>POST /imports/mfc/requests/{id}/qr</code></td><td>Multipart image. Checks size (proposal 2 MB), PNG or JPEG magic bytes, ownership, state. Calls <code>validateQRCode</code> (repeating it within 24 hours is safe and costs no hit), runs the adapter, calls <code>start_import_session</code>, returns the same body as <code>/imports/parse</code> so the existing prompts and preview work.</td></tr>
 <tr><td><code>POST /imports/mfc/requests/{id}/cancel</code></td><td>Sets cancelled, frees the "one active request" slot.</td></tr>
 </table></div>
 <h3>Changes to existing code</h3>
@@ -312,7 +513,8 @@ sequenceDiagram
 <h3>Logging rule</h3>
 <p>Log only: request id, <code>reqId</code>, <code>clientRefNo</code>, endpoint, HTTP status, MFC <code>traceId</code>, duration, error code. Never PAN, otpRef, token, QR, plaintext or encrypted bodies. A test asserts this by scanning captured log output.</p>
 
-<h2 id="db">6. Database changes (Alembic 0055)</h2>
+<h2 id="db">6. Database changes (next free Alembic number)</h2>
+<div class="box warn"><p><b>Superseded in part by section 0 (22 Dec 2026).</b> 0055 is taken; head is 0101 and the next number is assigned at merge (0.3). <code>mfc_hits</code> is the hit counter. Every new table with a user link must be registered for erasure and export.</p></div>
 <p>Follow the 0010 style: frozen literals, no model imports, dialect-aware enum additions, and a test in <code>test_migrations.py</code>. Update <code>database.md</code> when it lands.</p>
 <div class="tw"><table>
 <tr><th>Change</th><th>Detail</th></tr>
@@ -329,7 +531,7 @@ sequenceDiagram
 <h2 id="frontend">7. Frontend changes and mockups</h2>
 <h3>Files (desktop and mobile)</h3>
 <ul>
-<li><span class="tag c">Decided Q11</span> <code>features/import/ImportPathChoice.tsx</code> and <code>TwoPathImportContainer</code>: add a third row (same icon tile, title, description and chevron as the others), shown only when <code>/config</code> reports MFC enabled, on Add data and on the onboarding upload step (<code>SoloCasUpload</code>). Mobile twin in <code>mobile/features/import/</code>.</li>
+<li><span class="tag c">Decided Q11</span> <code>features/import/ImportPathChoice.tsx</code> and <code>TwoPathImportContainer</code>: add a third row (same icon tile, title, description and chevron as the others), shown only when the <code>mfcentral</code> flag is on for the account (<code>/auth/me</code> flags), on Add data and on the onboarding upload step (<code>SoloCasUpload</code>). Mobile twin in <code>mobile/features/import/</code>.</li>
 <li>New: <code>MfcStartPath.tsx</code> (contact choice and notice), <code>MfcWaitingView.tsx</code> (popup open, instructions, reopen), <code>MfcQrUpload.tsx</code> (drag and drop, image preview), <code>MfcReturnPage.tsx</code> mounted at <code>/import/mfc/return</code> in <code>shell/routes/</code>, <code>useMfcFlow.ts</code> (state: start, redirected, waiting, qr, validating, then hands off to the existing <code>useImportFlow</code> prompts), <code>mfcApi.ts</code>, copy in <code>prompts/copy.ts</code>.</li>
 <li><b>postMessage listener:</b> accept only <code>event.origin === VITE_MFC_ORIGIN</code>, <code>data.type === "mfc-cas-complete"</code> and a <code>reqId</code> that matches the open request. Anything else is ignored. After a redirect, the return page reads query params, calls <code>/return</code>, then goes to the QR step.</li>
 <li><b>Summary guard (Q2):</b> if the hint says summary, show the "pick Detailed" screen with a one-tap restart. If the hint is missing, the backend still catches summary at <code>/qr</code> (<code>mfc_summary_only</code>).</li>
@@ -396,17 +598,18 @@ sequenceDiagram
 <p><b>Known limit of UAT:</b> data is fake (for example "MFHMF Test Fund"), so T2 cannot prove the transaction description mapping. That proof only happens in the production pilot on real accounts with your own consent.</p>
 
 <h2 id="rollout">10. Phases, owners and the production step</h2>
+<div class="box warn"><p><b>Superseded in part by section 0 (22 Dec 2026).</b> The task list for building and testing is now section 0.7 (tracks B, U and L). The phases P0 to P8 and the tasks below are kept as the older view; where they differ, 0.7 wins.</p></div>
 <div class="tw"><table>
 <tr><th>Phase</th><th>Owner</th><th>Work</th><th>Gate to leave</th></tr>
 <tr><td>P0</td><td><span class="tag h">Human</span></td><td>Credential custody, known-answer checks with fake data, out-of-repo sanity test. The 12 questions went to MFC on 26 Nov and were answered the same day (section 10).</td><td>Token and <code>newCasRequest</code> work; reply-signature key known; MFC's written answers in</td></tr>
-<tr><td>P1</td><td><span class="tag c">Claude</span></td><td>Decisions in <code>decisions.md</code> (ADR-004 follow-up, consent text, detailed-only), migration 0055, enums, settings, crypto and JWS with known-answer tests, mock MFC server.</td><td>Unit tests green; reviewed</td></tr>
+<tr><td>P1</td><td><span class="tag c">Claude</span></td><td>Decisions in <code>decisions.md</code> (ADR-004 follow-up, consent text, detailed-only), the migration (next free number at merge), enums, settings, crypto and JWS with known-answer tests, mock MFC server.</td><td>Unit tests green; reviewed</td></tr>
 <tr><td>P2</td><td><span class="tag c">Claude</span></td><td>Client, token store, service, routes, adapter, txn map, expiry job, against the mock.</td><td>Backend tests green incl. log-redaction test</td></tr>
 <tr><td>P3</td><td><span class="tag c">Claude</span></td><td>Frontend desktop and mobile, return page, vitest tests, copy.</td><td>Type check and tests green</td></tr>
 <tr><td>P4</td><td><span class="tag h">Human</span> + <span class="tag c">Claude</span></td><td>Human installs UAT secrets on staging, runs smoke script, pastes redacted shapes; Claude adjusts adapter. Needs the staging deploy guide pattern.</td><td>T1 and T2 pass live</td></tr>
 <tr><td>P5</td><td><span class="tag h">Human</span></td><td>Run the full T1 to T16 matrix, record results in a deploy record doc.</td><td>All pass or accepted with notes</td></tr>
 <tr><td>P6</td><td>Reviewers</td><td>Adversarial review (model-orchestration gate) plus security review focused on secrets, logging, crypto and the postMessage origin check.</td><td>No open high findings</td></tr>
 <tr><td>P7</td><td><span class="tag h">Human</span></td><td>Production onboarding with MFC: agreement and terms, production secrets (new, installed by hand), IP allowlist if required, production redirect URL, legal text and privacy policy mention of MFC.</td><td>Written MFC approval</td></tr>
-<tr><td>P8</td><td>Both</td><td>Pilot with 3 internal PANs and consent, PDF vs MFC parity diff, then <code>MFC_ENABLED</code> on for a small user group, then everyone.</td><td>Parity accepted; error rate watched a week</td></tr>
+<tr><td>P8</td><td>Both</td><td>Pilot with 3 internal PANs and consent, PDF vs MFC parity diff, then the <code>mfcentral</code> flag on for an allow-list of accounts, then everyone.</td><td>Parity accepted; error rate watched a week</td></tr>
 </table></div>
 <h3>Execution tasks (in order)</h3>
 <p>H = Human, C = Claude or a worker it directs under the model-orchestration rules (Codex for backend, Gemini for frontend, adversarial review before anything counts as done). Nothing here needs MFC's reply except where the last column says so.</p>
@@ -419,7 +622,7 @@ sequenceDiagram
 <tr><td>C1</td><td>Claude</td><td><code>decisions.md</code> entries: detailed-only, hand-built signature, one token in the database, consent notice (Q4), extra fields held pending legal. Also an ADR-004 follow-up draft marked "waiting for legal".</td><td>Entries committed</td><td>Nothing</td></tr>
 <tr><td>C2</td><td>Codex</td><td>Foundation: Alembic 0055, enums, settings with boot check, <code>crypto.py</code>, <code>jws.py</code>, known-answer tests (H3 vectors once they exist, self-made ones before), mock MFC server, log-redaction test.</td><td>Tests green, reviewed</td><td>C1; handoff doc</td></tr>
 <tr><td>C3</td><td>Codex</td><td>Type tables as data (<code>cams_types</code>, <code>kfin_types</code>) from MFC's two sheets, <code>txn_map</code>, adapter, reconciliation, fixtures from the PDF sample.</td><td>Adapter tests green on fixtures</td><td>C2; refine after Q2, Q3, Q4, Q6</td></tr>
-<tr><td>C4</td><td>Codex</td><td>Client, token store with lock, service, routes, expiry job, cron line, per-user daily cap.</td><td>Backend tests green against the mock</td><td>C2; time limits from Q7</td></tr>
+<tr><td>C4</td><td>Codex</td><td>Client, token store with lock, service, routes, expiry job, cron line, quota wiring (<code>reserve_hit</code>).</td><td>Backend tests green against the mock</td><td>C2; time limits from Q7</td></tr>
 <tr><td>C5</td><td>Gemini</td><td>Frontend: start, waiting, QR upload, return page, popup and redirect, copy, vitest.</td><td>Type check and tests green</td><td>C4 routes; Q9 for origin and type values</td></tr>
 <tr><td>C6</td><td>Reviewers</td><td>Adversarial review and security review (secrets, logging, crypto, the <code>postMessage</code> origin check).</td><td>No open high findings</td><td>C2 to C5</td></tr>
 <tr><td>H5</td><td>Human</td><td>Install UAT secrets and key files on the staging VM by hand, deploy by the staging guide, run the smoke script.</td><td>Smoke script prints status and types only</td><td>C6; Q10 done</td></tr>
@@ -464,7 +667,7 @@ sequenceDiagram
 <ul>
 <li>Different secrets, different token, <code>MFC_ENVIRONMENT=prod</code>, environment lock verified.</li>
 <li>Outbound IP: the agreement requires us to give MFC our server IPs for whitelisting. The staging VM's is 45.64.107.180 (checked 25 Nov; it changed once on 9 Nov), and production will have its own.</li>
-<li>Budget: one generated QR is one hit, so Plan 2 covers about 12,500 imports a year. Failed and abandoned requests count, so the daily cap per user and the "one active request per member" rule protect the budget. Watch the count monthly.</li>
+<li>Budget: one generated QR is one hit, so Plan 2 covers about 12,500 imports a year. Failed and abandoned requests count, so the quota policy (<code>mfc_quota</code>) and the "one active request per member" rule protect the budget. Watch the count monthly.</li>
 <li>Monitoring: alert on a spike of <code>mfc_request_failed</code> or 401s, and email on token-refresh job failure (existing <code>run-job.sh</code> SES mail).</li>
 <li>Rollback: flag off. Imported ledger rows stay and are marked by <code>source_cas_type=mfcentral</code>.</li>
 <li>Docs at the end: <code>decisions.md</code>, <code>backend.md</code>, <code>database.md</code>, <code>DEFERRED_FEATURES.md</code> rows 115 and 116, <code>session.md</code>, deploy guide and record.</li>
@@ -564,7 +767,7 @@ var Q=[
  ['Always full redirect','One code path and simplest to test, but the user leaves our page on desktop too.'],
  ['Iframe inside our page','Smoothest look, but depends on MFC allowing framing and on third-party cookie behaviour. Only after MFC confirms.']]},
 {id:'Q7',t:'Limits per user',c:'Each QR generated counts as one hit against Plan 2 (12,500 hits a year), abandoned ones included. We have no general rate limiter on import routes.',o:[
- ['5 requests a day per user, 1 active per family member',"Stops double-clicks and abuse, generous for real use. Built from the request table, no new infrastructure.",1],
+ ['Use the built quota: 2 pulls per member per 30 days, 6 per family per month, a yearly budget with a reserve, plus 1 active request per member',"Already built and editable in Admin (mfc_quota). Stops double-clicks and abuse. The on-screen text that says once a day must be changed to read the policy.",1],
  ['2 requests a day, 1 active','Tighter cost control. May frustrate users who pick Summary by mistake.'],
  ['No limit in v1','Simplest, but exposes cost and MFC quota to loops and bots.']]},
 {id:'Q8',t:'Where the MFC token lives',c:'The token lasts 30 days. We run 3 backend workers plus a worker container, and MFC confirmed on 24 Nov that a new token cancels the old one, so exactly one place may mint tokens.',o:[
@@ -572,7 +775,7 @@ var Q=[
  ['In memory per process, refresh on 401','No table, but each worker may mint its own token, which can break the others if MFC allows only one.'],
  ['Wait for MFC to answer, then pick','Avoids rework if tokens can coexist, but blocks the design.']]},
 {id:'Q9',t:'How we roll it out',c:'Real-data mapping (transaction descriptions) is only provable on real accounts.',o:[
- ['3 internal PANs with consent, then a small group, then everyone, behind MFC_ENABLED',"Finds mapping gaps on people who can tolerate them, with an instant off switch.",1],
+ ['3 internal PANs with consent, then a small group, then everyone, behind the mfcentral flag allow-list',"Finds mapping gaps on people who can tolerate them, with an instant off switch.",1],
  ['Everyone at once after UAT passes','Fastest, but the first real users find the mapping bugs.'],
  ['Admin allowlist only until parity is proven','Safest, slowest. Useful if MFC approval is conditional.']]},
 {id:'Q10',t:'Secrets custody and where they live',c:'Staging runs on a LeapSwitch VM with a root-only .env and no secrets manager.',o:[
