@@ -32,6 +32,19 @@ async def explore(b, v, cpu, keep=None):
     await c.route("http://127.0.0.1:55491/**", m)
     await pg.goto(f"{ORIGIN}{PORT[v]}/explore/funds/33333333-1111-4111-8111-111111111111"); await pg.wait_for_selector("#ex-fund-panel-overview"); await pg.wait_for_timeout(2500 * (1 if cpu == 1 else 2))
     last = await pg.evaluate("window.__last") / 1000; n = len(R); txt = await pg.locator("#ex-fund-panel-overview").inner_text(); await c.close(); return last, n, txt
+async def fund(b, v, cpu):
+    """a page with real answers from the lab server: the held fund, or URL and BOX; done = no text has changed for 2 seconds"""
+    box = os.environ.get("BOX", "#ex-fund-panel-overview"); url = os.environ.get("URL") or "/explore/funds/" + os.environ["FUND"]
+    for _ in range(4):
+        c, pg, s = await page(b, cpu=cpu, mbit=int(os.environ.get("MBIT", 0))); await c.add_init_script(WATCH % box); R = []; pg.on("request", lambda r: R.append(r.url) if "55491" in r.url and r.method == "GET" else None)
+        try:
+            await pg.goto(f"{ORIGIN}{PORT[v]}{url}", wait_until="commit", timeout=3000)
+            await pg.wait_for_function(f"window.__last>0&&performance.now()-window.__last>2000&&(document.querySelector('{box}')?.innerText||'').length>300", timeout=8000, polling=100)
+            last = await pg.evaluate("window.__last") / 1000; txt = await pg.locator(box).inner_text(); return last, len(R), txt
+        except Exception as e:
+            if "Timeout" not in str(e): raise
+            print("   visit taken again", v)
+        finally: await c.close()
 async def gold(b, v):
     c, pg, s = await page(b); N = []
     async def m(r):
@@ -53,7 +66,7 @@ async def gold(b, v):
 async def main():
     what, arg = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""; mid = lambda x: (sorted(x)[(len(x) - 1) // 2] + sorted(x)[len(x) // 2]) / 2
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=["--ignore-certificate-errors"]); new = os.environ.get("NEW") or (arg if what == "login" else {"explore": "lt9", "gold": "lt11"}[what]); f = {"login": lambda v: login(b, v), "explore": lambda v: explore(b, v, int(arg or 1)), "gold": lambda v: gold(b, v)}[what]
+        b = await p.chromium.launch(args=["--ignore-certificate-errors", "--host-resolver-rules=MAP fonts.googleapis.com 127.0.0.1:9"]); new = os.environ.get("NEW") or (arg if what == "login" else {"explore": "lt9", "fund": "lt9", "gold": "lt11"}[what]); f = {"login": lambda v: login(b, v), "explore": lambda v: explore(b, v, int(arg or 1)), "fund": lambda v: fund(b, v, int(arg or 1)), "gold": lambda v: gold(b, v)}[what]
         A, B = [], []
         await f("now"); await f(new)
         for i in range(N): A.append(await f("now")); B.append(await f(new))

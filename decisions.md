@@ -1295,3 +1295,11 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Known effect:** a stopped quarterly SIP shows as Stopped only after a little over 9 months. The Journal follows the same limit and is never ahead of the SIP card (Claude, so that both agree).
 - **Owner:** approved: the simpler look of the four long PDF lists with the line "All funds are Direct Plan - Growth unless another plan is named."; the texts of the admin page "Page speed"; the speed targets in section 9. Top Holdings by Fund and Top Fund Pairs are shown to the owner before they go in.
 - **24 Dec 2026, load times and stopped SIPs (owner):** plans approved, start not given yet. Up to 7 lanes at once (3 Codex, 4 Antigravity). Two Opus reviews of the finished build, with fixes after each; then the staging guide, pushed, and one prompt for the manager's Claude. One deploy from the manager's laptop.
+
+## 2026-12-24: load times, results of the test round
+
+- **By the owner's rule (use only what helps):** kept LT-1 to LT-7, the smaller logos of LT-8, LT-10 and LT-11. LT-12 is built and judged on its own branch.
+- **Not built, original kept:** LT-9 (Explore tabs; no reliable gain) and the login picture of LT-8 (no gain).
+- **On hold:** the code split of LT-8. It opens the login 0.2 s sooner but made the Explore fund page up to 0.45 s slower on a fast connection. Built only if the cause is found and removed.
+- **Changed (Claude):** LT-10 asks every 3 seconds for the first 2 minutes, as today, because the planned rhythm showed a normal rebuild up to 9 seconds later.
+- **Not measured:** Real Estate, the Tax page's server time, and Caddy itself (a stand-in web server was used).

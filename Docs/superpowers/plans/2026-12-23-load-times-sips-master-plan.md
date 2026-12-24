@@ -127,6 +127,9 @@ Nothing in the project changes. Everything runs in `~/lt-harness` in WSL from `l
 - [ ] **Step 1: Two servers side by side,** today's code and today's code with one fix. `measure_pages.py` (B0) runs both, 10 times in turns.
 - [ ] **Step 2: Each fix alone, then in build order on top of the ones already kept:** LT-2, LT-1, LT-4, LT-6, LT-5. What is still open for each: LT-1 its own share, with the final rule (a fund without a price is downloaded); LT-2 old against new on every case named in Task B2; LT-5 with and without, after LT-2.
 - [ ] **Step 3: Front end, with `cap*.py`:** LT-8 time until the login button works, code split / logos / login picture each alone, 10 Mbit a second; LT-9 time until the Overview tab is complete, at normal speed and with a CPU four times slower; LT-11 time until Gold is complete on the second visit; LT-10 a normal rebuild must appear no more than 15 seconds later than today.
+
+> **Result of the test round (24 Dec):** keep LT-1 to LT-7, LT-8 logos, LT-10 (rhythm changed), LT-11; LT-12 is judged on its branch. Not built: LT-9 and the LT-8 login picture. On hold: LT-8 code split (Explore fund page up to 0.45 s slower on a fast line), so F2 is not handed out until the cause is found. Numbers: artifact section 4.
+
 - [ ] **Step 4: LT-3:** one full family report, all 24 sections, today, with the small logos, and with the two finished lists. Also note the fund names of the QA household, so that `shortFundName` (F5) covers the real endings.
 - [ ] **Step 5: LT-7:** Caddy on the laptop in front of the lab, with today's file and the new one (Task M-4): time of the analytics reply at 10 Mbit a second; compression and long-kept files judged separately.
 - [ ] **Step 6: Same data:** `measure_pages.py --same` compares every reply; `cmp.py` compares the page text of Overview, Portfolio, Explore fund page and Gold.

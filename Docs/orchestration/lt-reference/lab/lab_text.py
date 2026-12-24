@@ -11,15 +11,16 @@ async def text(b, v, u, theme="light"):
             except Exception: return
             await r.fulfill(response=x)
         await c.route("http://127.0.0.1:55491/**", m)
+    busy = set(); pg.on("request", lambda r: busy.add(r)); pg.on("requestfinished", lambda r: busy.discard(r)); pg.on("requestfailed", lambda r: busy.discard(r))
     await pg.goto(f"{L.ORIGIN}{L.PORT[v]}{u}"); last = ""; still = 0
     for _ in range(160):
         await pg.wait_for_timeout(400); t = await pg.inner_text("body"); still = still + 1 if t == last else 0; last = t
-        if still >= 8 and await pg.evaluate("performance.getEntriesByType('resource').every(r=>r.responseEnd)"): break
+        if still >= 8 and not busy and len(t) > 400: break
     end = pg.url; await c.close(); return re.sub(r"\b\d{1,2}:\d{2}( ?[ap]m)?\b", "TIME", last), end
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--ignore-certificate-errors"])
-        for u in PAGES[int(sys.argv[1])::int(sys.argv[2])]:
+        for u in (sys.argv[1:] if sys.argv[1].startswith("/") else PAGES[int(sys.argv[1])::int(sys.argv[2])]):
             (x, ux), (y, uy) = await asyncio.gather(text(b, "now", u), text(b, "all", u))
             d = [(p, q) for p, q in zip(x.split("\n"), y.split("\n")) if p != q]; print(u, "->", ux.split(":", 2)[2][5:], len(x), "characters, same", x == y, d[:3] if d else "" if x == y else (len(x), len(y)), flush=True)
         await b.close()
