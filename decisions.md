@@ -1304,3 +1304,4 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Changed (Claude):** LT-10 asks every 3 seconds for the first 2 minutes, as today, because the planned rhythm showed a normal rebuild up to 9 seconds later.
 - **Not measured:** Real Estate and the Tax page's server time.
 - **LT-7 checked with real Caddy 2.11.9** (downloaded with the owner's yes, checksum matched): 35 of 35 checks pass with the new settings; with the settings of `amc-all-rc1` the 7 checks for the new behaviour fail, as they should.
+- **SIP rule after the two Opus reviews (24 Dec, Claude):** a new SIP takes the place of an old one only when it begins around the day the old one was due; otherwise both are shown. A fund whose units do not match its payments keeps a stopped SIP as Active, as today. Known limits are in `Docs/orchestration/delegation-log.md` under "Opus review 2".

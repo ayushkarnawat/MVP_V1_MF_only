@@ -1,7 +1,7 @@
 """LT-3: the real 24-section family report from the lab servers. python lab_report.py <variant> [runs]; prints page ready, PDF time, pages, KB."""
 import asyncio, base64, json, os, sys, time, urllib.request
 from playwright.async_api import async_playwright
-sys.path.insert(0, os.path.expanduser("~/lt-harness/py")); PORT = {"f5": 55508, "now": 55501, "plogo": 55507, "all": 55505}
+sys.path.insert(0, os.path.expanduser("~/lt-harness/py")); PORT = {"fin": 55510, "f5": 55508, "now": 55501, "plogo": 55507, "all": 55505}
 IDS = "overview-at-a-glance overview-value-over-time overview-sips overview-mutual-funds overview-amc-allocation overview-family-members overview-quick-insights performance-returns performance-portfolio-history performance-benchmark-comparison allocation-asset-class allocation-market-cap allocation-category-amc allocation-fund-manager holdings-top-by-fund holdings-all-stocks holdings-xray tax-and-gains-summary transactions-cash-flow transactions-ledger overlap-common-holdings overlap-heatmap overlap-top-pairs overlap-impact".split()
 API = "http://127.0.0.1:55491"; TOK = os.environ.get("MEASURE_TOKEN", "harness-token")
 def get(p): return json.loads(urllib.request.urlopen(urllib.request.Request(API + p, headers={"Authorization": "Bearer " + TOK})).read())
