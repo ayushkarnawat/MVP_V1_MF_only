@@ -16,7 +16,9 @@ this module needing its own separate union-then-warm step.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -27,10 +29,12 @@ from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db.session import commit_off_loop
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.folio import Folio
 from app.models.user import HouseholdMember
+from app.services.admin import page_speed
 from app.services.analytics.allocation import compute_category_allocation
 from app.services.analytics.benchmark import compute_fund_vs_benchmark, compute_portfolio_vs_benchmarks
 from app.services.analytics.category_ranking import compute_category_ranking
@@ -239,6 +243,7 @@ def _mark_section_failed(db: Session, user_id: uuid.UUID, scope_key: str, sectio
 
 
 async def recompute_household_analytics(db: Session, user_id: uuid.UUID) -> None:
+    clock = time.perf_counter()
     status = db.get(AnalyticsRecomputeStatus, user_id)
     if status is None:
         status = AnalyticsRecomputeStatus(user_id=user_id, started_at=datetime.now(timezone.utc))
@@ -290,6 +295,9 @@ async def recompute_household_analytics(db: Session, user_id: uuid.UUID) -> None
             synchronize_session=False,
         )
         await commit_off_loop(db)
+    # Only a run that got to the end: one that a newer run replaced has already returned.
+    if settings.page_speed_enabled:
+        await asyncio.to_thread(page_speed.record_job, "job:analytics_rebuild", int((time.perf_counter() - clock) * 1000))
 
 
 async def recompute_households_holding(db: Session, scheme_ids: list[uuid.UUID]) -> tuple[int, int]:

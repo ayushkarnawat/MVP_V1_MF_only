@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -700,3 +701,24 @@ def test_category_comparison_writer_drops_the_retired_fields_from_stored_payload
         "fund_return": ".10", "category_avg": ".30", "peers": 5, "weighting": None, "funds_without_size": 0,
     }
     db.close()
+
+
+@pytest.mark.parametrize("enabled,replaced,expected", [(True, False, 1), (True, True, 0), (False, False, 0)])
+def test_a_finished_rebuild_is_timed_for_page_speed(monkeypatch, enabled, replaced, expected):
+    """A run that a newer one replaced did not finish, so it is not timed."""
+    import asyncio
+    from app.config import settings
+    from app.services.analytics import recompute
+
+    db = _session()
+    user, _members = _user_with_members(db, n_members=1)
+    timed = []
+    monkeypatch.setattr(settings, "page_speed_enabled", enabled)
+    monkeypatch.setattr(recompute.page_speed, "record_job", lambda part, ms: timed.append((part, ms)))
+    if replaced:
+        monkeypatch.setattr(recompute, "_locked_generation", lambda *_args: -1)
+    for section in _SECTIONS:
+        monkeypatch.setattr(section, "compute", AsyncMock(return_value=_MOCK_RESULTS[section.name]))
+    asyncio.run(recompute_household_analytics(db, user.id))
+    assert [part for part, _ms in timed] == ["job:analytics_rebuild"] * expected
+    assert all(ms >= 0 for _part, ms in timed)
