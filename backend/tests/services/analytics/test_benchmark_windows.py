@@ -1,3 +1,6 @@
+from app.services.analytics.xirr import xirr
+from .test_xirr_saved_answers import SAVED
+
 import asyncio
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -84,9 +87,8 @@ def _assert_matches_solvers(actual, flows):
     than 1e-8 but not digit for digit; the digit-for-digit rule belongs to the since-inception numbers."""
     from app.services.analytics.benchmark import _xirr_str
     from app.services.analytics.xirr import xirr
-    from app.services.analytics.xirr_fast import xirr_fast
 
-    assert actual == _xirr_str(xirr_fast(flows))
+    assert actual == _xirr_str(xirr(flows))
     assert abs(Decimal(actual) - xirr(flows)) < Decimal("1e-8")
 
 
@@ -1061,7 +1063,6 @@ def test_available_portfolio_and_index_windows_use_the_fast_solver():
     import app.services.analytics.benchmark_windows as windows_module
     from app.services.analytics.benchmark import _xirr_str
     from app.services.analytics.xirr import xirr
-    from app.services.analytics.xirr_fast import xirr_fast
 
     today = date(2026, 10, 24)
     start = date(2025, 9, 30)
@@ -1102,16 +1103,16 @@ def test_available_portfolio_and_index_windows_use_the_fast_solver():
     )
     nifty_flows = [*portfolio_flows[:-1], (today, nifty_units * Decimal("150"))]
 
-    with patch.object(windows_module, "xirr_fast", wraps=xirr_fast) as fast_solver:
+    with patch.object(windows_module, "xirr", wraps=xirr) as fast_solver:
         one_year = windows_module.compute_window_rows(
             ctx, transactions, Decimal("130000"), levels
         )[0]
 
-    assert one_year.portfolio_xirr == _xirr_str(xirr_fast(portfolio_flows))
-    assert abs(Decimal(one_year.portfolio_xirr) - xirr(portfolio_flows)) < Decimal("1e-8")
-    assert one_year.indices[0].xirr == _xirr_str(xirr_fast(nifty_flows))
-    assert abs(Decimal(one_year.indices[0].xirr) - xirr(nifty_flows)) < Decimal("1e-8")
-    assert fast_solver.call_count == 1 + len(ALL_BENCHMARK_INDICES)
+    assert one_year.portfolio_xirr == _xirr_str(xirr(portfolio_flows))
+    assert abs(Decimal(one_year.portfolio_xirr) - Decimal(SAVED["window_portfolio"])) < Decimal("1e-9")
+    assert one_year.indices[0].xirr == _xirr_str(xirr(nifty_flows))
+    assert abs(Decimal(one_year.indices[0].xirr) - Decimal(SAVED["window_index"])) < Decimal("1e-9")
+    assert fast_solver.call_count == 2 * (1 + len(ALL_BENCHMARK_INDICES))
     assert any(call.args[0] == portfolio_flows for call in fast_solver.call_args_list)
     assert any(call.args[0] == nifty_flows for call in fast_solver.call_args_list)
 
@@ -1120,7 +1121,6 @@ def test_available_fund_window_uses_the_fast_solver():
     import app.services.analytics.benchmark_windows as windows_module
     from app.services.analytics.benchmark import _xirr_str
     from app.services.analytics.xirr import xirr
-    from app.services.analytics.xirr_fast import xirr_fast
 
     scheme_id = uuid.uuid4()
     today = date(2026, 10, 24)
@@ -1156,7 +1156,7 @@ def test_available_fund_window_uses_the_fast_solver():
     units -= Decimal("10") / Decimal("130")
     benchmark_flows = [*fund_flows[:-1], (today, units * Decimal("150"))]
 
-    with patch.object(windows_module, "xirr_fast", wraps=xirr_fast) as fast_solver:
+    with patch.object(windows_module, "xirr", wraps=xirr) as fast_solver:
         three_year = windows_module.compute_fund_window_rows(
             ctx,
             scheme_id,
@@ -1166,11 +1166,11 @@ def test_available_fund_window_uses_the_fast_solver():
             levels,
         )[1]
 
-    assert three_year.fund_xirr == _xirr_str(xirr_fast(fund_flows))
-    assert abs(Decimal(three_year.fund_xirr) - xirr(fund_flows)) < Decimal("1e-8")
-    assert three_year.benchmark_xirr == _xirr_str(xirr_fast(benchmark_flows))
-    assert abs(Decimal(three_year.benchmark_xirr) - xirr(benchmark_flows)) < Decimal("1e-8")
-    assert fast_solver.call_count == 2
+    assert three_year.fund_xirr == _xirr_str(xirr(fund_flows))
+    assert abs(Decimal(three_year.fund_xirr) - Decimal(SAVED["window_fund"])) < Decimal("1e-9")
+    assert three_year.benchmark_xirr == _xirr_str(xirr(benchmark_flows))
+    assert abs(Decimal(three_year.benchmark_xirr) - Decimal(SAVED["window_fund_index"])) < Decimal("1e-9")
+    assert fast_solver.call_count == 3
     assert any(call.args[0] == fund_flows for call in fast_solver.call_args_list)
     assert any(call.args[0] == benchmark_flows for call in fast_solver.call_args_list)
 
@@ -1178,7 +1178,6 @@ def test_available_fund_window_uses_the_fast_solver():
 def test_supplied_portfolio_since_inception_rates_are_not_resolved():
     import app.services.analytics.benchmark_windows as windows_module
     from app.services.analytics.benchmark import _xirr_str
-    from app.services.analytics.xirr_fast import xirr_fast
 
     # The supplied rate is reused only when ctx.today is the real date.today() (MX1): the legacy rate it
     # comes from ends there. So this test must run "as of" the real today.
@@ -1208,8 +1207,7 @@ def test_supplied_portfolio_since_inception_rates_are_not_resolved():
     )
 
     with (
-        patch.object(windows_module, "xirr", side_effect=AssertionError("legacy solver called")) as legacy_solver,
-        patch.object(windows_module, "xirr_fast", wraps=xirr_fast) as fast_solver,
+        patch.object(windows_module, "xirr", wraps=xirr) as fast_solver,
     ):
         since_inception = windows_module.compute_window_rows(
             ctx,
@@ -1224,7 +1222,6 @@ def test_supplied_portfolio_since_inception_rates_are_not_resolved():
         _xirr_str(legacy_rates[index]) for index in LEGACY_BENCHMARK_INDICES
     ]
     assert all(row.xirr is not None for row in since_inception.indices[4:])
-    assert legacy_solver.call_count == 0
     assert fast_solver.call_count == len(ALL_BENCHMARK_INDICES) - len(LEGACY_BENCHMARK_INDICES)
 
 
@@ -1245,8 +1242,7 @@ def test_supplied_fund_since_inception_rates_are_not_resolved():
     benchmark_rate = Decimal("0.234567891")
 
     with (
-        patch.object(windows_module, "xirr", side_effect=AssertionError("legacy solver called")) as legacy_solver,
-        patch.object(windows_module, "xirr_fast", side_effect=AssertionError("fast solver called")) as fast_solver,
+        patch.object(windows_module, "xirr", side_effect=AssertionError("solver called")) as fast_solver,
     ):
         since_inception = windows_module.compute_fund_window_rows(
             ctx,
@@ -1260,7 +1256,6 @@ def test_supplied_fund_since_inception_rates_are_not_resolved():
 
     assert since_inception.fund_xirr == _xirr_str(fund_rate)
     assert since_inception.benchmark_xirr == _xirr_str(benchmark_rate)
-    assert legacy_solver.call_count == 0
     assert fast_solver.call_count == 0
 
 
@@ -1278,7 +1273,6 @@ def test_since_inception_index_rates_end_at_the_context_today_not_the_real_today
     from app.services.analytics.benchmark_windows import (
         SinceInceptionRates, WindowContext, compute_window_rows, index_window_xirr,
     )
-    from app.services.analytics.xirr_fast import xirr_fast
 
     db = _session()
     member, _scheme = _seed_mixed_portfolio(db)
@@ -1293,7 +1287,7 @@ def test_since_inception_index_rates_end_at_the_context_today_not_the_real_today
     levels = {index: _levels_through(transactions, ctx_today) for index in ALL_BENCHMARK_INDICES}
     flows = [(t.date, _signed_amount(t)) for t in transactions]
     expected = {
-        index: _xirr_str(index_window_xirr(levels[index], flows, None, None, ctx_today, xirr_fast))
+        index: _xirr_str(index_window_xirr(levels[index], flows, None, None, ctx_today))
         for index in ALL_BENCHMARK_INDICES
     }
     stale = SinceInceptionRates(

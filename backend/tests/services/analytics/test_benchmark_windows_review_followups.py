@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import event
 
-import app.services.analytics.xirr_fast as xirr_fast_module
+import app.services.analytics.xirr as xirr_module
 import app.services.dashboard.snapshots as snapshots
 from app.models.enums import (
     ALL_BENCHMARK_INDICES,
@@ -30,9 +30,15 @@ from app.models.imports import Import
 from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
-from app.services.analytics.xirr import xirr
-from app.services.analytics.xirr_fast import xirr_bisect, xirr_fast
+from app.services.analytics.xirr import _bisect_rate, xirr
 from tests.services.analytics.test_benchmark_windows import _transaction
+
+
+def _bisect_flows(flows):
+    start = min(day for day, _ in flows)
+    with localcontext() as context:
+        context.prec = 18
+        return _bisect_rate([(Decimal((day - start).days) / 365, amount) for day, amount in flows])
 
 # ----------------------------------------------------------------------------------------------------------
 # reuse_nav_series(): a household with two members, one shared scheme, NAVs that move every month
@@ -293,7 +299,7 @@ def test_bisection_with_three_roots_returns_the_one_nearest_zero_not_the_far_one
     flows = _flows_with_rates([Fraction(-3, 5), Fraction(1, 20), Fraction(3)])
     assert _sign_changes(flows) == 3
 
-    rate = xirr_bisect(flows)
+    rate = _bisect_flows(flows)
 
     assert rate is not None
     assert abs(rate - Decimal("0.05")) < Decimal("1e-6")
@@ -314,7 +320,7 @@ def test_bisection_finds_a_bracket_inside_the_range_when_both_ends_have_the_same
     assert _sign_changes(flows) == 2
     assert (_npv(flows, Decimal("1e9")) > 0) == (_npv(flows, Decimal("-0.9999999")) > 0)  # same sign at both ends
 
-    rate = xirr_bisect(flows)
+    rate = _bisect_flows(flows)
 
     assert rate is not None
     assert abs(rate - Decimal(expected)) < Decimal("1e-6")
@@ -337,10 +343,10 @@ def test_the_newton_overflow_input_really_overflows_newton():
     with localcontext() as context:
         context.prec = 18
         with pytest.raises(ArithmeticError):
-            xirr_fast_module._newton_rate(years, Decimal("0.1"))
+            xirr_module._newton_rate(years, Decimal("0.1"))
 
 
-@pytest.mark.parametrize("solver", [xirr_fast, xirr], ids=["fast", "legacy"])
+@pytest.mark.parametrize("solver", [xirr], ids=["sole"])
 def test_a_newton_overflow_falls_back_to_bisection_and_still_returns_the_root(solver):
     """Mutations: dropping the `except` around Newton, or returning None from it instead of bisecting."""
     rate = solver(_NEWTON_OVERFLOW_FLOWS)
@@ -351,15 +357,15 @@ def test_a_newton_overflow_falls_back_to_bisection_and_still_returns_the_root(so
 
 
 @pytest.mark.parametrize("raised", [Overflow, InvalidOperation])
-def test_xirr_fast_falls_back_to_bisection_when_newton_raises(monkeypatch, raised):
+def test_xirr_falls_back_to_bisection_when_newton_raises(monkeypatch, raised):
     flows = [(date(2025, 1, 1), Decimal("-100000")), (date(2026, 1, 1), Decimal("30000"))]
 
     def explode(*args, **kwargs):
         raise raised()
 
-    monkeypatch.setattr(xirr_fast_module, "_newton_rate", explode)
+    monkeypatch.setattr(xirr_module, "_newton_rate", explode)
 
-    rate = xirr_fast(flows)
+    rate = xirr(flows)
 
     assert rate is not None
     assert abs(rate - Decimal("-0.7")) < Decimal("1e-7")
@@ -370,7 +376,7 @@ def test_xirr_fast_falls_back_to_bisection_when_newton_raises(monkeypatch, raise
 # ----------------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("solver", [xirr, xirr_fast], ids=["legacy", "fast"])
+@pytest.mark.parametrize("solver", [xirr], ids=["sole"])
 def test_a_same_day_pair_that_nets_to_zero_now_returns_a_rate_of_zero_not_none(solver):
     """CURRENT BEHAVIOUR, pinned on purpose (it was None before the bisection fallback): -5 and +5 on one day
     have a present value of exactly 0 at every rate, so every grid point is a root and the one nearest a rate
