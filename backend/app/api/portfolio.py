@@ -17,12 +17,14 @@ from app.services.dashboard.household_wealth import household_wealth
 from app.schemas.qa_fixes import ContractBWealth
 from app.services.assets.flag_gate import enabled_classes
 from app.services.dashboard.portfolio_schemas import (
+    MemberTotalOut,
     PortfolioAllocationResponse,
     PortfolioSummaryResponse,
     PortfolioValueSeriesResponse,
     zero_unsigned,
 )
-from app.services.dashboard.portfolio_summary import compute_portfolio_summary
+from app.services.dashboard.portfolio_summary import compute_portfolio_summary, holdings_total
+from app.services.dashboard.schemas import HoldingRow
 from app.services.dashboard.value_series import build_portfolio_value_series
 from app.services.dashboard.xirr import calculate_dashboard_xirr
 from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs, resolve_scope
@@ -96,8 +98,16 @@ async def _summary(db: Session, user: User, member_id: uuid.UUID | None, now_ist
     xirr_summary = calculate_dashboard_xirr(db, list(ctx.member_ids), list(inputs.holdings))
     realized_summary = compute_realized_summary(db, list(ctx.member_ids))
     summary = compute_portfolio_summary(inputs.holdings, xirr_summary, realized_summary, inputs.movers)
+    members = await _members(db, user, ctx, now_ist.date())
+    member_totals = None
+    if ctx.scope == "aggregate":
+        by_member: dict[str, list[HoldingRow]] = {}
+        for row in inputs.holdings:
+            by_member.setdefault(row.household_member_id, []).append(row)
+        member_totals = [MemberTotalOut(id=m.id, value=holdings_total(by_member.get(m.id, [])))
+                         for m in members or []]
     return PortfolioSummaryResponse(
-        **(_envelope(ctx, inputs, now_ist) | summary.__dict__), members=await _members(db, user, ctx, now_ist.date()),
+        **(_envelope(ctx, inputs, now_ist) | summary.__dict__), members=members, member_totals=member_totals,
     )
 
 

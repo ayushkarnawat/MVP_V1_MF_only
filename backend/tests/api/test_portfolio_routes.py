@@ -82,7 +82,7 @@ def test_portfolio_summary_response_has_exact_contract_and_plain_decimal_json():
         "lifetime_since_purchase", "current_holdings_since_purchase",
         "lifetime_xirr_caution", "current_holdings_xirr_caution",
         # Debt P5 Task 10: an opening-balance lot is in the figures (additive).
-        "has_opening_lot",
+        "has_opening_lot", "member_totals",
     ]
     dumped = response.model_dump(mode="json")
     assert dumped["members"] is None

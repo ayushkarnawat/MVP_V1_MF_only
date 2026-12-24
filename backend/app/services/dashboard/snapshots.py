@@ -23,6 +23,7 @@ from app.models.snapshot import PortfolioSnapshot
 from app.models.user import HouseholdMember
 from app.services.dashboard.holdings import FifoState, _load_folio_transactions, _LOT_CONSUMING_TYPES
 from app.services.dashboard.nav import warm_nav_history
+from app.services.dashboard.held_nav_refresh import today_ist
 from app.services.dashboard.schemas import MonthDetail, MonthFundRow, SnapshotRow
 from app.services.dashboard.household_members import list_household_members
 from app.services.analytics.investment_withdrawal import direction_for
@@ -34,7 +35,7 @@ def _month_end(year: int, month: int) -> date:
 
 
 def last_completed_month_end() -> date:
-    return date.today().replace(day=1) - timedelta(days=1)
+    return today_ist().replace(day=1) - timedelta(days=1)
 
 
 def _iter_month_ends(start: date, end: date) -> Iterator[date]:
@@ -206,6 +207,31 @@ async def rebuild_member_snapshots(member_id: uuid.UUID) -> int:
         return len(rows)
 
 
+def _must_rebuild(db: Session, rows: list[PortfolioSnapshot], version: int, today: date) -> bool:
+    if (not rows or any(row.data_version < version for row in rows)
+            or rows[-1].snapshot_month < today.replace(day=1) - timedelta(days=1)):
+        return True
+    missing_months: dict[uuid.UUID, date] = {}
+    ist = timezone(timedelta(hours=5, minutes=30))
+    for row in rows:
+        if not row.is_partial:
+            continue
+        computed_at = row.computed_at
+        if computed_at.tzinfo is None:
+            computed_at = computed_at.replace(tzinfo=timezone.utc)
+        if computed_at.astimezone(ist).date() < today:
+            return True
+        for sid in row.missing_scheme_ids or []:
+            scheme_id = uuid.UUID(sid)
+            missing_months[scheme_id] = max(missing_months.get(scheme_id, row.snapshot_month), row.snapshot_month)
+    if not missing_months:
+        return False
+    earliest_prices = db.query(NavHistory.scheme_id, func.min(NavHistory.date)).filter(
+        NavHistory.scheme_id.in_(missing_months), NavHistory.nav >= 0,
+    ).group_by(NavHistory.scheme_id).all()
+    return any(day <= missing_months[scheme_id] for scheme_id, day in earliest_prices)
+
+
 async def get_snapshots(db: Session, household_member_ids: list[uuid.UUID]) -> list[SnapshotRow]:
     out = []
     for member_id in household_member_ids:
@@ -214,8 +240,7 @@ async def get_snapshots(db: Session, household_member_ids: list[uuid.UUID]) -> l
             continue
         rows = db.query(PortfolioSnapshot).filter_by(household_member_id=member_id).order_by(PortfolioSnapshot.snapshot_month).all()
         version = _data_version(db, member_id)
-        if (not rows or any(r.data_version < version for r in rows)
-                or rows[-1].snapshot_month < last_completed_month_end() or any(r.is_partial for r in rows)):
+        if _must_rebuild(db, rows, version, today_ist()):
             rows = await _compute_member_months(db, member_id)
             invalidate_member_snapshots(db, [member_id])
             db.add_all(rows)
