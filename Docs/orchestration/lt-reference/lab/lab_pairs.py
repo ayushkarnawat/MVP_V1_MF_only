@@ -16,8 +16,16 @@ async def page(b, token=True, cpu=1, mbit=0, theme="light"):
     return c, pg, s
 BTN = "new MutationObserver(()=>{if(!window.__btn&&document.querySelector('button'))window.__btn=performance.now()}).observe(document,{subtree:true,childList:true})"
 async def login(b, v):
+    for _ in range(4):  # the slowed-down browser sometimes hangs before the page starts; such a visit is taken again
+        n = len(b.contexts)
+        try: return await login1(b, v)
+        except Exception as e:
+            if "Timeout" not in str(e): raise
+            print("   visit taken again", v)
+            for c in b.contexts[n:]: await c.close()
+async def login1(b, v):
     c, pg, s = await page(b, token=False, mbit=10, theme=os.environ.get("THEME", "light")); await c.add_init_script(BTN); B = [0]; s.on("Network.loadingFinished", lambda e: B.__setitem__(0, B[0] + e["encodedDataLength"]))
-    t = time.perf_counter(); await pg.goto(f"{ORIGIN}{PORT[v]}/login", wait_until="networkidle")
+    t = time.perf_counter(); await pg.goto(f"{ORIGIN}{PORT[v]}/login", wait_until="networkidle", timeout=8000)
     usable = await pg.evaluate("window.__btn") / 1000; done = await pg.evaluate("Math.max(...performance.getEntriesByType('resource').map(r=>r.responseEnd))") / 1000; await c.close(); return usable, done, B[0] // 1024
 WATCH = "window.__last=0;let __t='';new MutationObserver(()=>{const e=document.querySelector('%s');const x=e?e.innerText:'';if(x!==__t){__t=x;window.__last=performance.now()}}).observe(document,{subtree:true,childList:true,characterData:true})"
 async def explore(b, v, cpu, keep=None):

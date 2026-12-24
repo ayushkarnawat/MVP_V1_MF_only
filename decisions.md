@@ -1300,6 +1300,7 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 
 - **By the owner's rule (use only what helps):** kept LT-1 to LT-7, the smaller logos of LT-8, LT-10 and LT-11. LT-12 is built and judged on its own branch.
 - **Not built, original kept:** LT-9 (Explore tabs; no reliable gain) and the login picture of LT-8 (no gain).
-- **On hold:** the code split of LT-8. It opens the login 0.2 s sooner but made the Explore fund page up to 0.45 s slower on a fast connection. Built only if the cause is found and removed.
+- **LT-8 code split, only in part:** the three print pages are split off (login 0.86 to 0.71 s, 10 of 10 pairs; Explore unchanged). Splitting the phone app off too is not built: it made the Explore fund page 0.3 s slower, because React keeps "Loading…" on screen for at least 0.3 s.
 - **Changed (Claude):** LT-10 asks every 3 seconds for the first 2 minutes, as today, because the planned rhythm showed a normal rebuild up to 9 seconds later.
-- **Not measured:** Real Estate, the Tax page's server time, and Caddy itself (a stand-in web server was used).
+- **Not measured:** Real Estate and the Tax page's server time.
+- **LT-7 checked with real Caddy 2.11.9** (downloaded with the owner's yes, checksum matched): 35 of 35 checks pass with the new settings; with the settings of `amc-all-rc1` the 7 checks for the new behaviour fail, as they should.

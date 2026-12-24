@@ -97,22 +97,21 @@ it("a refusal or an error is never remembered")
 
 ## Packet F2: A smaller first load (LT-8)
 
-**Files:** Modify `main.tsx`, `App.tsx`. Create `lib/reloadOnce.ts`, `frontend/scripts/check-main-size.mjs`. Tests beside the files.
+**Files:** Modify `main.tsx`. Create `lib/reloadOnce.ts`, `frontend/scripts/check-main-size.mjs`. Tests beside the files.
 
 **Attach:** Docs/orchestration/lt-reference/lab/h_split.py
 
 - [ ] **Tests**
 ```ts
 it("draws each print address: /print/report, /print/document, /print/analytics")   // and each still sets its ready sign
-it("draws the phone app at 767 px and the desktop app at 768 px")
 it("has both logos in the page, in light and in dark")
 it("reloads once when a piece of the app is missing")        // [review] vite:preloadError → location.reload called once
 it("does not reload again and again")                        // second failure within a minute: no reload, error page as today
 ```
-- [ ] **Code split:** `PrintAnalyticsView`, `PrintReport`, `DocumentPrint` (`main.tsx`), `MobileRoot` and `MobileLandingPage` (`App.tsx`) become `lazy(() => import(…))`, each inside its own `Suspense` with `fallback={null}`, directly around that one element. **No `Suspense` around the whole app.** Nothing else becomes lazy.
+- [ ] **Code split:** only `PrintAnalyticsView`, `PrintReport` and `DocumentPrint` in `main.tsx` become `lazy(() => import(…))`, each inside its own `Suspense` with `fallback={null}`, directly around that one element. **No `Suspense` around the whole app.** Nothing else becomes lazy: **`App.tsx` and the phone app stay as they are.** Splitting the phone app off too made the Explore fund page 0.3 s slower in the test round.
 - [ ] **After a deploy:** `reloadOnce()` listens for `vite:preloadError`, notes the time in `sessionStorage` and reloads the page once. This is needed because the old file names are gone after a deploy.
 - [ ] **Pictures:** nothing to do. Claude has already put the four smaller logo files in `frontend/public/brand/`, same names. **Both the light and the dark logo stay,** and both load at the start as today. The login picture (`AuthShowcasePanel.tsx`) is not touched: the test round showed that the login and sign-up pages do not load it when they open.
-- [ ] **Size check:** `node frontend/scripts/check-main-size.mjs` after `npm run build` fails when the main script is 700 KB or more. Run it in the lane's `build` step.
+- [ ] **Size check:** `node frontend/scripts/check-main-size.mjs` after `npm run build` fails when the main script is 1,250,000 bytes or more (today 1,496,241; with this change about 1,169,000). Run it in the lane's `build` step.
 - [ ] **Look:** login page, sidebar and header, light and dark, equal to today's pictures; logos also at 200% zoom.
 - [ ] **Done:** commit by Claude `LT-8: smaller first load`, in two commits (code split with reload; logos), because each is judged separately.
 
