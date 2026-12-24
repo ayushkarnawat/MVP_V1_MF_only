@@ -159,7 +159,7 @@ def test_complete_history_is_never_rebuilt(): ...
 
 ### Task B6: Page speed for the admin panel (LT-12)
 
-**Files:** Create `alembic/versions/0103_page_speed.py`, `app/models/page_speed.py`, `app/services/admin/page_speed.py`, `app/services/admin/page_speed_names.py`, `app/api/admin/page_speed.py`. Modify `app/main.py` (middleware, `lifespan`, router), `app/core` settings (`page_speed_enabled: bool = True`; `False` in `tests/conftest.py`), `app/services/export/render.py` (`run_export` 333 and the function that prints documents), `A/recompute.py` (`recompute_household_analytics`). Tests `T/admin/test_page_speed.py`, `tests/api/admin/test_page_speed_api.py` (for Claude), one Postgres test for two savers at once (for the manager).
+**Files:** Create `alembic/versions/0103_page_speed.py`, `app/models/page_speed.py`, `app/services/admin/page_speed.py`, `app/services/admin/page_speed_names.py`, `app/api/admin/page_speed.py`. Modify `app/main.py` (middleware, `lifespan`, router), `app/core` settings (`page_speed_enabled: bool = True`; `False` in `tests/conftest.py`), `app/services/export/render.py` (`run_export` 333 and the function that prints documents). Not `A/recompute.py`: Task B3 changes it at the same time. Tests `T/admin/test_page_speed.py`, `tests/api/admin/test_page_speed_api.py` (for Claude), one Postgres test for two savers at once (for the manager).
 
 **Produces**
 
@@ -197,7 +197,7 @@ def test_every_name_points_to_a_real_route(): ...               # keys of PART_N
 def test_admin_without_system_view_gets_403(client): ...
 ```
 - [ ] **Step 2:** Middleware: note the clock when the last part of the request body has arrived (at once if there is no body), stop at `http.response.start`; the key is method + `scope["route"].path`; no route, `OPTIONS` or health check means no count. The counter lives in the process and is only touched on the event loop. A background task in `lifespan` saves it every 60 seconds in a thread, and once at shutdown. Saving is an insert that adds to the existing row on conflict (`sqlalchemy.dialects.postgresql`/`sqlite`), so three processes lose nothing. Once a day the save also deletes rows older than 90 days. With `page_speed_enabled` off, nothing is counted.
-- [ ] **Step 3:** Jobs: `job:analytics_rebuild` at the end of a rebuild; in `run_export`, only when the status is `ready`, `job:pdf_full` for all 24 sections and `job:pdf_sections` otherwise; `job:pdf_document` for the tax, What-If and journal prints.
+- [ ] **Step 3:** Jobs: `job:analytics_rebuild` at the end of a rebuild is added by Claude when B3 and B6 are merged, so leave it out and say so in the report; in `run_export`, only when the status is `ready`, `job:pdf_full` for all 24 sections and `job:pdf_sections` otherwise; `job:pdf_document` for the tax, What-If and journal prints.
 - [ ] **Step 4:** Address `GET /admin/api/page-speed?week=` (default `this`), `require_admin("system.view")`, shaped like `app/api/admin/system.py`. `slow_parts` counts parts with `slow > 0`; `slowest` is the part with the highest average.
 - [ ] **Step 5:** Names, one dictionary. `{…}` in the first column stands for the household and the single-member address; both get the same name. An address that is not listed is shown as it is, with page "Other".
 

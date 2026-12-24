@@ -10,7 +10,7 @@
 
 **Spec:** `Docs/orchestration/2026-11-17-batch-a4-load-times-investigation-report.html` (v7), both tabs. **It wins over these plans**, except for "Where the plans differ from the artifact" below. Reference kit: `Docs/orchestration/lt-reference/` (read its README).
 
-**Nothing here starts until the owner says so.** That includes handoffs, packets, lanes and the test round.
+**Nothing here starts until the owner says so** (plans approved 24 Dec, start not given yet). That includes handoffs, packets, lanes and the test round.
 
 ## Global Constraints
 
@@ -25,7 +25,7 @@
 - **Migration:** one, `0103_page_speed`; Claude renumbers at integration if the head has moved (the Rule Radar plan also adds one).
 - **"Today"** in jobs and SIP code is the India date.
 - **Data:** invented data only. Real CAS statements are never opened or committed.
-- **Branches:** nothing is merged into `leapswitch-redesign` until the AMC release (`amc-all-rc1`) is on staging and checked. One combined deploy; the guide is written only on the owner's word; the manager deploys.
+- **Branches:** nothing is merged into `leapswitch-redesign` until the AMC release (`amc-all-rc1`) is on staging and checked. One combined deploy from the manager's laptop, after everything is built and two Opus reviews are done.
 - **Who runs what:** Codex cannot run TestClient tests, Claude does. The manager runs Postgres-only tests; they are listed in the staging guide.
 
 ## Review Focus
@@ -50,19 +50,22 @@
 
 ## Tasks, lanes and order
 
-| Step | Who | What | Needs |
-|---|---|---|---|
-| 0 | Claude + Codex 1 | M-1 script and rules, B0 measuring script, M-2 synthetic SIP files | the owner's word |
-| 1 | Claude | **M-3 test round.** One table for the owner: fix, today, with the fix, keep or not | step 0 |
-| 2 | Codex 1 / 2 / 3 | B1 + B3 / B2 / B6 | test round |
-| 2 | Antigravity 1 / 2 / 3 / 5 | F1 / F2 / F3 / F5 | test round; F1 and F3 build against frozen payloads |
-| 3 | Codex 1 / 2 | S1 + S2 / B4 + B5 | B1 merged into `batch/lt-int` (both change `investment_withdrawal.py`) |
-| 3 | Antigravity 2 (after F2) | F4 (SIP screens) | frozen payload only |
-| 3 | Claude | M-4 Caddy settings (LT-7) | nothing |
-| 4 | Claude | M-5 integration, one Opus review, fixes | all kept tasks |
-| 5 | Claude, manager | M-6 before and after on staging | AMC on staging, the owner's word |
+**Seven lanes can run at the same time: 3 Codex and 4 Antigravity (owner, 24 Dec).** "Run" means one prompt to a worker.
 
-**Runs:** Codex 6 (B0; B1+B3; B2; B6; S1+S2; B4+B5), Antigravity 5, plus corrections (two at most each). A task whose fix fails the test round is skipped, and its run is saved.
+| Phase | Who | What | Runs | Needs |
+|---|---|---|---|---|
+| 0 Prepare | Claude, Codex 1 | M-1 script and rules, M-2 synthetic files, B0 measuring script | 1 Codex | the owner's "start" |
+| 1 Test round | Claude | **M-3.** One table for the owner: fix, today, with the fix, keep or not | none | phase 0 |
+| 2 Build, wave 1 | Codex 1 / 2 / 3 | B1 + B3 / B2 / B6 | 3 Codex | the owner has seen the table |
+| | Antigravity 1 / 2 / 3 / 5 | F1 / F2 / F3 / F5 | 4 Antigravity | same; F1 and F3 build against frozen payloads |
+| | Claude | M-4 Caddy settings (LT-7) | none | same |
+| 3 Build, wave 2 | Codex 1 / 2 | S1 + S2 / B4 + B5 | 2 Codex | B1 merged into `batch/lt-int` (both change `investment_withdrawal.py`) |
+| | Antigravity 2 (after F2) | F4 (SIP screens) | 1 Antigravity | frozen payload only |
+| 4 Put together | Claude | M-5 steps 1 and 2: merge, all tests, measure again | none | all kept tasks; the owner's yes to PDF lists 3 and 4 |
+| 5 Final reviews | Claude | M-5 steps 3 to 6: Opus review 1, fixes, Opus review 2, fixes, tag | none | phase 4 |
+| 6 Staging | Claude, manager | M-6: guide and prompt; one deploy from the manager's laptop | none | phase 5; to deploy: AMC on staging and checked |
+
+**Runs:** Codex 6 and Antigravity 5, so 11 in all, plus corrections (two at most each). A task whose fix fails the test round is skipped, and its run is saved.
 
 No two tasks running at the same time share a file. Lanes: `C:\Users\Dell\lanes\unifolio-lt-c1` to `-c3` on `batch/lt-c1` to `batch/lt-c3`; `C:\Users\Dell\ag-lt-1`, `-2`, `-3`, `-5` on `ag/lt-f1`, `-f2`, `-f3`, `-f5`; F4 reuses the `ag-lt-2` folder on a new branch `ag/lt-f4`; integration `C:\Users\Dell\lanes\unifolio-lt-int` on `batch/lt-int`, cut from `origin/leapswitch-redesign`.
 
@@ -73,12 +76,12 @@ The owner's usage must last through execution. These are rules, not advice.
 1. **One orchestrator session, no exploratory subagents.** The plans hold every file and name found so far. Look up only what a task marks "check first".
 2. **Handoffs and packets are cut by script** (M-1). Claude never retypes a task. A handoff adds at most 10 lines: folder, branch, base, answers to "check first".
 3. **Never read back a generated packet;** the script's own check says whether it is complete.
-4. **Reviews read the diff and the task only.** One Sonnet review per Codex run; Claude looks at front-end pictures once per packet. **One** Opus review in the whole program (M-5).
+4. **Reviews read the diff and the task only.** One Sonnet review per Codex run; Claude looks at front-end pictures once per packet. **Two** Opus reviews in the whole program, both at the end (M-5, owner 24 Dec): the first reads the whole build, the second the fixes and what they touch.
 5. **Quiet commands:** `-q | tail -n 15`, `git diff --stat` first, no whole file over 200 lines.
 6. **Worker reports: 10 lines at most, in one code block.**
 7. **Two correction rounds at most;** then Claude fixes the rest directly.
 8. **Do not repeat what is proven.** The test round reuses `lt-reference/`; no new lab, no new pictures except where a task asks for one.
-9. **Stop points:** after step 0, 1, 2, 3 and 4 everything is committed and `session.md` says what is next. If usage is low, stop there, never inside a step.
+9. **Stop points:** after every phase everything is committed and `session.md` says what is next. If usage is low, stop there, never inside a phase's task.
 
 ## Contracts (frozen; both workers build against these)
 
@@ -138,17 +141,28 @@ Nothing in the project changes. Everything runs in `~/lt-harness` in WSL from `l
 - [ ] **Step 2: Change:** `encode zstd gzip` in the API site and in the three static sites (they have `encode gzip` today). A snippet `(immutable_assets)`, imported by the three static sites: `handle /assets/*` with `file_server` and no `try_files`, and the long header only when the file exists (`file` matcher); the existing `try_files … file_server` moves into a second `handle`. The admin site keeps `/admin/api/*` first.
 - [ ] **Step 3:** `caddy validate`, run the checks, commit `LT-7: compress replies, keep hashed files, 404 for missing ones`. If only one half passed the test round, only that half is committed.
 
-### Task M-5: Integration and the one Opus review (Claude)
+### Task M-5: Integration and the two Opus reviews (Claude)
 
-- [ ] **Step 1:** Merge each lane into `batch/lt-int` as it passes. Order: B1, B3, B2, B4, B5, B6, S1, S2, then F1 to F5. After each merge run the touched tests; after the last, the full back-end and front-end suites, split over parallel runs.
+- [ ] **Step 1:** Merge each lane into `batch/lt-int` as it passes. Order: B1, B3, B2, B4, B5, B6, S1, S2, then F1 to F5 and M-4. After B3 and B6 are both in, Claude adds the timing of the analytics rebuild (B6, step 3) to `recompute_household_analytics`, with its test. After each merge run the touched tests; after the last, the full back-end and front-end suites, split over parallel runs.
 - [ ] **Step 2:** Run the whole measurement once more on `batch/lt-int`, and the 28 SIP cases through the real import.
-- [ ] **Step 3:** One Opus review of the diff. Three questions: is any number different; can a page show an old price without its date; can a running SIP be called Stopped? Fix, and have only the fixes checked again.
-- [ ] **Step 4:** Tag `lt-sips-rc1`. PRD-03 FR-6 gets the new SIP rule; `backend.md`, `database.md`, `log.md`, `session.md` are updated.
+- [ ] **Step 3: Opus review 1, the whole build.** Reads the full diff against `leapswitch-redesign` and the Review Focus lists of the three plans. Three questions first: is any number different; can a page show an old price without its date; can a running SIP be called Stopped?
+- [ ] **Step 4:** Fix the findings, each with a test. Findings that are not fixed are listed for the owner with the reason, and in `decisions.md`.
+- [ ] **Step 5: Opus review 2.** Reads the fixes, everything they touch, and checks that each finding of review 1 is really closed. Fix what it finds. If it finds something serious, tell the owner before going on.
+- [ ] **Step 6:** Full suites and the measurement of the pages touched by the fixes once more. Tag `lt-sips-rc1`. PRD-03 FR-6 gets the new SIP rule; `backend.md`, `database.md`, `log.md`, `session.md` are updated.
 
-### Task M-6: Staging (only on the owner's word)
+### Task M-6: Staging, one deploy on the manager's laptop
 
-- [ ] **Step 1: Before our deploy, with AMC on staging:** the owner or manager runs `measure_pages.py` and one full PDF export with the QA household. Count folios with an empty `last_seen_as_of`; if there are any, `scripts/backfill_source_layer.py --apply`. Note the SIP list of the QA household.
-- [ ] **Step 2:** Staging guide on the owner's word. Back end first, then front ends, then the Caddyfile. The guide lists the Postgres-only tests.
-- [ ] **Step 3: After:** the same measurements, three full PDF exports in a row, the SIP list again with every difference explained. Fill the "after" column of section 9. **A fix that brings nothing here is taken out again,** with its numbers shown to the owner.
-- [ ] **Step 4:** If a full report takes a minute or less, change `EXPORT_LONG_NOTE` in `frontend/src/features/export/useExportJob.ts` to the approved sentence: "A full report with all 24 sections can take up to a minute. You can keep using Unifolio; it will be ready to download here."
-- [ ] **Step 5:** After one week, look at the Page speed page and bring the owner the top of the list.
+The owner has given the word for the guide in advance (24 Dec): it is written once M-5 is complete, without asking again.
+
+- [ ] **Step 1: Claude writes the staging guide,** `Docs/orchestration/<date>-lt-sips-staging-guide.md`, for the manager's Claude: exact tag, one command at a time, what each must answer, when to stop, and the way back. In this order:
+  1. Check that staging runs the AMC release and that it was checked. If not, stop.
+  2. Backup, then the "before" numbers with today's version: `measure_pages.py`, one full PDF, the SIP list of the QA household, the number of folios with an empty `last_seen_as_of` (if there are any, `scripts/backfill_source_layer.py --apply`).
+  3. The Postgres-only tests.
+  4. Back end with migration `0103_page_speed`, then the front ends, then the Caddyfile.
+  5. The "after" numbers: the same measurements, three full PDFs in a row, the SIP list again.
+  6. A report in one code block, which the owner sends back.
+- [ ] **Step 2:** Commit and push the guide, then give the owner **one prompt for the manager's Claude**: folder, branch, tag, path of the guide, what it may not do, the report wanted.
+- [ ] **Step 3:** When AMC is on staging and checked, merge `batch/lt-int` into `leapswitch-redesign`. If anything had to be merged by hand, run the full suites again and move on with a new tag, in the guide and the prompt too. Only then does the owner send the prompt.
+- [ ] **Step 4:** From the manager's report, fill the "after" column of section 9 and explain every difference in the SIP list. **A fix that brings nothing here is taken out again,** with its numbers shown to the owner.
+- [ ] **Step 5:** If a full report takes a minute or less, change `EXPORT_LONG_NOTE` in `frontend/src/features/export/useExportJob.ts` to the approved sentence: "A full report with all 24 sections can take up to a minute. You can keep using Unifolio; it will be ready to download here."
+- [ ] **Step 6:** After one week, look at the Page speed page and bring the owner the top of the list.
