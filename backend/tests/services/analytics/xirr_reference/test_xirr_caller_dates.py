@@ -62,7 +62,6 @@ def test_every_caller_ends_the_same_household_on_the_price_date(db_session, monk
     rows = []
     for module in (dashboard_xirr, benchmark, benchmark_windows, returns):
         monkeypatch.setattr(module, "xirr", record_solver(module.xirr, rows))
-    monkeypatch.setattr(benchmark_windows, "xirr_fast", record_solver(benchmark_windows.xirr_fast, rows))
 
     async def exercise_callers():
         member_ids = [household.asha_id, household.dev_id]
