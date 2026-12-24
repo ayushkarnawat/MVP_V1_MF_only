@@ -83,3 +83,9 @@ def test_solvers_still_return_none_when_no_rate_exists():
     for solver in (xirr,):
         assert solver(same_day) is None
         assert solver(only_outflows) is None
+
+
+def test_money_in_and_out_on_one_day_with_nothing_left_is_zero_percent():
+    """Combining the flows of a day leaves nothing two-sided here; the answer stays the one from before LT-2."""
+    day, later = date(2026, 3, 5), date(2026, 12, 1)
+    assert xirr([(day, Decimal("-5000")), (day, Decimal("5000")), (later, Decimal("0"))]) == 0

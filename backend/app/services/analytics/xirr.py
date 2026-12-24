@@ -108,7 +108,8 @@ def xirr(cash_flows: list[tuple[date, Decimal]], guess: Decimal = Decimal("0.1")
         by_day[day] = by_day.get(day, Decimal(0)) + amount
     # Keep zero-net days so the original start date is retained. Single-day
     # inputs keep their original signs, including the net-zero pair's 0 answer.
-    if len(by_day) >= 2:
+    # The same when a day's flows cancel out and nothing two-sided is left.
+    if len(by_day) >= 2 and min(by_day.values()) < 0 < max(by_day.values()):
         cash_flows = list(by_day.items())
     if len(cash_flows) < 2:
         return None
