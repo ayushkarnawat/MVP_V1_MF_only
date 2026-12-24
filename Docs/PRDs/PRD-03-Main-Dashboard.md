@@ -162,9 +162,15 @@ onboarding.
 - FR-5: List active SIPs detected from the transaction pattern (recurring `PURCHASE_SIP`
   entries at a consistent interval/amount per PRD-01's transaction taxonomy) — fund
   name, SIP date, SIP amount.
-- FR-6: An "active" SIP is one with a `PURCHASE_SIP` transaction within the last ~35–40
-  days (covers monthly cadence plus a grace window) — exact threshold needs your
-  input, flagged in Open Questions.
+- FR-6 (decided by the owner 23 Dec 2026, built 24 Dec 2026): each SIP is followed by its own due dates, measured
+  against the newest confirmed statement that covers the folio, never against today's date alone. A payment counts as
+  missed when its due date plus 7 days is covered by that statement and nothing was paid. **Three missed payments, or no
+  units left: Stopped.** Quarterly SIPs are measured in quarters; a weekly or daily SIP is Stopped 30 days after its last
+  payment. A changed amount or debit day continues the same SIP; a reversed payment does not count. A SIP that pays again
+  is Active again by itself. When a folio's units do not match its payments (`units_check = "differs"`) only statements
+  that carry a payment of the fund move the date. The Journal's "SIP stopped" card uses the same date and limit. Rules in
+  code: `backend/app/services/dashboard/sip.py`.
+- FR-6a: "This Month" lists the payments found. A due date the statement does not cover yet is shown as "Expected".
 
 #### Investment Cash Flow
 - FR-7: Cash flow view computed entirely from existing parsed transactions — no new

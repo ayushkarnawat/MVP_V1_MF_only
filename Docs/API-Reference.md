@@ -69,6 +69,7 @@ Source: `backend/app/api/admin/admins.py`, `backend/app/api/admin/audit.py`, `ba
 | GET | `/admin/api/me` | `me` | Admin session |
 | POST | `/admin/api/session/extend` | `extend` | Admin session |
 | GET | `/admin/api/mf-central` | `page` | Admin session |
+| GET | `/admin/api/page-speed` | `get_page_speed` | Admin session |
 | GET | `/admin/api/privacy` | `page` | Admin session |
 | GET | `/admin/api/privacy/export.csv` | `csv` | Admin session |
 | POST | `/admin/api/privacy` | `log` | Admin session |
