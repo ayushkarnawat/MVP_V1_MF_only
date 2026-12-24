@@ -30,7 +30,7 @@ it("highlights the current module and shows only modules the role may open", () 
   show(meSupport);
   const links = screen.getAllByTestId("mf-ad-nav-item");
   // Owner clarification: Sources and System are visible to Support, as is Email.
-  expect(links.map(link => link.getAttribute("data-module"))).toEqual(["today", "jobs", "sources", "tax-rules", "users", "privacy", "email", "system"]);
+  expect(links.map(link => link.getAttribute("data-module"))).toEqual(["today", "jobs", "sources", "tax-rules", "users", "privacy", "email", "speed", "system"]);
   expect(links.filter(link => link.getAttribute("aria-current") === "page")).toHaveLength(1);
   expect(within(screen.getByTestId("mf-ad-sidebar")).getByText("Jobs & schedules", { exact: true }).closest("[data-testid='mf-ad-nav-item']")).toHaveAttribute("aria-current", "page");
 });

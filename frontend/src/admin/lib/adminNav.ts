@@ -17,6 +17,7 @@ export const ADMIN_NAV: readonly { id: string; label: string; route: string; ico
   { id: "privacy", label: "Privacy requests", route: "/admin/privacy", icon: "Shield", permission: "privacy.manage" },
   { id: "email", label: "Email & messages", route: "/admin/email", icon: "Mail", permission: "users.support" },
   { id: "mf-central", label: "MF Central", route: "/admin/mf-central", icon: "Network", permission: "settings.draft" },
+  { id: "speed", label: "Page speed", route: "/admin/speed", icon: "Gauge", permission: "system.view" },
   { id: "system", label: "System", route: "/admin/system", icon: "Server", permission: "system.view" },
   { id: "content", label: "Content & consents", route: "/admin/content", icon: "FileText", permission: "refdata.edit" },
   { id: "scorer-review", label: "Scorer review", route: "/admin/scorer-review", icon: "Gauge", permission: "scorer.review" },
