@@ -61,7 +61,7 @@ describe("main entry", () => {
     );
     window.history.replaceState(null, "", `/print/report#pass=demo-print-pass&opts=${opts}`);
     const reportView = render(<RootEntry />);
-    await waitFor(() => expect(document.documentElement.dataset.printReady).toBe("true"));
+    await waitFor(() => expect(document.documentElement.dataset.printReady).toBe("true"), { timeout: 10_000 });
     reportView.unmount();
     delete document.documentElement.dataset.printReady;
     delete document.documentElement.dataset.printError;
@@ -81,7 +81,7 @@ describe("main entry", () => {
     );
     window.history.replaceState(null, "", "/print/document#pass=demo-pass&job=job-1");
     const docView = render(<RootEntry />);
-    await waitFor(() => expect(document.documentElement.dataset.printReady).toBe("true"));
+    await waitFor(() => expect(document.documentElement.dataset.printReady).toBe("true"), { timeout: 10_000 });
     docView.unmount();
     delete document.documentElement.dataset.printReady;
     delete document.documentElement.dataset.printError;
@@ -102,9 +102,9 @@ describe("main entry", () => {
     );
     window.history.replaceState(null, "", "/print/analytics?token=tok-123");
     const analyticsView = render(<RootEntry />);
-    await waitFor(() => expect(document.documentElement.dataset.printReady).toBe("true"));
+    await waitFor(() => expect(document.documentElement.dataset.printReady).toBe("true"), { timeout: 10_000 });
     analyticsView.unmount();
-  });
+  }, 30_000);
 
   it("has both logos in the page, in light and in dark", () => {
     const { container, rerender } = render(

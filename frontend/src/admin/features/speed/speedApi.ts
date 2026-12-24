@@ -1,3 +1,4 @@
+import { formatIndianInteger } from "../../../lib/format";
 import { adminFetch } from "../../lib/adminApi";
 
 export type SpeedWeek = "this" | "last" | "4";
@@ -27,12 +28,17 @@ export interface PageSpeedData {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** 15 -> "1.5": one decimal from whole tenths, so nothing is rounded twice. */
+export function formatTenths(tenths: number): string {
+  return `${Math.floor(tenths / 10)}.${tenths % 10}`;
+}
+
 export function formatSpeedMs(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) return "—";
   const clamped = Math.max(0, ms);
   const tenths = Math.round(clamped / 100);
   if (tenths < 600) {
-    return `${(tenths / 10).toFixed(1)} s`;
+    return `${formatTenths(tenths)} s`;
   }
   const totalSeconds = Math.round(clamped / 1000);
   const minutes = Math.floor(totalSeconds / 60);
@@ -66,7 +72,7 @@ export function formatDateRange(from: string, to: string): string {
 }
 
 export function formatIndianCount(value: number): string {
-  return new Intl.NumberFormat("en-IN").format(value);
+  return formatIndianInteger(BigInt(Math.trunc(value)));
 }
 
 export async function fetchPageSpeed(week: SpeedWeek, signal?: AbortSignal): Promise<PageSpeedData> {

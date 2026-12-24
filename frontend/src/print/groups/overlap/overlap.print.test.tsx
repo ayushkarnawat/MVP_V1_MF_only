@@ -187,13 +187,13 @@ it("common holdings: every fund and percentage of the data is in the text", () =
     ...base.contributing_funds[0],
     scheme_id: `DEMO-CH-${index}`,
     scheme_name: `Demo Common Fund ${index} - Direct Plan - Growth`,
-    stock_weight_pct: `${(index + 1).toFixed(2)}`,
+    stock_weight_pct: `${index + 1}.00`,
   }));
   data.rows = Array.from({ length: 3 }, (_, sIdx) => ({
     ...base,
     isin: `DEMO-ISIN-${sIdx}`,
     instrument_name: `Demo Common Stock ${sIdx}`,
-    exposure_pct: `${(5 - sIdx).toFixed(2)}`,
+    exposure_pct: `${5 - sIdx}.00`,
     contributing_funds: funds,
   }));
   render(

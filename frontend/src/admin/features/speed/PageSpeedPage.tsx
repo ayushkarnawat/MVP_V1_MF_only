@@ -3,12 +3,13 @@ import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
 import { KpiTiles, type KpiTileItem } from "../../ui/KpiTiles";
 import { Segmented } from "../../ui/Segmented";
-import "../system/systemPage.css";
+import "./pageSpeed.css";
 import {
   fetchPageSpeed,
   formatDateRange,
   formatIndianCount,
   formatSpeedMs,
+  formatTenths,
   type PageSpeedData,
   type SpeedWeek,
 } from "./speedApi";
@@ -59,8 +60,8 @@ export function PageSpeedPage({ initialData }: PageSpeedPageProps) {
       : undefined;
     const slowestIsSlow = (slowestRow?.slow ?? 0) > 0;
     const share = data.total_requests > 0
-      ? ((data.slow_requests / data.total_requests) * 100).toFixed(1)
-      : "0.0";
+      ? formatTenths(Math.round((data.slow_requests * 1000) / data.total_requests))
+      : formatTenths(0);
 
     tiles = [
       {
@@ -88,11 +89,11 @@ export function PageSpeedPage({ initialData }: PageSpeedPageProps) {
   }
 
   return (
-    <div className="ufa-sys-page">
-      <div className="ufa-sys-ph">
+    <div className="ufa-speed-page">
+      <div className="ufa-speed-ph">
         <div>
-          <h1 className="ufa-sys-h1">{copy.title}</h1>
-          <div className="ufa-sys-sub">{copy.subtitle}</div>
+          <h1 className="ufa-speed-h1">{copy.title}</h1>
+          <div className="ufa-speed-sub">{copy.subtitle}</div>
         </div>
         <Segmented
           value={week}
@@ -103,7 +104,7 @@ export function PageSpeedPage({ initialData }: PageSpeedPageProps) {
       </div>
 
       {loadError ? (
-        <div className="ufa-sys-status">
+        <div className="ufa-speed-status">
           <Banner tone="neg" role="alert">
             {loadError}
           </Banner>
