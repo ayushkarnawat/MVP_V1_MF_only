@@ -164,14 +164,14 @@ async def _weighted_ter_for_holdings(db: Session, holdings: list[HoldingRow]) ->
 
 
 async def compute_weighted_ter(db: Session, household_member_ids: list[uuid.UUID]) -> WeightedTerSummary:
-    holdings = await compute_holdings(db, household_member_ids)
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
     return await _weighted_ter_for_holdings(db, holdings)
 
 
 async def compute_direct_regular_ter_comparison(
     db: Session, household_member_ids: list[uuid.UUID]
 ) -> DirectRegularTerComparison:
-    holdings = await compute_holdings(db, household_member_ids)
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
     direct_holdings = [h for h in holdings if h.plan_type == PlanType.DIRECT]
     regular_holdings = [h for h in holdings if h.plan_type == PlanType.REGULAR]
 

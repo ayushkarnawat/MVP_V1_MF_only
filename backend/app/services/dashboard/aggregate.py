@@ -52,7 +52,7 @@ def get_member_statuses(db: Session, user_id: uuid.UUID) -> list[MemberStatus]:
 async def get_aggregate_holdings(db: Session, user_id: uuid.UUID) -> AggregateHoldingsResponse:
     members = list_household_members(db, user_id)
     statuses = get_member_statuses(db, user_id)
-    holdings = await compute_holdings(db, [m.id for m in members])
+    holdings = await compute_holdings(db, [m.id for m in members], allow_stale_today=True)
     xirr_summary = calculate_dashboard_xirr(db, [m.id for m in members], holdings)
     # Stored analytics only: one household-scoped read, with no per-member solve.
     rates: dict[str, dict[uuid.UUID, HoldingXirrFields | str | None]] = {

@@ -66,7 +66,7 @@ def _mock_holdings(scheme_a, scheme_b):
     return (
         patch(
             "app.services.dashboard.holdings.get_nav_on_or_before",
-            new=AsyncMock(side_effect=lambda db_, scheme, on_date: (Decimal("60.0000"), date(2024, 6, 1)) if scheme.id == scheme_a.id else (Decimal("40.0000"), date(2024, 6, 1))),
+            new=AsyncMock(side_effect=lambda db_, scheme, on_date, **_kwargs: (Decimal("60.0000"), date(2024, 6, 1)) if scheme.id == scheme_a.id else (Decimal("40.0000"), date(2024, 6, 1))),
         ),
         patch("app.services.dashboard.holdings.get_previous_nav_from_cache", return_value=None),
     )

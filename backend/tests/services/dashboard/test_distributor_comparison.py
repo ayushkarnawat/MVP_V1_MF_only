@@ -73,7 +73,7 @@ def _fake_resolve_arn(mapping):
 
 
 def _mock_nav_batch(results_by_scheme_id):
-    async def lookup(_db, scheme_date_pairs):
+    async def lookup(_db, scheme_date_pairs, **_kwargs):
         return {scheme.id: results_by_scheme_id[scheme.id] for scheme, _ in scheme_date_pairs}
     return AsyncMock(side_effect=lookup)
 
@@ -214,7 +214,7 @@ def test_compute_distributor_comparison_excludes_only_the_scheme_with_missing_na
         "ARN-55555": SimpleNamespace(distributor_name="Gamma Wealth", status=ArnStatus.ACTIVE),
     }))
 
-    async def lookup(_db, scheme_date_pairs):
+    async def lookup(_db, scheme_date_pairs, **_kwargs):
         results = {}
         for scheme, _on_date in scheme_date_pairs:
             results[scheme.id] = (Decimal("60.0000"), date(2024, 6, 1)) if scheme.id == scheme_ok.id else None

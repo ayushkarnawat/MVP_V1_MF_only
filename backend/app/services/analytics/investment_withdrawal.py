@@ -164,7 +164,7 @@ async def compute_investment_withdrawal(
         monthly = [_bucket(f"{y:04d}-{m:02d}", by_month.get((y, m), [])) for y, m in _month_range(first, last)]
         yearly = [_bucket(f"{y:04d}", by_year.get(y, [])) for y in range(first.year, last.year + 1)]
 
-    holdings = await compute_holdings(db, household_member_ids)
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
     # A holding with no NAV can't be valued: left out, never counted as 0.
     current_value = sum((Decimal(h.current_value) for h in holdings if h.current_value is not None), _ZERO)
 

@@ -124,7 +124,7 @@ async def compute_disclosure_scope(
     db: Session, household_member_ids: list[uuid.UUID], *, holdings=None,
 ) -> DisclosureScope:
     if holdings is None:
-        holdings = await compute_holdings(db, household_member_ids)
+        holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
     values, total, missing = scheme_values(holdings)
     # A stale NAV must not admit a disclosure from after its valuation date.
     # The table label is the oldest NAV used; selection is per scheme.

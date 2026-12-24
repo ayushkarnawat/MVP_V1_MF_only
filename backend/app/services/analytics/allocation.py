@@ -37,7 +37,7 @@ def _to_buckets(grouped: dict[str, Decimal], total_value: Decimal) -> list[Alloc
 async def compute_category_allocation(
     db: Session, household_member_ids: list[uuid.UUID]
 ) -> AnalyticsAllocationSummary:
-    holdings = await compute_holdings(db, household_member_ids)
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
     total_value = sum((Decimal(h.current_value) for h in holdings), Decimal("0"))
 
     # HoldingRow now carries `sebi_category` too; this lookup is kept as is rather

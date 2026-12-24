@@ -18,6 +18,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from bisect import bisect_right
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -33,6 +37,19 @@ from app.models.reference import BenchmarkIndexHistory
 from app.services.analytics.benchmark_registry import get_index, registered_index
 
 logger = logging.getLogger(__name__)
+
+_index_level_memory: ContextVar[dict[tuple[str, BenchmarkReturnType], tuple[list[date], list[Decimal]]] | None] = ContextVar(
+    "index_level_memory", default=None,
+)
+
+
+@contextmanager
+def index_level_memory() -> Iterator[None]:
+    token = _index_level_memory.set({})
+    try:
+        yield
+    finally:
+        _index_level_memory.reset(token)
 
 NSE_INDICES_URL = "https://www.niftyindices.com/BackPage/getHistoricaldatatabletoString"
 NSE_TRI_URL = "https://www.niftyindices.com/BackPage/getTotalReturnIndexString"
@@ -172,6 +189,9 @@ async def _upsert_index_history(
         if row_date not in existing_dates:
             db.add(BenchmarkIndexHistory(index_name=index, date=row_date, return_type=return_type, value=value))
     await commit_off_loop(db)
+    memory = _index_level_memory.get()
+    if memory is not None:
+        memory.pop((index, return_type), None)
 
 
 def _cached_date_bounds(
@@ -266,6 +286,17 @@ def get_index_level_on_or_before(
     given return type -- trading holidays/weekends mean the exact date is
     often not present, same on-or-before convention as nav.py's
     get_nav_on_or_before."""
+    memory = _index_level_memory.get()
+    if memory is not None:
+        key = (index, return_type)
+        if key not in memory:
+            rows = (db.query(BenchmarkIndexHistory.date, BenchmarkIndexHistory.value)
+                .filter_by(index_name=index, return_type=return_type)
+                .order_by(BenchmarkIndexHistory.date).all())
+            memory[key] = ([row.date for row in rows], [row.value for row in rows])
+        dates, values = memory[key]
+        position = bisect_right(dates, on_date) - 1
+        return (values[position], dates[position]) if position >= 0 else None
     row = (
         db.query(BenchmarkIndexHistory)
         .filter(

@@ -86,7 +86,7 @@ def apply_ranks(row: PerformanceRankingFund, scheme: Scheme, ranking: RankingPoo
 
 
 async def compute_performance_ranking(db: Session, scope: list[uuid.UUID]) -> PerformanceRankingResult:
-    holdings = await compute_holdings(db, scope)
+    holdings = await compute_holdings(db, scope, allow_stale_today=True)
     ids = list(dict.fromkeys(str(holding.scheme_id) for holding in holdings))
     schemes = {str(s.id): s for s in db.query(Scheme).filter(Scheme.id.in_([uuid.UUID(sid) for sid in ids])).all()} if ids else {}
     groups = {}
