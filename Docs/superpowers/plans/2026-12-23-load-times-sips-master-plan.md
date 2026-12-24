@@ -10,7 +10,7 @@
 
 **Spec:** `Docs/orchestration/2026-11-17-batch-a4-load-times-investigation-report.html` (v7), both tabs. **It wins over these plans**, except for "Where the plans differ from the artifact" below. Reference kit: `Docs/orchestration/lt-reference/` (read its README).
 
-**Nothing here starts until the owner says so** (plans approved 24 Dec, start not given yet). That includes handoffs, packets, lanes and the test round.
+**Nothing here starts until the owner says so** (plans approved and started 24 Dec). That includes handoffs, packets, lanes and the test round.
 
 ## Global Constraints
 
@@ -108,7 +108,7 @@ The owner's usage must last through execution. These are rules, not advice.
 
 **Files:** Create `Docs/orchestration/lt-packets/cut.py`, `Docs/orchestration/2026-12-23-lt-common-rules-codex.md`.
 
-- [ ] **Step 1:** `cut.py <ID> [--lane <folder>] [--branch <name>] [--note <file>]`. Reads the plan that has the heading `### Task <ID>:` or `## Packet <ID>:`, takes the text up to the next heading of the same level, and writes `lt-packets/<ID>.md` in this order: lane lines, note, that plan's "Global Constraints", the section, then every file named in a line `**Attach:** path, path` inside a code block (pictures are listed by path). It exits with an error if the heading or an attached file is missing. `--copy` also copies the packet and its pictures into the lane folder, under the same path.
+- [x] **Step 1:** `cut.py <ID> [--lane <folder>] [--branch <name>] [--note <file>]`. Reads the plan that has the heading `### Task <ID>:` or `## Packet <ID>:`, takes the text up to the next heading of the same level, and writes `lt-packets/<ID>.md` in this order: lane lines, note, that plan's "Global Constraints", the section, then every file named in a line `**Attach:** path, path` inside a code block (pictures are listed by path). It exits with an error if the heading or an attached file is missing. `--copy` also copies the packet and its pictures into the lane folder, under the same path.
 - [ ] **Step 2:** Codex rules: copy `2026-12-22-amc-common-rules-codex.md` with three changes: base head `0102`; drop the lines about fund houses' sites and disclosure files; add "The reference kit shows an idea, not the code to paste. Write it as the task says, with tests."
 - [ ] **Step 3:** `python cut.py B1 && python cut.py F3`; expect two files, each with its attachments. Commit `lt: cutting script and Codex rules`.
 
@@ -116,9 +116,9 @@ The owner's usage must last through execution. These are rules, not advice.
 
 **Files:** Create `Docs/CAS Files/synthetic/gen_sips.py` (from `lt-reference/sip/gen.py`, output `pdfs/sips/`), the 33 PDFs, `pdfs/sips/expected.json`; `Docs/CAS Files/synthetic/gen_load_family.py` with two more files: a statement with 3,500 transactions in 45 funds, and a family of six with a hidden duplicate member.
 
-- [ ] **Step 1:** Generate in a throw-away folder in WSL, copy the PDFs in, all with the password of the other synthetic files.
-- [ ] **Step 2:** Write `expected.json` **by hand from the table in Task S1**, never from the code's output.
-- [ ] **Step 3:** Commit `synthetic: 28 SIP cases and two load-time files`.
+- [x] **Step 1:** Generate in a throw-away folder in WSL, copy the PDFs in, all with the password of the other synthetic files.
+- [x] **Step 2:** Write `expected.json` **by hand from the table in Task S1**, never from the code's output.
+- [x] **Step 3:** Commit `synthetic: 28 SIP cases and two load-time files`.
 
 ### Task M-3: The test round (Claude; the owner decides on its table)
 

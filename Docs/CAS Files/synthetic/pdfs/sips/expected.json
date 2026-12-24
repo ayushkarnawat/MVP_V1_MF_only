@@ -1,0 +1,571 @@
+{
+ "today": "2026-12-23",
+ "note": "Written by hand from the rules in the plan, Task S1. paid_amount is what the investor pays; the app stores it less stamp duty. The second SIP is in every file.",
+ "second_sip": {
+  "fund": "PPFAS",
+  "status": "active",
+  "paid_amount": "2000",
+  "day": 10,
+  "december": "2026-12-10, expected in cases 7 and 26"
+ },
+ "cases": {
+  "01_last_sep": {
+   "files": [
+    "01_last_sep_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-09-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 0
+  },
+  "02_last_aug": {
+   "files": [
+    "02_last_aug_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-08-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 1
+  },
+  "03_last_jul": {
+   "files": [
+    "03_last_jul_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-07-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 1
+  },
+  "04_running": {
+   "files": [
+    "04_running_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "05_since_last": {
+   "files": [
+    "05_since_last_0.pdf",
+    "05_since_last_1.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-05-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 1
+  },
+  "06_full_again": {
+   "files": [
+    "06_full_again_0.pdf",
+    "06_full_again_1.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-05-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 1
+  },
+  "07_old_stmt": {
+   "files": [
+    "07_old_stmt_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-08-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": true
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "08_twin": {
+   "files": [
+    "08_twin_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    },
+    {
+     "status": "stopped",
+     "last_paid": "2026-04-20",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "09_late_debit": {
+   "files": [
+    "09_late_debit_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-11-30",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-30",
+     "expected": true
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "10_stepup": {
+   "files": [
+    "10_stepup_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-05",
+     "series_count": 1,
+     "paid_amount": "7500"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "11_bounced": {
+   "files": [
+    "11_bounced_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-08-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 0
+  },
+  "12_finished": {
+   "files": [
+    "12_finished_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-09-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 0
+  },
+  "13_plainword": {
+   "files": [
+    "13_plainword_0.pdf"
+   ],
+   "sips": [],
+   "december": [],
+   "journal_stopped_cards": 0
+  },
+  "14_note": {
+   "files": [
+    "14_note_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-08-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 1
+  },
+  "15_soldout": {
+   "files": [
+    "15_soldout_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-11-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 0
+  },
+  "16_paused": {
+   "files": [
+    "16_paused_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 1
+  },
+  "17_weekly": {
+   "files": [
+    "17_weekly_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-08-24",
+     "series_count": 4,
+     "paid_amount": "1000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 1
+  },
+  "18_quarterly": {
+   "files": [
+    "18_quarterly_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-10-05",
+     "series_count": 1,
+     "paid_amount": "15000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 0
+  },
+  "19_samemonthchange": {
+   "files": [
+    "19_samemonthchange_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-20",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-20",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "20_gap_running": {
+   "files": [
+    "20_gap_running_0.pdf",
+    "20_gap_running_1.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "21_gap_running_late": {
+   "files": [
+    "21_gap_running_late_0.pdf",
+    "21_gap_running_late_1.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-05-25",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-25",
+     "expected": true
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "22_gap_stopped": {
+   "files": [
+    "22_gap_stopped_0.pdf",
+    "22_gap_stopped_1.pdf"
+   ],
+   "sips": [
+    {
+     "status": "stopped",
+     "last_paid": "2026-05-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 1
+  },
+  "23_twin_sameday": {
+   "files": [
+    "23_twin_sameday_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-05",
+     "series_count": 2,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": false
+    },
+    {
+     "date": "2026-12-05",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "24_stop_then_smaller": {
+   "files": [
+    "24_stop_then_smaller_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-05",
+     "series_count": 1,
+     "paid_amount": "2500"
+    },
+    {
+     "status": "stopped",
+     "last_paid": "2026-06-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 1
+  },
+  "25_two_amounts_one_stopped": {
+   "files": [
+    "25_two_amounts_one_stopped_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    },
+    {
+     "status": "stopped",
+     "last_paid": "2026-08-12",
+     "series_count": 1,
+     "paid_amount": "3000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 1
+  },
+  "26_statement_mid_oct": {
+   "files": [
+    "26_statement_mid_oct_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-08-05",
+     "series_count": 1,
+     "paid_amount": "5000"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-05",
+     "expected": true
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "27_daily": {
+   "files": [
+    "27_daily_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-12-17",
+     "series_count": 20,
+     "paid_amount": "500"
+    }
+   ],
+   "december": [
+    {
+     "date": "2026-12-01",
+     "expected": false
+    },
+    {
+     "date": "2026-12-02",
+     "expected": false
+    },
+    {
+     "date": "2026-12-03",
+     "expected": false
+    },
+    {
+     "date": "2026-12-04",
+     "expected": false
+    },
+    {
+     "date": "2026-12-07",
+     "expected": false
+    },
+    {
+     "date": "2026-12-08",
+     "expected": false
+    },
+    {
+     "date": "2026-12-09",
+     "expected": false
+    },
+    {
+     "date": "2026-12-10",
+     "expected": false
+    },
+    {
+     "date": "2026-12-11",
+     "expected": false
+    },
+    {
+     "date": "2026-12-14",
+     "expected": false
+    },
+    {
+     "date": "2026-12-15",
+     "expected": false
+    },
+    {
+     "date": "2026-12-16",
+     "expected": false
+    },
+    {
+     "date": "2026-12-17",
+     "expected": false
+    }
+   ],
+   "journal_stopped_cards": 0
+  },
+  "28_quarterly_stopped": {
+   "files": [
+    "28_quarterly_stopped_0.pdf"
+   ],
+   "sips": [
+    {
+     "status": "active",
+     "last_paid": "2026-04-05",
+     "series_count": 1,
+     "paid_amount": "15000"
+    }
+   ],
+   "december": [],
+   "journal_stopped_cards": 0
+  }
+ }
+}
