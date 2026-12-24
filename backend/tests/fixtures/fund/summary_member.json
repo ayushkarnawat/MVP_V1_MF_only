@@ -32,7 +32,7 @@
     "invested": "600.00",
     "total_gain": "150.00",
     "total_gain_pct": "25.0000",
-    "xirr": "0.1735279232884757158275261014",
+    "xirr": "0.173527923288475718",
     "expense_ratio": {
       "value": "0.70",
       "reference_period": "2026-09-30",
@@ -47,7 +47,7 @@
     "current_value": "750.00",
     "gain": "150.00",
     "gain_pct": "25.0000",
-    "xirr": "0.1735279232884757158275261014",
+    "xirr": "0.173527923288475718",
     "first_investment": "2025-06-01",
     "last_investment": "2025-06-01",
     "opening_lot": null,
