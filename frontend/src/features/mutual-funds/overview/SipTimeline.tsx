@@ -94,7 +94,9 @@ export function SipTimeline({ sips, query = "", chips = [] }: SipTimelineProps) 
 
   const filteredSips = filterSipRows(sips.data, query, chips);
   const activeSips = filteredSips.filter(s => (s.status ?? "active") === "active");
-  const stoppedSips = filteredSips.filter(s => s.status === "stopped");
+  const stoppedSips = filteredSips
+    .filter(s => s.status === "stopped")
+    .sort((a, b) => b.sip_date.localeCompare(a.sip_date));
 
   const sortedActive = [...activeSips].sort((a, b) => a.next_due_date.localeCompare(b.next_due_date));
   const nextSip = sortedActive[0] ?? null;
@@ -318,30 +320,41 @@ export function SipTimeline({ sips, query = "", chips = [] }: SipTimelineProps) 
           )}
 
           {monthlyLoad.status === "data" && monthlyLoad.data && (
-            <div className="flex flex-col divide-y divide-[var(--ui-divider)]">
-              {monthlyLoad.data.map((row, idx) => (
-                <div
-                  key={`${row.scheme_id}-${idx}`}
-                  data-testid={`sip-month-${row.scheme_id}`}
-                  className="flex items-center justify-between py-2.5"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <SchemeLogo schemeName={row.scheme_name} size="sm" />
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-[var(--ui-text)]">
-                        <FundLink schemeId={row.scheme_id}>{row.scheme_name}</FundLink>
-                      </div>
-                      <div className="text-xs text-[var(--ui-text-muted)]">
-                        {row.household_member_name} · {formatDate(row.date)}
+            monthlyLoad.data.length === 0 ? (
+              <p className="text-sm text-[var(--ui-text-muted)]">No SIPs this month.</p>
+            ) : (
+              <div className="flex flex-col divide-y divide-[var(--ui-divider)]">
+                {monthlyLoad.data.map((row, idx) => (
+                  <div
+                    key={`${row.scheme_id}-${idx}`}
+                    data-testid={`sip-month-${row.scheme_id}`}
+                    className="flex items-center justify-between py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <SchemeLogo schemeName={row.scheme_name} size="sm" />
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-[var(--ui-text)]">
+                          <FundLink schemeId={row.scheme_id}>{row.scheme_name}</FundLink>
+                        </div>
+                        <div className="text-xs text-[var(--ui-text-muted)]">
+                          {row.household_member_name} · {formatDate(row.date)}
+                        </div>
                       </div>
                     </div>
+                    {row.expected ? (
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-semibold text-[var(--ui-text)]">{formatRupees(row.amount)}</span>
+                        <span className="rounded-md bg-[var(--ui-card)] px-2 py-0.5 text-xs font-medium text-[var(--ui-text-muted)]">Expected</span>
+                      </div>
+                    ) : (
+                      <div className="text-sm font-semibold text-[var(--ui-text)]">
+                        {formatRupees(row.amount)}
+                      </div>
+                    )}
                   </div>
-                  <div className="text-sm font-semibold text-[var(--ui-text)]">
-                    {formatRupees(row.amount)}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )
           )}
         </div>
       )}
@@ -364,7 +377,9 @@ export function SipTimeline({ sips, query = "", chips = [] }: SipTimelineProps) 
                       <div className="text-sm font-medium text-[var(--ui-text)]">
                         <FundLink schemeId={row.scheme_id}>{row.scheme_name}</FundLink>
                       </div>
-                      <div className="text-xs text-[var(--ui-text-muted)]">{row.household_member_name}</div>
+                      <div className="text-xs text-[var(--ui-text-muted)]">
+                        {row.household_member_name} · Last paid {formatDate(row.sip_date)}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">

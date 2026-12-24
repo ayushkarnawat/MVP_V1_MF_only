@@ -30,9 +30,11 @@ function formatSipDay(sipDate: string): string {
 function SipTable({
   rows,
   monthlyTotal,
+  stopped = false,
 }: {
   rows: SipRow[];
   monthlyTotal?: string;
+  stopped?: boolean;
 }) {
   return (
     <table className="w-full table-fixed border-collapse text-left text-sm">
@@ -42,7 +44,7 @@ function SipTable({
           <th className="w-[17%] py-2 px-2 font-semibold">Member</th>
           <th className="w-[15%] py-2 px-2 text-right font-semibold">Instalment</th>
           <th className="w-[16%] py-2 px-2 font-semibold">Day</th>
-          <th className="w-[14%] py-2 pl-2 font-semibold">Next due</th>
+          <th className="w-[14%] py-2 pl-2 font-semibold">{stopped ? "Last paid" : "Next due"}</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-[var(--ui-divider)]">
@@ -64,7 +66,7 @@ function SipTable({
               {formatSipDay(row.sip_date)}
             </td>
             <td className="py-2.5 pl-2 tabular-nums text-[var(--ui-text)]">
-              {formatDate(row.next_due_date)}
+              {formatDate(stopped ? row.sip_date : row.next_due_date)}
             </td>
           </tr>
         ))}
@@ -111,7 +113,7 @@ export function SipsPrintTable({ sips, stopped, monthlyTotal }: SipsPrintTablePr
               Stopped
             </span>
           </div>
-          <SipTable rows={stopped} />
+          <SipTable rows={stopped} stopped />
         </div>
       )}
     </div>

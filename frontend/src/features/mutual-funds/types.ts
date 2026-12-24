@@ -148,6 +148,7 @@ export interface SipMonthlyRow {
   date: string;
   amount: string;
   instalment?: number;
+  expected?: boolean;
 }
 
 export interface RealizedFund {
