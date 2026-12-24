@@ -307,7 +307,7 @@ Built test-first, review gates run, all additive for old clients (a response wit
 
 - **Prices (LT-1):** Overview, analytics and distributor views read saved prices; only a fund without any saved price is fetched live.
 - **XIRR (LT-2):** one calculator, `services/analytics/xirr.py` (`xirr_fast.py` is deleted). Its old answers are kept as fixed samples in `tests/services/analytics/fixtures/xirr_old_answers.json`.
-- **Analytics rebuild (LT-4):** index history is read once per rebuild; member totals (LT-5): `GET /household/portfolio/summary` gains `member_totals` (`[{id, value}]`, null for one member).
+- **Analytics rebuild (LT-4):** index history is read once per rebuild; member totals (LT-5): `GET /household/aggregate/portfolio-summary` gains `member_totals` (`[{id, value}]`, null for one member).
 - **Value history (LT-6):** a finished history is reused; a month marked incomplete is worked out again once its price arrives.
 - **Page speed (LT-12):** `services/admin/page_speed.py` counts request times per route pattern, in memory, written about once a minute; `GET /admin/api/page-speed`; setting `page_speed_enabled` (default on).
 - **SIPs:** `services/dashboard/sip.py` follows each SIP (`sip_streams`, `statement_date`, `is_stopped`); `SipMonthlyRow.expected` is new. The Journal (`services/events/generators.py`) uses the same date and limit.
