@@ -39,7 +39,9 @@ async function request(path: string, options: RequestInit = {}): Promise<Respons
   const response = await cachedFetch(API_BASE_URL + path, { ...options, headers });
   if (!response.ok) {
     const detail = await parseErrorDetail(response);
-    if (response.status === 403 && isAssetConsentRequired(detail)) {
+    // Not for the consent question itself: it also answers this when no text is published, and asking again
+    // would never end.
+    if (response.status === 403 && path !== "/assets/consent" && isAssetConsentRequired(detail)) {
       for (const listener of _consentRequiredListeners) {
         listener();
       }

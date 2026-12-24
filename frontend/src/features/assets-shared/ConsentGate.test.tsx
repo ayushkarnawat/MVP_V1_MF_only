@@ -176,3 +176,14 @@ it("a form being filled in keeps its text when the page redraws after the first 
   rerender(page());
   expect(screen.getByLabelText("Grams")).toHaveValue("12");
 });
+
+it("shows the error with Try again, and does not keep asking, when no consent text is published", async () => {
+  setToken("tok-no-notice-1");
+  const fetcher = vi.spyOn(client, "cachedFetch").mockImplementation(async () =>
+    Response.json({ detail: { code: "asset_consent_required" } }, { status: 403 }));
+  mount();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  await new Promise((done) => setTimeout(done, 50));
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("Private assets")).not.toBeInTheDocument();
+});
