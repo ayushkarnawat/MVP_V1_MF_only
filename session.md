@@ -18,7 +18,7 @@ No production environment exists.
 
 **22 Dec 2026:** AMC pipelines Release 1 (Alembic head **0101**) is merged into `leapswitch-redesign` but **not deployed**; staging runs `qa3-rc1` (`305578e4`, Alembic 0100, confirmed on the VM on 22 Dec). Tag to deploy: `amc-r1-rc1` (`40847fae`), guide `Docs/orchestration/2026-12-22-staging-deploy-guide-amc-r1.md`, **on hold since 22 Dec: the owner wants all three AMC releases staged together, with one guide, before 31 Dec**. It must be on staging before the 02:20 run of 31 Dec. Releases 2 and 3 are being built on `batch/amc-*` branches; see `Docs/superpowers/plans/2026-12-22-amc-pipelines-master-plan.md` and `Docs/orchestration/delegation-log.md`.
 
-**24 Dec 2026:** load times and stopped SIPs are built and reviewed twice on `batch/lt-int` (Alembic head **0103**, one new table `page_speed`), **not merged and not deployed**. Tag `lt-sips-rc1`, guide `Docs/orchestration/2026-12-24-staging-deploy-guide-lt-sips.md`. It goes to staging only after `amc-all-rc1` (Alembic 0102) is there and checked; then `batch/lt-int` is merged into `leapswitch-redesign` first. Next free migration number: 0104.
+**24 Dec 2026:** load times and stopped SIPs are built and reviewed twice on `batch/lt-int` (Alembic head **0103**, one new table `page_speed`), **not merged and not deployed**. Tag `lt-sips-rc2`, guide `Docs/orchestration/2026-12-24-staging-deploy-guide-lt-sips.md`. It goes to staging only after `amc-all-rc1` (Alembic 0102) is there and checked; then `batch/lt-int` is merged into `leapswitch-redesign` first. Next free migration number: 0104.
 
 ## 2. What is built (modules)
 

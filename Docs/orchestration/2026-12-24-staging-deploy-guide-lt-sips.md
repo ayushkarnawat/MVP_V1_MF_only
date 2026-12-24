@@ -1,6 +1,8 @@
 # Staging deploy guide: load times and stopped SIPs, 24 Dec 2026
 
-**Tag: `lt-sips-rc1` = `000c78ef2cd0d1051353d6ff2ac250cff88d4520` (pushed). Alembic head moves `0102` to `0103`:** one new, empty table (`page_speed`). No existing table changes, no new `.env` name, no cron change. **Staging must already run the AMC release `amc-all-rc1` (`dbb3e70d9c07af7728e6274dba8d560439c93c68`, Alembic `0102`), and that release must have been checked.** If not, do not start.
+**Tag: `lt-sips-rc2` = `f62498e277f3a50779094777393e082317a6b32d` (pushed). Alembic head moves `0102` to `0103`:** one new, empty table (`page_speed`). No existing table changes, no new `.env` name, no cron change. **Staging must already run the AMC release `amc-all-rc1` (`dbb3e70d9c07af7728e6274dba8d560439c93c68`, Alembic `0102`), and that release must have been checked.** If not, do not start.
+
+(The tag `lt-sips-rc1` also exists. Do not use it: its measuring script stops at the SIP list.)
 
 **Run by the manager's Claude, start to finish.** Stop only at a STOP or a GATE. At the end write ONE report (see "Final report"). Everything needed is in the repo. Plan: `Docs/orchestration/2026-11-17-batch-a4-load-times-investigation-report.html`.
 
@@ -24,9 +26,9 @@ Rules: one command at a time, show its output. Put `</dev/null` on every `docker
 ## Part A (terminal A): prove it before touching the VM
 **A1. The tag.**
 ```bash
-git fetch origin --tags && git rev-parse "lt-sips-rc1^{commit}"   # must equal 000c78ef2cd0d1051353d6ff2ac250cff88d4520
-git merge-base --is-ancestor amc-all-rc1 lt-sips-rc1 && echo amc-contained
-git worktree add ../lt-rc1 lt-sips-rc1 && cd ../lt-rc1 && git rev-parse HEAD
+git fetch origin --tags && git rev-parse "lt-sips-rc2^{commit}"   # must equal f62498e277f3a50779094777393e082317a6b32d
+git merge-base --is-ancestor amc-all-rc1 lt-sips-rc2 && echo amc-contained
+git worktree add ../lt-rc1 lt-sips-rc2 && cd ../lt-rc1 && git rev-parse HEAD
 ```
 STOP if a hash differs or the second line is missing. A2 to A4 run in `../lt-rc1/backend`, with the same Python environment as your AMC run (`requirements.txt` has not changed). This guide itself is on the branch `leapswitch-redesign`, not in the tag.
 
@@ -61,7 +63,7 @@ cd /opt/unifolio-redesign && git rev-parse --abbrev-ref HEAD && git log -1 --for
 cd deploy/leapswitch && sudo docker compose ps --format '{{.Service}} {{.Image}} {{.Status}}' </dev/null
 sudo docker compose run --rm -T backend alembic current </dev/null
 df -h / | tail -1; sudo crontab -l > ~/crontab.before-lt
-cd /opt/unifolio-redesign && git fetch origin --tags && git merge-base --is-ancestor HEAD "lt-sips-rc1^{commit}" && echo contained || echo NOT-contained
+cd /opt/unifolio-redesign && git fetch origin --tags && git merge-base --is-ancestor HEAD "lt-sips-rc2^{commit}" && echo contained || echo NOT-contained
 ```
 Expect branch `leapswitch-redesign`, hash `dbb3e70d...`, a clean tree, Alembic `0102`, all containers up, at least 10 GB free, `contained`. Under 10 GB: `sudo docker builder prune -a -f`, and say so. **STOP on `NOT-contained` or another hash:** staging then has something this release does not contain, and the owner's Claude must make a new tag.
 Ask the manager: "Was the AMC release checked, with no open problem?" Go on only after a yes.
@@ -69,7 +71,7 @@ Ask the manager: "Was the AMC release checked, with no open problem?" Go on only
 **B2. The measuring scripts,** copied from the new tag into the running container's `/tmp` (the app is not touched):
 ```bash
 mkdir -p ~/lt && cd /opt/unifolio-redesign
-for f in measure_pages measure_release_staging measure_export_staging; do git show lt-sips-rc1:backend/scripts/$f.py > ~/lt/$f.py; done
+for f in measure_pages measure_release_staging measure_export_staging; do git show lt-sips-rc2:backend/scripts/$f.py > ~/lt/$f.py; done
 cd deploy/leapswitch && for f in ~/lt/*.py; do sudo docker compose cp "$f" backend:/tmp/; done
 ```
 Then the manager types the sign-in address of the **QA household** (invented data only, never a real person's account); it is not shown:
@@ -104,9 +106,9 @@ Note the three numbers. If `without_date` is not 0, do D1.
 **C2. Code.**
 ```bash
 cd /opt/unifolio-redesign && git branch -f before-lt-sips HEAD && git rev-parse before-lt-sips
-git checkout -B leapswitch-redesign lt-sips-rc1 && git rev-parse HEAD && git status --short
+git checkout -B leapswitch-redesign lt-sips-rc2 && git rev-parse HEAD && git status --short
 ```
-`HEAD` must equal `000c78ef2cd0d1051353d6ff2ac250cff88d4520`.
+`HEAD` must equal `f62498e277f3a50779094777393e082317a6b32d`.
 
 **C3. The web server settings, checked before they are used:**
 ```bash
