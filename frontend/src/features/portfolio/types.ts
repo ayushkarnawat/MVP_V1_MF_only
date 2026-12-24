@@ -51,8 +51,14 @@ export interface PortfolioAllocationResponse extends Envelope {
   buckets: InstrumentBucket[];
 }
 
+export interface MemberTotal {
+  id: string;
+  value: string;
+}
+
 export interface PortfolioSummaryResponse extends Envelope {
   members: MemberOut[] | null;
+  member_totals?: MemberTotal[] | null;
   total_value: string;
   total_invested: string;
   unrealized_gain: string;
