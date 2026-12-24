@@ -200,3 +200,120 @@ describe("SipTimeline: fund names open the fund page (IF-E)", () => {
     expect(monthRow.querySelector('[data-testid="scheme-logo"], div.shadow-2xs')).not.toBeNull();
   });
 });
+
+describe("SipTimeline: expected and stopped SIPs (F4)", () => {
+  it("shows Expected only on rows marked expected", async () => {
+    mocks.getSipsMonthly.mockResolvedValueOnce([
+      { scheme_id: "S-ELSS", scheme_name: "ELSS Tax Saver Fund", household_member_id: "m1", household_member_name: "Asha", date: "2026-12-10", amount: "3300.00", expected: true },
+      { scheme_id: "S-JM", scheme_name: "JM Flexi Cap Fund", household_member_id: "m2", household_member_name: "Aarohi", date: "2026-10-26", amount: "5005.00", expected: false },
+    ]);
+    mount();
+    fireEvent.click(screen.getByRole("tab", { name: "This Month" }));
+    const expectedRow = await screen.findByTestId("sip-month-S-ELSS");
+    const otherRow = screen.getByTestId("sip-month-S-JM");
+    expect(within(expectedRow).getByText("Expected")).toBeInTheDocument();
+    expect(expectedRow).toHaveTextContent("₹3,300");
+    expect(within(otherRow).queryByText("Expected")).toBeNull();
+  });
+
+  it("shows a row without the field as today", async () => {
+    mocks.getSipsMonthly.mockResolvedValueOnce([
+      { scheme_id: "S-KOTAK", scheme_name: "Kotak Multi Cap Fund", household_member_id: "m1", household_member_name: "Siddharth", date: "2026-10-24", amount: "3336.00" },
+    ]);
+    mount();
+    fireEvent.click(screen.getByRole("tab", { name: "This Month" }));
+    const row = await screen.findByTestId("sip-month-S-KOTAK");
+    expect(row).toHaveTextContent("₹3,336");
+    expect(row).toHaveTextContent("Siddharth · 24 Oct 2026");
+    expect(within(row).queryByText("Expected")).toBeNull();
+  });
+
+  it("shows 'No SIPs this month.' for an empty month, not while loading or after an error", async () => {
+    let resolvePending!: (rows: Awaited<ReturnType<typeof fx.sipsMonthly>>["sips"]) => void;
+    mocks.getSipsMonthly
+      .mockImplementationOnce(() => new Promise(resolve => { resolvePending = resolve; }))
+      .mockRejectedValueOnce(new Error("fail"))
+      .mockResolvedValueOnce([]);
+
+    mount();
+    fireEvent.click(screen.getByRole("tab", { name: "This Month" }));
+    expect(screen.getByRole("status", { name: "Loading month" })).toBeInTheDocument();
+    expect(screen.queryByText("No SIPs this month.")).toBeNull();
+
+    resolvePending([]);
+    expect(await screen.findByText("No SIPs this month.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(await screen.findByText("Couldn't load this month")).toBeInTheDocument();
+    expect(screen.queryByText("No SIPs this month.")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No SIPs this month.")).toBeInTheDocument();
+  });
+
+  it("Stopped row reads 'Asha · Last paid 05 Aug 2026'", () => {
+    const rows: SipRow[] = [
+      {
+        scheme_id: "S-NIFTY",
+        scheme_name: "Nifty 50 Index Fund",
+        household_member_id: "m1",
+        household_member_name: "Asha",
+        sip_date: "2026-08-05",
+        sip_amount: "5000.00",
+        next_due_date: "2026-09-05",
+        status: "stopped",
+      },
+    ];
+    mount(loaded(rows));
+    fireEvent.click(screen.getByRole("tab", { name: "Stopped (1)" }));
+    const row = screen.getByTestId("sip-stopped-S-NIFTY");
+    expect(row).toHaveTextContent("Asha · Last paid 05 Aug 2026");
+    expect(row).toHaveTextContent("₹5,000");
+    expect(row).toHaveTextContent("Stopped");
+  });
+
+  it("Stopped rows are sorted by last payment, newest first", () => {
+    const rows: SipRow[] = [
+      { scheme_id: "S-OLD", scheme_name: "Old Fund", household_member_id: "m1", household_member_name: "Asha", sip_date: "2026-06-10", sip_amount: "1000.00", next_due_date: "2026-07-10", status: "stopped" },
+      { scheme_id: "S-NEW-A", scheme_name: "New Fund A", household_member_id: "m1", household_member_name: "Asha", sip_date: "2026-08-05", sip_amount: "2000.00", next_due_date: "2026-09-05", status: "stopped" },
+      { scheme_id: "S-NEW-B", scheme_name: "New Fund B", household_member_id: "m1", household_member_name: "Asha", sip_date: "2026-08-05", sip_amount: "3000.00", next_due_date: "2026-09-05", status: "stopped" },
+      { scheme_id: "S-MID", scheme_name: "Mid Fund", household_member_id: "m1", household_member_name: "Asha", sip_date: "2026-07-15", sip_amount: "4000.00", next_due_date: "2026-08-15", status: "stopped" },
+    ];
+    mount(loaded(rows));
+    fireEvent.click(screen.getByRole("tab", { name: "Stopped (4)" }));
+    const ids = screen.getAllByTestId(/^sip-stopped-/).map(el => el.getAttribute("data-testid"));
+    expect(ids).toEqual(["sip-stopped-S-NEW-A", "sip-stopped-S-NEW-B", "sip-stopped-S-MID", "sip-stopped-S-OLD"]);
+  });
+
+  it("search works as today: it filters Upcoming and Stopped, This Month lists the whole month", async () => {
+    const rows: SipRow[] = [
+      ...fx.sips().sips,
+      {
+        scheme_id: "S-KOTAK-STOP",
+        scheme_name: "Kotak Gold Fund",
+        household_member_id: "m1",
+        household_member_name: "Siddharth",
+        sip_date: "2026-08-05",
+        sip_amount: "2000.00",
+        next_due_date: "2026-09-05",
+        status: "stopped",
+      },
+    ];
+    renderInShell(<SipTimeline sips={loaded(rows)} query="Kotak" />, {
+      path: "/portfolio/mutual-funds",
+      scope: { members },
+    });
+
+    expect(within(screen.getByTestId("sip-detail")).getByText("Kotak Multi Cap Fund")).toBeInTheDocument();
+    expect(screen.queryByText("JM Flexi Cap Fund")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "This Month" }));
+    expect(await screen.findByTestId("sip-month-S-KOTAK")).toBeInTheDocument();
+    expect(screen.getByTestId("sip-month-S-JM")).toBeInTheDocument();
+    expect(screen.queryByText("No SIPs this month.")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Stopped (1)" }));
+    expect(screen.getByTestId("sip-stopped-S-KOTAK-STOP")).toBeInTheDocument();
+    expect(screen.queryByTestId("sip-stopped-S-SBI")).toBeNull();
+  });
+});

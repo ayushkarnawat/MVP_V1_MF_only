@@ -99,7 +99,7 @@ it("prints all active and stopped SIPs and the screen's monthly total without a 
   for (const sip of rows) {
     const table = sip.status === "stopped" ? tables[1] : tables[0];
     const row = within(table).getByText(sip.scheme_name).closest("tr")!;
-    expect(row).toHaveTextContent(sip.household_member_name); expect(row).toHaveTextContent(formatRupees(sip.sip_amount)); expect(row).toHaveTextContent(formatDate(sip.next_due_date));
+    expect(row).toHaveTextContent(sip.household_member_name); expect(row).toHaveTextContent(formatRupees(sip.sip_amount)); expect(row).toHaveTextContent(formatDate(sip.status === "stopped" ? sip.sip_date : sip.next_due_date));
   }
   expect(within(tables[0]).getByText("Monthly SIP total").closest("tr")).toHaveTextContent(formatRupees(monthlySipTotal(rows)));
   expect(mocks.getSips.mock.calls[0].slice(0, 2)).toEqual([{ viewMode: "aggregate", memberId: null }, true]); expectStatic(view.container);
