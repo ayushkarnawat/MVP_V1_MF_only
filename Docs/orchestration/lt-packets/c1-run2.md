@@ -35,7 +35,7 @@ def test_every_page_read_says_saved_prices_are_fine():
 
 ### Task B3: Read the index history once per rebuild (LT-4)
 
-**Files:** Modify `A/nse_indices_client.py` (`get_index_level_on_or_before` 262, `_upsert_index_history`), `A/recompute.py` (`recompute_household_analytics` 240). Test `T/analytics/test_index_level_memory.py`.
+**Files:** Modify `A/nse_indices_client.py` (`get_index_level_on_or_before` 262, `_upsert_index_history`), `A/recompute.py` (`recompute_household_analytics` 240), `A/category_ranking.py` (`compute_category_ranking`, step 3 only). Test `T/analytics/test_index_level_memory.py`.
 
 **Produces:** `index_level_memory() -> ContextManager[None]` in `A/nse_indices_client.py`. `get_index_level_on_or_before` keeps its signature.
 
@@ -52,5 +52,5 @@ def test_nothing_is_remembered_afterwards(db_session): ...     # after the block
 def test_two_rebuilds_at_once_do_not_share(db_session): ...    # two asyncio tasks
 ```
 - [ ] **Step 2:** A `ContextVar` holds `{(index, return_type): (dates, values)}` only inside the block. The first question loads all rows of that index in date order; `bisect_right` finds the level. `_upsert_index_history` drops the entry it writes to. Outside the block everything works as today. `recompute_household_analytics` runs its scopes inside the block, which covers the import rebuild and the 06:30 job.
-- [ ] **Step 3: Fixed order.** One ranking list has no fixed order today. *Check first (Claude, from the test round):* its name. Add the scheme id as the last sort key there; ranks and values do not change. Test: two rebuilds give equal JSON.
+- [ ] **Step 3: Fixed order.** The `category_ranking` list has a random order today: `compute_category_ranking` (`A/category_ranking.py:453`) loops over a `set` of scheme ids. Loop over `sorted(unique_scheme_ids)` instead; ranks and values do not change. Test in `T/analytics/test_category_ranking_order.py`: `test_funds_come_in_scheme_id_order(db_session)`, with at least five held funds given in another order.
 - [ ] **Step 4:** Run the new file, `test_benchmark*.py` and the recompute tests. Commit `LT-4: read each index history once per rebuild`.
