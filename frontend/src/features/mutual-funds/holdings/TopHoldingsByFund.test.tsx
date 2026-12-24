@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import * as fb from "../fixtures/mfB";
 import { expectInteractivity } from "../testing";
 import type { StockHoldingsSummary } from "../types";
+import { formatPercent } from "../../../lib/format";
+import { PrintModeProvider } from "../../../lib/printMode";
+import { DIRECT_PLAN_NOTE } from "../../../print/shortFundName";
 import { TopHoldingsByFund } from "./TopHoldingsByFund";
 
 const mount = (data: StockHoldingsSummary | null = fb.stockHoldings(), state: "loading" | "ready" | "failed" | "error" = "ready", onRetry = vi.fn()) =>
@@ -112,5 +115,34 @@ describe("states", () => {
     mount();
     expect(screen.getByTestId("chip-S-KOTAK").querySelector('[data-testid="scheme-logo"], div.shadow-2xs')).not.toBeNull();
     expect(screen.getByTestId("fund-strip").querySelector('[data-testid="scheme-logo"], div.shadow-2xs')).not.toBeNull();
+  });
+});
+
+describe("print mode", () => {
+  it("top holdings: rank, name and weight of all ten stocks, no bar", () => {
+    const data = fb.stockHoldings();
+    for (const row of data.rows) {
+      for (const fund of row.contributing_funds) {
+        if (fund.scheme_id === "S-KOTAK") {
+          fund.scheme_name = "Kotak Multi Cap Fund - Direct Plan - Growth";
+        }
+      }
+    }
+    render(
+      <PrintModeProvider value={{ folios: "none", dataDates: false }}>
+        <TopHoldingsByFund state="ready" data={data} onRetry={vi.fn()} />
+      </PrintModeProvider>,
+    );
+    const block = screen.getByTestId("print-fund-S-KOTAK");
+    expect(block).toHaveTextContent("Kotak Multi Cap Fund");
+    expect(block).not.toHaveTextContent("Kotak Multi Cap Fund - Direct Plan - Growth");
+    expect(block).toHaveTextContent("47.2% in these 10 names");
+    const rows = within(block).getAllByTestId(/^top-row-/);
+    expect(rows).toHaveLength(10);
+    expect(rows[0]).toHaveTextContent("1");
+    expect(rows[0]).toHaveTextContent("HDFC Bank Ltd");
+    expect(rows[0]).toHaveTextContent(formatPercent("7.80", { digits: 2 }));
+    expect(block.querySelector('[data-testid^="top-bar-"]')).toBeNull();
+    expect(screen.getByText(DIRECT_PLAN_NOTE)).toBeInTheDocument();
   });
 });

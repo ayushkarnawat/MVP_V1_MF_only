@@ -1,3 +1,4 @@
+import { shortFundName } from "../../shortFundName";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { analyticsMfB, analyticsMfBMember, stockHoldings } from "../../../features/mutual-funds/fixtures/mfB";
@@ -34,6 +35,8 @@ function expectStatic(container: HTMLElement) {
   for (const row of container.querySelectorAll("tr,li")) expect(row).toHaveStyle({ breakInside: "avoid" });
   for (const table of container.querySelectorAll("table")) {
     expect(table).toHaveClass("w-full", "table-fixed");
+    // The ten rows of one fund always stay on one page, so that table has no heading to repeat.
+    if (table.closest('[data-testid^="print-fund-"]')) continue;
     expect(table.querySelector("thead")).toHaveStyle({ display: "table-header-group" });
   }
 }
@@ -58,20 +61,20 @@ it("registers every section of the group", async () => {
     view.unmount();
   }
 });
-it("prints a complete top-ten block for every fund with the screen's weights and bars", async () => {
+it("prints a complete top-ten table for every fund with the screen's weights and no bars", async () => {
   mount(ids[0]);
   const rows = equityRows(stockHoldings());
   for (const fund of fundChips(rows)) {
     const block = await screen.findByTestId(`print-fund-${fund.schemeId}`);
-    expect(block).toHaveTextContent(fund.name);
+    expect(block).toHaveTextContent(shortFundName(fund.name));
     expect(block).toHaveStyle({ breakInside: "avoid" });
     const top = topStocksForFund(rows, fund.schemeId);
-    expect(within(block).getAllByRole("listitem")).toHaveLength(top.stocks.length);
+    expect(within(block).getAllByRole("row")).toHaveLength(top.stocks.length);
     for (const stock of top.stocks) {
       const item = within(block).getByTestId(`top-row-${stock.rank}`);
       expect(item).toHaveTextContent(stock.name);
       expect(item).toHaveTextContent(formatPercent(stock.weight, { digits: 2 }));
-      expect(item.querySelector(`[data-testid="top-bar-${stock.rank}"]`)).not.toBeNull();
+      expect(item.querySelector(`[data-testid="top-bar-${stock.rank}"]`)).toBeNull();
     }
   }
   expect(screen.queryByText("Pick a fund to see its 10 largest stock positions.")).toBeNull();
@@ -84,10 +87,8 @@ it("prints all stocks in weight order with every fund detail opened and plain li
   for (const row of rows) {
     const detail = screen.getByTestId(`stock-detail-${stockKey(row)}`);
     for (const fund of row.contributing_funds) {
-      const item = within(detail).getByTestId(`stock-fund-${stockKey(row)}-${fund.scheme_id}`);
-      expect(item).toHaveTextContent(fund.scheme_name);
-      expect(item).toHaveTextContent(`${lookthroughPercent(fund.stock_weight_pct)}% of fund`);
-      expect(item).toHaveTextContent(`${lookthroughPercent(portfolioShare(fund.fund_weight_pct, fund.stock_weight_pct))}% of portfolio`);
+      const share = lookthroughPercent(portfolioShare(fund.fund_weight_pct, fund.stock_weight_pct));
+      expect(detail).toHaveTextContent(`${shortFundName(fund.scheme_name)} ${lookthroughPercent(fund.stock_weight_pct)}% of fund, ${share}% of portfolio`);
     }
   }
   expectStatic(view.container);
