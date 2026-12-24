@@ -47,7 +47,7 @@ def test_sip_rows_are_printed_without_member_names(monkeypatch, capsys):
     import httpx
     row = {"status": "stopped", "sip_date": "2026-08-05", "sip_amount": "4999.75", "series_count": 1,
            "scheme_name": "Invented Fund", "household_member_name": "ASHA"}
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=[row]))
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"sips": [row]}))
     real = httpx.Client
     monkeypatch.setattr(script.httpx, "Client", lambda **kwargs: real(transport=transport, **kwargs))
     script.print_sips("http://test", "secret-token")

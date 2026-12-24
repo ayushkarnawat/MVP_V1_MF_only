@@ -25,7 +25,7 @@ def print_sips(base: str, token: str) -> None:
     with httpx.Client(base_url=base, headers={"Authorization": f"Bearer {token}"}, timeout=120) as client:
         reply = client.get("/household/aggregate/sips", params={"include_stopped": "true"})
         reply.raise_for_status()
-        rows = reply.json()
+        rows = reply.json()["sips"]
     print("SIPs:", dict(Counter(row["status"] for row in rows)))
     for row in sorted(rows, key=lambda r: (r["scheme_name"], r["sip_date"], r["sip_amount"])):
         print(f"  {row['status']:8} last paid {row['sip_date']}  {row['sip_amount']:>12} x{row['series_count']}  {row['scheme_name']}")
