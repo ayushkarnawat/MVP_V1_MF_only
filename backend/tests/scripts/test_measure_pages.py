@@ -174,3 +174,20 @@ def test_home_uses_default_sector_movers(monkeypatch, tmp_path):
 
     module.main(["--base", "https://a.invalid", "--pages", "home", "--repeat", "1", "--out", str(tmp_path / "r.json")], transport=httpx.MockTransport(record))
     assert movers == ["sector"]
+
+
+@pytest.mark.parametrize("years, asked", [(["2026-27", "2025-26"], ["2026-27"]), ([], [])])
+def test_tax_page_asks_for_the_newest_year_the_app_offers(monkeypatch, tmp_path, years, asked):
+    module = script()
+    monkeypatch.setenv("MEASURE_TOKEN", "invented-token")
+    seen = []
+
+    def record(request):
+        if request.url.path == "/tax-gains/years":
+            return httpx.Response(200, json={"available_years": years})
+        if request.url.path.endswith("/tax-gains"):
+            seen.append(request.url.params.get("tax_year"))
+        return handler(request)
+
+    assert module.main(["--base", "https://a.invalid", "--pages", "tax", "--repeat", "1", "--out", str(tmp_path / "r.json")], transport=httpx.MockTransport(record)) == 0
+    assert seen == asked

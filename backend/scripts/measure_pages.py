@@ -47,7 +47,7 @@ PAGES: dict[str, tuple[str, ...]] = {
     ),
     "gold": ("/gold/dashboard?scope={scope}",),
     "real-estate": ("/real-estate/dashboard?scope={scope}",),
-    "tax": ("/tax-gains/years", "/household/aggregate/tax-gains"),
+    "tax": ("/tax-gains/years", "/household/aggregate/tax-gains?tax_year={tax_year}"),
     "home": (
         "/household/aggregate/home/summary", "/household/aggregate/home/benchmarks",
         "/household/aggregate/home/allocation", "/household/aggregate/home/worth-a-look",
@@ -115,8 +115,11 @@ async def _discover(client: httpx.AsyncClient) -> dict[str, Any]:
     holdings_reply = await client.get("household/aggregate/holdings")
     holdings_reply.raise_for_status()
     holdings = holdings_reply.json()["holdings"]
+    years_reply = await client.get("tax-gains/years")
+    years = years_reply.json().get("available_years") if years_reply.is_success else None
     return {
         "scope": "combined",
+        "tax_year": quote(str(years[0]), safe="") if years else None,
         "member_ids": [quote(str(member["id"]), safe="") for member in members],
         "scheme_id": next((quote(str(row["scheme_id"]), safe="") for row in holdings if row.get("scheme_id")), None),
     }
@@ -155,11 +158,11 @@ async def _measure(args: argparse.Namespace, token: str, transport: httpx.AsyncB
             for page in args.selected:
                 paths = []
                 for pattern in PAGES[page]:
-                    if "{scheme_id}" in pattern and context["scheme_id"] is None:
+                    if any("{" + key + "}" in pattern and context[key] is None for key in ("scheme_id", "tax_year")):
                         continue
                     ids = context["member_ids"] if "{member_id}" in pattern else [""]
                     for member_id in ids:
-                        paths.append(pattern.format(scope=context["scope"], scheme_id=context["scheme_id"], member_id=member_id))
+                        paths.append(pattern.format(scope=context["scope"], scheme_id=context["scheme_id"], member_id=member_id, tax_year=context["tax_year"]))
                 row: dict[str, Any] = {"A": [], "B": [], "faster": False, "same_data": None, "differences": []}
                 if not paths:
                     row["unavailable"] = "No held fund available"
