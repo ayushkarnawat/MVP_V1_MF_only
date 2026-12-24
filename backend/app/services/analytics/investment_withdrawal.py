@@ -26,7 +26,7 @@ from app.services.analytics.schemas import (
 )
 from app.services.dashboard.cash_flow import _CREDIT_TYPES, _DEBIT_TYPES
 from app.services.dashboard.holdings import compute_holdings
-from app.services.dashboard.sip import _add_months_clamped, _references, compute_active_sips, missed_instalments
+from app.services.dashboard.sip import compute_active_sips
 from app.services.lot_rules import is_conversion_description, paid_amount
 
 _ZERO = Decimal("0.00")
@@ -168,35 +168,18 @@ async def compute_investment_withdrawal(
     # A holding with no NAV can't be valued: left out, never counted as 0.
     current_value = sum((Decimal(h.current_value) for h in holdings if h.current_value is not None), _ZERO)
 
-    # SIP numbers follow the main dashboard: a row with series_count=N is N
-    # parallel SIPs (DashboardView.tsx), and missed instalments are measured
-    # against the folio's latest statement end -- the same reference
-    # compute_active_sips uses to call a SIP active.
+    # SIP rows carry misses measured at each stream's cadence and statement date.
     sip_rows = compute_active_sips(db, household_member_ids, today=today)
-    references = _references(db, list(folios.values()))
-    # SipRow has no folio id, so folios are grouped by member + scheme. Where
-    # their statement ends differ, the earliest wins: a miss is flagged only
-    # when every folio's statement shows it, never inferred (ruling, 9 Oct).
-    reference_by_holding: dict[tuple[str, str], date] = {}
-    for folio in folios.values():
-        ref = references.get(folio.id)
-        if ref is not None:
-            key = (str(folio.household_member_id), str(folio.scheme_id))
-            reference_by_holding[key] = min(ref, reference_by_holding.get(key, ref))
     active_count = sum(row.series_count for row in sip_rows)
     total_monthly_sip = sum((Decimal(row.sip_amount) * row.series_count for row in sip_rows), _ZERO)
-    missed_count = sum(
-        missed_instalments(row.sip_date, reference_by_holding.get((row.household_member_id, row.scheme_id), today))
-        * row.series_count
-        for row in sip_rows
-    )
+    missed_count = sum(row.missed * row.series_count for row in sip_rows)
 
     # Which SIP to name: the one with the most missed instalments (first listed on a
-    # tie), dated at the first instalment it missed, the month after its last paid one.
+    # tie), dated at the first instalment it missed.
     worst_row, worst_missed = None, 0
     for row in sip_rows:
         # Weighted by series_count so the named fund agrees with the headline missed_count.
-        missed = missed_instalments(row.sip_date, reference_by_holding.get((row.household_member_id, row.scheme_id), today)) * row.series_count
+        missed = row.missed * row.series_count
         if missed > worst_missed:
             worst_row, worst_missed = row, missed
 
@@ -221,6 +204,6 @@ async def compute_investment_withdrawal(
             total_monthly_amount=f"{total_monthly_sip:.2f}",
             missed_count=missed_count,
             missed_sip_fund=worst_row.scheme_name if worst_row else None,
-            missed_sip_date=_add_months_clamped(worst_row.sip_date, 1) if worst_row else None,
+            missed_sip_date=worst_row.first_missed if worst_row else None,
         ),
     )

@@ -1,16 +1,11 @@
-"""Monthly SIP series, active through three missed instalments.
-
-Recency is measured against the folio's latest confirmed statement end,
-falling back to today. Amounts distinguish series, within a small tolerance
-(stamp duty, decided 6 Oct); twins remain parallel.
-"""
+"""Follow SIP due dates against the latest statement covering each folio."""
 
 from __future__ import annotations
 
 import calendar
 import uuid
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -147,6 +142,116 @@ def _references(db: Session, folios: list[Folio]) -> dict[uuid.UUID, date]:
                 .group_by(Transaction.folio_id).all())
 
 
+GRACE_DAYS = 7
+STOP_AFTER_MISSED = 3
+
+
+@dataclass
+class SipStream:
+    paid: list[tuple[date, Decimal]]
+    per_month: int = 1
+    frequent: bool = False
+    amount_group: int = 0
+
+    @property
+    def last_date(self) -> date:
+        return self.paid[-1][0]
+
+    @property
+    def first_date(self) -> date:
+        return self.paid[0][0]
+
+    @property
+    def amount(self) -> Decimal:
+        return self.paid[-1][1]
+
+    @property
+    def every(self) -> int:
+        recent = self.paid[-7:]
+        gaps = sorted(_gap_months(a[0], b[0]) for a, b in zip(recent, recent[1:]))
+        return gaps[(len(gaps) - 1) // 2] if len(gaps) >= 2 else 1
+
+    def due(self, n: int) -> date:
+        return _add_months_clamped(self.last_date, n * self.every)
+
+    def missed(self, as_of: date) -> int:
+        if self.frequent:
+            return STOP_AFTER_MISSED if (as_of - self.last_date).days > 30 else 0
+        n = 0
+        while self.due(n + 1) + timedelta(days=GRACE_DAYS) <= as_of:
+            n += 1
+        return n
+
+
+def _gap_months(start: date, end: date) -> int:
+    # Nearest month using the mean 30.44-day month, without float arithmetic.
+    return max(1, ((end - start).days * 100 + 1522) // 3044)
+
+
+def _without_reversed(transactions: list[Transaction]) -> list[Transaction]:
+    paid = [t for t in transactions if t.type == TransactionType.PURCHASE_SIP]
+    reversals = sorted((t for t in transactions if t.type == TransactionType.REVERSAL), key=lambda t: t.date)
+    for reversal in reversals:
+        hits = [t for t in paid if 0 <= (reversal.date - t.date).days <= 30
+                and abs(t.units) == abs(reversal.units)]
+        if hits:
+            paid.remove(max(hits, key=lambda t: t.date))
+    return sorted(paid, key=lambda t: t.date)
+
+
+def sip_streams(transactions: list[Transaction]) -> list[SipStream]:
+    clusters: list[list[Transaction]] = []
+    for txn in sorted(_without_reversed(transactions), key=lambda t: t.amount):
+        if clusters and _same_sip(clusters[-1][0].amount, txn.amount):
+            clusters[-1].append(txn)
+        else:
+            clusters.append([txn])
+
+    streams: list[SipStream] = []
+    for group, cluster in enumerate(clusters):
+        rows = sorted((t.date, t.amount) for t in cluster)
+        gaps = sorted((b[0] - a[0]).days for a, b in zip(rows, rows[1:]))
+        if len(rows) >= 6 and 1 <= gaps[len(gaps) // 2] <= 8:
+            recent = sum((rows[-1][0] - day).days < 28 for day, _ in rows)
+            streams.append(SipStream(rows, recent, True, group))
+            continue
+        open_streams: list[SipStream] = []
+        for day, amount in rows:
+            best: tuple[int, int, SipStream] | None = None
+            for stream in open_streams:
+                months = _gap_months(stream.last_date, day)
+                offset = abs((day - _add_months_clamped(stream.last_date, months)).days)
+                if offset <= GRACE_DAYS and (best is None or (offset, months) < best[:2]):
+                    best = (offset, months, stream)
+            if best is None:
+                open_streams.append(SipStream([(day, amount)], amount_group=group))
+            else:
+                best[2].paid.append((day, amount))
+        streams.extend(open_streams)
+
+    out: list[SipStream] = []
+    for stream in sorted(streams, key=lambda s: s.first_date):
+        prior = [s for s in out if not s.frequent and not stream.frequent
+                 and 1 <= (stream.first_date - s.last_date).days <= 45]
+        if prior:
+            old = max(prior, key=lambda s: s.last_date)
+            old.paid.extend(stream.paid)
+            old.amount_group = stream.amount_group
+        else:
+            out.append(stream)
+    return out
+
+
+def statement_date(folio: Folio, references: dict[uuid.UUID, date], today: date) -> date:
+    linked = references.get(folio.id)
+    seen = folio.last_seen_as_of if folio.units_check != "differs" else None
+    return max((day for day in (linked, seen) if day is not None), default=today)
+
+
+def is_stopped(stream: SipStream, units: Decimal, as_of: date) -> bool:
+    return units <= 0 or stream.missed(as_of) >= STOP_AFTER_MISSED
+
+
 def compute_active_sips(db: Session, household_member_ids: list[uuid.UUID], *,
                         include_stopped: bool = False, today: date | None = None) -> list[SipRow]:
     if not household_member_ids:
@@ -163,17 +268,29 @@ def compute_active_sips(db: Session, household_member_ids: list[uuid.UUID], *,
     for folio in folios:
         transactions = by_folio.get(folio.id, [])
         units, _, _ = _process_folio_lots(transactions)
-        for series in sip_series(transactions):
-            active = units > 0 and missed_instalments(series.last_date, references.get(folio.id) or today) <= 3
-            if not active and not include_stopped:
+        as_of = statement_date(folio, references, today)
+        merged: dict[tuple[int, date, str], tuple[int, SipStream]] = {}
+        for stream in sip_streams(transactions):
+            status = "stopped" if is_stopped(stream, units, as_of) else "active"
+            key = (stream.amount_group, stream.last_date, status)
+            count, representative = merged.get(key, (0, stream))
+            merged[key] = (count + stream.per_month, max(stream, representative, key=lambda s: s.amount))
+        for (_, last, status), (count, stream) in merged.items():
+            if status == "stopped" and not include_stopped:
                 continue
             scheme = schemes[folio.scheme_id]
+            nxt = last
+            n = 0
+            while nxt < today:
+                n += 1
+                nxt = last + timedelta(days=7 * n) if stream.frequent else stream.due(n)
+            missed = stream.missed(as_of)
             rows.append(SipRow(scheme_id=str(scheme.id), scheme_name=scheme.name,
                                household_member_id=str(folio.household_member_id),
                                household_member_name=members[folio.household_member_id].name,
-                               sip_date=series.last_date, sip_amount=f"{series.amount:.2f}",
-                               next_due_date=_next_due_on_or_after(series.last_date, today),
-                               series_count=series.parallel, status="active" if active else "stopped"))
+                               sip_date=last, sip_amount=f"{stream.amount:.2f}", next_due_date=nxt,
+                               series_count=count, status=status, missed=missed,
+                               first_missed=stream.due(1) if missed else None))
     return rows
 
 
@@ -193,24 +310,22 @@ def compute_sips_for_month(db: Session, household_member_ids: list[uuid.UUID], y
         transactions = by_folio.get(folio.id, [])
         units, _, _ = _process_folio_lots(transactions)
         scheme = schemes[folio.scheme_id]
-        for series in sip_series(transactions):
-            actual = [t for t in transactions if t.type == TransactionType.PURCHASE_SIP
-                      and t.amount in series.amounts and (t.date.year,t.date.month) == (year,month)]
-            # A month already paid shows what was paid then (stamp duty can make
-            # it differ slightly from the series' latest amount).
-            dates = [(t.date, t.amount) for t in actual]
-            if not dates:
-                if units <= 0 or missed_instalments(series.last_date, references.get(folio.id) or today) > 3:
-                    continue
-                if (year,month) < (series.first_date.year,series.first_date.month):
-                    continue
-                offset = (year-series.last_date.year)*12 + month-series.last_date.month
-                dates = [(_add_months_clamped(series.last_date, offset), series.amount)] * series.parallel
+        as_of = statement_date(folio, references, today)
+        for stream in sip_streams(transactions):
+            dates = [(day, amount) for day, amount in stream.paid if (day.year, day.month) == (year, month)]
+            expected = False
+            if not dates and not stream.frequent and not is_stopped(stream, units, as_of):
+                n = 1
+                while (stream.due(n).year, stream.due(n).month) < (year, month):
+                    n += 1
+                due = stream.due(n)
+                if (due.year, due.month) == (year, month) and due + timedelta(days=GRACE_DAYS) > as_of:
+                    dates, expected = [(due, stream.amount)], True
             for day, amount in dates:
                 key = (scheme.id, folio.household_member_id, day, amount)
                 counts[key] += 1
                 rows.append(SipMonthlyRow(scheme_id=str(scheme.id), scheme_name=scheme.name,
                                           household_member_id=str(folio.household_member_id),
                                           household_member_name=members[folio.household_member_id].name,
-                                          date=day, amount=f"{amount:.2f}", instalment=counts[key]))
+                                          date=day, amount=f"{amount:.2f}", instalment=counts[key], expected=expected))
     return rows

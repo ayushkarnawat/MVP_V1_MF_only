@@ -224,6 +224,8 @@ class AllocationSummary(BaseModel):
 
 
 class SipRow(BaseModel):
+    missed: int = Field(0, exclude=True)
+    first_missed: date | None = Field(None, exclude=True)
     scheme_id: str
     scheme_name: str
     household_member_id: str
@@ -240,6 +242,7 @@ class SipSummary(BaseModel):
 
 
 class SipMonthlyRow(BaseModel):
+    expected: bool = False
     instalment: int = 1
     scheme_id: str
     scheme_name: str

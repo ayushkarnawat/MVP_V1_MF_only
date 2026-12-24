@@ -318,10 +318,10 @@ def test_holdings_without_a_nav_are_left_out_of_current_value():
     assert result.current_value == "1000.00"
 
 
-def _sip(member, scheme_id, last_date, amount, series_count=1):
+def _sip(member, scheme_id, last_date, amount, series_count=1, missed=0, first_missed=None):
     return SipRow(scheme_id=str(scheme_id), scheme_name="Test Fund", household_member_id=str(member.id),
                   household_member_name="Priya", sip_date=last_date, sip_amount=amount,
-                  next_due_date=last_date, series_count=series_count)
+                  next_due_date=last_date, series_count=series_count, missed=missed, first_missed=first_missed)
 
 
 def test_sip_summary_counts_twin_sips_like_the_dashboard():
@@ -338,50 +338,35 @@ def test_sip_summary_counts_twin_sips_like_the_dashboard():
     assert result.sip_summary.missed_count == 0
 
 
-def test_missed_instalments_are_measured_against_the_latest_statement_not_today():
+def test_missed_instalments_come_from_the_sip_rows_and_count_twins_twice():
+    # The SIP rows already carry what was missed, measured against each folio's own statement (dashboard/sip.py).
     db = _session()
     member = _member(db)
     folio = _folio(db, member)
-    # Last instalment in March, latest statement ends in April: nothing missed yet,
-    # however long ago April is.
-    sips = [_sip(member, folio.scheme_id, date(2024, 3, 5), "5000.00")]
-    with patch(f"{_MODULE}._references", return_value={folio.id: date(2024, 4, 30)}):
-        result = _run(db, [member.id], sips=sips)
-    assert result.sip_summary.missed_count == 0
-
-    # Same SIP, statement ends in July: April, May and June were missed.
-    with patch(f"{_MODULE}._references", return_value={folio.id: date(2024, 7, 31)}):
-        result = _run(db, [member.id], sips=sips)
-    assert result.sip_summary.missed_count == 3
-
-    # Twin SIPs (series_count=2) each missed those 3 instalments.
-    twins = [_sip(member, folio.scheme_id, date(2024, 3, 5), "5000.00", series_count=2)]
-    with patch(f"{_MODULE}._references", return_value={folio.id: date(2024, 7, 31)}):
-        result = _run(db, [member.id], sips=twins)
-    assert result.sip_summary.missed_count == 6
+    assert _run(db, [member.id], sips=[_sip(member, folio.scheme_id, date(2024, 3, 5), "5000.00")]).sip_summary.missed_count == 0
+    one = _sip(member, folio.scheme_id, date(2024, 3, 5), "5000.00", missed=2, first_missed=date(2024, 4, 5))
+    assert _run(db, [member.id], sips=[one]).sip_summary.missed_count == 2
+    twins = _sip(member, folio.scheme_id, date(2024, 3, 5), "5000.00", series_count=2, missed=2, first_missed=date(2024, 4, 5))
+    assert _run(db, [member.id], sips=[twins]).sip_summary.missed_count == 4
 
 
 def test_missed_sip_names_the_fund_and_the_first_missed_date():
     db = _session()
     member = _member(db)
     folio = _folio(db, member)
-    sips = [_sip(member, folio.scheme_id, date(2024, 3, 5), "5000.00")]
-    with patch(f"{_MODULE}._references", return_value={folio.id: date(2024, 4, 30)}):
-        quiet = _run(db, [member.id], sips=sips).sip_summary
+    quiet = _run(db, [member.id], sips=[_sip(member, folio.scheme_id, date(2024, 3, 5), "5000.00")]).sip_summary
     assert (quiet.missed_sip_fund, quiet.missed_sip_date) == (None, None)
-    # hand check: last paid 5 Mar 2024, statement ends 31 Jul 2024 -> Apr, May, Jun missed; the first is 5 Apr 2024
-    with patch(f"{_MODULE}._references", return_value={folio.id: date(2024, 7, 31)}):
-        summary = _run(db, [member.id], sips=sips).sip_summary
-    assert summary.missed_count == 3
+    sips = [_sip(member, folio.scheme_id, date(2024, 3, 5), "5000.00", missed=2, first_missed=date(2024, 4, 5))]
+    summary = _run(db, [member.id], sips=sips).sip_summary
+    assert summary.missed_count == 2
     assert summary.missed_sip_fund == sips[0].scheme_name
     assert summary.missed_sip_date == date(2024, 4, 5)
     assert summary.model_dump(mode="json")["missed_sip_date"] == "2024-04-05"
 
 
-def test_two_folios_of_one_fund_use_the_earliest_statement_end():
-    """SipRow has no folio id, so folios are grouped by member + scheme. With
-    different statement ends, the earliest one is used: a miss is only
-    flagged when every folio's statement shows it (ruling, 9 Oct)."""
+def test_two_folios_of_one_fund_are_each_measured_by_their_own_statement():
+    """Before 24 Dec 2026 the rows had no folio, so the earliest statement end was used for both (ruling, 9 Oct).
+    Each row now carries what its own folio's statement shows: a miss in one never leaks into the other."""
     db = _session()
     member = _member(db)
     folio = _folio(db, member)
@@ -389,11 +374,13 @@ def test_two_folios_of_one_fund_use_the_earliest_statement_end():
                    folio_number=uuid.uuid4().hex[:6], plan_type=PlanType.DIRECT)
     db.add(second)
     db.commit()
-    sips = [_sip(member, folio.scheme_id, date(2024, 6, 5), "5000.00")]
-    references = {folio.id: date(2024, 6, 30), second.id: date(2024, 9, 30)}
-    with patch(f"{_MODULE}._references", return_value=references):
-        result = _run(db, [member.id], sips=sips)
-    assert result.sip_summary.missed_count == 0
+    for f, last, seen in ((folio, date(2024, 6, 5), date(2024, 6, 30)), (second, date(2024, 6, 5), date(2024, 8, 31))):
+        _txn(db, f, TransactionType.PURCHASE_SIP, last, "5000.00")
+        f.last_seen_as_of = seen
+    db.commit()
+    with patch(f"{_MODULE}.compute_holdings", new=AsyncMock(return_value=[_holding("0.00")])):
+        summary = asyncio.run(compute_investment_withdrawal(db, [member.id])).sip_summary
+    assert (summary.active_count, summary.missed_count, summary.missed_sip_date) == (2, 2, date(2024, 7, 5))
 
 
 def test_ledger_entries_carry_units_nav_and_masked_folio():
@@ -473,13 +460,11 @@ def test_most_missed_sip_is_weighted_by_series_count_like_the_headline():
     db = _session()
     member = _member(db)
     fa, fb = _two_folios(db, member)
-    # A: 2 missed x 3 parallel SIPs = 6; B: 3 missed x 1 = 3. Per-row alone would wrongly pick B.
-    a = _sip(member, fa.scheme_id, date(2024, 3, 5), "5000.00", series_count=3).model_copy(update={"scheme_name": "Fund A"})
-    b = _sip(member, fb.scheme_id, date(2024, 3, 5), "5000.00").model_copy(update={"scheme_name": "Fund B"})
-    refs = {fa.id: date(2024, 6, 30), fb.id: date(2024, 7, 31)}
-    with patch(f"{_MODULE}._references", return_value=refs):
-        summary = _run(db, [member.id], sips=[b, a]).sip_summary
-    assert summary.missed_count == 9
+    # A: 1 missed x 3 parallel SIPs = 3; B: 2 missed x 1 = 2. Per-row alone would wrongly pick B.
+    a = _sip(member, fa.scheme_id, date(2024, 3, 5), "5000.00", series_count=3, missed=1).model_copy(update={"scheme_name": "Fund A"})
+    b = _sip(member, fb.scheme_id, date(2024, 3, 5), "5000.00", missed=2).model_copy(update={"scheme_name": "Fund B"})
+    summary = _run(db, [member.id], sips=[b, a]).sip_summary
+    assert summary.missed_count == 5
     assert summary.missed_sip_fund == "Fund A"
 
 
@@ -487,14 +472,12 @@ def test_most_missed_sip_tie_keeps_the_first_listed():
     db = _session()
     member = _member(db)
     fa, fb = _two_folios(db, member)
-    # A: 3 x 1 = 3; B: 1 x 3 = 3 -> tie, first listed wins.
-    a = _sip(member, fa.scheme_id, date(2024, 3, 5), "5000.00").model_copy(update={"scheme_name": "Fund A"})
-    b = _sip(member, fb.scheme_id, date(2024, 5, 5), "5000.00", series_count=3).model_copy(update={"scheme_name": "Fund B"})
-    refs = {fa.id: date(2024, 7, 31), fb.id: date(2024, 7, 31)}
-    with patch(f"{_MODULE}._references", return_value=refs):
-        first = _run(db, [member.id], sips=[a, b]).sip_summary
-        second = _run(db, [member.id], sips=[b, a]).sip_summary
-    assert first.missed_count == 6 and first.missed_sip_fund == "Fund A"
+    # A: 2 x 1 = 2; B: 1 x 2 = 2 -> tie, first listed wins.
+    a = _sip(member, fa.scheme_id, date(2024, 3, 5), "5000.00", missed=2).model_copy(update={"scheme_name": "Fund A"})
+    b = _sip(member, fb.scheme_id, date(2024, 5, 5), "5000.00", series_count=2, missed=1).model_copy(update={"scheme_name": "Fund B"})
+    first = _run(db, [member.id], sips=[a, b]).sip_summary
+    second = _run(db, [member.id], sips=[b, a]).sip_summary
+    assert first.missed_count == 4 and first.missed_sip_fund == "Fund A"
     assert second.missed_sip_fund == "Fund B"
 
 
@@ -525,13 +508,10 @@ def test_today_is_the_ist_date_on_a_utc_host_before_05_30_ist():
         patch(f"{_MODULE}.datetime", FakeDateTime, create=True),
         patch(f"{_MODULE}.compute_holdings", new=AsyncMock(return_value=[_holding("0.00")])),
         patch(f"{_MODULE}.compute_active_sips", active),
-        patch(f"{_MODULE}._references", return_value={}),
     ):
         result = asyncio.run(compute_investment_withdrawal(db, [member.id]))
 
     assert active.call_args.kwargs["today"] == date(2026, 11, 1)
-    # Last instalment 5 Sep; with no statement reference the fallback is today (1 Nov): October missed.
-    assert result.sip_summary.missed_count == 1
 
 def test_entries_carry_the_funds_scheme_id():
     db = _session()
