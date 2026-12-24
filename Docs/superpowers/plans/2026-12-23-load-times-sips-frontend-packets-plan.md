@@ -109,7 +109,7 @@ it("a refusal or an error is never remembered")
 
 ## Packet F2: A smaller first load (LT-8)
 
-**Files:** Modify `main.tsx`, `App.tsx`, `features/auth/AuthShowcasePanel.tsx`. Replace `frontend/public/brand/unifolio-logo-light.png`, `unifolio-logo-dark.png`, `unifolio-ring.png`, `unifolio-ring-dark.png`. Add `assets/auth-illustration-bg.webp`; delete `assets/auth-illustration-bg.png` if nothing else uses it. Create `lib/reloadOnce.ts`, `frontend/scripts/check-main-size.mjs`. Tests beside the files.
+**Files:** Modify `main.tsx`, `App.tsx`. Create `lib/reloadOnce.ts`, `frontend/scripts/check-main-size.mjs`. Tests beside the files.
 
 **Attach:** Docs/orchestration/lt-reference/lab/h_split.py
 
@@ -123,10 +123,10 @@ it("does not reload again and again")                        // second failure w
 ```
 - [ ] **Code split:** `PrintAnalyticsView`, `PrintReport`, `DocumentPrint` (`main.tsx`), `MobileRoot` and `MobileLandingPage` (`App.tsx`) become `lazy(() => import(…))`, inside `Suspense` with `fallback={null}` for print and the fallback `App.tsx` already uses for the phone app. Nothing else becomes lazy.
 - [ ] **After a deploy:** `reloadOnce()` listens for `vite:preloadError`, notes the time in `sessionStorage` and reloads the page once. This is needed because the old file names are gone after a deploy.
-- [ ] **Pictures:** copy the ready files from `Docs/orchestration/lt-reference/img/` over the old ones, same names. **Both the light and the dark logo stay,** and both load at the start as today. Do not create or convert images. `AuthShowcasePanel.tsx` uses the `.webp`; size and position unchanged.
+- [ ] **Pictures:** nothing to do. Claude has already put the four smaller logo files in `frontend/public/brand/`, same names. **Both the light and the dark logo stay,** and both load at the start as today. The login picture (`AuthShowcasePanel.tsx`) is not touched: the test round showed that the login and sign-up pages do not load it when they open.
 - [ ] **Size check:** `node frontend/scripts/check-main-size.mjs` after `npm run build` fails when the main script is 700 KB or more. Run it in the lane's `build` step.
 - [ ] **Look:** login page, sidebar and header, light and dark, equal to today's pictures; logos also at 200% zoom.
-- [ ] **Done:** commit by Claude `LT-8: smaller first load`, in three commits (code split with reload, logos, login picture), because each is judged separately.
+- [ ] **Done:** commit by Claude `LT-8: smaller first load`, in two commits (code split with reload; logos), because each is judged separately.
 
 ---
 
@@ -258,7 +258,7 @@ it("search still finds a fund in all three tabs")
 
 **Page breaks:** a stock and its funds stay on one page. Two rows that belong together go into their own `<tbody style={{ breakInside: "avoid" }}>`; the picture's lines and spacing stay.
 
-**Logos:** `ring.png` is copied from `Docs/orchestration/lt-reference/img/ring.png` (400 × 400). Claude puts the resized `logo-transparent.png` (1,000 px wide) into the lane; do not create images.
+**Logos:** nothing to do. Claude has already put the smaller `ring.png` (400 × 400) in place, and the resized `logo-transparent.png` (1,000 px wide) into the lane; do not create images.
 
 - [ ] **Tests**
 ```ts

@@ -3,10 +3,10 @@ import asyncio, json, os, sys, time, re
 sys.path.insert(0, os.path.expanduser("~/lt-harness/be/scripts")); from measure_pages import faster
 from playwright.async_api import async_playwright
 import cap2
-H = os.path.expanduser("~/lt-harness/"); ORIGIN = "http://127.0.0.1:"; PORT = {"now": 55501, "split": 55502, "logos": 55503, "webp": 55504, "all": 55505}
+H = os.path.expanduser("~/lt-harness/"); ORIGIN = "https://127.0.0.1:"; PORT = {"now": 55501, "split": 55502, "logos": 55503, "webp": 55504, "all": 55505, "lt9": 55508, "lt11": 55509}
 cap2.SRC = H + "base/frontend/src/"; N = int(os.environ.get("N", 10))
 async def page(b, token=True, cpu=1, mbit=0, theme="light"):
-    c = await b.new_context(viewport={"width": 1440, "height": 900}, color_scheme=theme)
+    c = await b.new_context(viewport={"width": 1440, "height": 900}, color_scheme=theme, ignore_https_errors=True)
     await c.add_init_script(("localStorage.setItem('unifolio_session_token','harness-token');" if token else "") + f"localStorage.setItem('unifolio_theme','{theme}')")
     async def ext(r): await (r.continue_() if "127.0.0.1" in r.request.url or r.request.url.startswith("data:") else r.abort())
     await c.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), ext)
@@ -14,12 +14,12 @@ async def page(b, token=True, cpu=1, mbit=0, theme="light"):
     if cpu > 1: await s.send("Emulation.setCPUThrottlingRate", {"rate": cpu})
     if mbit: await s.send("Network.emulateNetworkConditions", {"offline": False, "latency": 40, "downloadThroughput": mbit * 1e6 / 8, "uploadThroughput": 5e6 / 8})
     return c, pg, s
+BTN = "new MutationObserver(()=>{if(!window.__btn&&document.querySelector('button'))window.__btn=performance.now()}).observe(document,{subtree:true,childList:true})"
 async def login(b, v):
-    c, pg, s = await page(b, token=False, mbit=10); B = [0]; s.on("Network.loadingFinished", lambda e: B.__setitem__(0, B[0] + e["encodedDataLength"]))
-    t = time.perf_counter(); await pg.goto(f"{ORIGIN}{PORT[v]}/login", wait_until="commit")
-    await pg.locator("button:visible, input:visible").first.wait_for(timeout=30000); usable = time.perf_counter() - t
-    await pg.wait_for_load_state("networkidle"); done = time.perf_counter() - t; await c.close(); return usable, done, B[0] // 1024
-WATCH = "window.__last=0;new MutationObserver(m=>{if(m.some(x=>{const e=x.target.nodeType==1?x.target:x.target.parentElement;return e&&e.closest('%s')}))window.__last=performance.now()}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true})"
+    c, pg, s = await page(b, token=False, mbit=10, theme=os.environ.get("THEME", "light")); await c.add_init_script(BTN); B = [0]; s.on("Network.loadingFinished", lambda e: B.__setitem__(0, B[0] + e["encodedDataLength"]))
+    t = time.perf_counter(); await pg.goto(f"{ORIGIN}{PORT[v]}/login", wait_until="networkidle")
+    usable = await pg.evaluate("window.__btn") / 1000; done = await pg.evaluate("Math.max(...performance.getEntriesByType('resource').map(r=>r.responseEnd))") / 1000; await c.close(); return usable, done, B[0] // 1024
+WATCH = "window.__last=0;let __t='';new MutationObserver(()=>{const e=document.querySelector('%s');const x=e?e.innerText:'';if(x!==__t){__t=x;window.__last=performance.now()}}).observe(document,{subtree:true,childList:true,characterData:true})"
 async def explore(b, v, cpu, keep=None):
     c, pg, s = await page(b, cpu=cpu); await c.add_init_script(WATCH % "#ex-fund-panel-overview"); R = []; J = {k: cap2.fx(f"features/explore/fixtures/{f}.json") for k, f in cap2.EXM.items() if os.path.exists(cap2.SRC + f"features/explore/fixtures/{f}.json")}; held = cap2.fx("features/explore/fixtures/summary_held.json")
     async def m(r):
@@ -53,11 +53,11 @@ async def gold(b, v):
 async def main():
     what, arg = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""; mid = lambda x: (sorted(x)[(len(x) - 1) // 2] + sorted(x)[len(x) // 2]) / 2
     async with async_playwright() as p:
-        b = await p.chromium.launch(); new = arg if what == "login" else "all"; f = {"login": lambda v: login(b, v), "explore": lambda v: explore(b, v, int(arg or 1)), "gold": lambda v: gold(b, v)}[what]
+        b = await p.chromium.launch(args=["--ignore-certificate-errors"]); new = os.environ.get("NEW") or (arg if what == "login" else {"explore": "lt9", "gold": "lt11"}[what]); f = {"login": lambda v: login(b, v), "explore": lambda v: explore(b, v, int(arg or 1)), "gold": lambda v: gold(b, v)}[what]
         A, B = [], []
         await f("now"); await f(new)
         for i in range(N): A.append(await f("now")); B.append(await f(new))
         for k in range(2 if what == "login" else 1): print(what, arg, ["usable" if what == "login" else "complete", "all loaded"][k], f"{mid([x[k] for x in A]):.2f} s -> {mid([x[k] for x in B]):.2f} s faster {faster([x[k] for x in A], [x[k] for x in B])} wins {sum(y[k] < x[k] for x, y in zip(A, B))}/{N}")
         print("   ", "KB" if what == "login" else "requests", A[-1][2 if what == "login" else 1], "->", B[-1][2 if what == "login" else 1], *([] if what == "login" else ["same text", A[-1][2] == B[-1][2]]))
         await b.close()
-asyncio.run(main())
+if __name__ == "__main__": asyncio.run(main())

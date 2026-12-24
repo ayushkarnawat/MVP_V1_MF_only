@@ -9,11 +9,11 @@ async def main():
     kind, n = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1
     M = [dict(id=m["id"], name=m.get("name") or m.get("display_name") or f"Invented {i}") for i, m in enumerate(get("/household-members"))]
     o = dict(scope="family", sectionIds=IDS, cover=True, dataDates=True, showFolios="full", jobId="lab", members=M, meta=dict(holderName=M[0]["name"], scopeName="Family", memberCount=len(M)))
-    url = f"http://127.0.0.1:{PORT[kind]}/print/report#pass={TOK}&opts=" + base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
+    url = f"https://127.0.0.1:{PORT[kind]}/print/report#pass={TOK}&opts=" + base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await p.chromium.launch(args=["--ignore-certificate-errors"])
         for _ in range(n):
-            pg = await b.new_page(viewport={"width": 680, "height": 1000}); bad = []; pg.on("response", lambda r: bad.append(f"{r.status} {r.url[21:80]}") if r.status >= 400 else None)
+            pg = await b.new_page(ignore_https_errors=True, viewport={"width": 680, "height": 1000}); bad = []; pg.on("response", lambda r: bad.append(f"{r.status} {r.url[21:80]}") if r.status >= 400 else None)
             t = time.perf_counter(); await pg.goto(url); await pg.wait_for_function("()=>document.documentElement.dataset.printReady||document.documentElement.dataset.printError", timeout=90000); ready = time.perf_counter() - t
             err = await pg.evaluate("document.documentElement.dataset.printError||''"); await pg.emulate_media(media="print")
             t = time.perf_counter(); d = await pg.pdf(format="A4", print_background=True, prefer_css_page_size=True); s = time.perf_counter() - t; f = f"/tmp/report_{kind}.pdf"; open(f, "wb").write(d)

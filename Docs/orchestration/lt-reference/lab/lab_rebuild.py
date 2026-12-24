@@ -8,6 +8,6 @@ from app.models.user import HouseholdMember
 import app.services.analytics.recompute as r
 db = SessionLocal(); u = db.query(HouseholdMember).first().user_id
 t = time.perf_counter(); asyncio.run(r.recompute_household_analytics(db, u)); s = time.perf_counter() - t
-rows = [tuple(map(str, x)) for x in db.execute(text("select scope, section, payload::text from analytics_snapshots order by 1,2"))] if len(sys.argv) > 1 else []
+rows = [tuple(map(str, x)) for x in db.execute(text("select scope_key, section, payload::text from analytics_sections order by 1,2"))] if len(sys.argv) > 1 else []
 if rows: json.dump(rows, open(sys.argv[1], "w"))
 print(f"{s:.2f}")
