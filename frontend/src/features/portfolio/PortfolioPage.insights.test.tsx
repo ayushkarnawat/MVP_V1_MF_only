@@ -28,7 +28,7 @@ function memberSummary(id: string, totalValue: string) {
 
 function defaultResponse(path: string): Response {
   switch (path) {
-    case "/household/aggregate/portfolio-summary": return json(fixture("summary_family"));
+    case "/household/aggregate/portfolio-summary": return json({ ...fixture<PortfolioSummaryResponse>("summary_family"), member_totals: [{ id: ASHA, value: "2200.00" }, { id: DEV, value: "3012.00" }] });
     case "/household/aggregate/portfolio-allocation": return json(fixture("allocation_family"));
     case "/household/aggregate/portfolio-value-series?days=30": return json(fixture("series_family_30d"));
     case FAMILY_INSIGHTS: return json(insightsFixture("insights_family"));

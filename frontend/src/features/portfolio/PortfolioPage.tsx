@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ChevronDown, Plus, TriangleAlert } from "lucide-react";
 import { InvestmentsAssetRows } from "@/shell/InvestmentsAssetRows";
 import { getInvestmentsAllocation, useAssetClassesEnabled } from "@/shell/investmentsAllocation";
@@ -16,7 +17,7 @@ import { FamilyMembers } from "./sections/FamilyMembers";
 import { InstrumentAllocation } from "./sections/InstrumentAllocation";
 import { QuickInsights } from "./sections/QuickInsights";
 import { SummaryStrip } from "./sections/SummaryStrip";
-import type { MemberValue, PortfolioScopeArg } from "./types";
+import type { MemberValue, PortfolioScopeArg, PortfolioSummaryResponse } from "./types";
 import { usePortfolioSection } from "./usePortfolioSection";
 
 const SERIES_DAYS = 30;
@@ -63,27 +64,70 @@ export default function PortfolioPage() {
     [scopeKey]
   );
 
-  const family = usePortfolioSection<MemberValue[]>(
-    async (signal) => {
-      if (members.length < 2) {
-        return [];
+  const memberKey = members.map((member) => member.id).join(",");
+  const lastAggregateSummaryRef = useRef<{
+    memberKey: string;
+    data: PortfolioSummaryResponse;
+  } | null>(null);
+  if (lastAggregateSummaryRef.current?.memberKey !== memberKey) {
+    lastAggregateSummaryRef.current = null;
+  }
+  if (
+    viewMode === "aggregate" &&
+    summary.status === "data" &&
+    summary.data !== null
+  ) {
+    lastAggregateSummaryRef.current = { memberKey, data: summary.data };
+  }
+
+  const familySummary = usePortfolioSection<PortfolioSummaryResponse | null>(
+    (signal) => {
+      if (members.length < 2 || viewMode === "aggregate") {
+        return Promise.resolve(null);
       }
-      return Promise.all(
-        members.map(async (member) => {
-          const res = await getPortfolioSummary(
-            { viewMode: "member", memberId: member.id },
-            signal
-          );
-          return {
-            id: member.id,
-            name: member.name,
-            value: res.total_value,
-          };
-        })
-      );
+      if (lastAggregateSummaryRef.current !== null) {
+        return Promise.resolve(lastAggregateSummaryRef.current.data);
+      }
+      return getPortfolioSummary({ viewMode: "aggregate", memberId: null }, signal);
     },
-    [members.map((member) => member.id)]
+    [memberKey, viewMode === "aggregate" ? "aggregate" : "member"]
   );
+
+  if (
+    viewMode === "member" &&
+    familySummary.status === "data" &&
+    familySummary.data !== null
+  ) {
+    lastAggregateSummaryRef.current = { memberKey, data: familySummary.data };
+  }
+
+  const familySource =
+    viewMode === "aggregate"
+      ? summary
+      : lastAggregateSummaryRef.current !== null
+        ? {
+            status: "data" as const,
+            data: lastAggregateSummaryRef.current.data,
+            retry: familySummary.retry,
+          }
+        : familySummary;
+
+  const memberTotals = familySource.data?.member_totals ?? null;
+  const familyStatus = members.length < 2 ? "data" : familySource.status;
+  const familyRows: MemberValue[] | null =
+    members.length < 2
+      ? []
+      : memberTotals === null
+        ? null
+        : members.flatMap((member) => {
+            const match = memberTotals.find((item) => item.id === member.id);
+            return match ? [{ id: member.id, name: member.name, value: match.value }] : [];
+          });
+
+  const showFamilyCard =
+    members.length < 2 ||
+    familyStatus !== "data" ||
+    familyRows !== null;
 
   const importFor = viewMode === "member" ? memberId ?? undefined : undefined;
 
@@ -182,14 +226,16 @@ export default function PortfolioPage() {
               data={allocation.data}
               onRetry={allocation.retry}
             />
-            <FamilyMembers
-              status={family.status}
-              rows={family.data}
-              selectedId={viewMode === "member" ? memberId : null}
-              onSelectMember={setMember}
-              onShowFamily={setAggregate}
-              onRetry={family.retry}
-            />
+            {showFamilyCard && (
+              <FamilyMembers
+                status={familyStatus}
+                rows={familyRows}
+                selectedId={viewMode === "member" ? memberId : null}
+                onSelectMember={setMember}
+                onShowFamily={setAggregate}
+                onRetry={familySource.retry}
+              />
+            )}
             <QuickInsights
               status={insights.status}
               data={insights.data}
