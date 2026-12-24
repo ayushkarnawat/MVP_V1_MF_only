@@ -10,7 +10,7 @@
 
 **Spec:** `Docs/orchestration/2026-11-17-batch-a4-load-times-investigation-report.html` (v7), both tabs. **It wins over these plans**, except for "Where the plans differ from the artifact" below. Reference kit: `Docs/orchestration/lt-reference/` (read its README).
 
-**Nothing here starts until the owner says so** (plans approved 24 Dec, start not given yet). That includes handoffs, packets, lanes and the test round.
+**Nothing here starts until the owner says so** (plans approved and started 24 Dec). That includes handoffs, packets, lanes and the test round.
 
 ## Global Constraints
 
@@ -108,7 +108,7 @@ The owner's usage must last through execution. These are rules, not advice.
 
 **Files:** Create `Docs/orchestration/lt-packets/cut.py`, `Docs/orchestration/2026-12-23-lt-common-rules-codex.md`.
 
-- [ ] **Step 1:** `cut.py <ID> [--lane <folder>] [--branch <name>] [--note <file>]`. Reads the plan that has the heading `### Task <ID>:` or `## Packet <ID>:`, takes the text up to the next heading of the same level, and writes `lt-packets/<ID>.md` in this order: lane lines, note, that plan's "Global Constraints", the section, then every file named in a line `**Attach:** path, path` inside a code block (pictures are listed by path). It exits with an error if the heading or an attached file is missing. `--copy` also copies the packet and its pictures into the lane folder, under the same path.
+- [x] **Step 1:** `cut.py <ID> [--lane <folder>] [--branch <name>] [--note <file>]`. Reads the plan that has the heading `### Task <ID>:` or `## Packet <ID>:`, takes the text up to the next heading of the same level, and writes `lt-packets/<ID>.md` in this order: lane lines, note, that plan's "Global Constraints", the section, then every file named in a line `**Attach:** path, path` inside a code block (pictures are listed by path). It exits with an error if the heading or an attached file is missing. `--copy` also copies the packet and its pictures into the lane folder, under the same path.
 - [ ] **Step 2:** Codex rules: copy `2026-12-22-amc-common-rules-codex.md` with three changes: base head `0102`; drop the lines about fund houses' sites and disclosure files; add "The reference kit shows an idea, not the code to paste. Write it as the task says, with tests."
 - [ ] **Step 3:** `python cut.py B1 && python cut.py F3`; expect two files, each with its attachments. Commit `lt: cutting script and Codex rules`.
 
@@ -116,9 +116,9 @@ The owner's usage must last through execution. These are rules, not advice.
 
 **Files:** Create `Docs/CAS Files/synthetic/gen_sips.py` (from `lt-reference/sip/gen.py`, output `pdfs/sips/`), the 33 PDFs, `pdfs/sips/expected.json`; `Docs/CAS Files/synthetic/gen_load_family.py` with two more files: a statement with 3,500 transactions in 45 funds, and a family of six with a hidden duplicate member.
 
-- [ ] **Step 1:** Generate in a throw-away folder in WSL, copy the PDFs in, all with the password of the other synthetic files.
-- [ ] **Step 2:** Write `expected.json` **by hand from the table in Task S1**, never from the code's output.
-- [ ] **Step 3:** Commit `synthetic: 28 SIP cases and two load-time files`.
+- [x] **Step 1:** Generate in a throw-away folder in WSL, copy the PDFs in, all with the password of the other synthetic files.
+- [x] **Step 2:** Write `expected.json` **by hand from the table in Task S1**, never from the code's output.
+- [x] **Step 3:** Commit `synthetic: 28 SIP cases and two load-time files`.
 
 ### Task M-3: The test round (Claude; the owner decides on its table)
 
@@ -127,6 +127,9 @@ Nothing in the project changes. Everything runs in `~/lt-harness` in WSL from `l
 - [ ] **Step 1: Two servers side by side,** today's code and today's code with one fix. `measure_pages.py` (B0) runs both, 10 times in turns.
 - [ ] **Step 2: Each fix alone, then in build order on top of the ones already kept:** LT-2, LT-1, LT-4, LT-6, LT-5. What is still open for each: LT-1 its own share, with the final rule (a fund without a price is downloaded); LT-2 old against new on every case named in Task B2; LT-5 with and without, after LT-2.
 - [ ] **Step 3: Front end, with `cap*.py`:** LT-8 time until the login button works, code split / logos / login picture each alone, 10 Mbit a second; LT-9 time until the Overview tab is complete, at normal speed and with a CPU four times slower; LT-11 time until Gold is complete on the second visit; LT-10 a normal rebuild must appear no more than 15 seconds later than today.
+
+> **Result of the test round (24 Dec):** keep LT-1 to LT-7, LT-8 logos, LT-10 (rhythm changed), LT-11; LT-12 is judged on its branch. Not built: LT-9 and the LT-8 login picture. LT-8 code split: only the three print pages are split off (login 0.86 to 0.71 s, Explore unchanged); splitting the phone app too is not built, because it made the Explore fund page slower. LT-7 passed 35 checks with real Caddy 2.11.9. Numbers: artifact section 4.
+
 - [ ] **Step 4: LT-3:** one full family report, all 24 sections, today, with the small logos, and with the two finished lists. Also note the fund names of the QA household, so that `shortFundName` (F5) covers the real endings.
 - [ ] **Step 5: LT-7:** Caddy on the laptop in front of the lab, with today's file and the new one (Task M-4): time of the analytics reply at 10 Mbit a second; compression and long-kept files judged separately.
 - [ ] **Step 6: Same data:** `measure_pages.py --same` compares every reply; `cmp.py` compares the page text of Overview, Portfolio, Explore fund page and Gold.

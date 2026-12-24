@@ -9,6 +9,7 @@ PAN and amount is fictitious; real statements stay out via `.gitignore`):
 |---|---|---|
 | `pdfs/realistic/` | Real-life investors (table below) | **Manual QA on staging** and testing new features |
 | `pdfs/regression/` | The import edge-case personas (p20/p10/p7/p3/px/pk, KFintech, old CAMS, family variants) | The synthetic gate (`harness/tools/gate_scenarios.txt`); **not** for manual QA, their sizes and histories are extreme on purpose |
+| `pdfs/sips/` | 28 ways a SIP can run, stop, pause or change (33 files, answers in `expected.json`), and two large files for load times | Stopped SIPs and load-time work (Dec 2026); generators `gen_sips.py`, `gen_load_family.py` |
 | `pdfs/errors/` | Broken files | The parser's error messages |
 
 `pdf_dir.py` gives the root (`UNIFOLIO_SYNTHETIC_CAS=<folder>` overrides it) and `pdf_path(name)` finds a file

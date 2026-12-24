@@ -40,13 +40,13 @@
 
 ---
 
-## Packet F1: Ask less, draw less (LT-5, LT-9, LT-10, LT-11)
+## Packet F1: Ask less (LT-5, LT-10, LT-11)
 
-**Files:** Modify `features/portfolio/PortfolioPage.tsx` and its types, `features/explore/ExploreFundPage.tsx`, `features/mutual-funds/data/analyticsStore.ts`, `features/assets-shared/ConsentGate.tsx`. Tests beside each file.
+**Files:** Modify `features/portfolio/PortfolioPage.tsx` and its types, `features/mutual-funds/data/analyticsStore.ts`, `features/assets-shared/ConsentGate.tsx`. Tests beside each file.
 
 **Attach:** Docs/orchestration/lt-reference/patch_fe.py
 
-The attached script is a quick trial. Use it to see the places; its shortcuts are not good enough (it mixes up people in LT-10).
+The attached script is a quick trial. Use it to see the places; its shortcuts are not good enough (it mixes up people in LT-10). Its LT-9 part is not wanted: `ExploreFundPage.tsx` stays as it is.
 
 ### LT-5: one call for the family card
 
@@ -64,24 +64,12 @@ it("fewer than two members: no extra call, no card")
 ```
 - [ ] **Change:** the `family` section reads `member_totals` of the family summary. In the family view that is the summary the page already loads. The names come from `members`. Card markup unchanged.
 
-### LT-9: hidden tabs wait until they are opened
-
-- [ ] **Tests**
-```ts
-it("opens on Overview without asking for holdings, allocation or performance data")
-it("asks once when Portfolio is opened, and not again after leaving and coming back")
-it("keeps what was chosen in a tab after leaving and coming back")
-it("a link straight to Performance draws Performance")
-it("the calculator tile opens Performance and puts the focus on ex-calc-heading")
-it("every tab still has its panel, with the same id and aria link")
-```
-- [ ] **Change:** remember the opened tabs, starting with the first one shown. The content of `portfolio` and of both `performance` cases is drawn only once its tab has been opened, and then stays. Tabs that already wait (`news`, `risk`, …) stay as they are. The panel elements always exist. A new fund (`schemeId` changes) starts afresh. The focus effect also has to work when the heading appears later than the click.
-
 ### LT-10: ask less often, and stop at some point
 
 - [ ] **Tests** (fake timers)
 ```ts
-it("waits 3, 3, 5, 10 and then 15 seconds between questions")
+it("asks every 3 seconds for the first 2 minutes, as today, then every 15 seconds")
+it("a rebuild of 25, 40, 60 or 110 seconds shows no later than with a fixed 3 seconds")
 it("asks nothing while the browser tab is hidden, and at once when it is visible again")
 it("after 10 minutes unfinished sections count as failed and asking stops")     // finished sections keep their data
 it("Retry starts a new 10 minutes, at 3 seconds")
@@ -89,7 +77,7 @@ it("a new import starts at 3 seconds again")
 it("waits are kept per person and scope")                                       // same scope, other token
 it("leaving the page stops the questions")
 ```
-- [ ] **Change:** `WAITS_MS = [3000, 3000, 5000, 10000]`, then `15000`; `GIVE_UP_MS = 600000`. The number of questions asked and the start time live in the `CacheEntry`. Hidden time does not count towards the ten minutes. Giving up sets `failed_at` on every section that is not settled and `recomputing: false`: the failed card, its text and Retry exist already. One `visibilitychange` listener for the whole store.
+- [ ] **Change:** `FAST_MS = 3000` while less than `FAST_FOR_MS = 120000` has passed, then `SLOW_MS = 15000`; `GIVE_UP_MS = 600000`. The attached trial uses another rhythm that showed a normal rebuild up to 9 seconds later than today, so do not copy it. The start time lives in the `CacheEntry`. Hidden time does not count towards the ten minutes. Giving up sets `failed_at` on every section that is not settled and `recomputing: false`: the failed card, its text and Retry exist already. One `visibilitychange` listener for the whole store.
 
 ### LT-11: ask for consent once per sign-in
 
@@ -103,30 +91,29 @@ it("a refusal or an error is never remembered")
 ```
 - [ ] **Change:** after `accepted: true`, keep the token it belongs to in a variable, in memory only. `ConsentGate` draws its children at once when that token equals `getToken()`. Not in local storage, not in session storage. The server still checks consent on every request.
 
-- [ ] **Done:** tests, `types` and `lint` pass. Commits by Claude: `LT-5: …`, `LT-9: …`, `LT-10: …`, `LT-11: …`.
+- [ ] **Done:** tests, `types` and `lint` pass. Commits by Claude: `LT-5: …`, `LT-10: …`, `LT-11: …`.
 
 ---
 
 ## Packet F2: A smaller first load (LT-8)
 
-**Files:** Modify `main.tsx`, `App.tsx`, `features/auth/AuthShowcasePanel.tsx`. Replace `frontend/public/brand/unifolio-logo-light.png`, `unifolio-logo-dark.png`, `unifolio-ring.png`, `unifolio-ring-dark.png`. Add `assets/auth-illustration-bg.webp`; delete `assets/auth-illustration-bg.png` if nothing else uses it. Create `lib/reloadOnce.ts`, `frontend/scripts/check-main-size.mjs`. Tests beside the files.
+**Files:** Modify `main.tsx`. Create `lib/reloadOnce.ts`, `frontend/scripts/check-main-size.mjs`. Tests beside the files.
 
 **Attach:** Docs/orchestration/lt-reference/lab/h_split.py
 
 - [ ] **Tests**
 ```ts
 it("draws each print address: /print/report, /print/document, /print/analytics")   // and each still sets its ready sign
-it("draws the phone app at 767 px and the desktop app at 768 px")
 it("has both logos in the page, in light and in dark")
 it("reloads once when a piece of the app is missing")        // [review] vite:preloadError → location.reload called once
 it("does not reload again and again")                        // second failure within a minute: no reload, error page as today
 ```
-- [ ] **Code split:** `PrintAnalyticsView`, `PrintReport`, `DocumentPrint` (`main.tsx`), `MobileRoot` and `MobileLandingPage` (`App.tsx`) become `lazy(() => import(…))`, inside `Suspense` with `fallback={null}` for print and the fallback `App.tsx` already uses for the phone app. Nothing else becomes lazy.
+- [ ] **Code split:** only `PrintAnalyticsView`, `PrintReport` and `DocumentPrint` in `main.tsx` become `lazy(() => import(…))`, each inside its own `Suspense` with `fallback={null}`, directly around that one element. **No `Suspense` around the whole app.** Nothing else becomes lazy: **`App.tsx` and the phone app stay as they are.** Splitting the phone app off too made the Explore fund page 0.3 s slower in the test round.
 - [ ] **After a deploy:** `reloadOnce()` listens for `vite:preloadError`, notes the time in `sessionStorage` and reloads the page once. This is needed because the old file names are gone after a deploy.
-- [ ] **Pictures:** copy the ready files from `Docs/orchestration/lt-reference/img/` over the old ones, same names. **Both the light and the dark logo stay,** and both load at the start as today. Do not create or convert images. `AuthShowcasePanel.tsx` uses the `.webp`; size and position unchanged.
-- [ ] **Size check:** `node frontend/scripts/check-main-size.mjs` after `npm run build` fails when the main script is 700 KB or more. Run it in the lane's `build` step.
+- [ ] **Pictures:** nothing to do. Claude has already put the four smaller logo files in `frontend/public/brand/`, same names. **Both the light and the dark logo stay,** and both load at the start as today. The login picture (`AuthShowcasePanel.tsx`) is not touched: the test round showed that the login and sign-up pages do not load it when they open.
+- [ ] **Size check:** `node frontend/scripts/check-main-size.mjs` after `npm run build` fails when the main script is 1,250,000 bytes or more (today 1,496,241; with this change about 1,169,000). Run it in the lane's `build` step.
 - [ ] **Look:** login page, sidebar and header, light and dark, equal to today's pictures; logos also at 200% zoom.
-- [ ] **Done:** commit by Claude `LT-8: smaller first load`, in three commits (code split with reload, logos, login picture), because each is judged separately.
+- [ ] **Done:** commit by Claude `LT-8: smaller first load`, in two commits (code split with reload; logos), because each is judged separately.
 
 ---
 
@@ -258,7 +245,7 @@ it("search still finds a fund in all three tabs")
 
 **Page breaks:** a stock and its funds stay on one page. Two rows that belong together go into their own `<tbody style={{ breakInside: "avoid" }}>`; the picture's lines and spacing stay.
 
-**Logos:** `ring.png` is copied from `Docs/orchestration/lt-reference/img/ring.png` (400 × 400). Claude puts the resized `logo-transparent.png` (1,000 px wide) into the lane; do not create images.
+**Logos:** nothing to do. Claude has already put the smaller `ring.png` (400 × 400) in place, and the resized `logo-transparent.png` (1,000 px wide) into the lane; do not create images.
 
 - [ ] **Tests**
 ```ts

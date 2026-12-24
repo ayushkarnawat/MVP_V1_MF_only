@@ -14,4 +14,4 @@ Throw-away code and pictures behind the "after" results in `2026-11-17-batch-a4-
 | `lab/cap2.py, cap3.py, cap4.py, pdf.py, cmp.py, lib.py` | Pictures, PDF timings, comparison | test round |
 | `sip/gen.py, proto.py, test_sip_lab.py, test_big.py, cmp3.py, lab3.sh to lab5.sh` | The 28 SIP cases, the prototype and its run (set `STOP_AFTER_MISSED` to 3; `lab3.sh` does it) | S1, S2, test round |
 
-The scripts hold paths of the old scratch folder; replace `/mnt/c/.../scratchpad` with this folder. `reportlab`, `pypdf` and `pikepdf` go into a folder of the lab (`pip install --target`), never into the project.
+The scripts hold paths of the old scratch folder; replace `/mnt/c/.../scratchpad` with this folder. `reportlab`, `pypdf` and `pikepdf` go into a folder of the lab (`pip install --target`), never into the project. The committed generator is `Docs/CAS Files/synthetic/gen_sips.py`.
