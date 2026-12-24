@@ -206,22 +206,19 @@ def _is_frequent(gaps: list[int]) -> bool:
     return len(gaps) >= 5 and 1 <= gaps[len(gaps) // 2] <= 8 and gaps[len(gaps) * 4 // 5] <= 14
 
 
-def _absorb_late_payments(streams: list[SipStream]) -> list[SipStream]:
-    """A debit more than a week late starts a stream of its own while the SIP carries on after it. When such a
-    short stream fits in the hole it left in an equal SIP, it is those instalments, not another SIP."""
-    kept = list(streams)
-    for late in sorted(streams, key=lambda s: len(s.paid)):
-        for other in kept:
-            if other is late or len(other.paid) <= len(late.paid):
-                continue
-            hole = any(a[0] < late.first_date and late.last_date < b[0]
-                       and len(late.paid) < _gap_months(a[0], b[0]) // other.every
-                       for a, b in zip(other.paid, other.paid[1:]))
-            if hole:
-                other.paid = sorted(other.paid + late.paid)
-                kept.remove(late)
-                break
-    return kept
+def _take_in_late_payments(stream: SipStream, open_streams: list[SipStream]) -> None:
+    """A debit more than a week late starts a stream of its own. When the SIP then carries on after a hole that
+    such a short stream fits into, its payments are the missing instalments, not another SIP."""
+    (start, _), (end, _) = stream.paid[-2:]
+    missing = _gap_months(start, end) // stream.every - 1
+    for late in list(open_streams):
+        if missing <= 0:
+            return
+        if (late is not stream and len(late.paid) <= missing and len(late.paid) < len(stream.paid)
+                and start < late.first_date and late.last_date < end):
+            stream.paid = sorted(stream.paid + late.paid)
+            open_streams.remove(late)
+            missing -= len(late.paid)
 
 
 def _continues(old: SipStream, new: SipStream, as_of: date) -> bool:
@@ -230,12 +227,17 @@ def _continues(old: SipStream, new: SipStream, as_of: date) -> bool:
     due, grace = old.due(1), timedelta(days=GRACE_DAYS)
     if old.frequent or new.frequent or not old.last_date < new.first_date < old.due(2) - grace:
         return False
+    equal = old.amount_group == new.amount_group
+    if not equal and new.first_date < due - grace:
+        # Another amount, begun while the old one was not due yet: a second SIP. The old one may be paused, or
+        # quarterly with too few payments to know it; hiding it would be worse than showing it until three are missed.
+        return False
     if due + grace <= as_of:                                  # its due date went by unpaid
         return True
     if due - grace <= new.first_date and due <= as_of:        # the new one took the place of that payment
         return True
     # First instalment on the day of registration, then the chosen day from the next month on.
-    return (len(old.paid) == 1 and old.amount_group == new.amount_group
+    return (len(old.paid) == 1 and equal
             and (new.first_date - old.last_date).days > 14
             and (new.first_date.year, new.first_date.month) != (old.last_date.year, old.last_date.month))
 
@@ -269,7 +271,8 @@ def sip_streams(transactions: list[Transaction], as_of: date) -> list[SipStream]
                 open_streams.append(SipStream([(day, amount)], amount_group=group))
             else:
                 best[2].paid.append((day, amount))
-        streams.extend(_absorb_late_payments(open_streams))
+                _take_in_late_payments(best[2], open_streams)
+        streams.extend(open_streams)
 
     out: list[SipStream] = []
     for stream in sorted(streams, key=lambda s: s.first_date):
@@ -356,12 +359,11 @@ def compute_sips_for_month(db: Session, household_member_ids: list[uuid.UUID], y
             dates = [(day, amount) for day, amount in stream.paid if (day.year, day.month) == (year, month)]
             expected = False
             if not dates and not stream.frequent and not is_stopped(stream, units, as_of):
-                n = 1
-                while (stream.due(n).year, stream.due(n).month) < (year, month):
-                    n += 1
-                due = stream.due(n)
-                if (due.year, due.month) == (year, month) and due + timedelta(days=GRACE_DAYS) > as_of:
-                    dates, expected = [(due, stream.amount)], True
+                ahead = (year - stream.last_date.year) * 12 + month - stream.last_date.month
+                if ahead > 0 and ahead % stream.every == 0:
+                    due = stream.due(ahead // stream.every)
+                    if due > as_of - timedelta(days=GRACE_DAYS):
+                        dates, expected = [(due, stream.amount)], True
             for day, amount in dates:
                 key = (scheme.id, folio.household_member_id, day, amount)
                 counts[key] += 1
