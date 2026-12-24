@@ -3,6 +3,7 @@ import binascii
 import logging
 import sys
 from contextlib import asynccontextmanager
+from contextlib import suppress
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
@@ -16,6 +17,8 @@ from app.api import notifications, vault
 from app.api import assets as gre_assets, gold as gre_gold, metals as gre_metals, networth as gre_networth, places as gre_places, real_estate as gre_real_estate
 from app.api import contacts, folio_health, freshness, reminders
 from app.config import settings
+from app.api.admin import page_speed as admin_page_speed
+from app.services.admin import page_speed
 from app.api import export as report_export
 from app.api import reports
 from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
@@ -230,9 +233,17 @@ async def lifespan(app: FastAPI):
         _assert_vault_keys_configured()
         _warn_if_local_file_storage_in_non_dev()
     _initialize_admin_registry()
-    yield
-    await stop_browser()
-    await close_pool()
+    speed_task = asyncio.create_task(page_speed.save_periodically()) if settings.page_speed_enabled else None
+    try:
+        yield
+    finally:
+        if speed_task is not None:
+            speed_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await speed_task
+            await page_speed.flush_counter()
+        await stop_browser()
+        await close_pool()
 
 
 # The interactive docs and the schema list every route, admin ones included. Useful on a developer's machine,
@@ -249,6 +260,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(AdminOriginMiddleware)
+app.add_middleware(page_speed.PageSpeedMiddleware)
 
 app.include_router(auth.router)
 app.include_router(imports.router)
@@ -288,6 +300,7 @@ app.include_router(admin_email.router)
 app.include_router(admin_content.router)
 app.include_router(admin_results.router)
 app.include_router(admin_system.router)
+app.include_router(admin_page_speed.router)
 app.include_router(admin_quality.router)
 app.include_router(admin_scorer_v2.router)
 app.include_router(admin_sources.router)

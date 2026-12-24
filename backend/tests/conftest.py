@@ -55,6 +55,7 @@ def _default_stub_delivery_mode(monkeypatch):
 
     monkeypatch.setattr(settings, "otp_delivery_mode", "stub")
     monkeypatch.setattr(settings, "email_delivery_mode", "stub")
+    monkeypatch.setattr(settings, "page_speed_enabled", False)
 
 
 # Fixed, valid base64-encoded 32-byte test values for PAN_ENCRYPTION_KEY /
