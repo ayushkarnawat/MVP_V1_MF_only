@@ -162,3 +162,18 @@ def test_print_failure_does_not_save(db_session, report_rig, monkeypatch):
     assert jobs.read_job(job)['error_code'] == 'internal'
     assert not list_documents(db_session, user_id=report_rig[0][0].id, member_id=None, kind='report')
     assert not report_rig[3]
+
+
+def test_a_ready_document_records_its_time_and_a_failed_one_does_not(report_rig, monkeypatch):
+    calls = []
+    monkeypatch.setattr(settings, 'page_speed_enabled', True)
+    monkeypatch.setattr(runner.page_speed, 'record_job', lambda part, ms: calls.append((part, ms)))
+    job, params = start_report(report_rig)
+    run_now(report_rig, job, params)
+    assert [part for part, _ in calls] == ['job:pdf_document'] and calls[0][1] >= 0
+    async def fail(*args, **kwargs):
+        raise runner._PrintError()
+    monkeypatch.setattr(runner, '_print_pdf', fail)
+    job, params = start_report(report_rig)
+    run_now(report_rig, job, params)
+    assert len(calls) == 1

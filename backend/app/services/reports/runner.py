@@ -1,10 +1,13 @@
 import asyncio
+import time
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+from app.config import settings
 from app.db.session import SessionLocal
 from app.models.stored_objects import StoredObject
 from app.models.user import User
+from app.services.admin import page_speed
 from app.services.export import jobs
 from app.services.export.browser_pool import ExportBusyError
 from app.services.export.pdf_pages import extract_page_texts
@@ -89,6 +92,7 @@ async def run_document(job_id: str, user_id: UUID, kind: ReportKind, params: dic
     job = jobs.read_job(job_id)
     if job is None or not jobs.job_belongs_to(job, user_id):
         return
+    started = time.perf_counter()
     try:
         _active(job_id, user_id)
         document, params, member_ids = await asyncio.to_thread(_build, job_id, user_id, kind, params)
@@ -103,6 +107,8 @@ async def run_document(job_id: str, user_id: UUID, kind: ReportKind, params: dic
         jobs.store_document(job_id, document.model_dump(mode='json'))
         jobs.store_pdf(job_id, pdf)
         await asyncio.to_thread(_save, job_id, user_id, kind, params, member_ids, document, pdf, pages)
+        if settings.page_speed_enabled:
+            await asyncio.to_thread(page_speed.record_job, 'job:pdf_document', int((time.perf_counter() - started) * 1000))
     except _Cancelled:
         jobs.request_cancel(job_id)
     except asyncio.CancelledError:

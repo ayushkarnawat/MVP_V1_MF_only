@@ -23,6 +23,7 @@ from app.models import (  # noqa: F401
     mfc_hit,
     news,
     notifications,
+    page_speed,
     reference,
     real_estate_ref,
     snapshot,
