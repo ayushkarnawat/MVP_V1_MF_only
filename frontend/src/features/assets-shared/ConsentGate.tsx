@@ -11,19 +11,26 @@ let agreedToken: string | null = null;
 
 export function ConsentGate({ children }: { children: ReactNode }) {
   const token = getToken();
+  return <Gate key={token ?? ""} token={token}>{children}</Gate>;
+}
+
+function Gate({ token, children }: { token: string | null; children: ReactNode }) {
+  // Decided once per visit: switching later would rebuild the page and empty a half-filled form.
+  const [known, setKnown] = useState(() => token !== null && agreedToken === token);
   const [revision, setRevision] = useState(0);
 
   useEffect(
     () =>
       onAssetConsentRequired(() => {
         agreedToken = null;
+        setKnown(false);
         setRevision((value) => value + 1);
       }),
     [],
   );
 
-  if (token && agreedToken === token) return <>{children}</>;
-  return <ConsentAsk key={`${token ?? ""}-${revision}`}>{children}</ConsentAsk>;
+  if (known) return <>{children}</>;
+  return <ConsentAsk key={revision}>{children}</ConsentAsk>;
 }
 
 function ConsentAsk({ children }: { children: ReactNode }) {

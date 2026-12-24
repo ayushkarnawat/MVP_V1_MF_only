@@ -166,3 +166,13 @@ it("a refusal or an error is never remembered", async () => {
   expect(await screen.findByText("Private assets")).toBeInTheDocument();
   expect(fetcher).toHaveBeenCalledTimes(3);
 });
+
+it("a form being filled in keeps its text when the page redraws after the first check", async () => {
+  setToken("tok-redraw-1");
+  vi.spyOn(client, "cachedFetch").mockImplementation(async () => Response.json({ ...notice, accepted: true }));
+  const page = () => <MemoryRouter><ConsentGate><input aria-label="Grams" /></ConsentGate></MemoryRouter>;
+  const { rerender } = render(page());
+  fireEvent.change(await screen.findByLabelText("Grams"), { target: { value: "12" } });
+  rerender(page());
+  expect(screen.getByLabelText("Grams")).toHaveValue("12");
+});
