@@ -41,6 +41,13 @@ class PortfolioSummary:
     has_opening_lot: bool = False
 
 
+def holdings_total(holdings: Sequence[HoldingRow]) -> Decimal:
+    return sum(
+        (quantize_amount(Decimal(row.current_value)) for row in holdings
+         if not row.nav_unavailable and row.current_value is not None), Decimal("0.00")
+    )
+
+
 def compute_portfolio_summary(
     holdings: Sequence[HoldingRow],
     xirr_summary: DashboardXirrSummary,
@@ -50,9 +57,7 @@ def compute_portfolio_summary(
     valued = [
         row for row in holdings if not row.nav_unavailable and row.current_value is not None
     ]
-    total_value = sum(
-        (quantize_amount(Decimal(row.current_value)) for row in valued), Decimal("0.00")
-    )
+    total_value = holdings_total(holdings)
     total_invested = sum(
         (quantize_amount(Decimal(row.amount_invested)) for row in valued), Decimal("0.00")
     )

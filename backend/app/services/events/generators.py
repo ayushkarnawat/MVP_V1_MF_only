@@ -25,7 +25,9 @@ from app.services.analytics.lookthrough import DisclosureScope, build_lookthroug
 from app.services.analytics.overlap import compute_fund_pair_overlap
 from app.services.analytics.schemas import LookthroughCoverage, LookthroughFundAge
 from app.services.dashboard.holdings import _LOT_CONSUMING_TYPES, _process_folio_lots
-from app.services.dashboard.sip import _add_months_clamped, missed_instalments, sip_series
+from app.services.dashboard.sip import (
+    GRACE_DAYS, STOP_AFTER_MISSED, _add_months_clamped, missed_instalments, sip_series, sip_streams, statement_date,
+)
 from app.services.events.registry import EventDraft, Generator
 from app.services.settings import get_setting
 
@@ -151,14 +153,15 @@ def fund_sold_out(db, ctx):
     return out
 
 
-def _sip_episodes(transactions):
+def _sip_episodes(transactions, limit):
+    """A SIP that paused for `limit` whole months or more is a stop and a new start; a shorter pause is one SIP."""
     episodes = []
     for series in sip_series(transactions):
         paid = sorted((t for t in transactions if t.type == TransactionType.PURCHASE_SIP
                        and t.amount in series.amounts), key=lambda t: t.date)
         chunk = []
         for t in paid:
-            if chunk and t.date.replace(day=1) > _add_months_clamped(chunk[-1].date.replace(day=1), 2):
+            if chunk and t.date.replace(day=1) > _add_months_clamped(chunk[-1].date.replace(day=1), limit):
                 episodes.extend(sip_series(chunk))
                 chunk = []
             chunk.append(t)
@@ -171,14 +174,17 @@ def _sip_events(db, ctx):
     result = {kind: [] for kind in ("sip_started", "sip_changed", "sip_stopped")}
     for f in folios:
         transactions = [t for t in rows if t.folio_id == f.id]
-        series = _sip_episodes(transactions)
         links = select(TransactionImport.import_id).join(Transaction, (Transaction.id == TransactionImport.transaction_id)
             & (Transaction.date == TransactionImport.transaction_date)).where(Transaction.folio_id == f.id)
         ends = list(db.scalars(select(Import.statement_to_date).where(
             (Import.id.in_([t.import_id for t in transactions]) | Import.id.in_(links)),
             Import.household_member_id == ctx.member_id, Import.status == ImportStatus.CONFIRMED,
             Import.confirmed_at <= ctx.now, Import.statement_to_date.is_not(None))))
-        reference = min(_today(ctx), max(ends)) if ends else _today(ctx)
+        # The SIP card's date, so the Journal and the card never disagree about what a statement covers.
+        reference = min(_today(ctx), statement_date(f, {f.id: max(ends)} if ends else {}, _today(ctx)))
+        # The folio's longest interval, so a quarterly SIP is not called stopped between two payments.
+        limit = STOP_AFTER_MISSED * max((s.every for s in sip_streams(transactions, reference)), default=1)
+        series = _sip_episodes(transactions, limit)
 
         def identity(s):
             amount = min(t.amount for t in transactions if t.type == TransactionType.PURCHASE_SIP
@@ -216,7 +222,10 @@ def _sip_events(db, ctx):
                 original = date.fromisoformat(subject.split("/")[1])
                 result["sip_started"].append(_event(ctx, "sip_started", subject, original,
                     {**facts, "date": original.isoformat()}))
-            if i not in changed_old and missed_instalments(s.last_date, reference) >= 2:
+            # Whole months, and the card's own limit too: late in a month the card needs a few days longer.
+            card_agrees = _add_months_clamped(s.last_date, limit) + timedelta(days=GRACE_DAYS) <= reference
+            if (i not in changed_old and f.units_check != "differs" and card_agrees
+                    and missed_instalments(s.last_date, reference) >= limit):
                 first = _add_months_clamped(s.last_date.replace(day=1), 1)
                 second = _add_months_clamped(first, 1)
                 result["sip_stopped"].append(_event(ctx, "sip_stopped", subject, _month_end(second),

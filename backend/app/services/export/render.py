@@ -21,6 +21,7 @@ from app.services.export.browser_pool import ExportBusyError, _finish_task, acqu
 from app.services.export.pass_token import issue_export_pass
 from app.services.export.pdf_pages import extract_page_texts, section_pages
 from app.services.export.timing import ExportTimings
+from app.services.admin import page_speed
 
 if TYPE_CHECKING:
     from playwright.async_api import Page, Route
@@ -375,11 +376,15 @@ async def run_export(job_id: str, user_id: uuid.UUID, options: ExportOptions,
     finally:
         job = jobs.read_job(job_id)
         status = job["status"] if job else "failed"
+        duration_ms = int((_clock() - started) * 1000)
+        if status == "ready" and settings.page_speed_enabled:
+            part = "job:pdf_full" if len(options.section_ids) == 24 else "job:pdf_sections"
+            await asyncio.to_thread(page_speed.record_job, part, duration_ms)
         # busy and too_large are caused by what the user asked for, not by a fault in the export.
         if status == "failed" and ((job or {}).get("error_code") or "failed") not in ("busy", "too_large"):
             from app.services.admin import degraded
             degraded.record_degraded("PDF export", (job or {}).get("error_code") or "failed", scope_kind,
                                      f"sections={len(options.section_ids)} blocked_requests={blocked[0]}")
         _logger.info("export finished: status=%s scope_kind=%s sections=%d duration_ms=%d pdf_bytes=%d blocked_requests=%d two_pass=%s",
-                     status, scope_kind, len(options.section_ids), int((_clock() - started) * 1000), size, blocked[0], "yes" if two_pass else "no")
+                     status, scope_kind, len(options.section_ids), duration_ms, size, blocked[0], "yes" if two_pass else "no")
         _logger.info("export timing: %s pdf_bytes=%d", timings.log_fields(), size)

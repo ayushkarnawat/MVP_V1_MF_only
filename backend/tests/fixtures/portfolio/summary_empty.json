@@ -37,5 +37,15 @@
   "current_holdings_since_purchase": null,
   "lifetime_xirr_caution": null,
   "current_holdings_xirr_caution": null,
-  "has_opening_lot": false
+  "has_opening_lot": false,
+  "member_totals": [
+    {
+      "id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "value": "0.00"
+    },
+    {
+      "id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "value": "0.00"
+    }
+  ]
 }

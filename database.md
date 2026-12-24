@@ -245,3 +245,7 @@ Up, down, up was run on Postgres for 0050, 0051 and 0052. The next free number i
 | 0097 | `sv2_retire_v1_drop_fund_scores` | Retire V1 scores and cached composite rankings. |
 | 0098 | `admin_reminders` | One-off admin reminders for the Scorer insight-line check. |
 | 0099 | `stamp_duty_rule_source` | Dated stamp-duty rule provenance and sign-off gate. |
+| 0100 | `degraded_parts` | Record of parts of the app that fail quietly, for the daily admin email. |
+| 0101 | `january_reminders` | Seven one-off AMC data checks for the operations team. |
+| 0102 | `pipeline_intakes` | Stored AMC uploads and Collector devices. |
+| 0103 | `page_speed` | Daily, anonymous server timings per page part (`page_speed`: day, part, count, slow_count, total_ms, max_ms); rows older than 90 days are deleted. |

@@ -43,11 +43,11 @@ def test_three_purchases_and_a_sale_match_the_spreadsheet_to_the_paisa_for_portf
 
 def test_legacy_and_window_solvers_agree_within_1e_8():
     from app.services.analytics.benchmark_windows import index_window_xirr
-    from app.services.analytics.xirr_fast import xirr_fast
-    old = index_window_xirr(LEVELS, FLOWS, None, None, DATES[-1])
-    fast = index_window_xirr(LEVELS, FLOWS, None, None, DATES[-1], xirr_fast)
+    from .test_xirr_saved_answers import SAVED
+    old = D(SAVED["window_golden"])
+    actual = index_window_xirr(LEVELS, FLOWS, None, None, DATES[-1])
     result = replay(LEVELS, FLOWS, None, None, DATES[-1])
-    assert abs(old-fast) < D("1e-8") and abs(old-result.rate) < D("1e-8")
+    assert abs(old-actual) < D("1e-8") and abs(old-result.rate) < D("1e-8")
 
 
 def comparison(transactions, *, current="100", start=START):

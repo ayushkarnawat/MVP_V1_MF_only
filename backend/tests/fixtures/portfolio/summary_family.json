@@ -26,8 +26,8 @@
   "today_gain": "12.00",
   "today_pct": "0.2308",
   "previous_nav_date": "2026-10-22",
-  "lifetime_xirr": "0.3488967977667153354496159637",
-  "current_holdings_xirr": "0.3488967977667153354496159637",
+  "lifetime_xirr": "0.348896797766715332",
+  "current_holdings_xirr": "0.348896797766715332",
   "lifetime_xirr_disclaimer": null,
   "current_holdings_xirr_disclaimer": null,
   "xirr_as_of": "2026-10-23",
@@ -37,5 +37,15 @@
   "current_holdings_since_purchase": "0.0424",
   "lifetime_xirr_caution": "young",
   "current_holdings_xirr_caution": "young",
-  "has_opening_lot": false
+  "has_opening_lot": false,
+  "member_totals": [
+    {
+      "id": "81e5a369-bbd4-59f1-b480-8a5bbf1c74ef",
+      "value": "2200.00"
+    },
+    {
+      "id": "e6b4557c-b0e3-58f9-8642-54da2db3a27d",
+      "value": "3012.00"
+    }
+  ]
 }

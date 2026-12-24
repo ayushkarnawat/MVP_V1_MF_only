@@ -7,6 +7,7 @@ import { EmailPage } from "./features/email/EmailPage";
 import { FlagsPage } from "./features/flags/FlagsPage";
 import { JobsPage } from "./features/jobs/JobsPage";
 import { MfCentralPage } from "./features/mf-central/MfCentralPage";
+import { PageSpeedPage } from "./features/speed/PageSpeedPage";
 import { PrivacyPage } from "./features/privacy/PrivacyPage";
 import { PipelinesPage } from "./features/pipelines/PipelinesPage";
 import { QualityPage } from "./features/quality/QualityPage";
@@ -101,6 +102,7 @@ function ProtectedAdminLayout() {
         <Route path="privacy" element={<PrivacyPage me={me} />} />
         <Route path="email" element={<EmailPage me={me} />} />
         <Route path="mf-central" element={<MfCentralPage me={me} />} />
+        <Route path="speed" element={<PageSpeedPage />} />
         <Route path="system" element={<SystemPage />} />
         <Route path="content" element={<ContentPage me={me} />} />
         <Route path="scorer-review" element={can(me, "scorer.review") ? <ScorerReviewPage me={me} /> : <NotAllowedPage />} />

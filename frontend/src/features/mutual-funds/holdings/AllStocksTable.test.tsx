@@ -4,6 +4,8 @@ import * as fb from "../fixtures/mfB";
 import { renderInShell } from "../../../shell/testing";
 import { expectInteractivity } from "../testing";
 import type { StockHoldingsSummary } from "../types";
+import { PrintModeProvider } from "../../../lib/printMode";
+import { DIRECT_PLAN_NOTE, shortFundName } from "../../../print/shortFundName";
 import { AllStocksTable } from "./AllStocksTable";
 
 const mount = (data: StockHoldingsSummary | null = fb.stockHoldings(), state: "loading" | "ready" | "failed" | "error" = "ready", onRetry = vi.fn()) =>
@@ -167,5 +169,41 @@ describe("the funds behind a stock open their fund page (IF-E)", () => {
     mount();
     fireEvent.click(within(screen.getByTestId(`stock-row-${HDFC}`)).getByRole("button"));
     expect(screen.getByTestId(`stock-fund-${HDFC}-S-KOTAK`).querySelector('[data-testid="scheme-logo"], div.shadow-2xs')).not.toBeNull();
+  });
+});
+
+describe("print mode", () => {
+  it("all stocks: every fund with share of fund, share of portfolio and age", () => {
+    const data = fb.stockHoldings();
+    const row = data.rows.find(r => r.isin === HDFC)!;
+    row.contributing_funds[0] = { ...row.contributing_funds[0], scheme_name: "Kotak Multi Cap Fund - Direct Plan - Growth" };
+    renderInShell(
+      <PrintModeProvider value={{ folios: "none", dataDates: false }}>
+        <AllStocksTable state="ready" data={data} onRetry={vi.fn()} />
+      </PrintModeProvider>,
+      { path: "/portfolio/mutual-funds/holdings" },
+    );
+    const detail = screen.getByTestId(`stock-detail-${HDFC}`);
+    expect(detail).toHaveTextContent("Kotak Multi Cap Fund 7.80% of fund, 2.58% of portfolio");
+    expect(detail).toHaveTextContent("JM Flexi Cap Fund 7.10% of fund, 1.50% of portfolio");
+    expect(detail).toHaveTextContent("SBI Bluechip Fund 9.20% of fund, 1.62% of portfolio, on its half-yearly cycle");
+    expect(detail).not.toHaveTextContent("Kotak Multi Cap Fund - Direct Plan - Growth");
+    expect(screen.getByText(DIRECT_PLAN_NOTE)).toBeInTheDocument();
+  });
+
+  it("omits the Direct Plan note in print mode when no fund name was shortened", () => {
+    const data = fb.stockHoldings();
+    for (const row of data.rows) {
+      for (const fund of row.contributing_funds) {
+        expect(shortFundName(fund.scheme_name)).toBe(fund.scheme_name);
+      }
+    }
+    renderInShell(
+      <PrintModeProvider value={{ folios: "none", dataDates: false }}>
+        <AllStocksTable state="ready" data={data} onRetry={vi.fn()} />
+      </PrintModeProvider>,
+      { path: "/portfolio/mutual-funds/holdings" },
+    );
+    expect(screen.queryByText(DIRECT_PLAN_NOTE)).not.toBeInTheDocument();
   });
 });

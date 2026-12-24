@@ -63,12 +63,12 @@ def test_real_estate_entry_has_invested_and_gain_when_properties_exist(db_sessio
     db.add_all([AssetOwner(asset_id=asset.id, household_member_id=member.id, share_pct=D('50')),
         PropertyDetail(asset_id=asset.id, group='residential', type='flat', value_mode='fixed'),
         AssetCashFlow(asset_id=asset.id, flow_date=ON, kind='purchase', source='manual', amount=D('18000')),
-        AssetValuation(asset_id=asset.id, as_of=ON, value=D('30000'), source='self')])
+        AssetValuation(asset_id=asset.id, as_of=ON, value=D('124400'), source='self')])
     db.flush()
     wealth, rows = build(db, allocation(), user.id, (member.id,))
     prop = rows['Real Estate']
     assert prop.invested == D('9000.00')
-    assert prop.gain_loss == D('6000.00')
+    assert prop.gain_loss == D('53200.00')  # 9,000 + 53,200 is the 62,200 shown; when they do not add up the row shows a dash
     assert prop.xirr is None
     assert set(wealth.model_dump()) == {'total_rupees', 'classes', 'untracked', 'market_change'}
 

@@ -41,6 +41,11 @@ class PortfolioAllocationResponse(Envelope):
     buckets: list[InstrumentBucketOut]
 
 
+class MemberTotalOut(HomeModel):
+    id: str
+    value: PortfolioDecimal
+
+
 class PortfolioSummaryResponse(Envelope):
     members: list[MemberOut] | None
     total_value: PortfolioDecimal
@@ -63,6 +68,7 @@ class PortfolioSummaryResponse(Envelope):
     lifetime_xirr_caution: XirrCaution | None = None
     current_holdings_xirr_caution: XirrCaution | None = None
     has_opening_lot: bool = False
+    member_totals: list[MemberTotalOut] | None = None
 
 
 class PortfolioValueSeriesResponse(Envelope):

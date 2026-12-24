@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { SchemeLogo } from "../../../components/SchemeLogo";
 import { formatPercent } from "../../../lib/format";
 import { usePrintMode } from "../../../lib/printMode";
+import { DIRECT_PLAN_NOTE, shortFundName } from "../../../print/shortFundName";
 import type { AnalyticsCardProps } from "../allocation/allocationLogic";
 import { SectionCard } from "../common/SectionCard";
 import { memberInitials } from "../mfCopy";
@@ -38,29 +39,30 @@ export function TopHoldingsByFund({
     return pickedSchemeId ? topStocksForFund(rows, pickedSchemeId) : { stocks: [], total: "0" };
   }, [rows, pickedSchemeId]);
 
-  if (printMode) return <SectionCard title="Top Holdings by Fund" anchor={anchor} state={state}>
-    {!data || chips.length === 0 ? <p className="text-xs text-[var(--ui-text-muted)]">No stock holdings to show yet</p> : <div className="space-y-4">
-      {chips.map(fund => {
-        const holdings = topStocksForFund(rows, fund.schemeId);
-        return <div key={fund.schemeId} data-testid={`print-fund-${fund.schemeId}`} style={{ breakInside: "avoid" }} className="space-y-3">
-          <h4 className="text-sm font-semibold text-[var(--ui-text)]">{fund.name}</h4>
-          <p className="text-xs text-[var(--ui-text-muted)]">{formatPercent(holdings.total, { digits: 1 })} in these {holdings.stocks.length} names</p>
-          <ol aria-label={`${fund.name} top holdings`} className="space-y-2">
-            {holdings.stocks.map(stock => <li key={stock.key} data-testid={`top-row-${stock.rank}`} className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] p-3 text-xs space-y-2">
-              <div className="flex justify-between gap-3">
-                <span className="font-medium text-[var(--ui-text)]">{stock.rank}. {stock.name}</span>
-                <span className="shrink-0 font-semibold text-[var(--ui-text)]">{formatPercent(stock.weight, { digits: 2 })}</span>
-              </div>
-              <div className="h-1.5 rounded-full bg-[var(--ui-divider)]">
-                <span data-testid={`top-bar-${stock.rank}`} className="block h-full rounded-full" style={{ width: `${relativeWidth(stock.weight, holdings.stocks)}%`, backgroundColor: fund.color }} />
-              </div>
-            </li>)}
-          </ol>
-        </div>;
-      })}
-      {data.truncated && <p data-testid="top-note" className="text-xs text-[var(--ui-text-muted)]">Based on the largest {rows.length} of {data.total_stock_count} stocks held across your portfolio.</p>}
-    </div>}
-  </SectionCard>;
+  if (printMode) {
+    const shortened = chips.some(fund => shortFundName(fund.name) !== fund.name);
+    return <SectionCard title="Top Holdings by Fund" anchor={anchor} state={state}>
+      {!data || chips.length === 0 ? <p className="text-xs text-[var(--ui-text-muted)]">No stock holdings to show yet</p> : <div className="space-y-4">
+        {chips.map(fund => {
+          const holdings = topStocksForFund(rows, fund.schemeId);
+          const fundName = shortFundName(fund.name);
+          return <div key={fund.schemeId} data-testid={`print-fund-${fund.schemeId}`} style={{ breakInside: "avoid" }} className="space-y-3">
+            <h4 className="text-sm font-semibold text-[var(--ui-text)]">{fundName}</h4>
+            <p className="text-xs text-[var(--ui-text-muted)]">{formatPercent(holdings.total, { digits: 1 })} in these {holdings.stocks.length} names</p>
+            <table aria-label={`${fundName} top holdings`} className="w-full table-fixed text-left text-xs">
+              <tbody>{holdings.stocks.map(stock => <tr key={stock.key} data-testid={`top-row-${stock.rank}`} className="border-b border-[var(--ui-divider)]">
+                <td className="w-8 py-2 align-top text-[var(--ui-text-muted)]">{stock.rank}</td>
+                <td className="py-2 align-top font-medium text-[var(--ui-text)]">{stock.name}</td>
+                <td className="w-24 py-2 text-right align-top font-medium text-[var(--ui-text)]">{formatPercent(stock.weight, { digits: 2 })}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>;
+        })}
+        {shortened && <p className="text-xs text-[var(--ui-text-muted)]">{DIRECT_PLAN_NOTE}</p>}
+        {data.truncated && <p data-testid="top-note" className="text-xs text-[var(--ui-text-muted)]">Based on the largest {rows.length} of {data.total_stock_count} stocks held across your portfolio.</p>}
+      </div>}
+    </SectionCard>;
+  }
 
   return (
     <SectionCard

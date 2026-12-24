@@ -161,7 +161,7 @@ async def compute_distributor_comparison(
     ters = {}
     for ter in db.query(SchemeTer).filter(SchemeTer.scheme_id.in_(scheme_ids | {s.id for s in siblings})).order_by(SchemeTer.reference_period.desc()).all():
         ters.setdefault(ter.scheme_id, ter.ter_value)
-    nav_results = await get_navs_on_or_before(db, [(schemes[sid],date.today()) for sid in scheme_ids])
+    nav_results = await get_navs_on_or_before(db, [(schemes[sid],date.today()) for sid in scheme_ids], allow_stale_today=True)
     breakdowns = {bucket:[] for bucket,_,_ in grouped}
     missing = {bucket:set() for bucket in breakdowns}
     plans = {bucket:set() for bucket in breakdowns}

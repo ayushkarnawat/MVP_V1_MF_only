@@ -109,6 +109,18 @@ def test_fund_sold_out_requires_all_folios_empty(db_session, portfolio):
     assert g.facts_text(e, {}) == "Alpha Flexi Cap was fully sold on 1 Nov 2026."
 
 
+def move_clock(db, p, now, statement_to):
+    p.ctx = replace(p.ctx, now=datetime(now.year, now.month, now.day, 6, tzinfo=timezone.utc))
+    p.imp.statement_to_date = statement_to
+    p.imp.confirmed_at = min(p.imp.confirmed_at.replace(tzinfo=timezone.utc), p.ctx.now)  # an import from the future is not seen
+    db.flush()
+
+
+def third_month_over(db, p):
+    """An SIP last paid in September has now missed October, November and December."""
+    move_clock(db, p, date(2027, 1, 2), date(2027, 1, 1))
+
+
 def seed_sips(db, p, *, parallel=False, gap=False):
     _, f = fund(db, p, "Echo ELSS")
     for month in (7, 8, 9):
@@ -138,6 +150,7 @@ def test_sip_changed_single_replacement(db_session, portfolio):
 
 
 def test_sip_parallel_emits_separate_started_and_stopped(db_session, portfolio):
+    third_month_over(db_session, portfolio)
     seed_sips(db_session, portfolio, parallel=True)
     assert events(db_session, portfolio, "sip_changed") == []
     assert len(events(db_session, portfolio, "sip_started")) == 3
@@ -145,6 +158,7 @@ def test_sip_parallel_emits_separate_started_and_stopped(db_session, portfolio):
 
 
 def test_sip_longer_gap_emits_separate_started_and_stopped(db_session, portfolio):
+    third_month_over(db_session, portfolio)
     seed_sips(db_session, portfolio, gap=True)
     assert events(db_session, portfolio, "sip_changed") == []
     assert len(events(db_session, portfolio, "sip_started")) == 2
@@ -152,14 +166,72 @@ def test_sip_longer_gap_emits_separate_started_and_stopped(db_session, portfolio
     assert g.facts_text(stopped, {}) == "Echo ELSS: no SIP instalment in October or November."
 
 
-def test_sip_stopped_two_missed_and_not_one(db_session, portfolio):
+def test_sip_stopped_three_missed_and_not_two(db_session, portfolio):
     _, f = fund(db_session, portfolio, "Echo ELSS")
     txn(db_session, portfolio, f, date(2026, 9, 5), kind=TransactionType.PURCHASE_SIP)
+    assert events(db_session, portfolio, "sip_stopped", nightly=True) == []
+    third_month_over(db_session, portfolio)
     e, = events(db_session, portfolio, "sip_stopped", nightly=True)
     assert e.occurred_on == date(2026, 11, 30)
     assert g.facts_text(e, {}) == "Echo ELSS: no SIP instalment in October or November."
-    portfolio.ctx = replace(portfolio.ctx, now=datetime(2026, 11, 2, tzinfo=timezone.utc))
+
+
+@pytest.mark.parametrize("last, quiet, stopped", [
+    (date(2026, 8, 5), date(2026, 11, 30), date(2026, 12, 1)),   # three whole months first
+    (date(2026, 8, 28), date(2026, 12, 4), date(2026, 12, 5)),   # never ahead of the SIP card
+])
+def test_journal_waits_for_three_whole_months_and_the_card(db_session, portfolio, last, quiet, stopped):
+    _, f = fund(db_session, portfolio)
+    txn(db_session, portfolio, f, last, kind=TransactionType.PURCHASE_SIP)
+    move_clock(db_session, portfolio, quiet, quiet)
+    assert len(events(db_session, portfolio, "sip_started")) == 1  # the SIP is seen, it is just not stopped yet
     assert events(db_session, portfolio, "sip_stopped", nightly=True) == []
+    move_clock(db_session, portfolio, stopped, stopped)
+    assert len(events(db_session, portfolio, "sip_stopped", nightly=True)) == 1
+
+
+def test_quarterly_running_writes_no_card(db_session, portfolio):
+    _, f = fund(db_session, portfolio)
+    for on in (date(2025, 10, 5), date(2026, 1, 5), date(2026, 4, 5), date(2026, 7, 5), date(2026, 10, 5)):
+        txn(db_session, portfolio, f, on, kind=TransactionType.PURCHASE_SIP)
+    third_month_over(db_session, portfolio)
+    assert events(db_session, portfolio, "sip_stopped", nightly=True) == []
+    assert len(events(db_session, portfolio, "sip_started")) == 1
+
+
+def test_months_never_uploaded_write_no_card(db_session, portfolio):
+    _, f = fund(db_session, portfolio)
+    txn(db_session, portfolio, f, date(2026, 5, 5), kind=TransactionType.PURCHASE_SIP)
+    assert len(events(db_session, portfolio, "sip_stopped", nightly=True)) == 1
+    f.units_check = "differs"
+    db_session.flush()
+    assert events(db_session, portfolio, "sip_stopped", nightly=True) == []
+
+
+def test_newer_statement_without_a_payment_gets_its_card(db_session, portfolio):
+    _, f = fund(db_session, portfolio)
+    txn(db_session, portfolio, f, date(2026, 5, 5), kind=TransactionType.PURCHASE_SIP)
+    portfolio.imp.statement_to_date = date(2026, 5, 31)
+    f.last_seen_as_of = date(2026, 12, 1)
+    db_session.flush()
+    assert len(events(db_session, portfolio, "sip_stopped", nightly=True)) == 1
+
+
+def test_statement_date_in_the_future_never_counts(db_session, portfolio):
+    _, f = fund(db_session, portfolio)
+    txn(db_session, portfolio, f, date(2026, 10, 5), kind=TransactionType.PURCHASE_SIP)
+    f.last_seen_as_of = date(2027, 6, 30)
+    db_session.flush()
+    assert events(db_session, portfolio, "sip_stopped", nightly=True) == []
+
+
+def test_sip_card_keeps_one_identity_on_every_run(db_session, portfolio):
+    _, f = fund(db_session, portfolio)
+    txn(db_session, portfolio, f, date(2026, 5, 5), kind=TransactionType.PURCHASE_SIP)
+    first, = events(db_session, portfolio, "sip_stopped", nightly=True)
+    third_month_over(db_session, portfolio)
+    second, = events(db_session, portfolio, "sip_stopped", nightly=True)
+    assert first.dedupe_key == second.dedupe_key
 
 
 def test_statement_imported_timeline_known_answer(db_session, portfolio):
@@ -315,6 +387,7 @@ def test_facts_text_has_no_advice_words(db_session, portfolio):
 
 
 def test_sip_continuing_parallel_series_prevents_changed(db_session, portfolio):
+    third_month_over(db_session, portfolio)
     f = seed_sips(db_session, portfolio)
     for month in (7, 8, 9, 10, 11):
         txn(db_session, portfolio, f, date(2026, month, 10), amount="2000", kind=TransactionType.PURCHASE_SIP)
@@ -324,6 +397,7 @@ def test_sip_continuing_parallel_series_prevents_changed(db_session, portfolio):
 
 
 def test_sip_two_starts_prevents_changed(db_session, portfolio):
+    third_month_over(db_session, portfolio)
     f = seed_sips(db_session, portfolio)
     txn(db_session, portfolio, f, date(2026, 10, 10), amount="4000", kind=TransactionType.PURCHASE_SIP)
     assert events(db_session, portfolio, "sip_changed") == []
@@ -332,6 +406,7 @@ def test_sip_two_starts_prevents_changed(db_session, portfolio):
 
 
 def test_sip_same_amount_twins_prevent_changed(db_session, portfolio):
+    third_month_over(db_session, portfolio)
     f = seed_sips(db_session, portfolio)
     txn(db_session, portfolio, f, date(2026, 9, 10), kind=TransactionType.PURCHASE_SIP)
     assert events(db_session, portfolio, "sip_changed") == []
@@ -484,14 +559,24 @@ def test_xray_demerger_is_not_counted_as_new_or_exited_stock(db_session, portfol
 
 def test_same_amount_sip_restart_after_gap_is_separate_episode(db_session, portfolio):
     _, f = fund(db_session, portfolio, "Echo ELSS")
-    for month in (7, 8, 11):
+    for month in (7, 8, 12):
         txn(db_session, portfolio, f, date(2026, month, 5), kind=TransactionType.PURCHASE_SIP)
+    third_month_over(db_session, portfolio)
     assert events(db_session, portfolio, "sip_changed") == []
     started = events(db_session, portfolio, "sip_started")
-    assert [e.occurred_on for e in started] == [date(2026, 7, 5), date(2026, 11, 5)]
+    assert [e.occurred_on for e in started] == [date(2026, 7, 5), date(2026, 12, 5)]
     stopped, = events(db_session, portfolio, "sip_stopped", nightly=True)
     assert stopped.occurred_on == date(2026, 10, 31)
     assert g.facts_text(stopped, {}) == "Echo ELSS: no SIP instalment in September or October."
+
+
+def test_two_skipped_months_are_the_same_sip(db_session, portfolio):
+    _, f = fund(db_session, portfolio, "Echo ELSS")
+    for month in (7, 8, 11):
+        txn(db_session, portfolio, f, date(2026, month, 5), kind=TransactionType.PURCHASE_SIP)
+    started, = events(db_session, portfolio, "sip_started")
+    assert started.occurred_on == date(2026, 7, 5)
+    assert events(db_session, portfolio, "sip_stopped", nightly=True) == []
 
 
 def test_late_disclosure_keeps_crossing_with_newer_nav_dates(db_session, portfolio):

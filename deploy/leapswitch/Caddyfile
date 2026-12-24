@@ -30,18 +30,34 @@
 	header @page Cache-Control "no-cache"
 }
 
+# Files under /assets/ carry a hash in their name, so a file that exists never changes: browsers keep it for a year.
+# A missing one is an old name after a deploy. It answers 404 (never the page, which a browser would then keep for a
+# year under that name); the app reloads itself once when that happens (frontend/src/lib/reloadOnce.ts).
+(hashed_assets) {
+	@asset file
+	header @asset Cache-Control "public, max-age=31536000, immutable"
+	file_server
+}
+
 {$LS_FRONTEND_DOMAIN:ls-staging.unifolio.in} {
 	import security_headers
 	import page_no_cache
 	root * /srv/frontend
-	encode gzip
-	try_files {path} /index.html
-	file_server
+	encode zstd gzip
+	handle /assets/* {
+		import hashed_assets
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
 }
 
 {$LS_API_DOMAIN:ls-staging-api.unifolio.in} {
 	import security_headers
 	import no_framing
+	# Text replies (JSON) are sent compressed; PDFs and pictures are left as they are.
+	encode zstd gzip
 	# Largest legitimate request: a CAS PDF upload, which the app accepts up to 25 MB
 	# (import_/lifecycle_service.py MAX_FILE_SIZE_BYTES), plus multipart overhead. Vault uploads default to
 	# 10 MB (admin setting vault.upload_max_mb); raising that setting above about 29 MB also needs this raised.
@@ -59,10 +75,15 @@
 	import security_headers
 	import page_no_cache
 	root * /srv/frontend-redesign
-	encode gzip
+	encode zstd gzip
 	header X-Robots-Tag "noindex, nofollow"
-	try_files {path} /index.html
-	file_server
+	handle /assets/* {
+		import hashed_assets
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
 }
 
 # Closed admin entry: its API stays on this origin and its bundle is separate.
@@ -70,13 +91,17 @@ admin.unifolio.in {
     import security_headers
     import no_framing
     import page_no_cache
-    encode gzip
+    encode zstd gzip
     header X-Robots-Tag "noindex, nofollow"
     handle /admin/api/* {
         request_body {
             max_size 64MB
         }
         reverse_proxy backend:8000
+    }
+    handle /assets/* {
+        root * /srv/frontend-admin
+        import hashed_assets
     }
     handle {
         root * /srv/frontend-admin

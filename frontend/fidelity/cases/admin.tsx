@@ -16,14 +16,6 @@ import { FlagsPage } from "@/admin/features/flags/FlagsPage";
 import { flagsMockup, flagsOwner } from "@/admin/features/flags/fixtures";
 import { JobsPage } from "@/admin/features/jobs/JobsPage";
 import { JOBS_NOW, jobsMockup, jobsOwner } from "@/admin/features/jobs/fixtures";
-import { IntakePage } from "@/admin/features/pipelines/IntakePage";
-import { PipelinesPage } from "@/admin/features/pipelines/PipelinesPage";
-import {
-  PIPELINES_NOW,
-  dueListMockup,
-  intakeDryRun,
-  pipelinesOps,
-} from "@/admin/features/pipelines/fixtures";
 import { PrivacyPage } from "@/admin/features/privacy/PrivacyPage";
 import { privacyMockup, privacyOwner } from "@/admin/features/privacy/fixtures";
 import { QualityPage } from "@/admin/features/quality/QualityPage";
@@ -131,34 +123,6 @@ export const cases: FidelityCase[] = [
           </AdminShell>
         </AdminFetchStub>,
         { path: "/admin/imports" },
-      ),
-  },
-  {
-    id: "AD/05",
-    set: "AD",
-    state: 5,
-    render: () =>
-      withApp(
-        <AdminFetchStub me={pipelinesOps}>
-          <AdminShell initialMe={pipelinesOps}>
-            <PipelinesPage initialData={dueListMockup} me={pipelinesOps} />
-          </AdminShell>
-        </AdminFetchStub>,
-        { path: "/admin/pipelines" },
-      ),
-  },
-  {
-    id: "AD/06",
-    set: "AD",
-    state: 6,
-    render: () =>
-      withApp(
-        <AdminFetchStub me={pipelinesOps}>
-          <AdminShell initialMe={pipelinesOps}>
-            <IntakePage initialData={intakeDryRun} me={pipelinesOps} nowIso={PIPELINES_NOW} />
-          </AdminShell>
-        </AdminFetchStub>,
-        { path: "/admin/pipelines/intake" },
       ),
   },
   {

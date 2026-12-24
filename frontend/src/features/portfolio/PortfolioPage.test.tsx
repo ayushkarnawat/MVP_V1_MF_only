@@ -26,11 +26,20 @@ function memberSummary(id: string, totalValue: string) {
   return { ...fixture<PortfolioSummaryResponse>("summary_member"), member_id: id, total_value: totalValue };
 }
 
+function familySummaryFixture(memberTotals: { id: string; value: string }[] | "older reply" = [
+  { id: ASHA, value: "2200.00" },
+  { id: DEV, value: "3012.00" },
+]) {
+  const base = fixture<PortfolioSummaryResponse>("summary_family");
+  if (memberTotals === "older reply") return base;
+  return { ...base, member_totals: memberTotals };
+}
+
 function defaultResponse(path: string): Response {
   switch (path) {
     case "/household/aggregate/home/allocation": return json(classAllocation);
     case `/household-members/${DEV}/home/allocation`: return json(classAllocation);
-    case "/household/aggregate/portfolio-summary": return json(fixture("summary_family"));
+    case "/household/aggregate/portfolio-summary": return json(familySummaryFixture());
     case "/household/aggregate/portfolio-allocation": return json(fixture("allocation_family"));
     case "/household/aggregate/portfolio-value-series?days=30": return json(fixture("series_family_30d"));
     case `/household-members/${ASHA}/portfolio-summary`: return json(memberSummary(ASHA, "2200.00"));
@@ -66,7 +75,7 @@ beforeEach(() => { invalidateApiCache(); flags.on = true; });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("PortfolioPage: the family view", () => {
-  it("fetches portfolio sections, wealth classes and one summary per member", async () => {
+  it("fetches portfolio sections, wealth classes and no per-member summary", async () => {
     serve();
     renderPage();
     await screen.findByTestId("value-total");
@@ -77,10 +86,9 @@ describe("PortfolioPage: the family view", () => {
       "/household/aggregate/portfolio-allocation",
       "/household/aggregate/portfolio-value-series?days=30",
       "/household/aggregate/portfolio-insights",
-      `/household-members/${ASHA}/portfolio-summary`,
-      `/household-members/${DEV}/portfolio-summary`,
     ]));
-    expect(calls).toHaveLength(7);
+    expect(calls.some(call => call.includes("/household-members/"))).toBe(false);
+    expect(calls).toHaveLength(5);
   });
 
   it("draws the header, the summary, the allocation and the family", async () => {
@@ -118,8 +126,8 @@ describe("PortfolioPage: independent sections", () => {
     serve(path => path === "/household/aggregate/portfolio-summary" ? never() : undefined);
     renderPage();
     expect(await screen.findByTestId("legend-mutual-funds")).toBeInTheDocument();
-    expect(await screen.findByTestId(`family-row-${ASHA}`)).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Loading summary" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading family members" })).toBeInTheDocument();
   });
 
   it("shows the summary while the allocation never arrives", async () => {
@@ -129,9 +137,9 @@ describe("PortfolioPage: independent sections", () => {
     expect(screen.getByRole("status", { name: "Loading allocation" })).toBeInTheDocument();
   });
 
-  it("shows the family while the member summaries never arrive as a placeholder, and the rest", async () => {
-    serve(path => path.startsWith("/household-members/") ? never() : undefined);
-    renderPage();
+  it("shows the family while the family summary never arrives in member view as a placeholder, and the rest", async () => {
+    serve(path => path === "/household/aggregate/portfolio-summary" ? never() : undefined);
+    renderPage({ viewMode: "member", memberId: DEV });
     expect(await screen.findByTestId("value-total")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Loading family members" })).toBeInTheDocument();
   });
@@ -162,12 +170,12 @@ describe("PortfolioPage: independent sections", () => {
     expect(count("/household/aggregate/portfolio-summary")).toBe(1);
   });
 
-  it("shows a family failure on its own and retries all the member summaries", async () => {
+  it("shows a family failure on its own and retries the family summary", async () => {
     let failing = true;
-    serve(path => path === `/household-members/${ASHA}/portfolio-summary` && failing ? json({ detail: "boom" }, 500) : undefined);
-    renderPage();
+    serve(path => path === "/household/aggregate/portfolio-summary" && failing ? json({ detail: "boom" }, 500) : undefined);
+    renderPage({ viewMode: "member", memberId: DEV });
     expect(await screen.findByText("Couldn't load family members")).toBeInTheDocument();
-    expect(screen.getByTestId("value-total")).toHaveTextContent("₹5,212");
+    expect(screen.getByTestId("value-total")).toHaveTextContent("₹3,012");
     failing = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByTestId(`family-row-${ASHA}`)).toBeInTheDocument();
@@ -222,7 +230,7 @@ describe("PortfolioPage: member scope and the member switch", () => {
       `/household-members/${DEV}/portfolio-allocation`,
       `/household-members/${DEV}/portfolio-value-series?days=30`,
     ]));
-    expect(calls.some(call => call.startsWith("/household/aggregate"))).toBe(false);
+    expect(calls).toContain("/household/aggregate/portfolio-summary");
   });
 
   it("names the member in the subtitle and marks them in the family card", async () => {
@@ -295,6 +303,96 @@ describe("PortfolioPage: an MF-only user (Gold and Real Estate flags off)", () =
     await screen.findByTestId("value-total");
     await screen.findByTestId(`family-row-${ASHA}`);
     expect(calls.filter(call => call.includes("/home/allocation"))).toEqual([]);
-    expect(calls).toHaveLength(6);
+    expect(calls).toHaveLength(4);
+  });
+});
+
+describe("PortfolioPage: LT-5 family card from member_totals", () => {
+  it("family view: asks for the summary once and never per member", async () => {
+    const sixMembers = [
+      { id: "m1", name: "Member One" },
+      { id: "m2", name: "Member Two" },
+      { id: "m3", name: "Member Three" },
+      { id: "m4", name: "Member Four" },
+      { id: "m5", name: "Member Five" },
+      { id: "m6", name: "Member Six" },
+    ];
+    serve(path =>
+      path === "/household/aggregate/portfolio-summary"
+        ? json(familySummaryFixture(sixMembers.map((m, i) => ({ id: m.id, value: `${(i + 1) * 1000}.00` }))))
+        : undefined
+    );
+    renderPage({ members: sixMembers });
+    await screen.findByTestId("family-row-m1");
+    expect(count("/household/aggregate/portfolio-summary")).toBe(1);
+    expect(calls.filter(call => call.startsWith("/household-members/"))).toEqual([]);
+  });
+
+  it("one member's view: loads the family summary once for the card", async () => {
+    serve();
+    renderPage({ viewMode: "member", memberId: DEV });
+    await screen.findByTestId(`family-row-${ASHA}`);
+    expect(count("/household/aggregate/portfolio-summary")).toBe(1);
+  });
+
+  it("shows the same names, order, values and shares as before", async () => {
+    serve();
+    renderPage();
+    expect(await screen.findByTestId(`family-value-${ASHA}`)).toHaveTextContent("₹2,200 (42.2%)");
+    expect(screen.getByTestId(`family-value-${DEV}`)).toHaveTextContent("₹3,012 (57.8%)");
+    expect(screen.getByTestId(`family-row-${ASHA}`)).toHaveTextContent("Asharao");
+    expect(screen.getByTestId(`family-row-${DEV}`)).toHaveTextContent("DevRao");
+    const rows = screen.getAllByTestId(/^family-row-/);
+    expect(rows.map(r => r.getAttribute("data-testid"))).toEqual([
+      `family-row-${ASHA}`,
+      `family-row-${DEV}`,
+    ]);
+  });
+
+  it("leaves out a member the reply does not list", async () => {
+    const threeMembers = [...MEMBERS, { id: "m3", name: "Third Member" }];
+    serve(path =>
+      path === "/household/aggregate/portfolio-summary"
+        ? json(familySummaryFixture([{ id: ASHA, value: "2200.00" }, { id: DEV, value: "3012.00" }]))
+        : undefined
+    );
+    renderPage({ members: threeMembers });
+    await screen.findByTestId(`family-row-${ASHA}`);
+    expect(screen.getByTestId(`family-row-${DEV}`)).toBeInTheDocument();
+    expect(screen.queryByTestId("family-row-m3")).toBeNull();
+  });
+
+  it("older reply without member_totals: page works, card is not shown", async () => {
+    serve(path =>
+      path === "/household/aggregate/portfolio-summary"
+        ? json(familySummaryFixture("older reply"))
+        : undefined
+    );
+    renderPage();
+    expect(await screen.findByTestId("value-total")).toHaveTextContent("₹5,212");
+    expect(screen.queryByRole("region", { name: "Family Members" })).toBeNull();
+  });
+
+  it("failed summary: the card shows its Retry as today", async () => {
+    let failing = true;
+    serve(path =>
+      path === "/household/aggregate/portfolio-summary" && failing
+        ? json({ detail: "boom" }, 500)
+        : undefined
+    );
+    renderPage();
+    expect(await screen.findByText("Couldn't load family members")).toBeInTheDocument();
+    failing = false;
+    const retryButtons = screen.getAllByRole("button", { name: "Retry" });
+    fireEvent.click(retryButtons[retryButtons.length - 1]);
+    expect(await screen.findByTestId(`family-row-${ASHA}`)).toBeInTheDocument();
+  });
+
+  it("fewer than two members: no extra call, no card", async () => {
+    serve();
+    renderPage({ members: [MEMBERS[1]], viewMode: "member", memberId: DEV });
+    expect(await screen.findByTestId("value-total")).toHaveTextContent("₹3,012");
+    expect(count("/household/aggregate/portfolio-summary")).toBe(0);
+    expect(screen.queryByTestId("family-bar")).toBeNull();
   });
 });

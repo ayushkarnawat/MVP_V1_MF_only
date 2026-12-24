@@ -19,7 +19,7 @@ The window start and end use the closing holding price date, with the Indian dat
 
 from calendar import monthrange
 from bisect import bisect_right
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -40,7 +40,6 @@ from app.models.transaction import Transaction
 from app.services.analytics.benchmark import _portfolio_xirr, _xirr_str, signed_flow_pairs
 from app.services.analytics.schemas import BenchmarkWindowRow, FundWindowXirr, IndexXirrRow
 from app.services.analytics.xirr import xirr
-from app.services.analytics.xirr_fast import xirr_fast
 from app.services.dashboard.snapshots import get_month_detail, get_snapshots, reuse_nav_series
 
 WINDOWS: tuple[str, ...] = ("1Y", "3Y", "5Y", "SI")
@@ -207,7 +206,6 @@ def index_window_xirr(
     start: date | None,
     start_value: Decimal | None,
     today: date,
-    solver: Callable[[list[tuple[date, Decimal]]], Decimal | None] | None = None,
 ) -> Decimal | None:
     units = Decimal("0")
     replayed: list[tuple[date, Decimal]] = []
@@ -239,7 +237,7 @@ def index_window_xirr(
     if terminal_level is None or not replayed:
         return None
     replayed.append((today, units * terminal_level))
-    return (solver or xirr)(replayed)
+    return xirr(replayed)
 
 
 @dataclass(frozen=True)
@@ -283,7 +281,7 @@ def audited_index_replay(levels: IndexLevels, flows, start, opening_value, today
     if not cashflows:
         return BenchmarkReplay(None, None, "There are no investments to compare in this period.")
     closing_value = units * close
-    rate = xirr_fast([*cashflows, (today, closing_value)]) if solve else None
+    rate = xirr([*cashflows, (today, closing_value)]) if solve else None
     return BenchmarkReplay(rate, closing_value)
 
 
@@ -293,7 +291,6 @@ def _index_rows(
     start_value: Decimal | None,
     today: date,
     levels: Mapping[BenchmarkIndex, IndexLevels],
-    solver: Callable[[list[tuple[date, Decimal]]], Decimal | None] | None = None,
     known_rates: Mapping[BenchmarkIndex, Decimal | None] | None = None,
 ) -> list[IndexXirrRow]:
     rows = []
@@ -308,7 +305,6 @@ def _index_rows(
                 start,
                 start_value,
                 today,
-                solver,
             )
         rows.append(IndexXirrRow(index=index, xirr=_xirr_str(rate)))
     return rows
@@ -343,7 +339,6 @@ def compute_window_rows(
                     None,
                     ctx.today,
                     levels,
-                    solver=xirr_fast,
                     known_rates=since_inception.indices if reuse_legacy else None,
                 )
             rows.append(
@@ -388,7 +383,7 @@ def compute_window_rows(
             continue
 
         flows = signed_flow_pairs([txn for txn in transactions if start < txn.date <= ctx.today])
-        portfolio_rate = xirr_fast(
+        portfolio_rate = xirr(
             [(start, -start_value), *flows, (ctx.today, current_value)]
         )
         rows.append(
@@ -403,7 +398,6 @@ def compute_window_rows(
                     start_value,
                     ctx.today,
                     levels,
-                    solver=xirr_fast,
                 ),
             )
         )
@@ -466,7 +460,7 @@ def compute_fund_window_rows(
         flows = signed_flow_pairs(
             [txn for txn in fund_transactions if start < txn.date <= ctx.today], extra_debits
         )
-        fund_rate = xirr_fast(
+        fund_rate = xirr(
             [(start, -start_value), *flows, (ctx.today, fund_current_value)]
         )
         benchmark_rate = index_window_xirr(
@@ -475,7 +469,6 @@ def compute_fund_window_rows(
             start,
             start_value,
             ctx.today,
-            xirr_fast,
         )
         rows.append(
             FundWindowXirr(

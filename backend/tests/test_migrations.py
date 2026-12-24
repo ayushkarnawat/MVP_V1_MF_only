@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0102"
+HEAD_REVISION = "0103"
 
 
 def test_pipeline_intakes_0102_upgrade_downgrade(monkeypatch):

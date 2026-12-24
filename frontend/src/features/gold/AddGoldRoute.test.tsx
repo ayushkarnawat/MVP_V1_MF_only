@@ -15,7 +15,7 @@ vi.mock("../../shell/scope/ScopeContext", () => ({ useScope: () => ({ members: [
 vi.mock("../assets-shared/hooks", () => ({ useAssetConsent: () => ({ status: state.status, data: { ...consentNotice, accepted: state.accepted }, retry: vi.fn() }) }));
 vi.mock("./hooks", () => ({ useSgbSeriesSearch: () => ({ status: "ready", data: series }) }));
 vi.mock("./api", () => ({ addGoldHolding: vi.fn() }));
-vi.mock("../assets-shared/api", () => ({ postAssetConsent: vi.fn() }));
+vi.mock("../assets-shared/api", () => ({ postAssetConsent: vi.fn(), onAssetConsentRequired: () => () => {} }));
 vi.mock("./AddGoldFlow", () => ({ AddGoldFlow: (props: AddGoldFlowProps) => {
   state.props = props;
   return <><button onClick={() => props.onSave({ gold_type: "etf", member_id: "member-a", scheme_id: "scheme-a", scheme: { scheme_id: "scheme-a", name: "Example gold ETF", gram_factor: "0.01", nav: "100", nav_date: "2026-12-10" }, purchases: [{ date: "2026-12-01", units: "2.125", price: "100", amount: "212.50" }] })}>Save test</button><button onClick={props.onCancel}>Cancel test</button></>;

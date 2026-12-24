@@ -16,7 +16,9 @@ this module needing its own separate union-then-warm step.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -27,13 +29,16 @@ from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db.session import commit_off_loop
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.folio import Folio
 from app.models.user import HouseholdMember
+from app.services.admin import page_speed
 from app.services.analytics.allocation import compute_category_allocation
 from app.services.analytics.benchmark import compute_fund_vs_benchmark, compute_portfolio_vs_benchmarks
 from app.services.analytics.category_ranking import compute_category_ranking
+from app.services.analytics.nse_indices_client import index_level_memory
 from app.services.analytics.investment_withdrawal import compute_investment_withdrawal
 from app.services.analytics.valuation import compute_valuation
 from app.services.analytics.overlap import compute_overlap
@@ -238,6 +243,7 @@ def _mark_section_failed(db: Session, user_id: uuid.UUID, scope_key: str, sectio
 
 
 async def recompute_household_analytics(db: Session, user_id: uuid.UUID) -> None:
+    clock = time.perf_counter()
     status = db.get(AnalyticsRecomputeStatus, user_id)
     if status is None:
         status = AnalyticsRecomputeStatus(user_id=user_id, started_at=datetime.now(timezone.utc))
@@ -255,39 +261,43 @@ async def recompute_household_analytics(db: Session, user_id: uuid.UUID) -> None
         scopes: list[tuple[str, uuid.UUID | None, list[uuid.UUID]]] = [("combined", None, all_member_ids)]
         scopes += [(str(m.id), m.id, [m.id]) for m in members]
 
-        for scope_key, household_member_id, scoped_member_ids in scopes:
-            for section in _SECTIONS:
-                try:
-                    result = await section.compute(db, scoped_member_ids)
-                    payload = section.wrap_combined(statuses, result) if scope_key == "combined" else result
-                except Exception:
-                    logger.exception(
-                        "recompute_household_analytics: section=%s failed for user=%s scope=%s",
-                        section.name, user_id, scope_key,
-                    )
+        with index_level_memory():
+            for scope_key, household_member_id, scoped_member_ids in scopes:
+                for section in _SECTIONS:
+                    try:
+                        result = await section.compute(db, scoped_member_ids)
+                        payload = section.wrap_combined(statuses, result) if scope_key == "combined" else result
+                    except Exception:
+                        logger.exception(
+                            "recompute_household_analytics: section=%s failed for user=%s scope=%s",
+                            section.name, user_id, scope_key,
+                        )
+                        if _locked_generation(db, user_id) != captured_generation:
+                            return
+                        _mark_section_failed(db, user_id, scope_key, section.name)
+                        db.query(AnalyticsRecomputeStatus).filter_by(user_id=user_id).update(
+                            {AnalyticsRecomputeStatus.started_at: datetime.now(timezone.utc)}, synchronize_session=False)
+                        await commit_off_loop(db)
+                        continue
+
                     if _locked_generation(db, user_id) != captured_generation:
                         return
-                    _mark_section_failed(db, user_id, scope_key, section.name)
+                    _upsert_section(db, user_id, scope_key, household_member_id, section.name, payload)
+                    # Heartbeat: a long run (e.g. a never-held category's first peer
+                    # download) must not pass the 15-minute stuck ceiling and get a
+                    # second run started beside it (8 Oct review).
                     db.query(AnalyticsRecomputeStatus).filter_by(user_id=user_id).update(
                         {AnalyticsRecomputeStatus.started_at: datetime.now(timezone.utc)}, synchronize_session=False)
                     await commit_off_loop(db)
-                    continue
-
-                if _locked_generation(db, user_id) != captured_generation:
-                    return
-                _upsert_section(db, user_id, scope_key, household_member_id, section.name, payload)
-                # Heartbeat: a long run (e.g. a never-held category's first peer
-                # download) must not pass the 15-minute stuck ceiling and get a
-                # second run started beside it (8 Oct review).
-                db.query(AnalyticsRecomputeStatus).filter_by(user_id=user_id).update(
-                    {AnalyticsRecomputeStatus.started_at: datetime.now(timezone.utc)}, synchronize_session=False)
-                await commit_off_loop(db)
     finally:
         db.query(AnalyticsRecomputeStatus).filter_by(user_id=user_id).update(
             {AnalyticsRecomputeStatus.started_at: None},
             synchronize_session=False,
         )
         await commit_off_loop(db)
+    # Only a run that got to the end: one that a newer run replaced has already returned.
+    if settings.page_speed_enabled:
+        await asyncio.to_thread(page_speed.record_job, "job:analytics_rebuild", int((time.perf_counter() - clock) * 1000))
 
 
 async def recompute_households_holding(db: Session, scheme_ids: list[uuid.UUID]) -> tuple[int, int]:

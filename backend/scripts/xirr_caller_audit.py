@@ -132,9 +132,6 @@ async def audit() -> list[AuditRow]:
             stack.enter_context(patch.object(module, "date", AuditDate))
         for module in (dashboard_xirr, benchmark, benchmark_windows, returns):
             stack.enter_context(patch.object(module, "xirr", record_solver(module.xirr, rows)))
-        stack.enter_context(patch.object(
-            benchmark_windows, "xirr_fast", record_solver(benchmark_windows.xirr_fast, rows),
-        ))
 
         member_ids = [household.asha_id, household.dev_id]
         scope = ScopeContext(member_ids, "combined", True)

@@ -1,0 +1,30 @@
+.ufa-speed-ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ufa-speed-h1 {
+  font-family: var(--font-display, "DM Sans", sans-serif);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+
+.ufa-speed-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--shell-text-body, var(--ui-text-muted));
+}
+
+.ufa-speed-status {
+  margin-bottom: 12px;
+}
+
+.ufa-speed-page .ufa-kpi-tile[data-tone="neg"] .ufa-kpi-note {
+  color: var(--neg-text);
+}

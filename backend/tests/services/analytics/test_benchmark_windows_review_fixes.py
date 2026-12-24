@@ -192,16 +192,14 @@ def test_index_replay_that_sells_more_units_than_it_holds_has_no_rate(last_level
     sell 1,181.8 units but holds 1,000. The old code solved the negative terminal value anyway and
     returned 29.95% (index +20% afterwards) or +43.5% (index 95)."""
     from app.services.analytics.benchmark_windows import index_window_xirr
-    from app.services.analytics.xirr_fast import xirr_fast
 
     start, middle, today = date(2025, 9, 30), date(2026, 2, 27), date(2026, 10, 24)
     levels = _levels_100_110_x(start, middle, today, last_level)
 
-    for solver in (None, xirr_fast):
-        assert (
-            index_window_xirr(levels, [(middle, Decimal("130000"))], start, Decimal("100000"), today, solver)
-            is None
-        )
+    assert (
+        index_window_xirr(levels, [(middle, Decimal("130000"))], start, Decimal("100000"), today)
+        is None
+    )
 
 
 def test_index_replay_that_sells_more_units_than_it_holds_has_no_since_inception_rate_either():

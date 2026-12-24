@@ -204,7 +204,7 @@ async def get_member_holdings(
     db: DbSession = Depends(get_db),
 ):
     require_member(db, user.id, member_id)
-    holdings = await compute_holdings(db, [member_id])
+    holdings = await compute_holdings(db, [member_id], allow_stale_today=True)
     xirr_summary = calculate_dashboard_xirr(db, [member_id], holdings)
     return MemberHoldingsResponse(
         has_opening_lot=xirr_summary.has_opening_lot,

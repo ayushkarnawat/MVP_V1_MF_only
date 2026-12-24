@@ -79,7 +79,7 @@ export function sips(): AggregateSipsResponse {
       sip({ scheme_id: "S-JM", scheme_name: "JM Flexi Cap Fund", sip_amount: "5005.00", next_due_date: "2026-10-26", household_member_id: "m2", household_member_name: "Aarohi" }),
       sip({ scheme_id: "S-HDFC", scheme_name: "HDFC Mid-Cap Opportunities Fund", sip_amount: "12995.00", next_due_date: "2026-10-27", household_member_id: "m3", household_member_name: "Parents", series_count: 2 }),
       sip({ scheme_id: "S-PPFAS", scheme_name: "Parag Parikh Flexi Cap Fund", sip_amount: "16244.00", next_due_date: "2026-10-27", household_member_id: "m1", household_member_name: "Siddharth" }),
-      sip({ scheme_id: "S-SBI", scheme_name: "SBI Bluechip Fund", sip_amount: "4873.00", next_due_date: "2026-11-05", household_member_id: "m3", household_member_name: "Parents", status: "stopped" }),
+      sip({ scheme_id: "S-SBI", scheme_name: "SBI Bluechip Fund", sip_amount: "4873.00", next_due_date: "2026-11-05", household_member_id: "m3", household_member_name: "Parents", sip_date: "2026-07-05", status: "stopped" }),
     ],
   };
 }

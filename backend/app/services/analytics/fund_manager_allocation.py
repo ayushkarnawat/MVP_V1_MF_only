@@ -118,7 +118,7 @@ def _pick_for_fund(rows: list[SchemeFundManager], holding) -> MainManager:
 async def compute_fund_manager_allocation(
     db: Session, household_member_ids: list[uuid.UUID]
 ) -> FundManagerAllocationSummary:
-    holdings = await compute_holdings(db, household_member_ids)
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
     if not holdings:
         return FundManagerAllocationSummary(manager_groups=[], unavailable_schemes=[])
 

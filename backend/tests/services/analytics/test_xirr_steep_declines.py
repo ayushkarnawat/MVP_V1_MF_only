@@ -8,14 +8,13 @@ from decimal import Decimal
 import pytest
 
 from app.services.analytics.xirr import xirr
-from app.services.analytics.xirr_fast import xirr_fast
 
 _START = date(2025, 1, 1)
 _END = date(2026, 1, 1)  # exactly 365 days
 
 
 @pytest.mark.parametrize("terminal", ["50000", "45000", "40000", "30000", "5000"])
-@pytest.mark.parametrize("solver", [xirr_fast, xirr], ids=["fast", "legacy"])
+@pytest.mark.parametrize("solver", [xirr], ids=["sole"])
 def test_solvers_find_steep_one_year_declines(solver, terminal):
     flows = [(_START, Decimal("-100000")), (_END, Decimal(terminal))]
 
@@ -57,7 +56,7 @@ def _npv(flows, rate):
     )
 
 
-@pytest.mark.parametrize("solver", [xirr_fast, xirr], ids=["fast", "legacy"])
+@pytest.mark.parametrize("solver", [xirr], ids=["sole"])
 def test_solvers_find_a_root_of_realistic_shapes_including_steep_declines(solver):
     """Every shape has a root by construction. The solver must return one (never None), and nearly always
     the constructed one: a few shapes whose flows change sign several times have more than one root."""
@@ -81,6 +80,12 @@ def test_solvers_find_a_root_of_realistic_shapes_including_steep_declines(solver
 def test_solvers_still_return_none_when_no_rate_exists():
     same_day = [(_START, Decimal("-100")), (_START, Decimal("110"))]
     only_outflows = [(_START, Decimal("-100")), (_END, Decimal("-5"))]
-    for solver in (xirr_fast, xirr):
+    for solver in (xirr,):
         assert solver(same_day) is None
         assert solver(only_outflows) is None
+
+
+def test_money_in_and_out_on_one_day_with_nothing_left_is_zero_percent():
+    """Combining the flows of a day leaves nothing two-sided here; the answer stays the one from before LT-2."""
+    day, later = date(2026, 3, 5), date(2026, 12, 1)
+    assert xirr([(day, Decimal("-5000")), (day, Decimal("5000")), (later, Decimal("0"))]) == 0

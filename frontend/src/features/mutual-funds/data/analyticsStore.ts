@@ -24,14 +24,20 @@ const EMPTY: StoreState = Object.freeze({
   loadedAt: null,
 });
 
-const POLL_MS = 3000;
+const FAST_MS = 3000;
+const FAST_FOR_MS = 120_000;
+const SLOW_MS = 15_000;
+const GIVE_UP_MS = 600_000;
 const FRESH_MS = 5 * 60 * 1000;
 
 interface CacheEntry {
+  scope: string;
   state: StoreState;
   listeners: Set<() => void>;
   inFlight: Promise<void> | null;
   pollTimer: ReturnType<typeof setTimeout> | null;
+  pollElapsedMs: number;
+  pollSegmentStartedAt: number | null;
 }
 
 const cache = new Map<string, CacheEntry>();
@@ -41,23 +47,157 @@ function getEntryKey(scope: string): string {
   return `${token}|${scope}`;
 }
 
+function createEntry(scope: string): CacheEntry {
+  return {
+    scope,
+    state: EMPTY,
+    listeners: new Set(),
+    inFlight: null,
+    pollTimer: null,
+    pollElapsedMs: 0,
+    pollSegmentStartedAt: null,
+  };
+}
+
 function isSettled(section?: AnalyticsSectionState): boolean {
   return Boolean(section && (section.payload !== null || section.failed_at !== null));
 }
 
-function schedulePolling(scope: string, entry: CacheEntry): void {
+function isDocumentHidden(): boolean {
+  return typeof document !== "undefined" && document.visibilityState === "hidden";
+}
+
+function getPollElapsedMs(entry: CacheEntry, now: number): number {
+  if (entry.pollSegmentStartedAt === null) {
+    return entry.pollElapsedMs;
+  }
+  return entry.pollElapsedMs + Math.max(0, now - entry.pollSegmentStartedAt);
+}
+
+function pausePollClock(entry: CacheEntry, now: number): void {
+  if (entry.pollSegmentStartedAt !== null) {
+    entry.pollElapsedMs += Math.max(0, now - entry.pollSegmentStartedAt);
+    entry.pollSegmentStartedAt = null;
+  }
+}
+
+function resetPollClock(entry: CacheEntry): void {
+  entry.pollElapsedMs = 0;
+  entry.pollSegmentStartedAt = null;
+}
+
+function notifyListeners(entry: CacheEntry): void {
+  for (const listener of entry.listeners) {
+    listener();
+  }
+}
+
+function giveUp(entry: CacheEntry, now: number): void {
   if (entry.pollTimer) {
     clearTimeout(entry.pollTimer);
     entry.pollTimer = null;
   }
-  const hasUnsettled = ANALYTICS_SECTION_NAMES.some(name => !isSettled(entry.state.sections[name]));
-  const shouldPoll = entry.listeners.size > 0 && (entry.state.recomputing || hasUnsettled);
-  if (shouldPoll) {
-    entry.pollTimer = setTimeout(() => {
-      entry.pollTimer = null;
-      void analyticsStore.refresh(scope);
-    }, POLL_MS);
+  resetPollClock(entry);
+  const failedAt = new Date(now).toISOString();
+  const sections: Partial<Record<AnalyticsSectionName, AnalyticsSectionState>> = {
+    ...entry.state.sections,
+  };
+  for (const name of ANALYTICS_SECTION_NAMES) {
+    if (!isSettled(sections[name])) {
+      sections[name] = {
+        payload: null,
+        computed_at: null,
+        failed_at: failedAt,
+      };
+    }
   }
+  entry.state = {
+    ...entry.state,
+    sections,
+    recomputing: false,
+  };
+}
+
+function schedulePolling(entry: CacheEntry, notifyOnGiveUp = false): void {
+  if (entry.pollTimer) {
+    clearTimeout(entry.pollTimer);
+    entry.pollTimer = null;
+  }
+  const hasUnsettled = ANALYTICS_SECTION_NAMES.some(
+    (name) => !isSettled(entry.state.sections[name])
+  );
+  const shouldPoll =
+    entry.listeners.size > 0 && (entry.state.recomputing || hasUnsettled);
+  if (!shouldPoll) {
+    resetPollClock(entry);
+    return;
+  }
+  const now = Date.now();
+  if (isDocumentHidden()) {
+    pausePollClock(entry, now);
+    return;
+  }
+  if (entry.pollSegmentStartedAt === null) {
+    entry.pollSegmentStartedAt = now;
+  }
+  const elapsed = getPollElapsedMs(entry, now);
+  if (elapsed >= GIVE_UP_MS) {
+    giveUp(entry, now);
+    if (notifyOnGiveUp) {
+      notifyListeners(entry);
+    }
+    return;
+  }
+  const delay = elapsed < FAST_FOR_MS ? FAST_MS : SLOW_MS;
+  entry.pollTimer = setTimeout(() => {
+    entry.pollTimer = null;
+    const tickNow = Date.now();
+    if (isDocumentHidden()) {
+      pausePollClock(entry, tickNow);
+      return;
+    }
+    if (getPollElapsedMs(entry, tickNow) >= GIVE_UP_MS) {
+      giveUp(entry, tickNow);
+      notifyListeners(entry);
+      return;
+    }
+    void analyticsStore.refresh(entry.scope);
+  }, delay);
+}
+
+function handleVisibilityChange(): void {
+  const now = Date.now();
+  if (isDocumentHidden()) {
+    for (const entry of cache.values()) {
+      pausePollClock(entry, now);
+      if (entry.pollTimer) {
+        clearTimeout(entry.pollTimer);
+        entry.pollTimer = null;
+      }
+    }
+    return;
+  }
+  for (const entry of cache.values()) {
+    const hasUnsettled = ANALYTICS_SECTION_NAMES.some(
+      (name) => !isSettled(entry.state.sections[name])
+    );
+    const shouldPoll =
+      entry.listeners.size > 0 && (entry.state.recomputing || hasUnsettled);
+    if (!shouldPoll) continue;
+    if (getPollElapsedMs(entry, now) >= GIVE_UP_MS) {
+      giveUp(entry, now);
+      notifyListeners(entry);
+      continue;
+    }
+    if (entry.pollSegmentStartedAt === null) {
+      entry.pollSegmentStartedAt = now;
+    }
+    void analyticsStore.refresh(entry.scope);
+  }
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
 export const analyticsStore = {
@@ -65,12 +205,7 @@ export const analyticsStore = {
     const key = getEntryKey(scope);
     let entry = cache.get(key);
     if (!entry) {
-      entry = {
-        state: EMPTY,
-        listeners: new Set(),
-        inFlight: null,
-        pollTimer: null,
-      };
+      entry = createEntry(scope);
       cache.set(key, entry);
     }
 
@@ -87,7 +222,7 @@ export const analyticsStore = {
           fetchError: null,
           loadedAt: Date.now(),
         };
-        schedulePolling(scope, entry);
+        schedulePolling(entry, false);
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : "Failed to load analytics data";
         entry.state = {
@@ -96,9 +231,7 @@ export const analyticsStore = {
         };
       } finally {
         entry.inFlight = null;
-        for (const listener of entry.listeners) {
-          listener();
-        }
+        notifyListeners(entry);
       }
     })();
 
@@ -110,12 +243,7 @@ export const analyticsStore = {
     const key = getEntryKey(scope);
     let entry = cache.get(key);
     if (!entry) {
-      entry = {
-        state: EMPTY,
-        listeners: new Set(),
-        inFlight: null,
-        pollTimer: null,
-      };
+      entry = createEntry(scope);
       cache.set(key, entry);
     }
 
@@ -125,16 +253,29 @@ export const analyticsStore = {
     if (isStale) {
       void this.refresh(scope);
     } else {
-      schedulePolling(scope, entry);
+      schedulePolling(entry, true);
     }
 
     return () => {
       entry.listeners.delete(listener);
-      if (entry.listeners.size === 0 && entry.pollTimer) {
-        clearTimeout(entry.pollTimer);
-        entry.pollTimer = null;
+      if (entry.listeners.size === 0) {
+        if (entry.pollTimer) {
+          clearTimeout(entry.pollTimer);
+          entry.pollTimer = null;
+        }
+        pausePollClock(entry, Date.now());
       }
     };
+  },
+
+  resetPolling(scope: string): void {
+    const entry = cache.get(getEntryKey(scope));
+    if (!entry) return;
+    if (entry.pollTimer) {
+      clearTimeout(entry.pollTimer);
+      entry.pollTimer = null;
+    }
+    resetPollClock(entry);
   },
 
   getSnapshot(scope: string): StoreState {
@@ -243,6 +384,7 @@ export function useMfAnalytics<S extends AnalyticsSectionName>(name: S): {
 
   const retry = useCallback(() => {
     if (!scope) return;
+    analyticsStore.resetPolling(scope);
     void Promise.resolve(retryAnalyticsScope(scope))
       .catch(() => {})
       .then(() => analyticsStore.refresh(scope));

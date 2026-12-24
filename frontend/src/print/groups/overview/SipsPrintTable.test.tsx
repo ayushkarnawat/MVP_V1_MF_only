@@ -125,4 +125,30 @@ describe("SipsPrintTable", () => {
     const src = readFileSync(resolve("src/print/groups/overview/SipsPrintTable.tsx"), "utf8");
     expect(src).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(/i);
   });
+
+  it("PDF: Stopped table has Last paid with the payment date, Active table still has Next due", () => {
+    const stoppedWithDate: SipRow[] = [
+      {
+        scheme_id: "s3",
+        scheme_name: "UTI Nifty 50 Index Fund",
+        household_member_id: "m1",
+        household_member_name: "Aarav",
+        sip_date: "2026-08-05",
+        sip_amount: "4000.00",
+        next_due_date: "2026-09-05",
+        status: "stopped",
+      },
+    ];
+    render(<SipsPrintTable sips={activeSips} stopped={stoppedWithDate} monthlyTotal="17500.00" />);
+
+    const [activeTable, stoppedTable] = screen.getAllByRole("table");
+    const activeHeaders = within(activeTable).getAllByRole("columnheader").map(h => h.textContent?.trim());
+    expect(activeHeaders).toEqual(["Fund", "Member", "Instalment", "Day", "Next due"]);
+    expect(within(activeTable).getByText(formatDate("2026-12-05"))).toBeInTheDocument();
+
+    const stoppedHeaders = within(stoppedTable).getAllByRole("columnheader").map(h => h.textContent?.trim());
+    expect(stoppedHeaders).toEqual(["Fund", "Member", "Instalment", "Day", "Last paid"]);
+    expect(within(stoppedTable).getByText(formatDate("2026-08-05"))).toBeInTheDocument();
+    expect(within(stoppedTable).queryByText(formatDate("2026-09-05"))).toBeNull();
+  });
 });

@@ -136,6 +136,7 @@
     "ytm": "6.7500"
   },
   "holdings_as_of": "2026-11-30",
+  "holdings_state": "ok",
   "kind": "debt",
   "scheme_id": "4aea4046-3c0a-5c7e-99ca-b4afd863a633",
   "state_notes": [

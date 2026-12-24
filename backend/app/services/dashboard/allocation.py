@@ -17,7 +17,7 @@ from app.services.dashboard.schemas import AllocationBucket, AllocationSummary
 
 
 async def compute_allocation(db: Session, household_member_ids: list[uuid.UUID]) -> AllocationSummary:
-    holdings = await compute_holdings(db, household_member_ids)
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
 
     valued_holdings = [h for h in holdings if not h.nav_unavailable]
     nav_unavailable_count = len(holdings) - len(valued_holdings)

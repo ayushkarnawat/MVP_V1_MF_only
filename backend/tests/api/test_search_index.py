@@ -207,7 +207,7 @@ def test_main_manager_parity_with_allocation_page_and_old_period_ignored_and_non
     household.db.add(SchemeFundManager(scheme_id=household.schemes[1].id, manager_name="Stale Example",
                                      sequence_order=0, reference_period=date(2026, 8, 1), match_method="MANUAL"))
     household.db.commit()
-    async def holdings(*args):
+    async def holdings(*args, **_kwargs):
         return [SimpleNamespace(scheme_id=str(scheme.id), scheme_name=scheme.name, amc_name=scheme.amc_name,
                                 sebi_category=scheme.sebi_category, asset_class=asset_class_bucket(scheme.sebi_category),
                                 current_value="1000")]
