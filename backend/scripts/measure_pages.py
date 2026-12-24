@@ -57,6 +57,10 @@ PAGES: dict[str, tuple[str, ...]] = {
 }
 
 
+# When a reply was worked out, not what it says: two servers never share it.
+CLOCK_KEYS = {"computed_at", "generated_at"}
+
+
 def faster(a: list[float], b: list[float]) -> bool:
     """B must have a lower median and win at least 80% of paired runs."""
     return bool(
@@ -79,6 +83,8 @@ def same_reply(a: Any, b: Any) -> list[str]:
                 pass
         if type(left) is not type(right):
             return [path or "$"]
+        if key in CLOCK_KEYS and isinstance(left, str):
+            return []
         if isinstance(left, dict):
             result = []
             for name in sorted(left.keys() | right.keys()):

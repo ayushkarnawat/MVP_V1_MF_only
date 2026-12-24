@@ -20,6 +20,13 @@ def test_faster_needs_lower_middle_and_8_of_10_pairs():
     assert faster([10], [9, 9]) is False
 
 
+def test_same_reply_ignores_when_a_reply_was_worked_out():
+    same_reply = script().same_reply
+    assert same_reply({"computed_at": "10:00", "value": "1"}, {"computed_at": "10:01", "value": "1"}) == []
+    assert same_reply({"computed_at": "10:00"}, {"computed_at": None}) == ["computed_at"]
+    assert same_reply({"nav_date": "2026-12-22"}, {"nav_date": "2026-12-23"}) == ["nav_date"]
+
+
 def test_same_reply_ignores_only_tiny_xirr_differences():
     same_reply = script().same_reply
     assert same_reply({"xirr": "0.1200000000001"}, {"xirr": "0.12"}) == []
