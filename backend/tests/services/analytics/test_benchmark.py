@@ -79,7 +79,7 @@ def _mock_holdings_multi(nav_by_scheme_id):
     return (
         patch(
             "app.services.dashboard.holdings.get_nav_on_or_before",
-            new=AsyncMock(side_effect=lambda db_, scheme, on_date: (nav_by_scheme_id[scheme.id], date.today())),
+            new=AsyncMock(side_effect=lambda db_, scheme, on_date, **_kwargs: (nav_by_scheme_id[scheme.id], date.today())),
         ),
         patch("app.services.dashboard.holdings.get_previous_nav_from_cache", return_value=None),
     )

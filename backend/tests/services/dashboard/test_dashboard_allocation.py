@@ -58,7 +58,7 @@ def test_compute_allocation_groups_by_asset_class_and_amc():
 
     with patch(
         "app.services.dashboard.holdings.get_nav_on_or_before",
-        new=AsyncMock(side_effect=lambda db_, scheme, on_date: (Decimal("60.0000"), date(2024, 6, 1)) if scheme.amc_name == "HDFC AMC" else (Decimal("40.0000"), date(2024, 6, 1))),
+        new=AsyncMock(side_effect=lambda db_, scheme, on_date, **_kwargs: (Decimal("60.0000"), date(2024, 6, 1)) if scheme.amc_name == "HDFC AMC" else (Decimal("40.0000"), date(2024, 6, 1))),
     ), patch("app.services.dashboard.holdings.get_previous_nav_from_cache", return_value=None):
         summary = asyncio.run(compute_allocation(db, [member.id]))
 
@@ -89,7 +89,7 @@ def test_compute_allocation_sorts_both_breakdowns_by_value_descending():
 
     with patch(
         "app.services.dashboard.holdings.get_nav_on_or_before",
-        new=AsyncMock(side_effect=lambda _db, scheme, _date: (Decimal("100.0000"), date.today()) if scheme.id == smaller.id else (Decimal("300.0000"), date.today())),
+        new=AsyncMock(side_effect=lambda _db, scheme, _date, **_kwargs: (Decimal("100.0000"), date.today()) if scheme.id == smaller.id else (Decimal("300.0000"), date.today())),
     ), patch("app.services.dashboard.holdings.get_previous_nav_from_cache", return_value=None):
         summary = asyncio.run(compute_allocation(db, [member.id]))
 
@@ -127,7 +127,7 @@ def test_compute_allocation_excludes_and_counts_nav_unavailable_holdings():
         Decimal("40.0000"),
     )
 
-    async def nav_result(_db, scheme, _on_date):
+    async def nav_result(_db, scheme, _on_date, **_kwargs):
         if scheme.id == valued_scheme.id:
             return Decimal("60.0000"), date(2024, 6, 1)
         return None

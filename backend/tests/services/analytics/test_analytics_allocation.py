@@ -67,7 +67,7 @@ def test_compute_category_allocation_buckets_by_granular_sebi_category():
 
     with patch(
         "app.services.dashboard.holdings.get_nav_on_or_before",
-        new=AsyncMock(side_effect=lambda db_, scheme, on_date: (Decimal("60.0000"), date(2024, 6, 1)) if scheme.id == flexicap.id else (Decimal("40.0000"), date(2024, 6, 1))),
+        new=AsyncMock(side_effect=lambda db_, scheme, on_date, **_kwargs: (Decimal("60.0000"), date(2024, 6, 1)) if scheme.id == flexicap.id else (Decimal("40.0000"), date(2024, 6, 1))),
     ), patch("app.services.dashboard.holdings.get_previous_nav_from_cache", return_value=None):
         summary = asyncio.run(compute_category_allocation(db, [member.id]))
 

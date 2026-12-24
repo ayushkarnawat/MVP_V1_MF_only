@@ -425,7 +425,7 @@ def category_rank_row(scheme: Scheme, pool: CategoryPool | None) -> CategoryRank
 
 
 async def compute_category_ranking(db: Session, household_member_ids: list[uuid.UUID]) -> CategoryRankingSummary:
-    holdings = await compute_holdings(db, household_member_ids)
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
     if not holdings:
         return CategoryRankingSummary(funds=[])
 
@@ -439,7 +439,7 @@ async def compute_category_ranking(db: Session, household_member_ids: list[uuid.
     pools: dict[tuple, CategoryPool] = {}
     rows: list[CategoryRankRow] = []
 
-    for scheme_id_str in unique_scheme_ids:
+    for scheme_id_str in sorted(unique_scheme_ids):
         scheme = schemes_by_id[scheme_id_str]
         if not scheme.sebi_category:
             rows.append(category_rank_row(scheme, None))

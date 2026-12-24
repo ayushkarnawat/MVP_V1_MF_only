@@ -268,7 +268,7 @@ async def compute_portfolio_vs_benchmarks(
     db: Session, household_member_ids: list[uuid.UUID]
 ) -> PortfolioBenchmarkSummary:
     transactions = _investment_transactions(db, household_member_ids)
-    holdings = await compute_holdings(db, household_member_ids) if transactions else []
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True) if transactions else []
     unpriced = frozenset(unpriced_holding_scheme_ids(holdings))
     if unpriced:
         holdings = [holding for holding in holdings if holding.scheme_id not in unpriced]
@@ -373,7 +373,7 @@ async def compute_fund_vs_benchmark(
     for txn in fund_level_transactions:
         grouped[folio_scheme[txn.folio_id]].append(txn)
 
-    holdings = await compute_holdings(db, household_member_ids)
+    holdings = await compute_holdings(db, household_member_ids, allow_stale_today=True)
     unpriced = frozenset(unpriced_holding_scheme_ids(holdings))
     holdings = [holding for holding in holdings if holding.scheme_id not in unpriced]
     current_values = _current_value_by_scheme(holdings)
