@@ -218,4 +218,5 @@ def test_existing_disclosure_scope_callers_unchanged(db, monkeypatch):
     spy = AsyncMock(return_value=[])
     monkeypatch.setattr(lookthrough, "compute_holdings", spy)
     asyncio.run(lookthrough.get_disclosure_scope(db, [__import__("uuid").uuid4()]))
-    assert spy.await_args.kwargs == {}
+    # LT-1: opening a page uses the saved price; it still never asks for stored_only.
+    assert spy.await_args.kwargs == {"allow_stale_today": True}
