@@ -177,8 +177,9 @@ class SipStream:
     def missed(self, as_of: date) -> int:
         if self.frequent:
             return STOP_AFTER_MISSED if (as_of - self.last_date).days > 30 else 0
+        last, every, covered = self.last_date, self.every, as_of - timedelta(days=GRACE_DAYS)
         n = 0
-        while self.due(n + 1) + timedelta(days=GRACE_DAYS) <= as_of:
+        while _add_months_clamped(last, (n + 1) * every) <= covered:
             n += 1
         return n
 
@@ -199,7 +200,48 @@ def _without_reversed(transactions: list[Transaction]) -> list[Transaction]:
     return sorted(paid, key=lambda t: t.date)
 
 
-def sip_streams(transactions: list[Transaction]) -> list[SipStream]:
+def _is_frequent(gaps: list[int]) -> bool:
+    """Weekly or daily: nearly every payment follows the last within a week or so. Equal SIPs a few days
+    apart (the 5th and the 8th) also have small gaps, but a long one every month."""
+    return len(gaps) >= 5 and 1 <= gaps[len(gaps) // 2] <= 8 and gaps[len(gaps) * 4 // 5] <= 14
+
+
+def _absorb_late_payments(streams: list[SipStream]) -> list[SipStream]:
+    """A debit more than a week late starts a stream of its own while the SIP carries on after it. When such a
+    short stream fits in the hole it left in an equal SIP, it is those instalments, not another SIP."""
+    kept = list(streams)
+    for late in sorted(streams, key=lambda s: len(s.paid)):
+        for other in kept:
+            if other is late or len(other.paid) <= len(late.paid):
+                continue
+            hole = any(a[0] < late.first_date and late.last_date < b[0]
+                       and len(late.paid) < _gap_months(a[0], b[0]) // other.every
+                       for a, b in zip(other.paid, other.paid[1:]))
+            if hole:
+                other.paid = sorted(other.paid + late.paid)
+                kept.remove(late)
+                break
+    return kept
+
+
+def _continues(old: SipStream, new: SipStream, as_of: date) -> bool:
+    """Is `new` the same SIP as `old`, with another amount or day? Only when `old` has really stopped paying:
+    otherwise a second SIP in the folio would hide the first one."""
+    due, grace = old.due(1), timedelta(days=GRACE_DAYS)
+    if old.frequent or new.frequent or not old.last_date < new.first_date < old.due(2) - grace:
+        return False
+    if due + grace <= as_of:                                  # its due date went by unpaid
+        return True
+    if due - grace <= new.first_date and due <= as_of:        # the new one took the place of that payment
+        return True
+    # First instalment on the day of registration, then the chosen day from the next month on.
+    return (len(old.paid) == 1 and old.amount_group == new.amount_group
+            and (new.first_date - old.last_date).days > 14
+            and (new.first_date.year, new.first_date.month) != (old.last_date.year, old.last_date.month))
+
+
+def sip_streams(transactions: list[Transaction], as_of: date) -> list[SipStream]:
+    """Each SIP of one folio with its own payments, as seen in a statement up to `as_of`."""
     clusters: list[list[Transaction]] = []
     for txn in sorted(_without_reversed(transactions), key=lambda t: t.amount):
         if clusters and _same_sip(clusters[-1][0].amount, txn.amount):
@@ -211,7 +253,7 @@ def sip_streams(transactions: list[Transaction]) -> list[SipStream]:
     for group, cluster in enumerate(clusters):
         rows = sorted((t.date, t.amount) for t in cluster)
         gaps = sorted((b[0] - a[0]).days for a, b in zip(rows, rows[1:]))
-        if len(rows) >= 6 and 1 <= gaps[len(gaps) // 2] <= 8:
+        if _is_frequent(gaps):
             recent = sum((rows[-1][0] - day).days < 28 for day, _ in rows)
             streams.append(SipStream(rows, recent, True, group))
             continue
@@ -227,14 +269,13 @@ def sip_streams(transactions: list[Transaction]) -> list[SipStream]:
                 open_streams.append(SipStream([(day, amount)], amount_group=group))
             else:
                 best[2].paid.append((day, amount))
-        streams.extend(open_streams)
+        streams.extend(_absorb_late_payments(open_streams))
 
     out: list[SipStream] = []
     for stream in sorted(streams, key=lambda s: s.first_date):
-        prior = [s for s in out if not s.frequent and not stream.frequent
-                 and 1 <= (stream.first_date - s.last_date).days <= 45]
+        prior = [old for old in out if _continues(old, stream, as_of)]
         if prior:
-            old = max(prior, key=lambda s: s.last_date)
+            old = min(prior, key=lambda s: (abs((stream.first_date - s.due(1)).days), abs(stream.amount - s.amount)))
             old.paid.extend(stream.paid)
             old.amount_group = stream.amount_group
         else:
@@ -270,7 +311,7 @@ def compute_active_sips(db: Session, household_member_ids: list[uuid.UUID], *,
         units, _, _ = _process_folio_lots(transactions)
         as_of = statement_date(folio, references, today)
         merged: dict[tuple[int, date, str], tuple[int, SipStream]] = {}
-        for stream in sip_streams(transactions):
+        for stream in sip_streams(transactions, as_of):
             status = "stopped" if is_stopped(stream, units, as_of) else "active"
             key = (stream.amount_group, stream.last_date, status)
             count, representative = merged.get(key, (0, stream))
@@ -311,7 +352,7 @@ def compute_sips_for_month(db: Session, household_member_ids: list[uuid.UUID], y
         units, _, _ = _process_folio_lots(transactions)
         scheme = schemes[folio.scheme_id]
         as_of = statement_date(folio, references, today)
-        for stream in sip_streams(transactions):
+        for stream in sip_streams(transactions, as_of):
             dates = [(day, amount) for day, amount in stream.paid if (day.year, day.month) == (year, month)]
             expected = False
             if not dates and not stream.frequent and not is_stopped(stream, units, as_of):

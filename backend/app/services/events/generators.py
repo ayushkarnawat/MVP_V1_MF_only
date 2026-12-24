@@ -174,9 +174,6 @@ def _sip_events(db, ctx):
     result = {kind: [] for kind in ("sip_started", "sip_changed", "sip_stopped")}
     for f in folios:
         transactions = [t for t in rows if t.folio_id == f.id]
-        # The folio's longest interval, so a quarterly SIP is not called stopped between two payments.
-        limit = STOP_AFTER_MISSED * max((s.every for s in sip_streams(transactions)), default=1)
-        series = _sip_episodes(transactions, limit)
         links = select(TransactionImport.import_id).join(Transaction, (Transaction.id == TransactionImport.transaction_id)
             & (Transaction.date == TransactionImport.transaction_date)).where(Transaction.folio_id == f.id)
         ends = list(db.scalars(select(Import.statement_to_date).where(
@@ -185,6 +182,9 @@ def _sip_events(db, ctx):
             Import.confirmed_at <= ctx.now, Import.statement_to_date.is_not(None))))
         # The SIP card's date, so the Journal and the card never disagree about what a statement covers.
         reference = min(_today(ctx), statement_date(f, {f.id: max(ends)} if ends else {}, _today(ctx)))
+        # The folio's longest interval, so a quarterly SIP is not called stopped between two payments.
+        limit = STOP_AFTER_MISSED * max((s.every for s in sip_streams(transactions, reference)), default=1)
+        series = _sip_episodes(transactions, limit)
 
         def identity(s):
             amount = min(t.amount for t in transactions if t.type == TransactionType.PURCHASE_SIP

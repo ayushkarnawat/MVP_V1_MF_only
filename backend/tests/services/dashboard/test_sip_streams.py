@@ -23,7 +23,7 @@ def payments(days, amount="5000", units="10"):
 
 def streams(rows):
     assert hasattr(sip, "sip_streams"), "due-date SIP tracking is missing"
-    return sip.sip_streams(rows)
+    return sip.sip_streams(rows, max(t.date for t in rows) + timedelta(days=60))  # every due date is over
 
 
 @pytest.mark.parametrize("last,statement,stopped", [
@@ -197,3 +197,110 @@ def test_frequent_sips_stop_after_thirty_days_and_never_project(gap, stopped):
     db = _session()
     f = sip_folio(db, days, date(2026, 8, 25), "1000")
     assert sip.compute_sips_for_month(db, [f.household_member_id], 2026, 9) == []
+
+
+# --- Cases from the first whole-build review, 24 Dec 2026 ---
+
+def monthly(day, months, year=2026):
+    return [date(year, m, day) for m in months]
+
+
+def shown(rows, as_of):
+    """(amount, last payment, payments a month, stopped) of every SIP, as of a statement date."""
+    found = sip.sip_streams([t for t in rows if t.date <= as_of], as_of)
+    return sorted((str(s.amount), s.last_date, s.per_month, sip.is_stopped(s, Decimal("10"), as_of)) for s in found)
+
+
+def test_a_new_sip_never_hides_the_running_one():
+    rows = payments(monthly(5, range(1, 13))) + payments([date(2026, 12, 20)], "2000")
+    both = [("2000", date(2026, 12, 20), 1, False), ("5000", date(2026, 12, 5), 1, False)]
+    for day in (20, 23, 31):
+        assert shown(rows, date(2026, 12, day)) == both
+    assert shown(rows, date(2027, 1, 4)) == both
+
+
+def test_a_new_sip_just_before_the_other_ones_debit_is_a_second_sip():
+    rows = payments(monthly(5, range(1, 13))) + payments([date(2027, 1, 3)], "2000")
+    assert len(shown(rows, date(2027, 1, 4))) == 2
+
+
+def test_two_brand_new_sips_are_two():
+    rows = payments([date(2026, 12, 5)]) + payments([date(2026, 12, 20)], "3000")
+    assert [r[0] for r in shown(rows, date(2026, 12, 23))] == ["3000", "5000"]
+
+
+def test_step_up_is_one_sip_from_its_first_day():
+    rows = payments(monthly(5, range(1, 4))) + payments(monthly(5, range(4, 13)), "7500")
+    for as_of in (date(2026, 4, 5), date(2026, 4, 8), date(2026, 12, 20)):
+        [(amount, *_)] = shown(rows, as_of)
+        assert amount == "7500"
+
+
+def test_replaced_before_its_due_date_is_one_sip_once_that_date_has_passed():
+    rows = payments(monthly(5, range(1, 4))) + payments([date(2026, 3, 20), date(2026, 4, 20)], "7500")
+    assert len(shown(rows, date(2026, 4, 11))) == 2
+    assert [r[0] for r in shown(rows, date(2026, 4, 12))] == ["7500"]
+
+
+def test_two_sips_stepped_up_together_each_follow_their_own():
+    rows = payments(monthly(5, range(1, 4))) + payments(monthly(10, range(1, 4)), "3000")
+    rows += payments(monthly(5, range(4, 13)), "5500") + payments(monthly(10, range(4, 13)), "3300")
+    assert shown(rows, date(2026, 12, 20)) == [
+        ("3300", date(2026, 12, 10), 1, False), ("5500", date(2026, 12, 5), 1, False)]
+
+
+def test_first_instalment_at_registration_belongs_to_the_sip():
+    rows = payments([date(2026, 1, 15)] + monthly(5, range(3, 13)))
+    for as_of in (date(2026, 3, 5), date(2026, 3, 31), date(2026, 6, 20), date(2026, 12, 20)):
+        [row] = shown(rows, as_of)
+        assert row[3] is False
+    rows = payments([date(2026, 1, 15)] + monthly(5, range(2, 13)))
+    for as_of in (date(2026, 2, 5), date(2026, 2, 15), date(2026, 12, 20)):
+        assert len(shown(rows, as_of)) == 1
+
+
+def test_debit_day_moved_after_the_march_payment_is_one_sip():
+    rows = payments(monthly(5, range(1, 4)) + monthly(20, range(4, 13)))
+    for as_of in (date(2026, 4, 20), date(2026, 5, 31), date(2026, 12, 23)):
+        assert len(shown(rows, as_of)) == 1
+
+
+def test_late_payments_belong_to_the_sip_and_are_not_missed():
+    rows = payments(monthly(5, range(1, 5)) + [date(2026, 5, 17)] + monthly(5, range(6, 13)))
+    for as_of in (date(2026, 5, 20), date(2026, 6, 5), date(2026, 12, 23)):
+        assert len(shown(rows, as_of)) == 1
+    [stream] = sip.sip_streams(rows, date(2026, 12, 23))
+    assert [d for d, _ in stream.paid] == sorted(t.date for t in rows) and stream.missed(date(2026, 12, 23)) == 0
+    two_late = payments(monthly(5, range(1, 5)) + [date(2026, 5, 17), date(2026, 6, 17)] + monthly(5, range(7, 13)))
+    assert len(shown(two_late, date(2026, 12, 23))) == 1
+
+
+def test_an_equal_sip_that_ran_beside_the_other_is_not_swallowed():
+    rows = payments(monthly(5, range(1, 13)) + monthly(20, range(4, 7)))
+    assert [(r[1], r[3]) for r in shown(rows, date(2026, 12, 23))] == [
+        (date(2026, 6, 20), True), (date(2026, 12, 5), False)]
+
+
+def test_quarterly_step_up_is_one_sip():
+    rows = payments([date(2025, m, 5) for m in (4, 7, 10)] + [date(2026, 1, 5)])
+    rows += payments([date(2026, m, 5) for m in (4, 7, 10)], "5500")
+    for as_of in (date(2026, 4, 5), date(2026, 5, 31), date(2026, 12, 23)):
+        assert [r[0] for r in shown(rows, as_of)] == ["5500"]
+
+
+@pytest.mark.parametrize("days", [(5, 8), (1, 7), (1, 8, 15), (3, 4, 5, 6)])
+def test_equal_twins_a_few_days_apart_are_not_a_weekly_sip(days):
+    rows = payments([date(2026, m, d) for m in range(1, 12) for d in days])
+    for as_of in (date(2026, 11, 30), date(2026, 12, 23)):
+        assert [(r[1].day, r[2], r[3]) for r in shown(rows, as_of)] == [(d, 1, False) for d in days]
+
+
+def test_weekly_sip_with_one_skipped_week_stays_weekly():
+    days = [date(2026, 7, 6) + timedelta(days=7 * n) for n in range(12) if n != 5]
+    [stream] = sip.sip_streams(payments(days, "1000"), days[-1])
+    assert stream.frequent
+
+
+def test_new_weekly_sip_counts_every_payment_so_far():
+    rows = payments([date(2026, 12, d) for d in (1, 8, 15, 22)])
+    assert len(shown(rows, date(2026, 12, 23))) == 4
