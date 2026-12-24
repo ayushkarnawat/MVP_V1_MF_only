@@ -5,7 +5,9 @@ import { analyticsStore } from "../../../features/mutual-funds/data/analyticsSto
 import { CommonHoldings } from "../../../features/mutual-funds/overlap/CommonHoldings";
 import { TopPairs } from "../../../features/mutual-funds/overlap/TopPairs";
 import { buildOverlapInsights, commonStocks, equityStockHoldings, highestPair, impactBreakdown, inclusivePairs, pairKeyOf } from "../../../features/mutual-funds/overlap/overlapLogic";
+import { formatPercent as formatLookthroughPercent } from "../../../components/mf/lookthroughDisplay";
 import { formatPercent, formatRupees } from "../../../lib/format";
+import { DIRECT_PLAN_NOTE, shortFundName } from "../../shortFundName";
 import { PrintModeProvider } from "../../../lib/printMode";
 import { ScopeContext } from "../../../shell/scope/ScopeContext";
 import { PRINT_SECTIONS } from "../../sectionRegistry";
@@ -176,4 +178,81 @@ it("reads member payloads and settles an empty comparison", async () => {
   await waitFor(() => expect(view.settled).toHaveBeenCalledWith(ids[1], true));
   expect(screen.getByText("No equity funds to compare.")).toBeInTheDocument();
   expect(mocks.getAnalyticsScope).toHaveBeenCalledWith("m1");
+});
+
+it("common holdings: every fund and percentage of the data is in the text", () => {
+  const data = stockHoldings();
+  const base = data.rows.find(item => item.contributing_funds.length > 1)!;
+  const funds = Array.from({ length: 4 }, (_, index) => ({
+    ...base.contributing_funds[0],
+    scheme_id: `DEMO-CH-${index}`,
+    scheme_name: `Demo Common Fund ${index} - Direct Plan - Growth`,
+    stock_weight_pct: `${(index + 1).toFixed(2)}`,
+  }));
+  data.rows = Array.from({ length: 3 }, (_, sIdx) => ({
+    ...base,
+    isin: `DEMO-ISIN-${sIdx}`,
+    instrument_name: `Demo Common Stock ${sIdx}`,
+    exposure_pct: `${(5 - sIdx).toFixed(2)}`,
+    contributing_funds: funds,
+  }));
+  render(
+    <PrintModeProvider value={{ folios: "none", dataDates: false }}>
+      <CommonHoldings state="ready" data={data} onRetry={() => {}} />
+    </PrintModeProvider>,
+  );
+  for (const row of data.rows) {
+    const tr = screen.getByTestId(`common-row-${row.isin}`);
+    expect(tr).toHaveTextContent(row.instrument_name);
+    expect(tr).toHaveTextContent(formatPercent(row.exposure_pct, { digits: 2 }));
+    for (const fund of row.contributing_funds) {
+      expect(tr).toHaveTextContent(`${shortFundName(fund.scheme_name)} ${formatLookthroughPercent(fund.stock_weight_pct)}%`);
+      expect(tr).not.toHaveTextContent(" - Direct Plan - Growth");
+    }
+  }
+});
+
+it("pairs: same numbers as before, short names", () => {
+  const data = sample();
+  const pair = data.pairs_above_low[0];
+  pair.fund_a = { ...pair.fund_a, scheme_name: "Demo Alpha Fund - Direct Plan - Growth" };
+  pair.fund_b = { ...pair.fund_b, scheme_name: "Demo Beta Fund - Regular Plan - Growth" };
+  render(
+    <PrintModeProvider value={{ folios: "none", dataDates: false }}>
+      <TopPairs state="ready" data={data} onRetry={() => {}} selectedKey={null} onSelect={() => {}} />
+    </PrintModeProvider>,
+  );
+  const row = screen.getByTestId(`pair-row-${pairKeyOf(pair)}`);
+  expect(row).toHaveTextContent("Demo Alpha Fund");
+  expect(row).not.toHaveTextContent("Demo Alpha Fund - Direct Plan - Growth");
+  expect(row).toHaveTextContent("Demo Beta Fund - Regular Plan - Growth");
+  expect(row).toHaveTextContent(formatPercent(pair.overlap_pct, { digits: 0 }));
+  expect(row).toHaveTextContent(String(pair.common_total));
+});
+
+it("the line about Direct Plan is there only when a name was shortened", () => {
+  const data = stockHoldings();
+  const base = data.rows.find(item => item.contributing_funds.length > 1)!;
+  data.rows = [{
+    ...base,
+    contributing_funds: [
+      { ...base.contributing_funds[0], scheme_id: "S1", scheme_name: "Demo Regular Fund - Regular Plan - Growth" },
+      { ...base.contributing_funds[1], scheme_id: "S2", scheme_name: "Demo IDCW Fund - Direct Plan - IDCW" },
+    ],
+  }];
+  const first = render(
+    <PrintModeProvider value={{ folios: "none", dataDates: false }}>
+      <CommonHoldings state="ready" data={data} onRetry={() => {}} />
+    </PrintModeProvider>,
+  );
+  expect(screen.queryByText(DIRECT_PLAN_NOTE)).not.toBeInTheDocument();
+  first.unmount();
+
+  data.rows[0].contributing_funds[0].scheme_name = "Demo Direct Fund - Direct Plan - Growth";
+  render(
+    <PrintModeProvider value={{ folios: "none", dataDates: false }}>
+      <CommonHoldings state="ready" data={data} onRetry={() => {}} />
+    </PrintModeProvider>,
+  );
+  expect(screen.getByText(DIRECT_PLAN_NOTE)).toBeInTheDocument();
 });

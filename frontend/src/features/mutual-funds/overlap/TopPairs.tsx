@@ -4,6 +4,7 @@ import { NoteThisButton } from "../../../components/journal/NoteThisButton";
 import { SchemeLogo } from "../../../components/SchemeLogo";
 import { formatPercent } from "../../../lib/format";
 import { usePrintMode } from "../../../lib/printMode";
+import { DIRECT_PLAN_NOTE, shortFundName } from "../../../print/shortFundName";
 import { paths } from "../../../shell/nav/paths";
 import type { AnalyticsCardProps } from "../allocation/allocationLogic";
 import { SectionCard } from "../common/SectionCard";
@@ -41,29 +42,34 @@ export function TopPairs({
   const displayed = showAll ? pairs : pairs.slice(0, PAIR_LIMIT);
   const insights = data ? buildOverlapInsights(data) : [];
 
-  if (printMode) return <SectionCard title="3. Top Overlapping Fund Pairs" anchor={anchor} state={state}>
-    {data && <div className="space-y-4">
-      {pairs.length === 0 ? <p data-testid="pairs-empty" className="text-sm text-[var(--ui-text-muted)]">No pairs above this threshold.</p>
-        : <>
-          <table aria-label="Top overlapping fund pairs" className="w-full table-fixed text-left text-xs">
-            <thead><tr className="border-b border-[var(--ui-divider)] text-[var(--ui-text-muted)]">
-              <th scope="col" className="w-8 py-2 font-medium">#</th><th scope="col" className="py-2 font-medium">Fund 1</th><th scope="col" className="py-2 font-medium">Fund 2</th><th scope="col" className="py-2 font-medium">Overlap</th><th scope="col" className="py-2 font-medium">Shared Stocks</th>
-            </tr></thead>
-            <tbody>{pairs.slice(0, 15).map((pair, index) => <tr key={pairKeyOf(pair)} data-testid={`pair-row-${pairKeyOf(pair)}`} className="border-b border-[var(--ui-divider)]">
-              <td className="py-3 align-top text-[var(--ui-text-muted)]">{index + 1}</td>
-              <td className="py-3 align-top text-[var(--ui-text)]">{pair.fund_a.scheme_name}</td><td className="py-3 align-top text-[var(--ui-text)]">{pair.fund_b.scheme_name}</td>
-              <td className="py-3 align-top font-semibold text-[var(--ui-text)]">{formatPercent(pair.overlap_pct, { digits: 0 })}</td>
-              <td className="py-3 align-top text-[var(--ui-text-muted)]">{pair.common_total}</td>
-            </tr>)}</tbody>
-          </table>
-          {pairs.length > 15 && <p className="text-xs text-[var(--ui-text-muted)]">Showing 15 of {pairs.length} fund pairs.</p>}
-          {insights.length > 0 && <aside data-testid="key-insights" aria-label="Key insights" className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] p-4 space-y-2">
-            <h4 className="text-xs font-semibold text-[var(--ui-text)]">Key insights:</h4>
-            <ul className="space-y-1.5 text-xs text-[var(--ui-text-muted)]">{insights.map((sentence, index) => <li key={index}>{sentence}</li>)}</ul>
-          </aside>}
-        </>}
-    </div>}
-  </SectionCard>;
+  if (printMode) {
+    const shownPairs = pairs.slice(0, 15);
+    const shortened = shownPairs.some(pair => shortFundName(pair.fund_a.scheme_name) !== pair.fund_a.scheme_name || shortFundName(pair.fund_b.scheme_name) !== pair.fund_b.scheme_name);
+    return <SectionCard title="3. Top Overlapping Fund Pairs" anchor={anchor} state={state}>
+      {data && <div className="space-y-4">
+        {pairs.length === 0 ? <p data-testid="pairs-empty" className="text-sm text-[var(--ui-text-muted)]">No pairs above this threshold.</p>
+          : <>
+            <table aria-label="Top overlapping fund pairs" className="w-full table-fixed text-left text-xs">
+              <thead><tr className="border-b border-[var(--ui-divider)] text-[var(--ui-text-muted)]">
+                <th scope="col" className="w-8 py-2 font-medium">#</th><th scope="col" className="py-2 font-medium">Fund 1</th><th scope="col" className="py-2 font-medium">Fund 2</th><th scope="col" className="py-2 font-medium">Overlap</th><th scope="col" className="py-2 font-medium">Shared Stocks</th>
+              </tr></thead>
+              <tbody>{shownPairs.map((pair, index) => <tr key={pairKeyOf(pair)} data-testid={`pair-row-${pairKeyOf(pair)}`} className="border-b border-[var(--ui-divider)]">
+                <td className="py-2 align-top text-[var(--ui-text-muted)]">{index + 1}</td>
+                <td className="py-2 align-top text-[var(--ui-text)]">{shortFundName(pair.fund_a.scheme_name)}</td><td className="py-2 align-top text-[var(--ui-text)]">{shortFundName(pair.fund_b.scheme_name)}</td>
+                <td className="py-2 align-top font-semibold text-[var(--ui-text)]">{formatPercent(pair.overlap_pct, { digits: 0 })}</td>
+                <td className="py-2 align-top text-[var(--ui-text-muted)]">{pair.common_total}</td>
+              </tr>)}</tbody>
+            </table>
+            {shortened && <p className="text-xs text-[var(--ui-text-muted)]">{DIRECT_PLAN_NOTE}</p>}
+            {pairs.length > 15 && <p className="text-xs text-[var(--ui-text-muted)]">Showing 15 of {pairs.length} fund pairs.</p>}
+            {insights.length > 0 && <aside data-testid="key-insights" aria-label="Key insights" className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] p-4 space-y-2">
+              <h4 className="text-xs font-semibold text-[var(--ui-text)]">Key insights:</h4>
+              <ul className="space-y-1.5 text-xs text-[var(--ui-text-muted)]">{insights.map((sentence, index) => <li key={index}>{sentence}</li>)}</ul>
+            </aside>}
+          </>}
+      </div>}
+    </SectionCard>;
+  }
 
   return (
     <SectionCard
