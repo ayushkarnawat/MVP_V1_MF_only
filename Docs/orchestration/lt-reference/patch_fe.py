@@ -68,7 +68,7 @@ s=s.replace(a,'''                    if (printMode) return [el, <tr key={`detail
 '''+a); s=s.replace('className="py-2.5','className="pt-2 pb-1') if False else s; open(P,'w',encoding='utf8').write(s)
 # LT-8 pictures
 import shutil
-D='/mnt/c/Users/Dell/AppData/Local/Temp/claude/s/142795085391/scratchpad/v6/img/'
+import os; D=os.environ['KIT']+'/img/'
 for n in ('unifolio-logo-light.png','unifolio-logo-dark.png','unifolio-ring.png','unifolio-ring-dark.png'): shutil.copy(D+n,'public/brand/'+n)
 shutil.copy(D+'auth-illustration-bg.webp','src/assets/'); shutil.copy(D+'ring.png','src/print/logos/ring.png')
 sub('src/features/auth/AuthShowcasePanel.tsx','auth-illustration-bg.png','auth-illustration-bg.webp')
