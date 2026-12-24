@@ -1120,3 +1120,18 @@ Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and
 
 - **2026-12-24, Codex c1-run3 (S1) reviewed, S2 by Claude.** Codex built S1 and stopped because five old Insights tests feed made-up SIP rows without the new `missed` value. Claude changed those five (and the two-folio one, which would have proved nothing any more), and built S2 directly: about ten lines in `generators.py`, so another handoff was not worth it. S2 tests were seen failing first (11). The 28 statement cases pass through the real import, with the SIP card, December and the Journal column; the test's network block now lets the test client talk to itself. 901 neighbouring tests pass. Working out the SIPs of 1,783 payments: 1.5 ms before, 10.2 ms after (limit: 20 ms more). Merged into `batch/lt-int` (`cb4d2668`). **All 11 worker runs are done.**
 - Old checks repaired on `batch/lt-int`: the Real Estate allocation test (numbers that add up) and `fidelity/cases/admin.tsx` (two pictures of pages that the AMC work replaced).
+
+- **2026-12-24, Opus review 1 (whole build, `8f96b034`).** 1 Critical, 2 Important, 3 Minor. All reproduced by Claude before any change. The load time part had nothing blocking.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 Critical | A second SIP starting within 45 days of the running one's last payment hid the running one | Fixed. The plan's rule 5 was wrong: it never checked that the first SIP had ended. Now it joins only when the older one's due date went by unpaid, or the new one took that payment's place |
+| 2 Important | One SIP split in two: first instalment at registration, moved debit day (46 days), a payment 8 or more days late, a quarterly step-up | Fixed, each with a test |
+| 3 Important | Two equal SIPs a few days apart were taken for a weekly SIP | Fixed |
+| 4 Minor | A half-filled Add Gold form was emptied when the page redrew | Fixed |
+| 5 Minor | A new weekly SIP was counted once until its sixth payment | Solved by the fix of 1 |
+| 6 Minor | XIRR of money in and out on one day, nothing left: no value instead of 0% | Fixed. The other extreme cases were just as unstable before; left |
+| Note | A stopped SIP whose fund has units that do not match (`units_check` = differs) stays Active | Left: rule 1 as planned, and the same as today. We do not know what happened in the months that are missing |
+
+  New check: `lt-reference/sip/invented_investors.py`, 12,000 invented investors with the right answer known in advance. SIP list right: today's app 79.7%, before the review 93.5% (first 4,000), now 98.0%. The rest are mostly coincidences a statement cannot settle (one SIP ends as an equal one begins) or last a few days. An extra rule for late payments was tried and taken out: no gain, and over the 20 ms limit.
+  Lesson: 28 hand-picked cases passed with a Critical fault in the rule. For rules that sort people's payments, test against invented histories with known answers before the packet is written.
