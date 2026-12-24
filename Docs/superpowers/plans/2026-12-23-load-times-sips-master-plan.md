@@ -59,15 +59,15 @@
 | 2 Build, wave 1 | Codex 1 / 2 / 3 | B1 + B3 / B2 / B6 | 3 Codex | the owner has seen the table |
 | | Antigravity 1 / 2 / 3 / 5 | F1 / F2 / F3 / F5 | 4 Antigravity | same; F1 and F3 build against frozen payloads |
 | | Claude | M-4 Caddy settings (LT-7) | none | same |
-| 3 Build, wave 2 | Codex 1 / 2 | S1 + S2 / B4 + B5 | 2 Codex | B1 merged into `batch/lt-int` (both change `investment_withdrawal.py`) |
-| | Antigravity 2 (after F2) | F4 (SIP screens) | 1 Antigravity | frozen payload only |
+| 3 Build, wave 2 | Codex 1 / 3 | S1 + S2 / B4 + B5 | 2 Codex | B1 merged into `batch/lt-int` (both change `investment_withdrawal.py`) |
+| | Antigravity 4 (`ag-lt-4`) | F4 (SIP screens) | 1 Antigravity | frozen payload only |
 | 4 Put together | Claude | M-5 steps 1 and 2: merge, all tests, measure again | none | all kept tasks; the owner's yes to PDF lists 3 and 4 |
 | 5 Final reviews | Claude | M-5 steps 3 to 6: Opus review 1, fixes, Opus review 2, fixes, tag | none | phase 4 |
 | 6 Staging | Claude, manager | M-6: guide and prompt; one deploy from the manager's laptop | none | phase 5; to deploy: AMC on staging and checked |
 
 **Runs:** Codex 6 and Antigravity 5, so 11 in all, plus corrections (two at most each). A task whose fix fails the test round is skipped, and its run is saved.
 
-No two tasks running at the same time share a file. Lanes: `C:\Users\Dell\lanes\unifolio-lt-c1` to `-c3` on `batch/lt-c1` to `batch/lt-c3`; `C:\Users\Dell\ag-lt-1`, `-2`, `-3`, `-5` on `ag/lt-f1`, `-f2`, `-f3`, `-f5`; F4 reuses the `ag-lt-2` folder on a new branch `ag/lt-f4`; integration `C:\Users\Dell\lanes\unifolio-lt-int` on `batch/lt-int`, cut from `origin/leapswitch-redesign`.
+No two tasks running at the same time share a file. Lanes: `C:\Users\Dell\lanes\unifolio-lt-c1` to `-c3` on `batch/lt-c1` to `batch/lt-c3`; `C:\Users\Dell\ag-lt-1`, `-2`, `-3`, `-5` on `ag/lt-f1`, `-f2`, `-f3`, `-f5`; F4 has its own folder `ag-lt-4` on `ag/lt-f4` (24 Dec: `ag-lt-2` still had F2); integration `C:\Users\Dell\lanes\unifolio-lt-int` on `batch/lt-int`, cut from `origin/leapswitch-redesign`.
 
 ## Token budget rules
 
