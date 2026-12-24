@@ -946,7 +946,7 @@
     }
   ],
   "current_holdings_since_purchase": "1.676603666666666666666666667",
-  "current_holdings_xirr": "0.1324740946786972537131019975",
+  "current_holdings_xirr": "0.132474094678697255",
   "current_holdings_xirr_basis": "annualised",
   "current_holdings_xirr_caution": null,
   "current_holdings_xirr_disclaimer": null,
@@ -1426,7 +1426,7 @@
     }
   ],
   "lifetime_since_purchase": "1.5289433",
-  "lifetime_xirr": "0.1249352523531803758896620266",
+  "lifetime_xirr": "0.124935252353180377",
   "lifetime_xirr_basis": "annualised",
   "lifetime_xirr_caution": null,
   "lifetime_xirr_disclaimer": null,
@@ -1463,7 +1463,7 @@
         "realized_gain": "2000.00",
         "scheme_id": "3cd3d764-a323-54d6-a504-0c90a3903ab3",
         "scheme_name": "Invented FMP (15 Apr 2026)",
-        "xirr": "0.02543018212815844473758112687"
+        "xirr": "0.0254301821281584480"
       }
     ],
     "total": "2000.00"
