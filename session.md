@@ -1,6 +1,6 @@
-# Session state: 2026-12-21 (current-state snapshot)
+# Session state: 2026-12-24 (current-state snapshot)
 
-**Status:** Current. **Last verified against code:** 2026-12-21 (`leapswitch-redesign`; app code identical to tag `qa-fixes-rc2` = `36a7d8f1`, Alembic head **0099**).
+**Status:** Current. **Last verified against code:** 2026-12-24 (`leapswitch-redesign`; app code identical to tag `lt-sips-rc2` = `f62498e2`, Alembic head **0103**).
 
 This file is overwritten each session. It says **where things stand now**, not how we got here. The permanent record is
 `log.md` (append-only), `decisions.md` (product and technical decisions), `backend.md` / `database.md` (backend and schema changes),
@@ -11,14 +11,14 @@ orchestration records. Read this file, then `CLAUDE.md` and `AGENTS.md`, before 
 ## 1. One-paragraph state
 
 The web app is feature complete for the current scope and **deployed to the one staging environment** (LeapSwitch VM,
-`ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag **`qa3-rc1`** (`305578e4`); the QA round 3 base was `qa-fixes-rc2` (`36a7d8f1dae94b14ff848be238dd5c7fedda85e8`,
+`ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag **`amc-all-rc1`** (`dbb3e70d`); the QA round 3 base was `qa-fixes-rc2` (`36a7d8f1dae94b14ff848be238dd5c7fedda85e8`,
 deployed by the manager on 18 Dec 2026, no migration in that release; since 21 Dec that code is merged into `leapswitch-redesign`). QA round 3 is under way:
 the automated half is done and passed; the owner's 45-minute manual list (M-01 to M-23) is the open gate.
 No production environment exists.
 
-**22 Dec 2026:** AMC pipelines Release 1 (Alembic head **0101**) is merged into `leapswitch-redesign` but **not deployed**; staging runs `qa3-rc1` (`305578e4`, Alembic 0100, confirmed on the VM on 22 Dec). Tag to deploy: `amc-r1-rc1` (`40847fae`), guide `Docs/orchestration/2026-12-22-staging-deploy-guide-amc-r1.md`, **on hold since 22 Dec: the owner wants all three AMC releases staged together, with one guide, before 31 Dec**. It must be on staging before the 02:20 run of 31 Dec. Releases 2 and 3 are being built on `batch/amc-*` branches; see `Docs/superpowers/plans/2026-12-22-amc-pipelines-master-plan.md` and `Docs/orchestration/delegation-log.md`.
+**24 Dec 2026, staging:** the three AMC releases (`amc-all-rc1` = `dbb3e70d`, Alembic **0102**) are on staging and checked (the owner's word, 24 Dec; the deploy report is not in the repo).
 
-**24 Dec 2026:** load times and stopped SIPs are built and reviewed twice on `batch/lt-int` (Alembic head **0103**, one new table `page_speed`), **not merged and not deployed**. Tag `lt-sips-rc2`, guide `Docs/orchestration/2026-12-24-staging-deploy-guide-lt-sips.md`. It goes to staging only after `amc-all-rc1` (Alembic 0102) is there and checked; then `batch/lt-int` is merged into `leapswitch-redesign` first. Next free migration number: 0104.
+**24 Dec 2026, next deploy:** load times and stopped SIPs (Alembic head **0103**, one new table `page_speed`) are built, reviewed twice, and merged into `leapswitch-redesign`. **Not on staging yet.** Tag `lt-sips-rc2` = `f62498e2`, guide `Docs/orchestration/2026-12-24-staging-deploy-guide-lt-sips.md`; the manager's Claude runs it. After its report: judge the page speed page (LT-12), take out any fix that brings nothing, and change the export window's text to "can take up to a minute" if a full PDF takes at most a minute. Next free migration number: 0104.
 
 ## 2. What is built (modules)
 
