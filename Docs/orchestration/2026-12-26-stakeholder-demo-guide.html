@@ -31,7 +31,7 @@ code{font:.88em/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 .run a{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;text-decoration:none;border-radius:10px;padding:3px 10px 3px 0}
 .run a:hover{background:#12301f}.run time{color:#9fb0a5;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
 .run span{position:relative;display:block;height:36px}
-.run i{position:absolute;inset-block:0;border-radius:8px;background:#1d5b37}.run a.cond i{background:repeating-linear-gradient(135deg,#1d5b37 0 8px,#174429 8px 16px)}
+.run i{position:absolute;inset-block:0;border-radius:8px;background:#1d5b37}
 .run a.done i{background:var(--g)}
 .run b{position:absolute;inset-block:0;display:flex;align-items:center;font-weight:600;font-size:15px;white-space:nowrap}
 .run em{font-style:normal;font-size:14px;color:#c9d3cc}
@@ -52,7 +52,7 @@ label.t b{font-weight:700}
 .head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}
 .head .n{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--g);color:#062012;font:700 20px var(--dm)}
 .chip{font-size:13px;font-weight:600;border-radius:99px;padding:4px 11px;background:var(--gb);color:var(--gt);white-space:nowrap}
-.chip.c{background:var(--wb);color:var(--w)}.chip.t0{background:var(--line);color:var(--ink)}
+.chip.t0{background:var(--line);color:var(--ink)}
 .say{font-size:clamp(18px,2vw,21px);line-height:1.45;max-width:62ch;margin:14px 0 26px}
 .show{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,3.5vw,48px);align-items:start}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:30px}
@@ -108,8 +108,8 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:14px 
 <main>
 <section class="band" id="before"><div class="in">
 <h2>Before the meeting, take 20 minutes</h2>
-<div class="alert"><h3>Check one thing first: is the newest release on staging?</h3>
-<p>Our notes of 24 December say the loading time and stopped SIP release (<code>lt-sips-rc2</code>) is finished and merged, but not yet deployed. Sign in to Admin and look for <b>Page speed</b> in the left menu. If it is there, show stop 7 live. If not, deploy it first with <code>2026-12-24-staging-deploy-guide-lt-sips.md</code>, or present stop 7 from this page and say it is built and waiting to go live.</p></div>
+<div class="alert"><h3>Check one thing first: is Page speed in the Admin menu?</h3>
+<p>Everything in this guide is on staging, including the newest release (loading times and stopped SIPs). To confirm it, sign in to Admin and look for <b>Page speed</b> in the left menu. Then open the Overview once and time it, so you know what the audience will see.</p></div>
 <div class="two">
 <div><h3>Get ready</h3><div id="prep"></div></div>
 <div><h3>Do not open these on screen</h3>
@@ -129,7 +129,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:14px 
 <h2>The database in one picture: 82 new tables</h2>
 <p class="say">All of it arrived in 49 numbered migrations, 0055 to 0103. Almost everything was added beside the old tables; the one planned removal is the old fund score, dropped in 0097.</p>
 <div class="dbx" id="dbx"></div>
-<p class="cap">Bar length is the number of new tables. The score's own table was created with Explore (0079), so Fund score V2 shows none of its own. Staging is at 0102 until the speed release is deployed.</p>
+<p class="cap">Bar length is the number of new tables. The score's own table was created with Explore (0079), so Fund score V2 shows none of its own.</p>
 </div></section>
 
 <section class="band" id="questions" style="background:var(--sub)"><div class="in">
@@ -244,7 +244,7 @@ be:['A new monthly score with seven parts, for diversified equity funds.','Needs
 db:['<code>fund_score_v2</code> (0079) holds one row per fund and month.','0084 adds <code>held_reason</code> and <code>published_at</code> for the review step.','0097 drops the old <code>fund_scores</code> table.'],
 care:['It is information, not advice. The card says so; repeat it.','The band words still need a lawyer’s review before commercial launch.']},
 
-{id:'speed',t:'Loading times and stopped SIPs',s:'Speed and SIPs',min:5,live:'Built. Check it is deployed',cond:1,
+{id:'speed',t:'Loading times and stopped SIPs',s:'Speed and SIPs',min:5,live:'On staging',
 say:'“The first page of the day took 25 seconds in our test. It now takes about one and a half, and the figures on the page are the same.”',
 steps:['<b>Mutual Fund › Overview.</b> Refresh the page and let it load. Do not talk over it.',
 '<b>Portfolio.</b> Open it the same way.',
@@ -252,12 +252,12 @@ steps:['<b>Mutual Fund › Overview.</b> Refresh the page and let it load. Do no
 '<b>Admin › Page speed.</b> Show the slowest parts of the week.'],
 mock:`<div class="box" style="background:var(--card);padding:18px 20px;border-radius:14px"><b style="font:700 18px var(--dm)">First Overview of the day</b><div class="race"><div><span>Before</span><b id="r1">25.0 s</b><u><i id="b1" style="background:${S}"></i></u></div><div><span>After</span><b id="r2">1.4 s</b><u><i id="b2" style="width:5.6%;background:var(--g)"></i></u></div></div><p style="margin-top:14px"><button id="go" type="button">Race them, 5 times faster</button></p></div>
 <table><thead><tr><th>Also measured</th><th>Before</th><th>After</th></tr></thead><tbody><tr><td>Portfolio, first open</td><td>11.8 s</td><td>3.1 s</td></tr><tr><td>Full PDF, 471 pages</td><td>3 min 21 s</td><td>19 s</td></tr><tr><td>Analytics after an import</td><td>77 s</td><td>10 s</td></tr></tbody></table>
-<p class="cap">Measured on a laptop with an invented family of 3 members and 45 funds. Use the staging numbers instead once the deploy report has them.</p>
+<p class="cap">Measured on a laptop with an invented family of 3 members and 45 funds.</p>
 <div class="win" style="margin-top:18px"><div class="pg"><div class="tabs"><span>Upcoming (1)</span><span>This month</span><b>Stopped (1)</b></div>${rows([['₹5,000 on the 5th','<span class="pill">Active</span>'],['₹5,000 on the 20th<br><span class="soft">Last paid 20 Apr 2026</span>','<span class="pill x">Stopped</span>']])}</div></div><p class="cap">Two SIPs of the same amount in one fund. Before, the stopped one was hidden behind the running one.</p>`,
 fe:['Smaller first download; the PDF pages load only when needed.','Stopped SIPs show “Last paid”; payments not yet in a statement show “Expected”.','A wait that never ended now stops and offers Retry.','New Admin page: Page speed.'],
 be:['Pages use the prices we already saved instead of downloading them again.','One fast return (XIRR) calculator replaces two. Checked on 879 cases.','A SIP is Stopped after three missed payments, followed by its own dates.','Replies are compressed.'],
 db:['1 new table, <code>page_speed</code> (0103). It holds daily timings with no personal data and clears itself after 90 days.','Far fewer database questions after an import: about 42,000 became 4 for index history.'],
-care:['For the SIP demo, load <code>08_twin_0.pdf</code> from the synthetic <code>sips</code> folder into a separate test account.','Not deployed yet? Use this page for stop 7 and say so plainly.']},
+care:['For the SIP demo, load <code>08_twin_0.pdf</code> from the synthetic <code>sips</code> folder into a separate test account.','The seconds shown here were measured on a laptop, not on staging. Say “in our test”, and let the live page speak for itself.']},
 
 {id:'pipelines',t:'AMC pipelines: the data behind every page',s:'AMC pipelines',min:5,live:'On staging since 24 Dec',
 say:'“Every month more than 50 fund houses publish their files in their own way. Most now load by themselves. For the rest, a person downloads the file and we do everything after that.”',
@@ -308,12 +308,12 @@ const list=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
 const total=stops.reduce((n,s)=>n+s.min,0);
 
 let at=0;
-$('#run').innerHTML=stops.map((s,i)=>{const a=at;at+=s.min;return `<a href="#${s.id}" id="go-${s.id}" class="${s.cond?'cond':''}"><time>${a} min</time><span><i style="left:${a/total*62}%;width:${s.min/total*62}%"></i><b style="left:calc(${at/total*62}% + 10px)">${i+1}. ${s.s}</b></span><em>${s.min} min</em></a>`}).join('');
+$('#run').innerHTML=stops.map((s,i)=>{const a=at;at+=s.min;return `<a href="#${s.id}" id="go-${s.id}"><time>${a} min</time><span><i style="left:${a/total*62}%;width:${s.min/total*62}%"></i><b style="left:calc(${at/total*62}% + 10px)">${i+1}. ${s.s}</b></span><em>${s.min} min</em></a>`}).join('');
 $('#nav').innerHTML=[['before','Before you start'],...stops.map(s=>[s.id,s.s]),['database','Database'],['questions','Questions']].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('');
 $('#prep').innerHTML=prep.map((p,i)=>tick('prep-'+i,p)).join('');
 $('#stops').innerHTML=stops.map((s,i)=>`<section class="band stop" id="${s.id}"><div class="in">
 <div class="head"><span class="n">${i+1}</span><h2>${s.t}</h2></div>
-<div class="head"><span class="chip t0">${s.min} minutes</span><span class="chip ${s.cond?'c':''}">${s.live}</span></div>
+<div class="head"><span class="chip t0">${s.min} minutes</span><span class="chip">${s.live}</span></div>
 <p class="say">${s.say}</p>
 <div class="show"><div><h3>Show this, in order</h3>${s.steps.map((x,j)=>tick(s.id+'-'+j,x)).join('')}</div><div>${s.mock}</div></div>
 <div class="cols"><div class="col fe"><h3>Front end</h3>${list(s.fe)}</div><div class="col be"><h3>Back end</h3>${list(s.be)}</div><div class="col db"><h3>Database</h3>${list(s.db)}</div></div>
