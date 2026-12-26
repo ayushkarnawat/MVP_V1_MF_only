@@ -3,6 +3,8 @@ import hashlib
 import logging
 import uuid
 from datetime import date, timezone
+from decimal import Decimal
+from functools import lru_cache
 
 from collections.abc import Callable
 from typing import Literal
@@ -43,7 +45,10 @@ from app.services.import_.deletion import ImportNotFoundError, delete_import
 from app.services.import_.confirm_people import AlreadyImportedError, ConfirmInvalidError, confirm_people_import
 from app.services.import_.name_match import InvalidPersonNameError
 from app.services.import_.new_funds import find_new_funds
-from app.services.import_.parser import ParseError, parse_cas_pdf_bytes #parsing logic
+from app.services.import_.parser import STAMP_DUTY_RATE, ParseError, parse_cas_pdf_bytes #parsing logic
+from app.services.admin import degraded
+from app.services.tax.classes import TaxClass
+from app.services.tax.rules import NoTaxRule, rule_for
 from app.services.import_.schemas import (
     DeleteImportResponse,
     HouseholdImportHistoryItem,
@@ -357,9 +362,20 @@ async def parse_import(
     )
     await commit_off_loop(db)
 
+    @lru_cache(maxsize=None)  # one lookup per date, not one per folio
+    def stamp_rate(on: date) -> Decimal:
+        try:
+            # Stamp duty is the same across fund tax classes; read the purchase-date snapshot.
+            rate = rule_for(db, TaxClass.EQUITY_ORIENTED, on).stamp_duty_rate
+        except NoTaxRule:
+            return STAMP_DUTY_RATE
+        return rate if rate is not None else STAMP_DUTY_RATE
+
     try:
-        parse_result = parse_cas_pdf_bytes(pdf_bytes, password)
+        parse_result = parse_cas_pdf_bytes(pdf_bytes, password, stamp_rate=stamp_rate)
     except ParseError as exc:
+        if exc.code in {"parse_failed", "unknown_issuer"}:
+            degraded.record_degraded(feature="statement-import", kind=exc.code)
         raise HTTPException(status_code=422, detail={"code": exc.code, "message": exc.message}) from exc
 
     try:

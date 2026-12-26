@@ -1,7 +1,9 @@
-"""OD-4's approved seven groups, with explicit AMFI spelling aliases."""
+"""Explore groups, with explicit AMFI spelling aliases."""
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+
+from app.services.fund_classification import is_life_cycle
 
 
 @dataclass(frozen=True)
@@ -19,6 +21,7 @@ CATEGORY_GROUPS: Sequence[CategoryGroup] = (
         "Conservative Hybrid", "Balanced Hybrid", "Aggressive Hybrid",
         "Dynamic Asset Allocation / Balanced Advantage", "Multi Asset Allocation", "Arbitrage",
         "Equity Savings", "Retirement", "Children's")),
+    CategoryGroup("life_cycle", "Life Cycle", ("Life Cycle",)),
     CategoryGroup("debt", "Debt", (
         "Overnight", "Liquid", "Ultra Short Duration", "Low Duration", "Money Market",
         "Short Duration", "Medium Duration", "Medium to Long Duration", "Long Duration",
@@ -72,6 +75,8 @@ _ALIASES.update({
 
 
 def group_for(category: str | None, name: str = "", benchmark: str | None = None) -> str:
+    if is_life_cycle(category or ""):
+        return "life_cycle"
     key = _normalise(category or "")
     group = _GROUP_BY_CATEGORY.get(key, _ALIASES.get(key, "other"))
     evidence = re.sub(r"[_-]+", " ", f"{name} {benchmark or ''}").lower()

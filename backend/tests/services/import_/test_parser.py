@@ -721,3 +721,55 @@ def test_reversed_stamp_duty_is_not_attached_as_a_charge():
         _stamp("2025-10-06", "-0.25"),
     ], close="100.000"))).transactions
     assert [r.stamp_duty for r in rows] == [None]
+def test_rate_changes_in_the_middle_of_a_statement():
+    from datetime import date
+    change = date(2025, 10, 7)
+    data = _data(_scheme("X Fund - Direct Plan - Growth", "INF1", [
+        _t("2025-10-06", "Purchase", "10000", "100", "100", "PURCHASE"),
+        _t("2025-10-06", "SIP Purchase", "20000", "200", "100", "PURCHASE_SIP"),
+        _stamp("2025-10-06", "0.50"),
+        _t("2025-10-07", "Purchase", "10000", "100", "100", "PURCHASE"),
+        _t("2025-10-07", "SIP Purchase", "20000", "200", "100", "PURCHASE_SIP"),
+        _stamp("2025-10-07", "1.00"),
+    ], close="600"))
+    result = _normalize_cas_data(data, stamp_rate=lambda on:
+                                 Decimal("0.00005") if on < change else Decimal("0.0001"))
+    before, unused_before, after, unused_after = result.transactions
+    assert (before.stamp_duty, after.stamp_duty) == (Decimal("0.50"), Decimal("1.00"))
+    assert unused_before.stamp_duty is unused_after.stamp_duty is None
+
+
+@pytest.mark.parametrize("stamp_rate", [None, lambda on: Decimal("0")])
+def test_without_a_usable_rule_the_fixed_rate_is_used(stamp_rate):
+    rows = _normalize_cas_data(_data(_scheme("X Fund - Direct Plan - Growth", "INF1", [
+        _t("2025-10-06", "SIP Purchase", "5000", "50", "100", "PURCHASE_SIP"),
+        _t("2025-10-06", "Purchase", "10000", "100", "100", "PURCHASE"),
+        _t("2025-10-06", "SIP Purchase", "20000", "200", "100", "PURCHASE_SIP"),
+        _stamp("2025-10-06", "0.50"),
+    ], close="350")), stamp_rate=stamp_rate).transactions
+    assert [row.stamp_duty for row in rows] == [None, Decimal("0.50"), None]
+
+
+def test_pdf_parser_passes_the_stamp_rate_to_normalisation(monkeypatch):
+    from app.services.import_ import parser
+    from datetime import date
+    data = _real_cas_data(pan=None, txn_kwargs={"amount": Decimal("10000"),
+                                               "units": Decimal("100"), "nav": Decimal("100")})
+    data.folios[0].schemes[0].transactions = [
+        TransactionData(date="2025-10-07", description="Purchase", amount=Decimal("10000"),
+                        units=Decimal("100"), nav=Decimal("100"), type=CasTxnType.PURCHASE),
+        TransactionData(date="2025-10-07", description="SIP Purchase", amount=Decimal("20000"),
+                        units=Decimal("200"), nav=Decimal("100"), type=CasTxnType.PURCHASE_SIP),
+        TransactionData(date="2025-10-07", description="Stamp Duty", amount=Decimal("1.00"),
+                        type=CasTxnType.STAMP_DUTY_TAX),
+    ]
+    monkeypatch.setattr(parser.casparser, "read_cas_pdf", lambda *args: data)
+    monkeypatch.setattr(parser, "read_pdf_lines", lambda *args: [])
+    seen = []
+    def rate(on):
+        seen.append(on)
+        return Decimal("0.0001")
+    result = parser.parse_cas_pdf_bytes(b"%PDF-fixture", "fixture", stamp_rate=rate)
+    assert seen == [date(2025, 10, 7)]
+    assert [r.stamp_duty for r in result.transactions] == [Decimal("1.00"), None]
+

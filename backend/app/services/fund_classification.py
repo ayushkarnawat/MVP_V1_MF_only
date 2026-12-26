@@ -235,11 +235,8 @@ _CATEGORY_RULES.update({
     "Other ETFs": (AssetClass.OTHER, None, "other"),
     "Fund of Funds": (AssetClass.OTHER, None, "fof"),
 })
-_CATEGORY_RULES.update({
-    f"Life Cycle Funds - Life Cycle Fund with Maturity of {years} Years":
-        (AssetClass.HYBRID, None, "hybrid")
-    for years in (5, 10, 15, 30)
-})
+def is_life_cycle(heading: str) -> bool:
+    return re.fullmatch(r"Life Cycle Funds? - Life Cycle Fund with Maturity of \d+ Years", heading) is not None
 
 _GENERIC_CATEGORIES = {
     "Other Scheme - Index Funds", "Other Scheme - Other ETFs",
@@ -249,7 +246,6 @@ _GENERIC_CATEGORIES = {
     "Solution Oriented Scheme - Retirement Fund", "Debt Scheme - Sectoral Fund",
     "Debt Scheme - Sectoral Debt Fund", "Debt Scheme - Other Debt Scheme",
     "Exchange Traded Funds (ETFs) - Debt ETF", "Income", "Balanced", "Other ETFs", "Fund of Funds",
-    *(f"Life Cycle Funds - Life Cycle Fund with Maturity of {years} Years" for years in (5, 10, 15, 30)),
 }
 # Passive wrappers track one index, so an equity-heavy disclosure makes them equity funds, not hybrids.
 _PASSIVE_CATEGORIES = {
@@ -314,7 +310,6 @@ _COARSE_CATEGORIES = {"", "debt", "equity", "unclassified"}
 _PLAN_CATEGORIES = {
     "Solution Oriented Scheme - Children's Fund", "Children's Fund - Childrens' Fund",
     "Solution Oriented Scheme - Retirement Fund",
-    *(f"Life Cycle Funds - Life Cycle Fund with Maturity of {years} Years" for years in (5, 10, 15, 30)),
 }
 
 
@@ -354,7 +349,7 @@ def _classify_name(heading: str, scheme_name: str) -> tuple[FundClass, bool]:
     elif _DEBT.search(name) or _INCOME.search(name):
         debt_type = DebtType.TARGET_MATURITY if "index" in name or heading == "Other Scheme - Index Funds" else None
         rule, clear = (AssetClass.DEBT, debt_type, "specified"), bool(_DEBT_INDEX.search(name))
-    elif heading in _PLAN_CATEGORIES:
+    elif heading in _PLAN_CATEGORIES or is_life_cycle(heading):
         tax_class = "equity_oriented" if _EQUITY_HINT.search(name) else "hybrid"
         rule, clear = (AssetClass.HYBRID, None, tax_class), False
     elif _HYBRID.search(name):
@@ -412,17 +407,17 @@ def _classify_fund(
     heading = canonical_category(sebi_category or "")
     no_class = heading.lower() in _NO_CLASS_HEADINGS
     by_name = None
-    if scheme_name.strip() and (heading in _GENERIC_CATEGORIES or heading.lower() in _COARSE_CATEGORIES or no_class):
+    if scheme_name.strip() and (heading in _GENERIC_CATEGORIES or is_life_cycle(heading) or heading.lower() in _COARSE_CATEGORIES or no_class):
         by_name, clear = _classify_name(heading, scheme_name)
         if clear:
             return by_name
-    if mix is not None and (heading in _GENERIC_CATEGORIES or no_class):
+    if mix is not None and (heading in _GENERIC_CATEGORIES or is_life_cycle(heading) or no_class):
         return _classify_by_mix(heading, mix)
     if by_name is not None:
         return by_name
     if no_class:
         return FundClass(AssetClass.OTHER, None, "other", ClassSource.NAME, True)
-    rule = _CATEGORY_RULES.get(heading)
+    rule = (AssetClass.HYBRID, None, "hybrid") if is_life_cycle(heading) else _CATEGORY_RULES.get(heading)
     if rule is None:
         by_heading = _classify_debt_heading(heading)
         if by_heading is not None:
@@ -436,7 +431,8 @@ def _classify_fund(
         tax_class = tax_class_from_mix(mix, fund_of_funds=False)
     if heading == "Income" and _FIXED_MATURITY_NAME.search(scheme_name):
         return FundClass(AssetClass.DEBT, DebtType.FIXED_MATURITY, tax_class, ClassSource.NAME, True)
-    return FundClass(asset_class, debt_type, tax_class, ClassSource.CATEGORY, heading in _GENERIC_CATEGORIES)
+    return FundClass(asset_class, debt_type, tax_class, ClassSource.CATEGORY,
+                     heading in _GENERIC_CATEGORIES or is_life_cycle(heading))
 
 
 def _legacy_heading_fallback(fc: FundClass, sebi_category: str | None) -> FundClass:
