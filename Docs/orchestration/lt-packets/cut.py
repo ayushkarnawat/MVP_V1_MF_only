@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 PLANS = ROOT / "Docs/superpowers/plans"
-BACK, FRONT = PLANS / "2026-12-23-load-times-sips-backend-plan.md", PLANS / "2026-12-23-load-times-sips-frontend-packets-plan.md"
+PREFIX = {"lt": "2026-12-23-load-times-sips", "rr": "2026-12-26-rule-radar"}
 
 
 def section(lines: list[str], start: str) -> str:
@@ -34,12 +34,13 @@ def main() -> None:
     p.add_argument("ids", nargs="+")
     p.add_argument("--lane", required=True)
     p.add_argument("--branch", required=True)
+    p.add_argument("--plan", choices=PREFIX, default="lt")
     p.add_argument("--note")
     p.add_argument("--out")
     p.add_argument("--copy", action="store_true")
     a = p.parse_args()
     front = a.ids[0].startswith("F")
-    lines = (FRONT if front else BACK).read_text(encoding="utf8").splitlines()
+    lines = (PLANS / f"{PREFIX[a.plan]}-{'frontend-packets' if front else 'backend'}-plan.md").read_text(encoding="utf8").splitlines()
     tasks = [section(lines, f"## Packet {i}:" if front else f"### Task {i}:") for i in a.ids]
     worker = "Antigravity (front end only)" if front else "Codex (back end only)"
     parts = [f"# Packet {' + '.join(a.ids)}\n\n**Worker:** {worker}. **Folder:** `{a.lane}`. **Branch:** `{a.branch}`.\n"
@@ -55,10 +56,11 @@ def main() -> None:
         if f.suffix == ".png":
             pictures.append(name)
         else:
-            parts.append(f"## Attached: {name}\n\n````{ {'.py': 'python', '.tsx': 'tsx'}.get(f.suffix, '') }\n{f.read_text(encoding='utf8').rstrip()}\n````\n")
+            parts.append(f"## Attached: {name}\n\n````{ {'.py': 'python', '.tsx': 'tsx', '.css': 'css'}.get(f.suffix, '') }\n{f.read_text(encoding='utf8').rstrip()}\n````\n")
     if pictures:
         parts.append("## Pictures (open them, they are in this folder)\n\n" + "".join(f"- `{n}`\n" for n in pictures))
-    out = Path("Docs/orchestration/lt-packets") / f"{a.out or '-'.join(a.ids)}.md"
+    out = Path(f"Docs/orchestration/{a.plan}-packets") / f"{a.out or '-'.join(a.ids)}.md"
+    (ROOT / out).parent.mkdir(exist_ok=True)
     (ROOT / out).write_text("\n".join(parts), encoding="utf8", newline="\n")
     if a.copy:
         for n in [out, *pictures]:
