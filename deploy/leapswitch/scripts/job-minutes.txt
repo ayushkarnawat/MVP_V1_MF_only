@@ -1,5 +1,6 @@
 aaum-quarterly 90
 admin-audit-verify-daily 15
+amc-arrivals-daily 90
 analytics-recompute-all 90
 asset-reminders-daily 90
 auth-guard-cleanup 90

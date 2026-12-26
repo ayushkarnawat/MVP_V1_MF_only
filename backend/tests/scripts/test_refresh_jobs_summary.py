@@ -14,7 +14,7 @@ def test_both_jobs_print_job_summary(db_session, monkeypatch, capsys, holdings_s
     monkeypatch.setattr(job, "refresh_fund_managers", AsyncMock(return_value=fc.FundManagerRefreshResult(success=True, amcs_processed=2, amcs_failed=1, amcs_waiting=3, schemes_matched=9)))
     assert job.main() == 0
     line, = capsys.readouterr().out.splitlines()
-    assert json.loads(line.removeprefix("JOB_SUMMARY ")) == {"done": 2, "waiting": 3, "failed": 1, "by_hand": 0, "schemes_saved": 9}
+    assert json.loads(line.removeprefix("JOB_SUMMARY ")) == {"done": 2, "waiting": 3, "failed": 1, "by_hand": 0, "schemes_saved": 9, "arrived": []}
     from scripts.jobs import refresh_portfolio_disclosures_daily as holdings
     from app.services.analytics.portfolio_disclosure_client import PortfolioDisclosureRefreshResult
     monkeypatch.setattr(holdings, 'SessionLocal', lambda: nullcontext(db_session))
@@ -23,7 +23,7 @@ def test_both_jobs_print_job_summary(db_session, monkeypatch, capsys, holdings_s
     monkeypatch.setattr(holdings, 'refresh_portfolio_disclosures', AsyncMock(return_value=PortfolioDisclosureRefreshResult(success=holdings_success, amcs_failed=2, by_hand=3)))
     assert holdings.main() == (0 if holdings_success else 1)
     line, = capsys.readouterr().out.splitlines()
-    assert json.loads(line.removeprefix('JOB_SUMMARY ')) == {'done': 0, 'waiting': 0, 'failed': 2, 'by_hand': 3, 'schemes_saved': 0}
+    assert json.loads(line.removeprefix('JOB_SUMMARY ')) == {'done': 0, 'waiting': 0, 'failed': 2, 'by_hand': 3, 'schemes_saved': 0, 'arrived': []}
 
 
 def test_directory_failure_exits_with_error(db_session, monkeypatch, capsys):

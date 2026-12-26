@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from app.db.session import SessionLocal
 from scripts.job_summary import emit_summary
+from app.services.intake.arrivals import arrived, newest_months
 from app.services.analytics.portfolio_disclosure_client import (
     _alert, _alert_due, monthly_zero_batch_summary, refresh_portfolio_disclosures,
 )
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 async def main_async(db) -> int:
+    before = newest_months(db, 'holdings')
     today = date.today()
     ensure_manual_queue_rows(db, today)
     db.commit()
@@ -42,7 +44,8 @@ async def main_async(db) -> int:
         result.amcs_not_onboarded, result.schemes_written, pruned, result.seconds,
     )
     emit_summary(done=result.amcs_processed, waiting=result.amcs_waiting, failed=result.amcs_failed,
-                 by_hand=getattr(result, 'by_hand', 0), schemes_saved=result.schemes_written)
+                 by_hand=getattr(result, 'by_hand', 0), schemes_saved=result.schemes_written,
+                 arrived=arrived(before, newest_months(db, 'holdings')))
     if _alert_due(today):
         waiting = {amc: n for amc, n in manual_queue_summary(db, today).items() if n}
         if waiting:
