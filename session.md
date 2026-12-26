@@ -20,6 +20,8 @@ No production environment exists.
 
 **24 Dec 2026, next deploy:** load times and stopped SIPs (Alembic head **0103**, one new table `page_speed`) are built, reviewed twice, and merged into `leapswitch-redesign`. **Not on staging yet.** Tag `lt-sips-rc2` = `f62498e2`, guide `Docs/orchestration/2026-12-24-staging-deploy-guide-lt-sips.md`; the manager's Claude runs it. After its report: judge the page speed page (LT-12), take out any fix that brings nothing, and change the export window's text to "can take up to a minute" if a full PDF takes at most a minute. Next free migration number: 0104.
 
+**26 Dec 2026, Rule Radar build started** (the owner's word). Wave 1 prompts are out: Codex run 1, 2 and 3 (`lanes\unifolio-rr-a`, `-b`, `-c`) and Antigravity F1 (`ag-rr-1`). Program branch `batch/rr-int` in `lanes\unifolio-rr-int`. Next: take in each report (master plan M-2, M-3), then wave 2: Codex runs 5 and 6, Antigravity F2. The manager's server check of the seven pages is out too. Plan: `Docs/superpowers/plans/2026-12-26-rule-radar-master-plan.md`.
+
 ## 2. What is built (modules)
 
 Product: a mutual-fund-led wealth platform for Indian households. Stack: React + Vite SPA (plus a separate Admin SPA), FastAPI
