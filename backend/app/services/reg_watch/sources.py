@@ -118,3 +118,4 @@ PAGES: tuple[Page, ...] = (
     Page('incometax_news', 'Income Tax news', 'https://www.incometax.gov.in/iec/foportal/latest-news', income_tax),
     Page('amfi_updates', 'AMFI update', 'https://www.amfiindia.com/important-updates', amfi),
 )
+LABELS = {page.key: page.label for page in PAGES} | {'package': 'Statement reader'}

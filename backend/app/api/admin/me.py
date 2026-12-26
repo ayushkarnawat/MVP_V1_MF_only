@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.admin.deps import ANY_ADMIN, require_admin
@@ -10,7 +10,8 @@ from app.config import settings
 from app.db.session import get_db
 from app.models.admin import AdminUser
 from app.services.admin import session
-from app.services.admin.roles import PERMISSIONS
+from app.services.admin.roles import PERMISSIONS, has_permission
+from app.services.reg_watch.admin import waiting_count
 from app.services.settings import flag_enabled, get_setting
 
 
@@ -27,6 +28,7 @@ class MeView(BaseModel):
     idle_seconds_left: int
     session_seconds_left: int
     features: dict[str, bool]
+    counts: dict[str, int] = Field(default_factory=dict)
 
 
 def _view(request: Request, db: Session, actor: AdminUser) -> MeView:
@@ -38,7 +40,8 @@ def _view(request: Request, db: Session, actor: AdminUser) -> MeView:
                   permissions=sorted(PERMISSIONS.get(actor.role, frozenset())), environment=settings.environment,
                   idle_seconds_left=max(0, int((min(idle_end, absolute_end) - now).total_seconds())),
                   session_seconds_left=max(0, int((absolute_end - now).total_seconds())),
-                  features={"mfcentral": flag_enabled(db, "mfcentral")})
+                  features={"mfcentral": flag_enabled(db, "mfcentral")},
+                  counts={"radar": waiting_count(db)} if has_permission(actor.role, 'radar.view') else {})
 
 
 @router.get("/me", response_model=MeView)

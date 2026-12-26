@@ -194,6 +194,18 @@ def _jobs(db: Session, now: datetime) -> TodayContribution:
 register_today_provider("jobs", 0, _jobs)
 
 
+def _radar(db: Session, now: datetime) -> TodayContribution:
+    from app.services.reg_watch.admin import waiting_count
+
+    count = waiting_count(db)
+    return TodayContribution(TodayTile(key='radar', label='Rule radar', value=str(count),
+                                      tone='warn' if count else 'neutral',
+                                      note='Need a decision' if count else 'Nothing waiting'), [], [])
+
+
+register_today_provider('radar', -1, _radar)
+
+
 def today(db: Session, now: datetime) -> TodayPage:
     now = _utc(now)
     tiles, lines, bars = [], [], []

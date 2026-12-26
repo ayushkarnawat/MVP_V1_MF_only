@@ -194,3 +194,26 @@ def test_amc_failed_send_is_not_marked_sent(db_session, monkeypatch):
     assert db_session.scalar(select(AdminAuditLog)) is None
     assert service.run_due_reminders(db_session, today=date(2027, 1, 11)) == [row.key]
     assert len(sent) == 1
+
+
+def test_radar_reminder_uses_its_first_line_as_subject(db_session, monkeypatch):
+    service, row, sent = setup_amc_reminder(db_session, monkeypatch)
+    row.key = "radar-date-2027-02-01"
+    row.message = "Budget day: compare with our tax rules\n1. Compare the speech."
+    db_session.commit()
+    service.run_due_reminders(db_session, date(2027, 2, 1))
+    assert sent[0]["subject"] == "Rule radar: Budget day: compare with our tax rules"
+    assert sent[0]["body"] == "1. Compare the speech."
+
+
+def test_amc_and_scorer_subjects_are_unchanged(db_session, monkeypatch):
+    run, _, sent = setup_reminders(db_session, monkeypatch, second_month=True)
+    from app.models.admin_reminders import AdminReminder
+    db_session.add(AdminReminder(key="amc-test", message="Check holdings\nSteps", earliest_date=date(2027, 1, 16),
+                                 condition_key="always", recipient="owner"))
+    db_session.commit()
+    run(db_session, date(2027, 1, 16))
+    assert [mail[1:] for mail in sent] == [
+        ("Unifolio data check: Check holdings", "Steps"),
+        ("Test the Scorer insight line: two months of scores now exist", "Approved test steps"),
+    ]
