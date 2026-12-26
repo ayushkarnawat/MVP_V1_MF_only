@@ -801,3 +801,66 @@ def snapshot_background_test_db(monkeypatch):
     from .import_helpers import _test_db
     monkeypatch.setattr("app.services.dashboard.snapshots.SessionLocal", _test_db)
     monkeypatch.setattr("app.services.dashboard.snapshots.warm_nav_history", AsyncMock())
+def _parse_failure_calls(client, monkeypatch, code):
+    from app.services.admin import degraded
+    calls = []
+    monkeypatch.setattr(degraded, "record_degraded", lambda feature, kind, scope_key="", detail="":
+                        calls.append((feature, kind, scope_key, detail)))
+    headers, member_id = _authed_headers_and_member(client, "+919999998731")
+    with patch("app.api.imports.parse_cas_pdf_bytes", side_effect=ParseError(code, "Invented Person ABCDE1234F")):
+        response = client.post("/imports/parse",
+            files={"file": ("invented_statement.pdf", b"%PDF-fake", "application/pdf")},
+            data={"password": "fixture", "household_member_id": member_id,
+                  "pan_disclaimer_version": PAN_DISCLAIMER_VERSION}, headers=headers)
+    assert response.status_code == 422
+    assert response.json()["detail"] == {"code": code, "message": "Invented Person ABCDE1234F"}
+    return calls
+
+
+def test_unreadable_statement_is_counted(client, monkeypatch):
+    assert _parse_failure_calls(client, monkeypatch, "parse_failed") == [
+        ("statement-import", "parse_failed", "", "")]
+
+
+def test_unknown_issuer_is_counted(client, monkeypatch):
+    assert _parse_failure_calls(client, monkeypatch, "unknown_issuer") == [
+        ("statement-import", "unknown_issuer", "", "")]
+
+
+@pytest.mark.parametrize("code", ["wrong_password", "scanned_pdf", "demat_cas"])
+def test_a_users_own_mistake_is_not_counted(client, monkeypatch, code):
+    assert _parse_failure_calls(client, monkeypatch, code) == []
+
+
+def test_report_holds_no_personal_detail(client, monkeypatch):
+    calls = _parse_failure_calls(client, monkeypatch, "parse_failed")
+    assert calls
+    assert not any(value in str(calls) for value in
+                   ("Invented Person", "ABCDE1234F", "invented_statement.pdf"))
+
+@pytest.mark.parametrize("configured", [Decimal("0.0001"), Decimal("0"), None, "missing"])
+def test_parse_reads_the_purchase_date_stamp_rule(client, monkeypatch, configured):
+    from app.api import imports
+    from types import SimpleNamespace
+    calls = []
+    on = date(2025, 10, 7)
+    def rule(db, tax_class, when):
+        calls.append((tax_class, when))
+        if configured == "missing":
+            raise imports.NoTaxRule("No rule")
+        return SimpleNamespace(stamp_duty_rate=configured)
+    monkeypatch.setattr(imports, "rule_for", rule)
+    rates = []
+    def parse(pdf, password, *, stamp_rate):
+        rates.append(stamp_rate(on))
+        raise ParseError("wrong_password", "fixture")
+    monkeypatch.setattr(imports, "parse_cas_pdf_bytes", parse)
+    headers, member_id = _authed_headers_and_member(client, "+919999998732")
+    response = client.post("/imports/parse",
+        files={"file": ("fixture.pdf", b"%PDF-fake", "application/pdf")},
+        data={"password": "fixture", "household_member_id": member_id,
+              "pan_disclaimer_version": PAN_DISCLAIMER_VERSION}, headers=headers)
+    assert response.status_code == 422
+    assert calls == [(imports.TaxClass.EQUITY_ORIENTED, on)]
+    assert rates == [configured if isinstance(configured, Decimal) else Decimal("0.00005")]
+

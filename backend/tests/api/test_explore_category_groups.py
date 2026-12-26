@@ -25,7 +25,7 @@ def test_every_sebi_category_in_exactly_one_group(db_session):
             assert len(matches) == 1 and matches[0].name == group
             assert category_groups.group_for(row.category_raw, row.name) == matches[0].key
     result = lists.categories(db_session, USER, now=NOW)
-    assert len(result.groups) == 7
+    assert len(result.groups) == 8
     assert result.unknown_categories == []
     assert all(row.group != "other" for row in result.rows)
 
