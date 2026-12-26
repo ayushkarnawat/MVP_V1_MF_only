@@ -255,31 +255,42 @@ nav.rail{display:none}
 .tl>div{grid-template-columns:200px minmax(0,1fr)}
 @media(max-width:600px){.tl>div{grid-template-columns:1fr}}
 </style><style>.fh{margin:0;font-size:17px}.kv pre{margin-top:0}main>h2.part{border-top:3px solid var(--green)}.kv:last-child{padding-bottom:0}td.n{text-align:left}header .pill{white-space:normal}section{overflow-wrap:break-word}@media(max-width:700px){section{padding:16px 14px}.desk{padding:10px}}</style>
-</head><body><nav class="rail" aria-label="Contents"><b>Contents</b><a href="#bottom">0 Bottom line</a><a href="#stand">1 What I checked</a><a href="#kinds">2 Kinds of change</a><a href="#have">3 What we have</a><a href="#break">4 The breaking test</a><a href="#p1">5 Nothing breaks quietly</a><a href="#p2">6 Read the rule makers</a><a href="#p3">7 Fund house files</a><a href="#map">8 Impact map</a><a href="#now">9 Day one</a><a href="#mock">10 Screens</a><a href="#out-of">11 What stays out</a><a href="#old">12 Old items</a><a href="#plan">13 Build order</a><a href="#risks">14 Risks</a><a href="#questions">15 Questions</a></nav>
+</head><body><nav class="rail" aria-label="Contents"><b>Contents</b><a href="#bottom">0 Bottom line</a><a href="#stand">1 What I checked</a><a href="#kinds">2 Kinds of change</a><a href="#have">3 What we have</a><a href="#break">4 The breaking test</a><a href="#p1">5 Nothing breaks quietly</a><a href="#reader">5 Statement reader test</a><a href="#p2">6 Read the rule makers</a><a href="#p3">7 Fund house files</a><a href="#map">8 Impact map</a><a href="#now">9 Day one</a><a href="#mock">10 Screens</a><a href="#out-of">11 What stays out</a><a href="#old">12 Old items</a><a href="#plan">13 Build order</a><a href="#risks">14 Risks</a><a href="#questions">15 Questions</a></nav>
 <main>
-<header style="display:flex;flex-direction:column;gap:10px"><span class="pill g" style="width:fit-content">Planning only · nothing built</span> <span class="pill b" style="width:fit-content">v4 · 23 Dec 2026 · checked against leapswitch-redesign at b0243cde</span> <span class="pill b" style="width:fit-content">Your 18 Dec answers kept: alert and explain only, free, within hours</span><h1>Rule Radar: catch SEBI, RBI, format and website changes, and fix them in time</h1><p class="sub">What this is for: when a regulator, an exchange, a fund house or a data site changes something, we hear about it first, see what it touches in our app, and know what to do. No code, database or server was changed.</p><nav class="toc" aria-label="Contents"><a href="#bottom">0 Bottom line</a><a href="#stand">1 What I checked</a><a href="#kinds">2 Kinds of change</a><a href="#have">3 What we have</a><a href="#break">4 The breaking test</a><a href="#p1">5 Nothing breaks quietly</a><a href="#p2">6 Read the rule makers</a><a href="#p3">7 Fund house files</a><a href="#map">8 Impact map</a><a href="#now">9 Day one</a><a href="#mock">10 Screens</a><a href="#out-of">11 What stays out</a><a href="#old">12 Old items</a><a href="#plan">13 Build order</a><a href="#risks">14 Risks</a><a href="#questions">15 Questions</a></nav></header>
+<header style="display:flex;flex-direction:column;gap:10px"><span class="pill g" style="width:fit-content">Planning only · nothing built</span> <span class="pill b" style="width:fit-content">v5 · 26 Dec 2026 · checked against leapswitch-redesign at f5dac40b</span> <span class="pill b" style="width:fit-content">All questions answered · one deploy, after load times and stopped SIPs</span><h1>Rule Radar: catch SEBI, RBI, format and website changes, and fix them in time</h1><p class="sub">What this is for: when a regulator, an exchange, a fund house or a data site changes something, we hear about it first, see what it touches in our app, and know what to do. No code, database or server was changed.</p><nav class="toc" aria-label="Contents"><a href="#bottom">0 Bottom line</a><a href="#stand">1 What I checked</a><a href="#kinds">2 Kinds of change</a><a href="#have">3 What we have</a><a href="#break">4 The breaking test</a><a href="#p1">5 Nothing breaks quietly</a><a href="#reader">5 Statement reader test</a><a href="#p2">6 Read the rule makers</a><a href="#p3">7 Fund house files</a><a href="#map">8 Impact map</a><a href="#now">9 Day one</a><a href="#mock">10 Screens</a><a href="#out-of">11 What stays out</a><a href="#old">12 Old items</a><a href="#plan">13 Build order</a><a href="#risks">14 Risks</a><a href="#questions">15 Questions</a></nav></header>
 
 <section id="bottom"><h2>0 · Bottom line</h2>
 <div class="callout"><p><b>The biggest gap is inside our own app, not at SEBI.</b> I broke our data files on purpose, 22 ways, and ran the real jobs. In 16 of them nobody would have been told. In one of those, the job also wiped a saved expense ratio.</p></div>
 <div class="callout ok"><p><b>So the plan has three parts, in this order.</b> (1) No data job fails quietly. (2) Read what SEBI, RBI, Income Tax and AMFI publish, every 2 hours, and email what concerns us. (3) One short email when fund house files arrive.</p><p>12 small to medium pieces, one new table, no AI key, no new service, $0 a month.</p></div>
+<div class="callout info"><p><b>When:</b> AMC is on staging. Load times and stopped SIPs are built and go to staging next. Rule Radar is built meanwhile, all three parts, and then gets its own deploy.</p></div>
 <div class="kpi-row">
 <div class="kp"><span class="kl">Broken files nobody hears about</span><span class="kv">16 of 22</span><span class="ks">Real jobs run on invented broken files</span></div>
 <div class="kp"><span class="kl">SEBI circulars a month</span><span class="kv">about 9</span><span class="ks">About 4 match our words</span></div>
 <div class="kp"><span class="kl">Regulator pages read for rules today</span><span class="kv">0</span><span class="ks">RBI pages are read for prices only</span></div>
 <div class="kp"><span class="kl">New tables, new services</span><span class="kv">1 and 0</span><span class="ks">Alerts use what we already have</span></div>
 </div>
-<div class="tablewrap"><table><tr><th>You decided on 18 Dec</th><th>What it means here</th></tr>
+<div class="tablewrap"><table><tr><th>You decided</th><th>What it means here</th></tr>
+<tr><th colspan="2">18 December</th></tr>
 <tr><td><b>Q1:</b> alert and explain only</td><td>No drafted code, no pull requests, no GitHub connection.</td></tr>
 <tr><td><b>Q3:</b> no paid AI key</td><td>The server never calls an AI. "Copy for Claude" gives the fuller explanation.</td></tr>
 <tr><td><b>Q6:</b> hear within a few hours</td><td>Read every 2 hours from 07:05 to 23:05 and email a match straight away.</td></tr>
-<tr><td><b>Q2</b> is settled by these</td><td>Our own watcher without AI (option B). Options E and F needed what Q1 and Q3 ruled out.</td></tr></table></div>
+<tr><td><b>Q2</b> is settled by these</td><td>Our own watcher without AI (option B). Options E and F needed what Q1 and Q3 ruled out.</td></tr>
+<tr><th colspan="2">26 December</th></tr>
+<tr><td><b>Q8:</b> build now, deploy when built</td><td>Built while load times and SIPs are being deployed. One deploy for all three parts, after theirs. Section 13.</td></tr>
+<tr><td><b>Q5:</b> the seven pages</td><td>SEBI (4), RBI, Income Tax, AMFI. Fix 9.</td></tr>
+<tr><td><b>Q9:</b> fix the stamp duty rate</td><td>In part 1. Fix 7.</td></tr>
+<tr><td><b>Q14:</b> test the new statement reader now</td><td>Tested today. <b>Do not switch yet:</b> it would lose units in some statements. Section 5, after fix 8.</td></tr>
+<tr><td><b>Q4:</b> same people as today's alerts; you decide</td><td>Emails use the list we already have. Only an Owner can record a decision. Fix 10.</td></tr>
+<tr><td><b>Q13, Q12:</b> Friday list and "Arrived today"</td><td>Both yes. Fixes 9 and 12.</td></tr>
+<tr><td><b>Q11, Q10:</b> you forward to the CA or lawyer; staff only</td><td>No extra login, nothing for customers.</td></tr></table></div>
 </section>
 
 <section id="stand"><h2 class="part">1 · What I checked</h2>
 <p class="sub">Same method as the AMC and load times plans: run it, do not trust the text.</p>
 <div class="tablewrap"><table><tr><th>What I ran</th><th>What it showed</th></tr>
-<tr><td>22 broken files through our real jobs, on the laptop, with an empty test database</td><td>6 told us, 16 did not. Full list in section 4.</td></tr>
-<tr><td>Today's real AMFI fund list through our own category code</td><td>14,549 rows, 101 headings, <b>0 unknown</b>. We are fine today.</td></tr>
+<tr><td>22 broken files through our real jobs, on the laptop, with an empty test database. <b>Run again on 26 Dec</b> on the code with AMC, load times and SIPs in it.</td><td>6 told us, 16 did not, both times. Full list in section 4.</td></tr>
+<tr><td>The new statement reader (casparser 1.5.0) next to ours, on 83 invented statements, 26 Dec</td><td>75 read the same, 8 differ, and some of the 8 would lose units. Section 5, after fix 8.</td></tr>
+<tr><td>AMFI's real fund list of 23 Dec through our own category code</td><td>14,549 rows, 101 headings, <b>0 unknown</b>. We were fine on 23 Dec.</td></tr>
 <tr><td>Four invented category renames</td><td>All four funds became asset class "other" and tax class "other", with one log line and no email.</td></tr>
 <tr><td>200 SEBI circulars, 28 Mar 2025 to 18 Dec 2026</td><td>The volume, our word list and the gaps between circulars. Section 6.</td></tr>
 <tr><td>23 SEBI circular PDFs, opened and read by program</td><td>All 23 gave readable text. A date was found in 16, and some of those were old or unrelated dates.</td></tr>
@@ -346,7 +357,7 @@ nav.rail{display:none}
 <div class="kv"><b>Back end</b><div><code>refresh_aaum_quarterly.py</code> returns 0 or 1; <code>amfi_aaum_client.py</code> gives a reason instead of True or False; crontab line and <code>job_catalog.py</code></div></div>
 <div class="kv"><b>Front end, database</b><div>None</div></div>
 <div class="kv"><b>Tests</b><div>The five broken files above, each must end with an error; a good file must not</div></div>
-<div class="kv"><b>Watch before that</b><div>The next run is 1 January 2027, before any of this is live. Someone should look at Admin Jobs that day.</div></div></section>
+<div class="kv"><b>Watch before that</b><div>The next run is 1 January 2027, before any of this is live. Someone should look at Admin Jobs that day, and check in Explore that the fund sizes are from July to September 2026.</div></div></section>
 
 <section id="f2"><div class="ihead"><span class="id">2</span><h3 class="fh">Expense ratio job says so, and never wipes good numbers</h3><span class="pill b">Size: S</span></div>
 <div class="kv"><b>Affects</b><div>Expense ratio on the fund page, Explore lists, the cost part of the fund score</div></div>
@@ -385,7 +396,7 @@ nav.rail{display:none}
 <div class="kv"><b>New</b><div>Two cases are reported: the reader failed, or it did not recognise the sender. A wrong password, a scan or a damaged file is the person's own mistake and is not reported. One email when it starts, then one a day while it lasts. In a burst of 20 or more it can be one an hour.</div></div>
 <div class="kv"><b>What the email holds</b><div>The kind of failure and the count. No name, no PAN, no file name, no text from the file.</div></div>
 <div class="kv"><b>Back end</b><div><code>api/imports.py:362</code>, one call to <code>record_degraded</code></div></div>
-<div class="kv"><b>Also found</b><div>The free library that reads statements, casparser, is at 1.5.0 (8 Dec 2026). We use 1.3.0 (6 July). Version 1.5.0 reads units received or given on a death (transmission) as their own type; its notes say they were counted as purchases and redemptions before. Whether our app gets this wrong is not checked. See Q14.</div></div></section>
+<div class="kv"><b>Also found</b><div>The free library that reads statements, casparser, is at 1.5.0 (8 Dec 2026). We use 1.3.0 (6 July). Tested on 26 Dec; the result is after fix 8.</div></div></section>
 
 <section id="f7"><div class="ihead"><span class="id">7</span><h3 class="fh">One place for the stamp duty rate</h3><span class="pill b">Size: S</span></div>
 <div class="kv"><b>Affects</b><div>Matching a stamp duty line to its purchase in a statement</div></div>
@@ -397,6 +408,25 @@ nav.rail{display:none}
 <div class="kv"><b>Why</b><div>Without it the next new job can be silent again.</div></div>
 <div class="kv"><b>New</b><div>My throw-away script becomes a normal test. Each job that reads an outside file has at least one broken file, and the test fails if nobody would be told. A job in the schedule without an entry fails the test too, unless it is listed as "reads nothing from outside".</div></div>
 <div class="kv"><b>Takes</b><div>The 22 cases ran in seconds. No live calls.</div></div></section>
+
+<section id="reader"><div class="ihead"><span class="id">+</span><h3 class="fh">Tested for you: the new statement reader</h3><span class="pill w">Do not switch yet</span></div>
+<p>You asked for this test now (Q14). Our app reads statements with a free library, casparser 1.3.0. Version 1.5.0 came out on 8 December. I ran both over the same 83 invented statements, through our own import code.</p>
+<div class="kpi-row"><div class="kp"><span class="kl">Read the same</span><span class="kv">75 of 83</span><span class="ks">5 of them are refused by both, as they should be</span></div>
+<div class="kp"><span class="kl">Read differently</span><span class="kv">8</span><span class="ks">Two of these I made for this test</span></div>
+<div class="kp"><span class="kl">Import tests that noticed</span><span class="kv">0 of 853</span><span class="ks">All pass with both versions</span></div></div>
+<p style="margin-top:12px">The new version gives some rows new names. Our code does not know these names, so it skips the row.</p>
+<div class="tablewrap"><table><tr><th>Line in the statement</th><th>Today, 1.3.0</th><th>If we only switched to 1.5.0</th></tr>
+<tr><td><b>Bonus units</b></td><td>Counted as bonus</td><td><span class="pill r">Lost</span> One statement loses 43,713 units</td></tr>
+<tr><td><b>Units received after a death</b> (transmission)</td><td><span class="pill w">Counted as a purchase</span> on the day of the transfer</td><td><span class="pill r">Lost</span> The units are not added</td></tr>
+<tr><td><b>Units passed on after a death</b></td><td><span class="pill w">Counted as a sale</span> as if there were a gain</td><td><span class="pill r">Ignored</span> The units stay in the folio</td></tr>
+<tr><td><b>A wound-up fund's payment taken back</b></td><td>Units are added back, which is right</td><td><span class="pill r">Wrong way</span> Our code takes the units away a second time</td></tr>
+<tr><td><b>Notes</b>, such as a nominee registration or a cancelled SIP</td><td>Skipped quietly</td><td>The person sees a "skipped transaction" warning for each</td></tr>
+<tr><td><b>The holder's name in each folio</b></td><td>Not in the copy we keep of the reading</td><td>Kept in it, for all 78 readable files. More personal data than today.</td></tr></table></div>
+<div class="callout ok"><p><b>Recommendation: stay on 1.3.0 for now.</b> Nothing is broken by waiting. Upgrade in a separate task, not in Rule Radar.</p></div>
+<div class="kv"><b>That task</b><div>Give the three new row names a meaning in our code. Read the taken-back payment by its sign. Remove the holder's name from the copy we keep. No warning for notes. Check again the part of our code that uses the library's insides. One test for each line of the table, written first.</div></div>
+<div class="kv"><b>Also fixes</b><div>Two things that are not right today: units received after a death look like a purchase, and units passed on look like a sale. For tax, the earlier owner's cost and dates normally count. A CA should confirm the rule before we build it.</div></div>
+<div class="kv"><b>Not tested</b><div>A real statement with such a line. Both the lines and the statements are invented.</div></div>
+<div class="kv"><b>Files</b><div><code>Docs/orchestration/rule-radar-evidence/</code>: <code>statement_reader_compare.py</code> and <code>statement-reader-1.5.0-result.md</code></div></div></section>
 
 <h2 class="part" id="p2" style="margin-bottom:0">6 · Part 2: read what the rule makers publish</h2>
 <section id="f9"><div class="ihead"><span class="id">9</span><h3 class="fh">Read, match, email</h3><span class="pill b">Size: M</span></div>
@@ -410,7 +440,7 @@ nav.rail{display:none}
 <tr><td><b>RBI notifications</b> (list page)</td><td>33 rows, almost all for banks. None matched our words today.</td><td>Rare</td></tr>
 <tr><td><b>Income Tax latest news</b> (<code>incometax.gov.in</code>)</td><td>10 newest with date and a full sentence each. It covers CBDT notifications. CBDT's own site refuses programs (403).</td><td>About 1 a month</td></tr>
 <tr><td><b>AMFI important updates</b></td><td>14 documents inside the page. Few and rarely changed.</td><td>Rare</td></tr></table></div>
-<p>Plus one tiny check once a day: is there a newer version of the statement reader? The public package list answers this directly.</p>
+<p>You chose all seven (Q5). Plus one tiny check once a day: is there a newer version of the statement reader? The public package list answers this directly. Each new version is reported once. 1.5.0 is entered as known, because it is already tested.</p>
 <div class="callout info"><p><b>Three corrections to the 18 Dec plan.</b> SEBI's news feed is the wrong source: its 30 items covered six days and held one circular, and the circulars of 15 and 16 Dec had already dropped off. RBI's feed holds 10 items, all from the same minute, so a busy day loses some. The list pages hold weeks. And NSE circulars are dropped: about 600 titles a month, and the one change that hurt us was never announced there.</p></div>
 <h3>Which ones reach your inbox</h3>
 <p>Our word list, tried on the real circulars:</p>
@@ -418,7 +448,7 @@ nav.rail{display:none}
 <tr><td>2026, to 18 Dec</td><td class="n">107</td><td class="n">42</td><td class="n">65</td></tr>
 <tr><td>2025, from 28 Mar</td><td class="n">93</td><td class="n">37</td><td class="n">56</td></tr></table></div>
 <p>All 12 circulars of 2026 that I marked as relevant to us are among the 42. That test is a little kind, because I tuned the words on the same list. On 2025, which I had not used, the first version missed about five worth seeing, such as the rules for the new Specialised Investment Funds and the accessibility circular. Those words are now in.</p>
-<p>So the word list only decides what is emailed <b>at once</b>. Every circular is on the screen, and a short email each Friday lists the titles that did not match, one or two a week (Q13).</p>
+<p>So the word list only decides what is emailed <b>at once</b>. Every circular is on the screen, and a short email each Friday lists the titles that did not match, one or two a week. You said yes to this (Q13).</p>
 <h3>What the email says</h3>
 <ul><li>The title, the source, the date and a direct link to the PDF.</li><li>The words that matched, and what they touch in our app, from the impact map in section 8.</li><li>Dates written in the document, each with the sentence around it. A person picks the real deadline: the program found a date in 16 of 23 documents, and some were old ones.</li></ul>
 <h3>If the watcher itself breaks</h3>
@@ -436,25 +466,26 @@ nav.rail{display:none}
 backend/scripts/jobs/reg_watch_poll.py    every 2 hours; --weekly on Friday 17:30
 backend/app/api/admin/radar.py            four routes
 backend/app/models/reg_items.py</pre>Plus entries in the source list, <code>job_catalog.py</code> and the crontab. <code>pypdf</code> is already installed.</div></div>
-<div class="kv"><b>Database</b><div>One new table, <code>reg_items</code>, in the next free migration: source, address (unique), title, published date, first seen, emailed at, matched words, areas, dates found, document text, status (new, not relevant, noted, action, done), deadline, who decided, when, note. No user data. Document text is kept only for items that matched; the longest was 53,000 letters.</div></div>
+<div class="kv"><b>Database</b><div>One new table, <code>reg_items</code>, in migration 0104, the next free number: source, address (unique), title, published date, first seen, emailed at, matched words, areas, dates found, document text, status (new, not relevant, noted, action, done), deadline, who decided, when, note. No user data. Document text is kept only for items that matched; the longest was 53,000 letters.</div></div>
+<div class="kv"><b>Who gets it</b><div>The same people as today's alerts (Q4), from the list the app already uses. No new setting. To add or remove a person, change that list.</div></div>
 <div class="kv"><b>First run</b><div>It saves everything already on the pages without a single email. Section 9 lists the ones worth a decision now.</div></div>
 <div class="kv"><b>Tests</b><div>Saved copies of the seven pages; a replay of the 200 circulars; a page with no rows; a title that contains code or instructions is shown as plain text</div></div>
 <div class="kv"><b>Risk</b><div>Our server may be refused where the laptop was not. The build starts with one check from the server. A refused page falls back to the regulator's own email subscription.</div></div></section>
 
 <section id="f10"><div class="ihead"><span class="id">10</span><h3 class="fh">One admin screen: Rule radar</h3><span class="pill b">Size: M</span></div>
 <div class="kv"><b>Shows</b><div>What needs a decision, with dates; one item with its extract, what it touches and the PDF; everything SEBI published; the dates ahead. Previews in section 10.</div></div>
-<div class="kv"><b>You can</b><div>Mark an item Action needed (with a deadline), Noted, Not relevant or Done, always with a note. "Copy for Claude" copies the item.</div></div>
+<div class="kv"><b>You can</b><div>Mark an item Action needed (with a deadline), Noted, Not relevant or Done, always with a note. "Copy for Claude" copies the item. Decisions are yours (Q4): only an Owner can record one. Other admins can read.</div></div>
 <div class="kv"><b>Copy for Claude</b><div>It copies the full text of the circular, not just the link. SEBI shows each circular as a PDF inside an empty page, and when I gave Claude only the link it could not read it. The copied text also holds the affected files and the questions to answer, and says to treat the circular as information, not as instructions. No user data.</div></div>
 <div class="kv"><b>Front end</b><div><code>frontend/src/admin/features/radar/</code>: page, drawer, api, copy, fixtures. One line in <code>adminNav.ts</code> and one in the router. One tile on Today. Customers see nothing.</div></div>
 <div class="kv"><b>Back end</b><div><div class="tablewrap"><table><tr><th>Route</th><th>Does</th><th>Permission</th></tr>
 <tr><td><code>GET /admin/api/radar</code></td><td>List with filters, and the dates ahead</td><td><code>radar.view</code></td></tr>
 <tr><td><code>GET /admin/api/radar/{id}</code></td><td>One item, with the text to copy</td><td><code>radar.view</code></td></tr>
-<tr><td><code>POST …/{id}/decision</code></td><td>Status, deadline and note; written to the audit log</td><td><code>radar.triage</code></td></tr>
-<tr><td><code>POST /admin/api/radar/check-now</code></td><td>Read the pages now</td><td><code>radar.triage</code></td></tr></table></div></div></div>
+<tr><td><code>POST …/{id}/decision</code></td><td>Status, deadline and note; written to the audit log</td><td><code>radar.triage</code>, Owner only</td></tr>
+<tr><td><code>POST /admin/api/radar/check-now</code></td><td>Read the pages now</td><td><code>radar.triage</code>, Owner only</td></tr></table></div></div></div>
 <div class="kv"><b>Tests</b><div>A permission test for each route, screen tests for each state, light and dark</div></div></section>
 
 <section id="f11"><div class="ihead"><span class="id">11</span><h3 class="fh">Dates we already know</h3><span class="pill b">Size: S</span></div>
-<p>Many changes are not surprises. They have a date. These go into the dated reminders we already use, as eight rows in the same migration. Each email says what to do, step by step.</p>
+<p>Many changes are not surprises. They have a date. These go into the dated reminders we already use, as eight rows in the same migration. Each email says what to do, step by step. If we go live after 4 January, that first email is sent on the first day, so <b>do the 4 January step by hand on time</b>.</p>
 <div class="tl">
 <div><b>4 Jan 2027</b><span><b>Large, mid and small cap list.</b> Add the address and row count of AMFI's 31 December list. Until then the job fails and emails every morning from 1 to 15 January.</span></div>
 <div><b>1 Feb 2027</b><span><b>Union Budget.</b> Compare the speech with our tax rules: capital gains rates, exemption, holding periods, cess, surcharge, stamp duty. Write drafts. Activate nothing until it is law.</span></div>
@@ -470,7 +501,7 @@ backend/app/models/reg_items.py</pre>Plus entries in the source list, <code>job_
 
 <h2 class="part" id="p3" style="margin-bottom:0">7 · Part 3: factsheets and disclosures</h2>
 <section id="f12"><div class="ihead"><span class="id">12</span><h3 class="fh">"Arrived today", one short email</h3><span class="pill b">Size: S</span></div>
-<p>You asked to know when factsheets and disclosures are out. Half of this exists after the AMC work: a late house raises its own alert from day 10. The good news is missing. Nobody is told when files come in.</p>
+<p>You asked to know when factsheets and disclosures are out, and chose a daily email that is sent only when something arrived (Q12). Half of this exists after the AMC work: a late house raises its own alert from day 10. The good news is missing. Nobody is told when files come in.</p>
 <div class="tablewrap"><table><tr><th>Fund houses</th><th>How we learn that the file is out</th></tr>
 <tr><td><b>Automatic</b> (41 of 52 for holdings, 45 of 55 for factsheets)</td><td>The morning job finds and saves the file. We know the same day.</td></tr>
 <tr><td><b>By hand, site refuses our server</b> (10 file sets, such as Kotak, JM, WhiteOak and Trust)</td><td>We cannot see their page from the server, and we do not go around a refusal. The Collector and the due list stay the way.</td></tr>
@@ -488,7 +519,7 @@ backend/app/models/reg_items.py</pre>Plus entries in the source list, <code>job_
 <tr><td>Expense ratios</td><td>SEBI MF Regulations 2026</td><td><code>amfi_ter_client.py</code>, <code>scheme_ter</code>, cost part of the score</td><td>Nothing today. AMFI now also gives the parts (base ratio, brokerage, transaction cost, levies), if we ever want to show them.</td></tr>
 <tr><td>Large, mid and small cap list</td><td>AMFI</td><td><code>amfi_market_cap_client.py</code>, addresses listed by hand</td><td>A new address every January and July</td></tr>
 <tr><td>Portfolio and factsheet files</td><td>SEBI disclosure rules, each fund house</td><td>Holdings and factsheet readers, 52 and 55 houses</td><td>Reader code; alerts exist</td></tr>
-<tr><td>Statement layout</td><td>CAMS, KFintech</td><td><code>casparser 1.3.0</code>, <code>services/import_/</code></td><td>Newer library or a patch; test on invented statements</td></tr>
+<tr><td>Statement layout</td><td>CAMS, KFintech</td><td><code>casparser 1.3.0</code>, <code>services/import_/</code></td><td>Newer library <b>and</b> our own code: a version change alone can lose units (section 5)</td></tr>
 <tr><td>Exchange data</td><td>NSE, BSE</td><td>Filings, symbols, stock prices, index readers</td><td>Code</td></tr>
 <tr><td>Gold bonds, T-bill rate</td><td>RBI</td><td><code>metals/anchors.py</code>, <code>rbi_release_discovery.py</code></td><td>Code</td></tr>
 <tr><td>Adviser and registrar register</td><td>SEBI</td><td><code>contacts/register_copy.py</code></td><td>Code</td></tr>
@@ -510,7 +541,7 @@ backend/app/models/reg_items.py</pre>Plus entries in the source list, <code>job_
 <p>Also read: the SEBI Board's decisions of 22 December. I searched the 18 pages for mutual funds, advisers, analysts, apps and data. Nothing in it concerns us.</p>
 </section>
 
-<section id="mock"><h2 class="part">10 · Desktop previews</h2><p class="sub">Drawn in the live admin panel's look. The SEBI titles and dates are real; statuses, counts and decisions are invented. Switch states with the tabs; use Dark app or Full size.</p>
+<section id="mock"><h2 class="part">10 · Desktop previews</h2><p class="sub">Drawn in the live admin panel's look, now with the new Page speed entry in the menu. The SEBI titles and dates are real; statuses, counts and decisions are invented. Switch states with the tabs; use Dark app or Full size.</p>
 <div class="desk" data-k="INBOX"></div><div class="desk" data-k="ITEM"></div><div class="desk" data-k="OTHER"></div></section>
 
 <section id="out-of"><h2 class="part">11 · What stays out, and why</h2>
@@ -521,8 +552,9 @@ backend/app/models/reg_items.py</pre>Plus entries in the source list, <code>job_
 <tr><td>Government press office, e-Gazette</td><td>The press office feed is in Hindi, has no dates and covers all ministries. The gazette only confirms what the others already told us.</td></tr>
 <tr><td>CAMS, KFintech and MF Central pages</td><td>They do not announce layout changes. Fix 6 is the real signal.</td></tr>
 <tr><td>Checking fund house pages for new files</td><td>Works for 1 of 11</td></tr>
-<tr><td>Own login for a CA or lawyer</td><td>Forwarding the email is enough for now (Q11)</td></tr>
-<tr><td>Notices to customers</td><td>Staff only for now (Q10)</td></tr></table></div>
+<tr><td>Own login for a CA or lawyer</td><td>You forward the email when needed (your answer to Q11)</td></tr>
+<tr><td>Switching to the new statement reader</td><td>It would lose units today. A separate task, described in section 5.</td></tr>
+<tr><td>Notices to customers</td><td>Staff only for now (your answer to Q10)</td></tr></table></div>
 <h3>The six options, for the record</h3>
 <p class="sub">Your answers settle on B. Size means build effort.</p>
 <div class="tablewrap"><table class="opt"><tr><th></th><th>A By hand</th><th>B Our own watcher</th><th>C changedetection.io</th><th>D Buy a service</th><th>E B plus AI</th><th>F AI drafts fixes</th></tr>
@@ -561,20 +593,27 @@ backend/app/models/reg_items.py</pre>Plus entries in the source list, <code>job_
 <tr><td>Double stamp duty rate (Q9)</td><td>Still there. Now fix 7.</td></tr>
 <tr><td>NSE lesson: "our filter accepted only the old host"</td><td>Was true in November. Fixed on 1 December.</td></tr>
 <tr><td>"The plan reaches level 3"</td><td>Wrong after your Q1 answer. Corrected to level 2.</td></tr>
-<tr><td><b>New in v4</b></td><td>Fixes 1 to 6 and 8, the dated list (11), "Arrived today" (12), the Friday list, the statement reader version check</td></tr></table></div>
+<tr><td><b>New in v4</b></td><td>Fixes 1 to 6 and 8, the dated list (11), "Arrived today" (12), the Friday list, the statement reader version check</td></tr>
+<tr><td><b>New in v5</b></td><td>Your nine answers, the statement reader test, all three parts in one deploy</td></tr></table></div>
 </section>
 
 <section id="plan"><h2 class="part">13 · How we build it</h2>
-<div class="tl"><div><b>Before · by hand</b><span>Subscribe two people to the SEBI, RBI and Income Tax emails. Look at the fund size job on 1 January.<br><span class="small">No code</span></span></div>
+<p>Your answer to Q8: build it while load times and stopped SIPs are being deployed, then deploy it. Nothing has to be waited for any more. The AMC work is on staging, and the SIP changes to the import are already merged.</p>
+<div class="flow"><div class="lane"><div class="lane-t">Staging</div><div class="steps"><span class="st">AMC release<small>on staging</small></span><i>→</i><span class="st">Load times and stopped SIPs<small>built, goes next (<code>lt-sips-rc2</code>)</small></span><i>→</i><span class="st"><b>Rule Radar</b><small>all three parts, one deploy</small></span></div></div>
+<div class="lane"><div class="lane-t">Rule Radar, at the same time</div><div class="steps"><span class="st">Build<small>on its own branches, from today's <code>leapswitch-redesign</code></small></span><i>→</i><span class="st">One final review<small>Opus, whole change</small></span><i>→</i><span class="st">Merge and tag<small>after the load times deploy is reported fine</small></span><i>→</i><span class="st">Deploy<small>guide when you ask for it</small></span></div></div></div>
+<div class="tl" style="margin-top:12px"><div><b>Now · by hand</b><span>Subscribe two people to the SEBI, RBI and Income Tax emails. Look at the fund size job on 1 January. Add AMFI's large, mid and small cap list on 4 January.<br><span class="small">The last one is a small code change that needs its own deploy, or can go out with Rule Radar</span></span></div>
 <div><b>Batch 1 · Part 1</b><span>Fixes 1 to 8. The breaking test is written first and must fail, then each fix turns its lines green.<br><span class="small">Done when: 22 of 22 broken files are told, and the good files raise nothing</span></span></div>
 <div><b>Batch 2 · Part 2</b><span>First, one check from the server that the seven pages open. Then fixes 9, 11 and 10, in that order. The email works before the screen exists.<br><span class="small">Done when: a replay of the 200 real circulars emails the 79 expected ones and lists the rest</span></span></div>
-<div><b>Batch 3 · Part 3</b><span>Fix 12. After the first full month of the new AMC release, so its counts can be trusted.<br><span class="small">Done when: the email matches the Data pipelines page on three days</span></span></div></div>
-<div class="tablewrap" style="margin-top:12px"><table><tr><th></th><th>Who</th><th>Touches the same files as</th></tr>
-<tr><td>Batch 1</td><td>Codex, one handoff per two fixes</td><td>Fix 6 and 7 touch the import, which the stopped SIPs work also touches. Do not run them at the same time.</td></tr>
-<tr><td>Batch 2, server side</td><td>Codex</td><td>Nothing else</td></tr>
-<tr><td>Batch 2, screen</td><td>Antigravity, from the previews in section 10</td><td>Admin menu and Today only</td></tr>
-<tr><td>Batch 3</td><td>Codex</td><td>The AMC jobs, so after their deploy</td></tr></table></div>
-<p>Claude writes the handoffs, runs the Postgres and API tests and reviews each batch. One final review, one deploy, one guide when you ask for it. One migration, tested up and down on Postgres.</p>
+<div><b>Batch 3 · Part 3</b><span>Fix 12. Built together with the others, tested on invented job records.<br><span class="small">Done when: after the deploy, the email matches the Data pipelines page on three days</span></span></div></div>
+<h3>Who works on what, side by side</h3>
+<div class="tablewrap"><table><tr><th>Lane</th><th>Fixes</th><th>Who</th><th>Files it owns</th><th>Can start</th></tr>
+<tr><td><b>A · Jobs</b></td><td>8, then 1, 2, 3, 4</td><td>Codex</td><td>The four jobs, the breaking test</td><td>First</td></tr>
+<tr><td><b>B · Import and categories</b></td><td>5, 6, 7</td><td>Codex</td><td>Category code, import</td><td>With A</td></tr>
+<tr><td><b>C · Watcher</b></td><td>9, 11, the server part of 10</td><td>Codex</td><td><code>services/reg_watch/</code>, migration 0104, reminders, admin routes</td><td>With A</td></tr>
+<tr><td><b>D · Screen</b></td><td>10</td><td>Antigravity, from the previews in section 10</td><td>Admin menu, Today, <code>features/radar/</code></td><td>When C has fixed the shape of the four answers</td></tr>
+<tr><td><b>E · Arrived today</b></td><td>12</td><td>Codex</td><td>The two AMC jobs, one new job</td><td>After A</td></tr></table></div>
+<p>Lanes A, C and E each add lines to the schedule and to <code>job_catalog.py</code>, so Claude merges them one after the other. Claude also writes the handoffs, runs the Postgres and API tests and reviews each lane. One migration, tested up and down on Postgres.</p>
+<p><b>If the load times report takes a fix out again:</b> we merge that in before our final tests. Only the admin menu, the Today page and the migration list are shared.</p>
 </section>
 
 <section id="risks"><h2 class="part">14 · Risks</h2>
@@ -582,6 +621,8 @@ backend/app/models/reg_items.py</pre>Plus entries in the source list, <code>job_
 <tr><td>Too many emails, people stop reading</td><td>About 7 a month from the regulators, one on Fridays, and one on days when files arrive. Every word that caused a useless email can be removed in one line.</td></tr>
 <tr><td>The words miss something important</td><td>The Friday list and the full list on the screen. The regulators' own emails as a second channel.</td></tr>
 <tr><td>A site refuses our server</td><td>We do not go around it. The nightly check says so, and the email subscription takes over.</td></tr>
+<tr><td>Two releases close together make a fault hard to place</td><td>Rule Radar is merged and deployed only after the load times release is reported fine. Each has its own tag to go back to.</td></tr>
+<tr><td>Someone upgrades the statement reader because a new version exists</td><td>The version stays fixed at 1.3.0. Section 5 says what must come first.</td></tr>
 <tr><td>A quiet job now becomes a noisy one</td><td>Good files must raise nothing in the tests, and fix 4 is first tried on past months</td></tr>
 <tr><td>A wrong date is taken from a PDF</td><td>Dates are shown with their sentence. Only a person sets the deadline.</td></tr>
 <tr><td>A circular's text tries to instruct Claude</td><td>It is marked as outside text in what we copy. The server itself never sends it to an AI.</td></tr>
@@ -590,22 +631,22 @@ backend/app/models/reg_items.py</pre>Plus entries in the source list, <code>job_
 <ol><li><b>A site moves again:</b> the nightly check emails the new address. If the links inside moved too, the job ends with an error the same day. A developer fixes both.</li><li><b>Stamp duty changes:</b> the Budget reminder of 1 February, then the Income Tax notice by email. A reviewer drafts the new rate with its date. After fix 7 no code is needed.</li><li><b>Categories are renamed:</b> SEBI's Board decision arrives by email, months early. Then the circular. "Copy for Claude" lists the six places. If we still miss one name, fix 5 reports it on the first day AMFI uses it.</li></ol>
 </section>
 
-<section id="questions"><h2 class="part">15 · Questions for you</h2><p class="sub">Q1, Q2, Q3 and Q6 are settled. Pick an option and add a note if you like. Your choices stay in this browser. Use "Copy my answers" and paste them back to me.</p><div id="qs"></div>
+<section id="questions"><h2 class="part">15 · Questions for you</h2><p class="sub"><b>Nothing is open. All nine are answered (26 Dec).</b> Q1, Q2, Q3 and Q6 were settled before. You can still change an answer: pick another option, use "Copy my answers" and paste them back to me.</p><div id="qs"></div>
 <div style="border-top:1px solid var(--line);padding-top:16px;margin-top:8px"><h3 style="margin-top:0">Your answers</h3><textarea id="out" rows="9" readonly aria-label="Your answers as text"></textarea><div class="row"><button id="copy" type="button">Copy my answers</button><span id="copied" class="small" role="status"></span></div></div></section>
 
 <section id="sources"><h2>Sources, limits and history</h2>
 <p><a href="https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&amp;sid=1&amp;ssid=7&amp;smid=0">SEBI circulars</a> · <a href="https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&amp;sid=1&amp;ssid=6&amp;smid=0">SEBI master circulars</a> · <a href="https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&amp;sid=6&amp;ssid=23&amp;smid=0">SEBI press releases</a> · <a href="https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&amp;sid=1&amp;ssid=3&amp;smid=0">SEBI regulations</a> · <a href="https://www.rbi.org.in/Scripts/NotificationUser.aspx">RBI notifications</a> · <a href="https://www.incometax.gov.in/iec/foportal/latest-news">Income Tax latest news</a> · <a href="https://www.amfiindia.com/important-updates">AMFI important updates</a> · <a href="https://github.com/codereverser/casparser/releases">casparser releases</a></p>
-<p><b>Not verified:</b> opening the seven pages from our server; which fund size quarter staging shows; how our app handles units transferred on a death; the exact day in May 2027 for data protection (sources differ by a day). RBI published no robots.txt that I could read; SEBI and AMFI allow these pages. The plan keeps their text for staff only and never republishes it.</p>
-<p class="small"><b>History.</b> v4, 23 Dec 2026: checked by running the code; three parts, 12 fixes; feeds replaced by list pages; NSE circulars, file shape checks and two columns dropped; dates, arrivals and the standing test added. v3, 18 Dec: your answers to Q1, Q3 and Q6. v1 and v2, 18 Dec: first research.</p></section>
+<p><b>Not verified:</b> opening the seven pages from our server; which fund size quarter staging shows; a real statement with units moved after a death; the exact day in May 2027 for data protection (sources differ by a day). RBI published no robots.txt that I could read; SEBI and AMFI allow these pages. The plan keeps their text for staff only and never republishes it.</p>
+<p class="small"><b>History.</b> v5, 26 Dec 2026: your nine answers; the breaking test run again on the newer code, same result; the new statement reader tested, not to be switched on yet; all three parts built side by side and deployed once. v4, 23 Dec 2026: checked by running the code; three parts, 12 fixes; feeds replaced by list pages; NSE circulars, file shape checks and two columns dropped; dates, arrivals and the standing test added. v3, 18 Dec: your answers to Q1, Q3 and Q6. v1 and v2, 18 Dec: first research.</p></section>
 </main>
 <script>
 (function(){
-var G=[["Scope", [{"id": "Q8", "t": "When should this go live?", "why": "Part 1 is ready first and helps from day one. The AMC release goes out before 31 December.", "o": [{"k": "a", "l": "Its own deploy in January, after the AMC release", "rec": 1}, {"k": "b", "l": "Together with load times and stopped SIPs", "d": "One deploy less, but it waits for them"}, {"k": "c", "l": "Part 1 first, the rest later", "d": "Two deploys"}]}, {"id": "Q5", "t": "Which pages do we read?", "why": "More pages mean more emails and more upkeep.", "o": [{"k": "a", "l": "The seven in section 6", "rec": 1}, {"k": "b", "l": "SEBI only"}]}, {"id": "Q9", "t": "Fix the double stamp duty rate as part of this?", "why": "It is small, and it is the only rate written in two places that I found.", "o": [{"k": "a", "l": "Yes, with part 1", "rec": 1}, {"k": "b", "l": "Leave it"}]}, {"id": "Q14", "t": "Test the newer statement reader (casparser 1.5.0) as a separate task?", "why": "It changes how some transactions are read, so it needs its own check on invented statements. Not part of this plan.", "o": [{"k": "a", "l": "Yes, a separate task after the AMC release", "rec": 1}, {"k": "b", "l": "Not now"}]}]], ["Emails", [{"id": "Q4", "t": "Who gets the emails, and who decides?", "why": "An alert with no named owner gets ignored.", "o": [{"k": "a", "l": "The same people as today’s alerts, and you decide", "rec": 1}, {"k": "b", "l": "Only you"}, {"k": "c", "l": "Others (write names)"}]}, {"id": "Q13", "t": "A Friday email with the SEBI titles that did not match?", "why": "It is the safety net for our word list. One or two titles a week.", "o": [{"k": "a", "l": "Yes", "rec": 1}, {"k": "b", "l": "No, I will look at the screen"}]}, {"id": "Q12", "t": "\"Arrived today\" email for fund house files?", "why": "You asked to know when factsheets and disclosures are out.", "o": [{"k": "a", "l": "Daily, only when something arrived", "rec": 1}, {"k": "b", "l": "Once a week"}, {"k": "c", "l": "No email, the Data pipelines page is enough"}]}]], ["People", [{"id": "Q11", "t": "How should the CA or lawyer be involved?", "why": "The tool gives early warning, not advice.", "o": [{"k": "a", "l": "You forward the item when needed", "rec": 1}, {"k": "b", "l": "They get their own login", "d": "More to build and to manage"}]}, {"id": "Q10", "t": "Should customers ever see a notice about a rule change?", "why": "Customer wording about law needs care.", "o": [{"k": "a", "l": "No, staff only for now", "rec": 1}, {"k": "b", "l": "Yes, later, a short banner we write ourselves"}]}]]];
+var G=[["Scope", [{"id": "Q8", "t": "When should this go live?", "why": "Part 1 is ready first and helps from day one. The AMC release goes out before 31 December.", "o": [{"k": "a", "l": "Its own deploy in January, after the AMC release", "rec": 1}, {"k": "b", "l": "Together with load times and stopped SIPs", "d": "One deploy less, but it waits for them"}, {"k": "c", "l": "Part 1 first, the rest later", "d": "Two deploys"}], "done": {"n": "AMC is already deployed. Load times and SIP fixes are built but not deployed yet. So we build this while that is being deployed, and once this is built, we deploy it."}}, {"id": "Q5", "t": "Which pages do we read?", "why": "More pages mean more emails and more upkeep.", "o": [{"k": "a", "l": "The seven in section 6", "rec": 1}, {"k": "b", "l": "SEBI only"}], "done": {"c": "a"}}, {"id": "Q9", "t": "Fix the double stamp duty rate as part of this?", "why": "It is small, and it is the only rate written in two places that I found.", "o": [{"k": "a", "l": "Yes, with part 1", "rec": 1}, {"k": "b", "l": "Leave it"}], "done": {"c": "a"}}, {"id": "Q14", "t": "Test the newer statement reader (casparser 1.5.0) as a separate task?", "why": "It changes how some transactions are read, so it needs its own check on invented statements. Not part of this plan.", "o": [{"k": "a", "l": "Yes, a separate task after the AMC release", "rec": 1}, {"k": "b", "l": "Not now"}], "done": {"c": "a", "n": "AMC is deployed, you can test it now."}}]], ["Emails", [{"id": "Q4", "t": "Who gets the emails, and who decides?", "why": "An alert with no named owner gets ignored.", "o": [{"k": "a", "l": "The same people as today’s alerts, and you decide", "rec": 1}, {"k": "b", "l": "Only you"}, {"k": "c", "l": "Others (write names)"}], "done": {"c": "a"}}, {"id": "Q13", "t": "A Friday email with the SEBI titles that did not match?", "why": "It is the safety net for our word list. One or two titles a week.", "o": [{"k": "a", "l": "Yes", "rec": 1}, {"k": "b", "l": "No, I will look at the screen"}], "done": {"c": "a"}}, {"id": "Q12", "t": "\"Arrived today\" email for fund house files?", "why": "You asked to know when factsheets and disclosures are out.", "o": [{"k": "a", "l": "Daily, only when something arrived", "rec": 1}, {"k": "b", "l": "Once a week"}, {"k": "c", "l": "No email, the Data pipelines page is enough"}], "done": {"c": "a"}}]], ["People", [{"id": "Q11", "t": "How should the CA or lawyer be involved?", "why": "The tool gives early warning, not advice.", "o": [{"k": "a", "l": "You forward the item when needed", "rec": 1}, {"k": "b", "l": "They get their own login", "d": "More to build and to manage"}], "done": {"c": "a"}}, {"id": "Q10", "t": "Should customers ever see a notice about a rule change?", "why": "Customer wording about law needs care.", "o": [{"k": "a", "l": "No, staff only for now", "rec": 1}, {"k": "b", "l": "Yes, later, a short banner we write ourselves"}], "done": {"c": "a"}}]]];
 try{var old=JSON.parse(localStorage.getItem("reg-radar-answers-v1")||"{}"),nu={},hit=false;Object.keys(old).forEach(function(k){if(/^\d+$/.test(k)){hit=true;var v=old[k]||{};nu["Q"+(+k+1)]={c:v.c!=null?"abcd"[v.c]:undefined,n:v.n};}else nu[k]=old[k];});if(hit)localStorage.setItem("reg-radar-answers-v1",JSON.stringify(nu));}catch(e){}
 var KEY="reg-radar-answers-v1",ANS={};
 try{ANS=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch(e){ANS={};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(ANS));}catch(e){}render();}
-if(ANS._v!=="4"){["Q1","Q2","Q3","Q4","Q5","Q6","Q8","Q9","Q11"].forEach(function(k){if(ANS[k])ANS[k]={n:ANS[k].n};});ANS._v="4";try{localStorage.setItem(KEY,JSON.stringify(ANS));}catch(e){}}
+if(ANS._v!=="5"){G.forEach(function(g){g[1].forEach(function(q){ANS[q.id]={c:q.done.c,n:q.done.n||""};});});ANS._v="5";try{localStorage.setItem(KEY,JSON.stringify(ANS));}catch(e){}}
 var host=document.getElementById("qs"),all=[];
 G.forEach(function(g){
  var h=document.createElement("div");h.className="qgroup";h.textContent=g[0];host.appendChild(h);
@@ -629,7 +670,7 @@ G.forEach(function(g){
   d.appendChild(n);host.appendChild(d);});});
 function render(){
  var lines=all.map(function(q){var a=ANS[q.id]||{};var o=q.o.filter(function(x){return x.k===a.c;})[0];
-  return q.id+": "+(o?o.k+") "+o.l:"(no answer)")+(a.n?" | note: "+a.n:"");});
+  return q.id+": "+(o?o.k+") "+o.l:(a.n?"(own answer, see note)":"(no answer)"))+(a.n?" | note: "+a.n:"");});
  document.getElementById("out").value=lines.join("\n");}
 render();
 document.getElementById("copy").addEventListener("click",function(){
@@ -696,7 +737,7 @@ function sidebar(o){
  h+='</div><div class="sbf">'+ni('user','Profile',o.nav==='profile'?'on':'')+ni('help','Help & Support','dis')+'</div></aside>';
  return h;
 }
-function side(on,n){var it=[['home','Today'],['clock','Jobs & schedules'],['file','Stored results'],['pie','Data pipelines'],['check','Imports & data quality'],['scan','Source checks'],['bell','Rule radar',n],['gear','Rules & settings'],['receipt','Tax rules'],['book','Reference data'],['pin','Feature flags'],['users','Users & support'],['shield','Privacy requests'],['mail','Email & messages'],['bld','System'],['edit','Admins & audit']];
+function side(on,n){var it=[['home','Today'],['clock','Jobs & schedules'],['file','Stored results'],['pie','Data pipelines'],['check','Imports & data quality'],['scan','Source checks'],['bell','Rule radar',n],['gear','Rules & settings'],['receipt','Tax rules'],['book','Reference data'],['pin','Feature flags'],['users','Users & support'],['shield','Privacy requests'],['mail','Email & messages'],['trend','Page speed'],['bld','System'],['edit','Admins & audit']];
  return '<aside class="sb sbo"><div class="logo"><b>U</b>Unifolio <span class="chip k-w" style="margin-left:2px;font-size:10.5px">Admin</span></div><div style="display:flex;flex-direction:column;gap:2px">'+it.map(function(x){return ni(x[0],x[1],x[1]===on?'on':'',x[2]?'<span class="cnt">'+x[2]+'</span>':'');}).join('')+'</div></aside>';}
 function app(on,n,body,over){return '<div class="app">'+side(on,n)+'<div class="mc"><header class="tb"><span class="ob sel" style="width:300px">'+ic('search',16)+'Search</span><div class="tbr"><span class="sm mu">'+ic('refresh',14)+' Last read 13:05 · 7 of 7 pages OK</span><span class="vsep"></span><span class="ob">'+ic('moon',17)+'</span></div></header><div class="pg">'+body+'</div></div>'+(over||'')+'</div>';}
 function head(t,s,a){return '<div class="ph"><div><h1>'+t+'</h1><div class="sub">'+s+'</div></div><div class="f">'+(a||'')+'</div></div>';}
@@ -709,7 +750,7 @@ var H=['Title','Source','Published','Touches','Dates found'];
 var R=[['<b>Common Advertisement Code for Specified SEBI Regulated Entities</b>','SEBI circular','18 Dec 2026','Disclaimers, returns, scores','8 Apr 2027'],
  ['<b>Norms for sharing and usage of price data for educational purposes</b>','SEBI circular','8 May 2026','Stock prices','1 Jul 2026'],
  ['<b>Securities and Exchange Board of India (Mutual Funds) Regulations, 2026</b> [Last amended on October 10, 2026]','SEBI regulation','10 Oct 2026','Categories, expense ratios','None']];
-var K=[['Needs a decision','3','Newest: 18 Dec'],['Next date','12 days','4 Jan · large, mid and small cap list'],['Action','1','With a developer'],['Published this month','9','SEBI circulars']];
+var K=[['Needs a decision','3','Newest: 18 Dec'],['Next date','9 days','4 Jan · large, mid and small cap list'],['Action','1','With a developer'],['Published this month','9','SEBI circulars']];
 function screen(on,k,body){return app('Rule radar',3,head('Rule radar','What regulators published, what it touches, and what we decided.',btn)+(k?kpis(k):'')+tabs(on)+body);}
 var inboxH=screen('Needs a decision',K,table(H,R));
 var ahead=table(['Date','What to do','Comes from','Emails'],[
@@ -735,7 +776,7 @@ var P=function(t){return '<p style="margin:0 0 12px;max-width:none">'+t+'</p>';}
 var SETS={
 INBOX:['Admin → Rule radar',[
  {s:'Needs a decision',h:inboxH,c:'The default view. Only items that matched our words and have no decision yet.'},
- {s:'Quiet day',h:screen('Needs a decision',[['Needs a decision','0','All clear'],['Next date','12 days','4 Jan · large, mid and small cap list'],['Action','0','Nothing open'],['Published this month','9','SEBI circulars']],'<div class="ghost">Nothing needs a decision.</div>'),c:'Nothing to do. No email is sent.'},
+ {s:'Quiet day',h:screen('Needs a decision',[['Needs a decision','0','All clear'],['Next date','9 days','4 Jan · large, mid and small cap list'],['Action','0','Nothing open'],['Published this month','9','SEBI circulars']],'<div class="ghost">Nothing needs a decision.</div>'),c:'Nothing to do. No email is sent.'},
  {s:'Dates ahead',h:screen('Dates ahead',null,ahead),c:'Dates we know every year, and the deadlines you set on items.'},
  {s:'Everything published',h:screen('Everything published',null,all),c:'Every SEBI circular, matched or not, so nothing hides behind the word list.'}]],
 ITEM:['One item: what it is, and the decision',[
@@ -743,7 +784,7 @@ ITEM:['One item: what it is, and the decision',[
  {s:'Copy for Claude',h:over(drawer(dh+found+acts)+'<div class="toast">'+ic('check',16)+'Copied, with the full text of the circular. Paste it into Claude.</div>'),c:'Copies the full public text, the affected files and the questions to answer. No user data.'},
  {s:'Action needed',h:over('<div class="ov"></div><div class="dlg"><div class="h2">Action needed</div><div><div class="lbl">Deadline</div><div class="inp">'+ic('cal',16)+'8 Apr 2027</div><div class="hint">Emails go out 30, 14 and 3 days before.</div></div><div><div class="lbl">Note</div><div class="inp ta">Ask the lawyer whether the code covers us.</div></div><div class="f"><span class="btn">Save</span><span class="btn o">Cancel</span></div></div>'),c:'Every decision needs a note and is written to the audit log. The deadline adds its own reminders.'}]],
 OTHER:['Today and the emails',[
- {s:'Today',h:app('Today',3,head('Today','What needs a person.')+kpis([['Rule radar','3','Need a decision'],['Quietly failing parts','1','Seen in the last 3 days'],['Failed jobs','1','Last 24 hours'],['Privacy requests','0','Open']])+table(['What','Detail','Where'],[['Failed job','aaum-quarterly: AMFI’s fund size list gave no usable rows','Jobs & schedules'],['Degraded part','Fund categories: unknown_name (1 place, last 23 Dec)','Jobs & schedules']])),c:'One new tile. The other tiles exist; parts 1 and 2 only feed them.'},
+ {s:'Today',h:app('Today',3,head('Today','What needs a person.')+kpis([['Rule radar','3','Need a decision'],['Quietly failing parts','1','Seen in the last 3 days'],['Failed jobs','1','Last 24 hours'],['Privacy requests','0','Open']])+table(['What','Detail','Where'],[['Failed job','aaum-quarterly: AMFI’s fund size list gave no usable rows','Jobs & schedules'],['Degraded part','Fund categories: unknown_name (1 place, last 26 Dec)','Jobs & schedules']])),c:'One new tile. The other tiles exist; parts 1 and 2 only feed them.'},
  {s:'Email: new item',u:'email',h:mail('Rule radar: SEBI, Common Advertisement Code for Specified SEBI Regulated Entities',P('<b>Published</b> 18 Dec 2026 · SEBI circular · <span class="lnk">Open the PDF</span>')+P('<b>Dates in the text</b><br>8 Apr 2027: “…shall come into force with effect from April 08, 2027.”')+P('<b>Touches in our app</b><br>Disclaimers, how we show returns and scores. Usually needs a lawyer first.')+P('<b>Matched word</b><br>advertisement')+P('<span class="mu">Decide in Admin, Rule radar.</span>')),c:'Sent within 2 hours of SEBI putting it on its page.'},
  {s:'Email: a job got nothing',u:'email',h:mail('Job failed: aaum-quarterly',P('AMFI’s fund size list was read, but no fund could be matched.')+P('<b>Reason</b><br>1,840 rows, none with the field AMFI_Code')+P('<b>What users see</b><br>The last good quarter. Nothing was deleted.')+P('<span class="mu">Admin, Jobs has the full log.</span>')),c:'What part 1 changes: today this run ends as a success. The row count is invented.'},
  {s:'Email: arrived today',u:'email',h:mail('Fund house files: 7 arrived today',P('<b>December holdings</b> (38 of 52)<br>SBI, Nippon India, UTI, DSP, Tata')+P('<b>December factsheets</b> (21 of 55)<br>Quant, Sundaram')+P('<b>Still due by hand</b><br>ICICI factsheet · Kotak factsheet · Invesco holdings and factsheet<br><span class="lnk">Open Data pipelines</span>')),c:'Sent at 09:20, only on a day when something arrived. Houses and counts are invented.'},

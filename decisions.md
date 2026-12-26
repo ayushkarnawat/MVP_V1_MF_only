@@ -1305,3 +1305,10 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Not measured:** Real Estate and the Tax page's server time.
 - **LT-7 checked with real Caddy 2.11.9** (downloaded with the owner's yes, checksum matched): 35 of 35 checks pass with the new settings; with the settings of `amc-all-rc1` the 7 checks for the new behaviour fail, as they should.
 - **SIP rule after the two Opus reviews (24 Dec, Claude):** a new SIP takes the place of an old one only when it begins around the day the old one was due; otherwise both are shown. A fund whose units do not match its payments keeps a stopped SIP as Active, as today. Known limits are in `Docs/orchestration/delegation-log.md` under "Opus review 2".
+
+## 2026-12-26: Rule Radar plan v5, owner answers
+
+- **When (Q8):** built while load times and stopped SIPs are being deployed; all three parts together, one deploy of their own after that release.
+- **Scope:** seven regulator pages (Q5); one place for the stamp duty rate (Q9); Friday list of unmatched SEBI titles (Q13); daily "Arrived today" email, only when something arrived (Q12).
+- **People:** emails go to the same people as today's alerts, the owner decides (Q4); the owner forwards to the CA or lawyer, no extra login (Q11); staff only, no customer notices (Q10).
+- **Statement reader (Q14, tested by Claude 26 Dec):** stay on casparser 1.3.0. Changing only the version to 1.5.0 loses bonus units and units moved after a death, takes a reversed wind-up payment the wrong way, and stores folio holder names; none of the 853 import tests notices. The upgrade is a separate task. Evidence: `Docs/orchestration/rule-radar-evidence/statement-reader-1.5.0-result.md`.
