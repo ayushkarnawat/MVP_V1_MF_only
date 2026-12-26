@@ -143,13 +143,15 @@ The Today tile comes from the server (`register_today_provider`), so the front e
 
 ### M-5: Bring in the load times result
 
+**Dropped on 26 Dec 2026 (owner):** all three go to staging together, so there is no separate load times report. Tag: `lt-sips-rr-rc1`, not `rule-radar-rc1`.
+
 - [ ] If the staging report took a load times fix out, merge that first. Only the admin menu, the Today page and the migration list can clash. Re-run those tests.
 
 ### M-6: Final review and tag
 
-- [ ] One Opus review of the whole change against the spec, the Review Focus and the permissions. Fix; it re-reads only the fixes.
-- [ ] When the load times deploy is reported fine: merge to `leapswitch-redesign`, tag `rule-radar-rc1`, update `log.md`, `database.md`, `backend.md`, `session.md`, `decisions.md`.
-- [ ] The deploy guide is written only when the owner asks. It must hold: Alembic to `0104`, install the crontab, first watcher run by hand (no emails expected), the eight reminders, and the check of the arrivals email on three days. If the deploy is after 4 January, the cap list step was done by hand.
+- [x] Done 26 Dec, two rounds. One Opus review of the whole change against the spec, the Review Focus and the permissions. Fix; it re-reads only the fixes.
+- [x] Merge to `leapswitch-redesign`, tag `lt-sips-rr-rc1` (one tag for load times, stopped SIPs and Rule Radar), update `log.md`, `database.md`, `backend.md`, `session.md`, `decisions.md`.
+- [ ] The deploy guide is written only when the owner asks, for all three together. It must hold: the load times and SIP checks from `2026-12-24-staging-deploy-guide-lt-sips.md`, Alembic to `0104`, install the crontab, first watcher run by hand (no emails expected), the eight reminders, and the check of the arrivals email on three days. If the deploy is after 4 January, the cap list step was done by hand.
 
 ## Done when
 

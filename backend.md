@@ -312,3 +312,12 @@ Built test-first, review gates run, all additive for old clients (a response wit
 - **Page speed (LT-12):** `services/admin/page_speed.py` counts request times per route pattern, in memory, written about once a minute; `GET /admin/api/page-speed`; setting `page_speed_enabled` (default on).
 - **SIPs:** `services/dashboard/sip.py` follows each SIP (`sip_streams`, `statement_date`, `is_stopped`); `SipMonthlyRow.expected` is new. The Journal (`services/events/generators.py`) uses the same date and limit.
 - **Web server:** `deploy/leapswitch/Caddyfile` compresses API replies and keeps hashed files for a year; a missing file answers 404.
+
+## Rule Radar (26 Dec 2026)
+
+- **Watcher:** `services/reg_watch/` (`sources` pages and links, `read` download and dates, `match` words, `impact_map` areas, `poll`, `mail`, `deadlines`, `admin`, `copy_text`). Jobs `reg-watch-poll` (every 2 hours, 07:05 to 23:05) and `reg-watch-weekly` (Friday). The first run saves everything and mails nothing. A Postgres advisory lock (710401) lets only one run in.
+- **Routes:** `GET /admin/api/radar`, `GET /admin/api/radar/{id}`, `POST .../{id}/decision`, `POST /admin/api/radar/check-now`; permissions `radar.view` (owner, ops, support) and `radar.triage` (owner). `/me` gains `counts.radar`.
+- **Reminders:** keys `radar-date-*` (eight fixed dates) and `radar-item-<id>-<deadline>-<days>`; the first line of the message is the subject.
+- **Jobs that read outside files** (fund size, expense ratios, SGB notices, contacts, fund categories) end with an error when a file has no usable data; expense ratios keep the saved ones when a run would clear more than half. Every job in the catalogue must have a broken-file test or a reason (`tests/scripts/broken_files.py`).
+- **Arrived today:** `services/intake/arrivals.py`, job `amc-arrivals-daily` (09:20, days 1 to 25); both AMC jobs record `arrived`.
+- **Imports:** stamp duty rate by date from the settings, not fixed in code; the category "Life Cycle" is recognised.

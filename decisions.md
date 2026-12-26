@@ -1312,3 +1312,10 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Scope:** seven regulator pages (Q5); one place for the stamp duty rate (Q9); Friday list of unmatched SEBI titles (Q13); daily "Arrived today" email, only when something arrived (Q12).
 - **People:** emails go to the same people as today's alerts, the owner decides (Q4); the owner forwards to the CA or lawyer, no extra login (Q11); staff only, no customer notices (Q10).
 - **Statement reader (Q14, tested by Claude 26 Dec):** stay on casparser 1.3.0. Changing only the version to 1.5.0 loses bonus units and units moved after a death, takes a reversed wind-up payment the wrong way, and stores folio holder names; none of the 853 import tests notices. The upgrade is a separate task. Evidence: `Docs/orchestration/rule-radar-evidence/statement-reader-1.5.0-result.md`.
+
+## 2026-12-26: one staging deploy for load times, stopped SIPs and Rule Radar (owner)
+
+- Load times and stopped SIPs (`lt-sips-rc2`) had not been staged, so all three go to staging together, with one guide and one tag (`lt-sips-rr-rc1`). This replaces "one deploy of their own after that release" above and the guide `2026-12-24-staging-deploy-guide-lt-sips.md`.
+- Before staging: an Opus review of the whole Rule Radar build, fixes, a second Opus review of the fixes. Both done on 26 Dec. The guide is written when the owner asks for it.
+- **Kept as planned after the review:** an upload whose layout we do not recognise raises an alert, even if it was a wrong file.
+- **Life Cycle** is an eighth group in Explore. **Matching words:** "RTA", "SIP" and "SWP" count only at the start of a word, so 70 of the 200 past circulars match.

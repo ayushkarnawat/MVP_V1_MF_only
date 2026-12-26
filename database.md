@@ -249,3 +249,4 @@ Up, down, up was run on Postgres for 0050, 0051 and 0052. The next free number i
 | 0101 | `january_reminders` | Seven one-off AMC data checks for the operations team. |
 | 0102 | `pipeline_intakes` | Stored AMC uploads and Collector devices. |
 | 0103 | `page_speed` | Daily, anonymous server timings per page part (`page_speed`: day, part, count, slow_count, total_ms, max_ms); rows older than 90 days are deleted. |
+| 0104 | `reg_items` | What the regulators published (address, title, words, areas, dates, text, decision), one row for the known statement reader release, and eight `radar-date-*` rows in `admin_reminders`. |

@@ -1,6 +1,6 @@
 # Session state: 2026-12-24 (current-state snapshot)
 
-**Status:** Current. **Last verified against code:** 2026-12-24 (`leapswitch-redesign`; app code identical to tag `lt-sips-rc2` = `f62498e2`, Alembic head **0103**).
+**Status:** Current. **Last verified against code:** 2026-12-26 (`leapswitch-redesign`; app code identical to tag `lt-sips-rr-rc1`, Alembic head **0104**).
 
 This file is overwritten each session. It says **where things stand now**, not how we got here. The permanent record is
 `log.md` (append-only), `decisions.md` (product and technical decisions), `backend.md` / `database.md` (backend and schema changes),
@@ -18,9 +18,9 @@ No production environment exists.
 
 **24 Dec 2026, staging:** the three AMC releases (`amc-all-rc1` = `dbb3e70d`, Alembic **0102**) are on staging and checked (the owner's word, 24 Dec; the deploy report is not in the repo).
 
-**24 Dec 2026, next deploy:** load times and stopped SIPs (Alembic head **0103**, one new table `page_speed`) are built, reviewed twice, and merged into `leapswitch-redesign`. **Not on staging yet.** Tag `lt-sips-rc2` = `f62498e2`, guide `Docs/orchestration/2026-12-24-staging-deploy-guide-lt-sips.md`; the manager's Claude runs it. After its report: judge the page speed page (LT-12), take out any fix that brings nothing, and change the export window's text to "can take up to a minute" if a full PDF takes at most a minute. Next free migration number: 0104.
+**Next deploy (owner, 26 Dec 2026): load times, stopped SIPs and Rule Radar together, tag `lt-sips-rr-rc1`** (Alembic 0102 to **0104**: tables `page_speed` and `reg_items`). Built, tested, reviewed and merged into `leapswitch-redesign`. **Not on staging yet.** The guide and the manager's prompt are written only when the owner asks; `2026-12-24-staging-deploy-guide-lt-sips.md` is not to be run on its own, but its load times and SIP checks go into the new guide. After the deploy: judge the page speed page (LT-12), take out any fix that brings nothing, and change the export window's text to "can take up to a minute" if a full PDF takes at most a minute. Next free migration number: 0105.
 
-**26 Dec 2026, Rule Radar build:** runs 1, 2, 3, 6 and both Antigravity packets (F1, F2) are merged into `batch/rr-int` (`lanes\unifolio-rr-int`, migration head there **0104**). Out now: Codex run 5 (`lanes\unifolio-rr-c`, branch `batch/rr-d`), the last build run, and the manager's server check. Next: take in run 5 (master plan M-2, and the last line of the first list in `rr-packets/notes/run5.md`; expect a small conflict in the job lists with run 6). Then M-4 to M-6; the final merge waits until the load times deploy is reported fine.
+**26 Dec 2026, Rule Radar:** all seven runs merged, two Opus reviews done and fixed (details in `Docs/orchestration/delegation-log.md`). Open: the manager's check that the seven regulator pages open from the VM (a page that refuses is switched off in `services/reg_watch/sources.py`); by hand on 1 January look at the fund size job in Admin, Jobs; on 4 January add AMFI's large, mid and small cap list (small code change).
 
 ## 2. What is built (modules)
 
