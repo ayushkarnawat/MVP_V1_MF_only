@@ -32,6 +32,8 @@ partition-guard-yearly 360
 peer-median-daily 15
 pin-directory-monthly 90
 portfolio-disclosures-daily 90
+reg-watch-poll 90
+reg-watch-weekly 90
 scheme-facts-extract 90
 scheme-master-daily 90
 scorer-v2-monthly 90

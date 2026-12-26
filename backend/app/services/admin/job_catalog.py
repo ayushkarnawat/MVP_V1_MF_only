@@ -61,6 +61,8 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    _job('reg-watch-poll', '5 7-23/2 * * *', 'scripts/jobs/reg_watch_poll.py'),
+    replace(_job('reg-watch-weekly', '30 17 * * 5', 'scripts/jobs/reg_watch_poll.py', '--weekly'), run_now=False),
     replace(_job('pipeline-intake', '@manual', 'scripts/jobs/pipeline_intake.py', expected=10),
             internal_only=True, run_now=False,
             params=MappingProxyType({'intake_id': ParamSpec('int', min=1),

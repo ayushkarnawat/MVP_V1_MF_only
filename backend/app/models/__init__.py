@@ -25,6 +25,7 @@ from app.models import (  # noqa: F401
     notifications,
     page_speed,
     reference,
+    reg_items,
     real_estate_ref,
     snapshot,
     source_checks,
