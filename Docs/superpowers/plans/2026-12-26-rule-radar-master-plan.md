@@ -133,7 +133,7 @@ The Today tile comes from the server (`register_today_provider`), so the front e
 - [ ] `npm run typecheck`, `npm run lint`, the packet's Vitest files, in WSL.
 - [ ] **Numbers:** `python Docs/orchestration/rr-reference/check_look.py <state>` prints every element more than 2 px, one font size or one weight away from `measures.md`. Must print nothing, or only the lines listed under "Where the plans differ".
 - [ ] **Pictures:** the state, light and dark, beside `rr-reference/pictures/`. One look each.
-- [ ] Write `check_look.py` once, before F1 is taken in (about 60 lines): it opens the case in the fidelity server, reads text, box, size and weight inside the page root, and matches by text.
+- [x] Write `check_look.py` once, before F1 is taken in (about 60 lines): it opens the case in the fidelity server, reads text, box, size and weight inside the page root, and matches by text.
 
 ### M-4: Together
 
