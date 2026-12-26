@@ -4,6 +4,7 @@ export interface AdminMe {
   id: string; name: string; email: string; role: AdminRole; permissions: string[];
   environment: string; idle_seconds_left: number; session_seconds_left: number;
   features: { mfcentral: boolean };
+  counts?: { radar?: number };
 }
 export type JobStatus = "running" | "ok" | "attention" | "failed" | "missed";
 export interface JobRow {

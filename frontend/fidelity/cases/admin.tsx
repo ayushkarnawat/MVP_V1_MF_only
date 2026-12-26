@@ -28,10 +28,11 @@ import {
   settingsHistory,
   settingsMockup,
   settingsOwner,
-  taxRulesAwaitingCa,
 } from "@/admin/features/settings/fixtures";
 import { SignInPage } from "@/admin/features/sign-in/SignInPage";
 import { stateCodeStep } from "@/admin/features/sign-in/fixtures";
+import { RadarPage } from "@/admin/features/radar/RadarPage";
+import { radarAhead, radarAll, radarDecision, radarOwner, radarQuiet } from "@/admin/features/radar/fixtures";
 import { SourcesPage } from "@/admin/features/sources/SourcesPage";
 import { sourcesOneMoved, sourcesOps } from "@/admin/features/sources/fixtures";
 import { SystemPage } from "@/admin/features/system/SystemPage";
@@ -155,20 +156,6 @@ export const cases: FidelityCase[] = [
           </AdminShell>
         </AdminFetchStub>,
         { path: "/admin/settings" },
-      ),
-  },
-  {
-    id: "AD/09",
-    set: "AD",
-    state: 9,
-    render: () =>
-      withApp(
-        <AdminFetchStub me={settingsOwner}>
-          <AdminShell initialMe={settingsOwner}>
-            <TaxRulesPage initialData={taxRulesAwaitingCa} me={settingsOwner} />
-          </AdminShell>
-        </AdminFetchStub>,
-        { path: "/admin/settings/tax-rules" },
       ),
   },
   {
@@ -301,6 +288,64 @@ export const cases: FidelityCase[] = [
           </AdminShell>
         </AdminFetchStub>,
         { path: "/admin/system" },
+      ),
+  },
+  {
+    id: "RR/01",
+    set: "RR",
+    state: 1,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={radarOwner}>
+          <AdminShell initialMe={radarOwner}>
+            <RadarPage me={radarOwner} initialData={radarDecision} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/radar" },
+      ),
+  },
+  {
+    id: "RR/02",
+    set: "RR",
+    state: 2,
+    render: () =>
+      withApp(
+        <AdminFetchStub me={radarOwner}>
+          <AdminShell initialMe={radarOwner}>
+            <RadarPage me={radarOwner} initialData={radarQuiet} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/radar" },
+      ),
+  },
+  {
+    id: "RR/03",
+    set: "RR",
+    state: 3,
+    clicks: ['.ufa-seg button:nth-child(3)'],
+    render: () =>
+      withApp(
+        <AdminFetchStub me={radarOwner} onFetch={() => radarAhead}>
+          <AdminShell initialMe={radarOwner}>
+            <RadarPage me={radarOwner} initialData={radarDecision} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/radar" },
+      ),
+  },
+  {
+    id: "RR/04",
+    set: "RR",
+    state: 4,
+    clicks: ['.ufa-seg button:nth-child(4)'],
+    render: () =>
+      withApp(
+        <AdminFetchStub me={radarOwner} onFetch={() => radarAll}>
+          <AdminShell initialMe={radarOwner}>
+            <RadarPage me={radarOwner} initialData={radarDecision} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/radar" },
       ),
   },
 ];
