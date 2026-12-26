@@ -20,7 +20,7 @@ No production environment exists.
 
 **24 Dec 2026, next deploy:** load times and stopped SIPs (Alembic head **0103**, one new table `page_speed`) are built, reviewed twice, and merged into `leapswitch-redesign`. **Not on staging yet.** Tag `lt-sips-rc2` = `f62498e2`, guide `Docs/orchestration/2026-12-24-staging-deploy-guide-lt-sips.md`; the manager's Claude runs it. After its report: judge the page speed page (LT-12), take out any fix that brings nothing, and change the export window's text to "can take up to a minute" if a full PDF takes at most a minute. Next free migration number: 0104.
 
-**26 Dec 2026, Rule Radar build:** runs 1, 2 and Antigravity F1 are merged into `batch/rr-int` (`lanes\unifolio-rr-int`). Out now: Codex run 3 (`lanes\unifolio-rr-c`), Codex run 6 (`lanes\unifolio-rr-a`, new branch `batch/rr-e`), Antigravity F2 (`ag-rr-1`, new branch `ag/rr-f2`), and the manager's server check. Next: take in each report (master plan M-2, M-3); run 5 after run 3 is merged (note ready in `rr-packets/notes/run5.md`). Then M-4 to M-6; the final merge waits until the load times deploy is reported fine.
+**26 Dec 2026, Rule Radar build:** runs 1, 2, 3 and Antigravity F1 are merged into `batch/rr-int` (`lanes\unifolio-rr-int`, migration head there **0104**). Out now: Codex run 5 (`lanes\unifolio-rr-c`, branch `batch/rr-d`), Codex run 6 (`lanes\unifolio-rr-a`, branch `batch/rr-e`), Antigravity F2 (`ag-rr-1`, branch `ag/rr-f2`), and the manager's server check. Next: take in each report (master plan M-2, M-3), after run 5 also the two lines at the end of `rr-packets/notes/run5.md`. Then M-4 to M-6; the final merge waits until the load times deploy is reported fine.
 
 ## 2. What is built (modules)
 

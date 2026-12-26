@@ -195,7 +195,7 @@ AREAS: tuple[Area, ...]; def areas_for(title: str, text: str | None) -> list[Are
                                        ("rbi_notifications", 33), ("incometax_news", 10), ("amfi_updates", 11)])
 def test_saved_page_gives_its_rows(key, count): assert len(rows) == count and all(r.title and r.address.startswith("https://") for r in rows)
 def test_page_without_rows_is_unreadable(): ...                    # raises PageUnreadable, kind "no_rows"
-def test_replay_of_200_circulars(): assert (matched("2026"), matched("2025")) == (42, 36)
+def test_replay_of_200_circulars(): assert (matched("2026"), matched("2025")) == (36, 34)  # was (42, 36); 8 matched only by "RTA" inside "certain" or "undertaking"
 def test_regulations_always_match(): assert match_words("sebi_regulations", ANY_TITLE)
 def test_income_tax_words(): assert match_words("incometax_news", "... capital gains ...") and not match_words("incometax_news", "... aircraft leasing ...")
 def test_advertisement_code_date(): assert find_dates("...shall come into force with effect from April 08, 2027. ...")[0]["date"] == "2027-04-08"

@@ -42,7 +42,7 @@ Each line has its test in the task named in brackets.
 
 | Artifact | Plans | Why |
 |---|---|---|
-| 79 of 200 circulars match (42 and 37) | 78 (42 and 36) | The word list now saved in the kit gives 36 for 2025. The test pins the exact list, so the number cannot drift. |
+| 79 of 200 circulars match (42 and 37) | 70 (36 and 34) | Eight matched only by accident ("RTA" inside "certain", "reporting" or "undertaking"). They are still listed in the Friday email. The test pins the numbers. |
 | "Last read 13:05 · 7 of 7 pages OK" in the top bar | Same text in the page header, left of "Check now" | The real admin top bar has no place for page text and shows the session time there. |
 | Drawer without a close button | The real drawer's X stays | Every admin drawer has it; keyboard users need it. |
 | First button sits 4 px lower than its neighbours | All buttons in one line | A slip in the preview, not a design. |

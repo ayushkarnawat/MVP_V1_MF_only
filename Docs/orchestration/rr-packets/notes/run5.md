@@ -3,3 +3,8 @@
 - `register_today_provider(key, order, fn)` sorts by order; -1 puts the tile first. A tile test that lists every tile may get the new one.
 - Do not change the watcher's reading or emails from run 3.
 - For Claude after this run: `python scripts/dump_wire_samples.py`, then put "Rule radar" back in the Owner list in `frontend/src/admin/lib/adminNav.test.ts`.
+- Runs 1, 2, 3 and the page are merged into this branch. The front end's calls and types are in `frontend/src/admin/features/radar/radarApi.ts`: your replies must fit them field for field (read only, do not edit).
+- The seven source labels are in `app/services/reg_watch/sources.py`. The label of a row with `source="package"` is `Statement reader`; its `page_url` is `https://pypi.org/project/casparser/`, its document text is missing, and its `touches` is `Statement layout`.
+- An `address` may end in `#…` (Income Tax news without its own link). It is still a normal https link.
+- Migration 0104 is not deployed anywhere, so change it in place. `tests/services/reg_watch/test_model.py` counts its inserted rows only in `reg_items`; its scratch schemas have no `admin_reminders` table yet: create that table in those tests.
+- `tests/api/admin/test_frontend_admin_routes.py` is red until your routes exist. Claude runs it.
