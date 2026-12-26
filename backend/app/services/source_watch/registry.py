@@ -76,6 +76,14 @@ _VM_FIREWALL = ("The fund house's firewall refuses the server's Indian data-cent
                 "since Oct to Dec 2026); the same page opens from a laptop. Its files are imported by hand.")
 
 REGISTRY: tuple[SourceEntry, ...] = (
+    SourceEntry('reg_casparser_release', 'https://pypi.org/pypi/casparser/json', 'pypi.org', SourceKind.JSON, 'reg-watch-poll', json_keys=('info',)),
+    SourceEntry('reg_sebi_circulars', 'https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=1&ssid=7&smid=0', 'www.sebi.gov.in', SourceKind.HTML, 'reg-watch-poll'),
+    SourceEntry('reg_sebi_master', 'https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=1&ssid=6&smid=0', 'www.sebi.gov.in', SourceKind.HTML, 'reg-watch-poll'),
+    SourceEntry('reg_sebi_press', 'https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=6&ssid=23&smid=0', 'www.sebi.gov.in', SourceKind.HTML, 'reg-watch-poll'),
+    SourceEntry('reg_sebi_regulations', 'https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=1&ssid=3&smid=0', 'www.sebi.gov.in', SourceKind.HTML, 'reg-watch-poll'),
+    SourceEntry('reg_rbi_notifications', 'https://www.rbi.org.in/Scripts/NotificationUser.aspx', 'www.rbi.org.in', SourceKind.HTML, 'reg-watch-poll'),
+    SourceEntry('reg_incometax_news', 'https://www.incometax.gov.in/iec/foportal/latest-news', 'www.incometax.gov.in', SourceKind.HTML, 'reg-watch-poll'),
+    SourceEntry('reg_amfi_updates', 'https://www.amfiindia.com/important-updates', 'www.amfiindia.com', SourceKind.HTML, 'reg-watch-poll'),
     SourceEntry('rbi_sgb_notices', 'https://www.rbi.org.in/Scripts/BS_SwarnaBharat.aspx', 'www.rbi.org.in', SourceKind.HTML, 'SGB issue and redemption gold price notices', cadence='weekly'),
     SourceEntry('nhb_residex', 'https://residex.nhbonline.org.in/', 'residex.nhbonline.org.in', SourceKind.HTML, 'Property city price indices', cadence='weekly'),
     SourceEntry('india_post_pin_directory', 'https://www.data.gov.in/catalog/all-india-pincode-directory', 'www.data.gov.in', SourceKind.HTML, 'India Post PIN directory', cadence='weekly'),

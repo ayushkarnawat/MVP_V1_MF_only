@@ -14,6 +14,8 @@
 
 CRON_TZ=Asia/Kolkata
 RUN=/opt/unifolio/deploy/leapswitch/scripts/run-job.sh
+5 7-23/2 * * * $RUN reg-watch-poll scripts/jobs/reg_watch_poll.py
+30 17 * * 5 $RUN reg-watch-weekly scripts/jobs/reg_watch_poll.py --weekly
 CHECK_MEM=/opt/unifolio/deploy/leapswitch/scripts/check-memory.sh
 BACKUP=/opt/unifolio/deploy/leapswitch/scripts/backup.sh
 RECORD_WRAP=/opt/unifolio/deploy/leapswitch/scripts/record-wrap.sh
