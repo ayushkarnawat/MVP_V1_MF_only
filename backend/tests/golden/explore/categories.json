@@ -97,6 +97,13 @@
       ]
     },
     {
+      "key": "life_cycle",
+      "name": "Life Cycle",
+      "categories": [
+        "Life Cycle"
+      ]
+    },
+    {
       "key": "debt",
       "name": "Debt",
       "categories": [
