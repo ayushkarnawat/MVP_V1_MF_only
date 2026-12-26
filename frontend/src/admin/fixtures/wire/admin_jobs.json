@@ -499,6 +499,32 @@
     },
     {
       "can_run_now": true,
+      "display_name": "Reg watch poll",
+      "group": "reg-watch-poll",
+      "has_dry_run": false,
+      "job": "reg-watch-poll",
+      "last_run_at": null,
+      "next_at": "2026-12-04T13:35:00Z",
+      "schedule_text": "5 7-23/2 * * *",
+      "status": "ok",
+      "took_seconds": null,
+      "warnings": []
+    },
+    {
+      "can_run_now": false,
+      "display_name": "Reg watch weekly",
+      "group": "reg-watch-weekly",
+      "has_dry_run": false,
+      "job": "reg-watch-weekly",
+      "last_run_at": null,
+      "next_at": "2026-12-11T12:00:00Z",
+      "schedule_text": "30 17 * * 5",
+      "status": "ok",
+      "took_seconds": null,
+      "warnings": []
+    },
+    {
+      "can_run_now": true,
       "display_name": "Scheme facts extract",
       "group": "scheme-facts-extract",
       "has_dry_run": false,

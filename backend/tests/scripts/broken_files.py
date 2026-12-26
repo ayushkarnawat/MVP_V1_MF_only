@@ -289,6 +289,7 @@ GOOD: list[Case] = [_aaum("good file"), _ter("good file"), _directory("good page
                     _nav("good file"), _nav("good categories", classify=True)]
 
 READS_NOTHING_OUTSIDE: dict[str, str] = {
+    "reg-watch-weekly": "Emails titles the watcher already saved.",
     "asset-reminders-daily": "Uses saved assets and reminder rules.",
     "partition-guard-yearly": "Maintains database partitions.",
     "peer-median-daily": "Computes from local NAV rows.",
@@ -317,6 +318,7 @@ READS_NOTHING_OUTSIDE: dict[str, str] = {
 }
 
 ALREADY_ALERTS: dict[str, str] = {
+    "reg-watch-poll": "tests/scripts/test_reg_watch_poll.py",
     "pipeline-intake": "tests/services/intake/test_run.py",
     "tbill-series-daily": "tests/services/analytics/test_tbill_series.py",
     "explore-nav-topup": "tests/services/explore/test_nav_topup.py",
