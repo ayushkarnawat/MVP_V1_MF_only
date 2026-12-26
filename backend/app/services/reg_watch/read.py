@@ -1,3 +1,4 @@
+import asyncio
 import html
 import io
 import re
@@ -15,6 +16,8 @@ from app.services.reg_watch.sources import Page, Row, allowed
 
 _MAX_BYTES = 15 * 1024 * 1024
 _MAX_TEXT = 200_000
+_TOTAL_SECONDS = 120  # for one address: the client's own limit only counts the wait between two pieces
+RETRY_SECONDS = 20
 
 
 class PageUnreadable(Exception):
@@ -30,6 +33,24 @@ class Document(NamedTuple):
 
 
 async def _get(client: httpx.AsyncClient, address: str) -> tuple[bytes, str]:
+    async with asyncio.timeout(_TOTAL_SECONDS):
+        return await _download(client, address)
+
+
+async def _get_page(client: httpx.AsyncClient, address: str) -> tuple[bytes, str]:
+    """One more try after a slow or failing answer: a single bad moment is not worth a mail. A refusal (4xx) is final."""
+    try:
+        return await _get(client, address)
+    except (httpx.TransportError, TimeoutError):
+        pass
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code < 500:
+            raise
+    await asyncio.sleep(RETRY_SECONDS)
+    return await _get(client, address)
+
+
+async def _download(client: httpx.AsyncClient, address: str) -> tuple[bytes, str]:
     for _ in range(10):
         if not allowed(address) or urlsplit(address).hostname == 'rbidocs.rbi.org.in':
             raise ValueError('unsupported document address')
@@ -52,8 +73,8 @@ async def _get(client: httpx.AsyncClient, address: str) -> tuple[bytes, str]:
 
 async def fetch_rows(client: httpx.AsyncClient, page: Page) -> list[Row]:
     try:
-        body, address = await _get(client, page.url)
-        rows = page.rows(body.decode('utf8', errors='replace'), address)
+        body, address = await _get_page(client, page.url)
+        rows = page.rows(body.decode('utf8', errors='replace').replace('\x00', ' '), address)
     except Exception as exc:
         raise PageUnreadable('http') from exc
     if not rows:
@@ -86,8 +107,9 @@ class _Notice(HTMLParser):
 
 
 def _clean(parts: list[str]) -> str:
-    # Postgres refuses a NUL letter, and some PDFs hold one.
-    return ' '.join(' '.join(parts).replace('\x00', ' ').split())[:_MAX_TEXT]
+    # Postgres refuses a NUL letter and half of a letter pair, and some PDFs hold them.
+    text = ' '.join(parts).replace('\x00', ' ').encode('utf8', 'ignore').decode('utf8')
+    return ' '.join(text.split())[:_MAX_TEXT]
 
 
 async def fetch_document(client: httpx.AsyncClient, row: Row) -> Document:

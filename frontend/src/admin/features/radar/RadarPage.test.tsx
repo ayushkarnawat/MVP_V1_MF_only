@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AdminMe } from "../../lib/adminTypes";
@@ -202,6 +202,26 @@ it("offers Show more when more than one page needs a decision", async () => {
   expect(await screen.findByText("Fourth rule")).toBeVisible();
   expect(screen.getByText(radarDecision.rows[0].title)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+});
+
+it("ignores a late Show more reply after a change of tab", async () => {
+  let answer: (reply: Response) => void = () => {};
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: string) =>
+      String(input).includes("tab=action")
+        ? Promise.resolve(new Response(JSON.stringify(radarQuiet)))
+        : new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+    ),
+  );
+  render(<RadarPage me={radarOwner} initialData={{ ...radarDecision, total: 4 }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Action" }));
+  expect(await screen.findByText(copy.empty.action)).toBeVisible();
+  await act(async () => answer(new Response(JSON.stringify({ ...radarDecision, page: 2, total: 4 }))));
+  expect(screen.getByText(copy.empty.action)).toBeVisible();
 });
 
 it("shows the menu entry with its count only with radar.view", () => {

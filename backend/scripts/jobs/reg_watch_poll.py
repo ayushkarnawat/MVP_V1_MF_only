@@ -2,6 +2,8 @@ import argparse
 import asyncio
 import logging
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, time, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,10 +11,10 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.db.session import SessionLocal
+from app.db.session import SessionLocal, engine
 from app.models.admin import JobExecution
 from app.services.admin.degraded import record_degraded
 from app.services.reg_watch.mail import send_friday, send_waiting
@@ -29,15 +31,45 @@ def _first_run_today(db: Session, now: datetime) -> bool:
         JobExecution.dry_run.is_(False)).limit(1))
 
 
+LOCK_KEY = 710401
+
+
+@contextmanager
+def only_run() -> Iterator[bool]:
+    """"Check now" and the timetable can start together, and two runs would send the same mail twice.
+
+    The lock has a connection of its own, outside any transaction, because the run commits page by page."""
+    if engine.dialect.name != 'postgresql':
+        yield True
+        return
+    with engine.connect().execution_options(isolation_level='AUTOCOMMIT') as connection:
+        got = bool(connection.scalar(text('SELECT pg_try_advisory_lock(:key)'), {'key': LOCK_KEY}))
+        try:
+            yield got
+        finally:
+            if got:
+                connection.execute(text('SELECT pg_advisory_unlock(:key)'), {'key': LOCK_KEY})
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--weekly', action='store_true')
     args = parser.parse_args(argv)
+    if args.weekly:
+        return _run(weekly=True)
+    with only_run() as alone:
+        if alone:
+            return _run(weekly=False)
+    logging.getLogger(__name__).info('Another Rule radar run is reading the pages')
+    return 0
+
+
+def _run(*, weekly: bool) -> int:
     result = PollResult(0, 0, 0, 0)
     try:
         with SessionLocal() as db:
             now = datetime.now(timezone.utc)
-            if args.weekly:
+            if weekly:
                 result = result._replace(emailed=send_friday(db, now))
             else:
                 # Preserve the page counters if sending fails after a successful poll.
@@ -49,9 +81,9 @@ def main(argv: list[str]) -> int:
                             await check_package(db, client)
                         result = result._replace(emailed=send_waiting(db, now))
                 asyncio.run(run())
-        return 0 if args.weekly or result.pages_ok else 1
+        return 0 if weekly or result.pages_ok else 1
     except Exception:
-        record_degraded('rule-radar', 'job_failed', 'weekly' if args.weekly else 'poll')
+        record_degraded('rule-radar', 'job_failed', 'weekly' if weekly else 'poll')
         logging.getLogger(__name__).error('Rule radar job failed')
         return 1
     finally:

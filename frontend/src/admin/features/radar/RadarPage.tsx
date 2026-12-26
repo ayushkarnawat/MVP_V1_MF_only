@@ -275,7 +275,8 @@ export function RadarPage({ me, initialData, onOpen }: RadarPageProps) {
       }
       try {
         const next = await fetchRadar(currentTab, 1);
-        if (next.checked_at !== baselineCheckedAt) {
+        // After a change of tab the next round asks for the tab that is open then.
+        if (tabRef.current === currentTab && next.checked_at !== baselineCheckedAt) {
           setReply({ tab: currentTab, data: next });
           stopPolling();
           setChecking(false);
@@ -318,6 +319,7 @@ export function RadarPage({ me, initialData, onOpen }: RadarPageProps) {
     setLoadError(false);
     try {
       const next = await fetchRadar(tab, data.page + 1);
+      if (tabRef.current !== tab) return; // the reader has moved on to another tab
       setReply({
         tab,
         data: {
@@ -326,7 +328,7 @@ export function RadarPage({ me, initialData, onOpen }: RadarPageProps) {
         },
       });
     } catch {
-      setLoadError(true);
+      if (tabRef.current === tab) setLoadError(true);
     } finally {
       setLoadingMore(false);
     }

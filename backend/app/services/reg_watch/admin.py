@@ -130,10 +130,11 @@ def list_items(db: Session, *, tab: Tab, page: int, now: datetime) -> RadarList:
     upcoming = ahead(db, today)
     # An overdue action stays in the list, but it is not the next date.
     coming = next((row for row in upcoming if row.date >= today), None)
-    latest = db.scalar(select(JobExecution).where(
+    # A run that found another one still reading has no counts: show the one that read the pages.
+    latest = next((run for run in db.scalars(select(JobExecution).where(
         JobExecution.job == 'reg-watch-poll', JobExecution.ended_at.is_not(None),
         JobExecution.status != 'missed', JobExecution.dry_run.is_(False)
-    ).order_by(JobExecution.ended_at.desc(), JobExecution.id.desc()).limit(1))
+    ).order_by(JobExecution.ended_at.desc(), JobExecution.id.desc()).limit(5)) if (run.counts or {}).get('pages_total')), None)
     query = select(RegItem)
     if tab == 'decision':
         query = query.where(*_waiting())

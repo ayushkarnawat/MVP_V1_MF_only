@@ -44,7 +44,8 @@ def test_saved_page_gives_its_rows(key, count, first):
 
 
 @pytest.mark.parametrize('status,kind', [(200, 'no_rows'), (503, 'http')])
-def test_page_without_rows_is_unreadable(status, kind):
+def test_page_without_rows_is_unreadable(status, kind, monkeypatch):
+    monkeypatch.setattr('app.services.reg_watch.read.RETRY_SECONDS', 0)
     from app.services.reg_watch.read import PageUnreadable, fetch_rows
     from app.services.reg_watch.sources import PAGES
     async def run():
@@ -53,6 +54,52 @@ def test_page_without_rows_is_unreadable(status, kind):
     with pytest.raises(PageUnreadable) as exc:
         asyncio.run(run())
     assert exc.value.kind == kind
+
+
+@pytest.mark.parametrize('first,asked,readable', [(503, 2, True), ('slow', 2, True), (403, 1, False)])
+def test_one_bad_moment_is_tried_again_and_a_refusal_is_not(first, asked, readable, monkeypatch):
+    from app.services.reg_watch import read
+    from app.services.reg_watch.sources import PAGES
+    monkeypatch.setattr(read, 'RETRY_SECONDS', 0)
+    good, calls = (HERE / f'pages/{PAGES[0].key}.html').read_bytes(), []
+    def answer(request):
+        calls.append(1)
+        if len(calls) > 1:
+            return httpx.Response(200, content=good)
+        if first == 'slow':
+            raise httpx.ReadTimeout('slow')
+        return httpx.Response(first)
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            return await read.fetch_rows(client, PAGES[0])
+    if readable:
+        assert asyncio.run(run())
+    else:
+        with pytest.raises(read.PageUnreadable):
+            asyncio.run(run())
+    assert len(calls) == asked
+
+
+def test_a_download_that_drips_is_given_up(monkeypatch):
+    from app.services.reg_watch import read
+    from app.services.reg_watch.sources import PAGES
+    monkeypatch.setattr(read, '_TOTAL_SECONDS', 0.05)
+    monkeypatch.setattr(read, 'RETRY_SECONDS', 0)
+    async def drip():
+        while True:
+            yield b'x'
+            await asyncio.sleep(0.01)
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=drip()))) as client:
+            await read.fetch_rows(client, PAGES[0])
+    with pytest.raises(read.PageUnreadable) as exc:
+        asyncio.run(run())
+    assert exc.value.kind == 'http'
+
+
+def test_letters_postgres_refuses_are_dropped():
+    from app.services.reg_watch.read import _clean
+    assert _clean(['A\ud835B', 'C\x00D']) == 'AB C D'
 
 
 def test_replay_of_200_circulars():

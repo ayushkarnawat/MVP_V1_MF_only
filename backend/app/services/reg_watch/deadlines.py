@@ -60,10 +60,15 @@ def ahead(db: Session, today: date) -> list[Ahead]:
                   DATE_LABELS.get(r.key.removeprefix('radar-date-'), r.message.split('\n', 1)[0]))
             for r in db.scalars(select(AdminReminder).where(
                 AdminReminder.key.startswith('radar-date-'), AdminReminder.earliest_date >= today))]
+    # What the page shows is what is really sent: a near deadline has fewer emails, or none.
+    emails: dict[str, list[date]] = {}
+    for reminder in db.scalars(select(AdminReminder).where(
+            AdminReminder.key.startswith('radar-item-')).order_by(AdminReminder.earliest_date)):
+        emails.setdefault(reminder.key.rsplit('-', 1)[0], []).append(reminder.earliest_date)
     for item in db.scalars(select(RegItem).where(RegItem.status == 'action', RegItem.deadline.is_not(None))):
         source = LABELS[item.source]
         if item.published:
             source += f', {item.published.day} {item.published.strftime("%b")}'
         rows.append(Ahead(item.deadline, item.title, source,
-                          [item.deadline - timedelta(days=d) for d in _DAYS], item.title))
+                          emails.get(f'radar-item-{item.id}-{item.deadline.isoformat()}', []), item.title))
     return sorted(rows, key=lambda r: (r.date, r.what))

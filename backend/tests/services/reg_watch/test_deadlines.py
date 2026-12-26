@@ -86,7 +86,7 @@ def test_done_removes_unsent(db_session, service):
 
 
 def test_ahead_joins_yearly_dates_and_open_deadlines_in_order(db_session, service):
-    item(db_session)
+    service.set_deadline(db_session, item(db_session))
     db_session.add(RegItem(source='sebi_circulars', address='https://www.sebi.gov.in/overdue', title='Overdue rule',
                            status='action', deadline=date(2027, 2, 28), published=date(2026, 12, 18)))
     db_session.add_all([
@@ -99,11 +99,18 @@ def test_ahead_joins_yearly_dates_and_open_deadlines_in_order(db_session, servic
     rows = service.ahead(db_session, date(2027, 3, 1))
     assert [(r.date, r.what, r.comes_from, r.emails, r.label) for r in rows] == [
         (date(2027, 2, 28), 'Overdue rule', 'SEBI circular, 18 Dec',
-         [date(2027, 1, 29), date(2027, 2, 14), date(2027, 2, 25)], 'Overdue rule'),
+         [], 'Overdue rule'),
         (date(2027, 3, 15), 'Tax rules', 'Yearly list', [date(2027, 3, 15)], 'new tax year'),
         (date(2027, 4, 8), 'New categories', 'SEBI circular, 18 Dec',
          [date(2027, 3, 9), date(2027, 3, 25), date(2027, 4, 5)], 'New categories'),
     ]
+
+
+def test_ahead_shows_only_the_emails_that_really_go(db_session, service):
+    service.set_deadline(db_session, item(db_session, date(2027, 3, 11)))
+    db_session.flush()
+    row, = service.ahead(db_session, date(2027, 3, 1))
+    assert row.emails == [date(2027, 3, 8)]
 
 
 def test_deadline_uses_india_today(db_session, service, monkeypatch):

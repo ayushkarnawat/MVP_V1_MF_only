@@ -34,7 +34,7 @@ def new_item_mail(item: RegItem) -> tuple[str, str]:
     label = _LABELS[item.source]
     source = 'Income Tax' if item.source == 'incometax_news' else label.split()[0]
     heading = (f'Published {_date(item.published)} · {label}' if item.published else label)
-    blocks = [f'{item.title}\n{heading}\nOpen the PDF: {item.pdf_url or item.address}']
+    blocks = [f'{item.title}\n{heading}\n{"Open the PDF" if item.pdf_url else "Open the page"}: {item.pdf_url or item.address}']
     if not item.document_text:
         blocks.append('The text of the document could not be read.')
     if item.dates_found:

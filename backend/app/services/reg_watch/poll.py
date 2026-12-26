@@ -37,7 +37,8 @@ async def poll(db: Session, client: httpx.AsyncClient, now: datetime) -> PollRes
             record_degraded('rule-radar', 'no_known_rows', page.key)
         # Addresses are unique across pages as well as within a page.
         all_known = set(db.scalars(select(RegItem.address)))
-        added = 0
+        db.rollback()  # the reads are done: no open transaction while documents download
+        items = []
         for row in rows:
             if row.address in all_known:
                 continue
@@ -49,21 +50,29 @@ async def poll(db: Session, client: httpx.AsyncClient, now: datetime) -> PollRes
                 item.pdf_url, item.pages, item.document_text = doc
                 item.dates_found = find_dates(doc.text) if doc.text else []
             item.areas = [area.key for area in areas_for(row.title, item.document_text)]
-            db.add(item)
+            items.append(item)
             all_known.add(row.address)
-            new += 1
-            added += 1
+        added = 0
         try:
+            # Together, after the downloads: a first run cut off half way must stay a first run.
+            for item in items:
+                try:
+                    with db.begin_nested():
+                        db.add(item)
+                    added += 1
+                except Exception:  # one row that cannot be stored must not hold back the others
+                    record_degraded('rule-radar', 'not_saved', page.key)
             db.commit()
-        except Exception:  # one page's rows that cannot be stored must not stop the other pages
+            new += added
+        except Exception:  # nor one page the other pages
             db.rollback()
             record_degraded('rule-radar', 'not_saved', page.key)
             pages_ok -= 1
-            new -= added
     return PollResult(pages_ok, len(pages), new, 0)
 
 
 async def check_package(db: Session, client: httpx.AsyncClient) -> None:
+    db.rollback()  # no open transaction while waiting for the site
     try:
         response = await client.get('https://pypi.org/pypi/casparser/json', timeout=30, follow_redirects=False)
         response.raise_for_status()

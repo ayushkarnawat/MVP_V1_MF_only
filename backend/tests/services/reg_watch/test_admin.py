@@ -71,6 +71,7 @@ def test_last_read_comes_from_the_latest_finished_run(db_session):
         (3, True, {'pages_ok': 6, 'pages_total': 7}, 'reg-watch-poll'),
         (2, True, {'pages_ok': 7, 'pages_total': 7}, 'reg-watch-poll'),
         (1, False, {}, 'reg-watch-poll'),
+        (1, True, {}, 'reg-watch-poll'),  # it found the other run still reading
         (0, True, {'pages_ok': 0, 'pages_total': 0}, 'reg-watch-weekly'),
     ]:
         db_session.add(JobExecution(job=job, started_at=NOW-timedelta(hours=age),

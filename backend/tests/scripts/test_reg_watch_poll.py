@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -42,6 +43,29 @@ def test_job_mail_failure_exits_1_and_summarizes(job, monkeypatch):
         raise RuntimeError('mail unavailable')
     monkeypatch.setattr(module, 'send_waiting', fail)
     assert module.main([]) == 1 and len(state.summary) == 1
+
+
+def test_a_second_run_beside_the_first_does_nothing(job, monkeypatch):
+    module, state = job
+    monkeypatch.setattr(module, 'only_run', lambda: nullcontext(False))
+    assert module.main([]) == 0
+    assert state.summary == [] and state.package == 0
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(not os.environ.get('TEST_DATABASE_URL'), reason='needs a disposable Postgres')
+def test_the_lock_lets_one_run_in_and_is_given_back(monkeypatch):
+    from sqlalchemy import create_engine
+    from scripts.jobs import reg_watch_poll as module
+    engine = create_engine(os.environ['TEST_DATABASE_URL'])
+    monkeypatch.setattr(module, 'engine', engine)
+    with module.only_run() as first, module.only_run() as second:
+        assert (first, second) == (True, False)
+        assert engine.connect().exec_driver_sql(
+            "SELECT count(*) FROM pg_stat_activity WHERE state = 'idle in transaction'").scalar() == 0
+    with module.only_run() as again:
+        assert again is True
+    engine.dispose()
 
 
 def test_job_weekly_only_sends_friday(job):

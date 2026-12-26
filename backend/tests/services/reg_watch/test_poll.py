@@ -275,6 +275,57 @@ def test_a_page_that_cannot_be_stored_does_not_stop_the_others(db_session, watch
     assert watch.degraded == [('rule-radar', 'not_saved', 'sebi_circulars')]
 
 
+def test_a_row_that_cannot_be_stored_does_not_hold_back_the_others(db_session, watch):
+    watch.poll()
+    bad = add(watch, 'Mutual fund \ud835 letter', 1)
+    good = add(watch, 'Mutual fund nomination', 2)
+    result = watch.poll()
+    stored = {i.address for i in watch.items()}
+    assert good.address in stored and bad.address not in stored
+    assert (result.pages_ok, result.new) == (7, 1)
+    assert watch.degraded == [('rule-radar', 'not_saved', 'sebi_circulars')]
+
+
+def test_no_transaction_is_open_during_a_download(db_session, watch, monkeypatch):
+    from app.services.reg_watch import poll
+    watch.poll()
+    add(watch)
+    real, seen = poll.fetch_document, []
+    async def document(client, row):
+        seen.append(db_session.in_transaction())
+        return await real(client, row)
+    monkeypatch.setattr(poll, 'fetch_document', document)
+    watch.poll()
+    assert seen == [False]
+
+
+def test_a_first_run_cut_off_half_way_stays_a_first_run(db_session, watch, monkeypatch):
+    from app.services.reg_watch import poll
+    real, calls = poll.fetch_document, []
+    add(watch, number=1)
+    add(watch, number=2)
+    async def document(client, row):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return await real(client, row)
+    monkeypatch.setattr(poll, 'fetch_document', document)
+    with pytest.raises(KeyboardInterrupt):
+        watch.poll()
+    db_session.rollback()
+    monkeypatch.setattr(poll, 'fetch_document', real)
+    watch.poll()
+    assert watch.send() == 0 and all(i.baseline for i in watch.items())
+
+
+def test_the_mail_names_a_pdf_only_when_there_is_one():
+    from app.services.reg_watch.mail import new_item_mail
+    item = RegItem(source='sebi_circulars', title='x', address='https://www.sebi.gov.in/x.html', words=['fund'], areas=[], dates_found=[])
+    assert 'Open the page: https://www.sebi.gov.in/x.html' in new_item_mail(item)[1]
+    item.pdf_url = 'https://www.sebi.gov.in/x.pdf'
+    assert 'Open the PDF: https://www.sebi.gov.in/x.pdf' in new_item_mail(item)[1]
+
+
 def test_many_income_tax_titles_read_well():
     from app.services.reg_watch.mail import _plural
     assert (_plural('incometax_news'), _plural('sebi_circulars')) == ('Income Tax news', 'SEBI circulars')
