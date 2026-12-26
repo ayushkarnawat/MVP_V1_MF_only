@@ -55,7 +55,7 @@ def amfi(page, base):  # the list is JSON text inside a script, with escaped quo
     return [(day(d, "%Y-%m-%d"), text(t), urljoin(base, u)) for t, u, d in found]
 
 
-WORDS = re.compile(r"mutual fund|\bAMC|asset management|scheme|nominat|nominee|KYC|know your client|systematic|SIP|SWP|folio|registrar|RTA|investment advis|research analyst|advertis|stamp|risk-o-meter|net settlement|registered name|price data|past risk|PaRRVA|transmission|ease of doing invest|investor|gold|specialized investment|digital accessib|persons with disabilities", re.I)
+WORDS = re.compile(r"mutual fund|\bAMC|asset management|scheme|nominat|nominee|KYC|know your client|systematic|\bSIP|\bSWP|folio|registrar|\bRTA|investment advis|research analyst|advertis|stamp|risk-o-meter|net settlement|registered name|price data|past risk|PaRRVA|transmission|ease of doing invest|investor|gold|specialized investment|digital accessib|persons with disabilities", re.I)
 NOT_WORDS = re.compile(r"\bREIT|InvIT|real estate investment trust|infrastructure investment trust|alternative investment fund|\bAIF|\bFPI|foreign portfolio|commodity|stock broker|clearing corp|depositor(?:y|ies) part|portfolio manager", re.I)
 matches = lambda title: bool(WORDS.search(title)) and not NOT_WORDS.search(title)
 

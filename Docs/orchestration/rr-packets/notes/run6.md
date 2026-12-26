@@ -1,0 +1,5 @@
+- Both AMC jobs already call `emit_summary`: `scripts/jobs/refresh_fund_managers_monthly.py:31` and `scripts/jobs/refresh_portfolio_disclosures_daily.py`. Add `arrived=[...]` to those calls. A list is stored as it is in `JobExecution.counts`.
+- `DueList` (`app/schemas/pipelines.py`) counts both kinds together in `done` and `total`; count per kind from `items` with status `saved`.
+- `crontab.leapswitch` and `job_catalog.py`: add only your one line.
+- Run 1 is merged into this branch. `tests/scripts/test_outside_files_are_told.py` asks every job in the catalogue to be listed: add your new job to `READS_NOTHING_OUTSIDE` in `tests/scripts/broken_files.py` ("Reads saved job results.").
+- For Claude, not for you: tests under `tests/api`.

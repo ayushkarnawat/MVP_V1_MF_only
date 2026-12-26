@@ -42,7 +42,7 @@ Each line has its test in the task named in brackets.
 
 | Artifact | Plans | Why |
 |---|---|---|
-| 79 of 200 circulars match (42 and 37) | 78 (42 and 36) | The word list now saved in the kit gives 36 for 2025. The test pins the exact list, so the number cannot drift. |
+| 79 of 200 circulars match (42 and 37) | 70 (36 and 34) | Eight matched only by accident ("RTA" inside "certain", "reporting" or "undertaking"). They are still listed in the Friday email. The test pins the numbers. |
 | "Last read 13:05 · 7 of 7 pages OK" in the top bar | Same text in the page header, left of "Check now" | The real admin top bar has no place for page text and shows the session time there. |
 | Drawer without a close button | The real drawer's X stays | Every admin drawer has it; keyboard users need it. |
 | First button sits 4 px lower than its neighbours | All buttons in one line | A slip in the preview, not a design. |
@@ -133,7 +133,7 @@ The Today tile comes from the server (`register_today_provider`), so the front e
 - [ ] `npm run typecheck`, `npm run lint`, the packet's Vitest files, in WSL.
 - [ ] **Numbers:** `python Docs/orchestration/rr-reference/check_look.py <state>` prints every element more than 2 px, one font size or one weight away from `measures.md`. Must print nothing, or only the lines listed under "Where the plans differ".
 - [ ] **Pictures:** the state, light and dark, beside `rr-reference/pictures/`. One look each.
-- [ ] Write `check_look.py` once, before F1 is taken in (about 60 lines): it opens the case in the fidelity server, reads text, box, size and weight inside the page root, and matches by text.
+- [x] Write `check_look.py` once, before F1 is taken in (about 60 lines): it opens the case in the fidelity server, reads text, box, size and weight inside the page root, and matches by text.
 
 ### M-4: Together
 

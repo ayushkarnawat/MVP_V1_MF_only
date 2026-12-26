@@ -20,6 +20,8 @@ No production environment exists.
 
 **24 Dec 2026, next deploy:** load times and stopped SIPs (Alembic head **0103**, one new table `page_speed`) are built, reviewed twice, and merged into `leapswitch-redesign`. **Not on staging yet.** Tag `lt-sips-rc2` = `f62498e2`, guide `Docs/orchestration/2026-12-24-staging-deploy-guide-lt-sips.md`; the manager's Claude runs it. After its report: judge the page speed page (LT-12), take out any fix that brings nothing, and change the export window's text to "can take up to a minute" if a full PDF takes at most a minute. Next free migration number: 0104.
 
+**26 Dec 2026, Rule Radar build:** runs 1, 2, 3, 6 and both Antigravity packets (F1, F2) are merged into `batch/rr-int` (`lanes\unifolio-rr-int`, migration head there **0104**). Out now: Codex run 5 (`lanes\unifolio-rr-c`, branch `batch/rr-d`), the last build run, and the manager's server check. Next: take in run 5 (master plan M-2, and the last line of the first list in `rr-packets/notes/run5.md`; expect a small conflict in the job lists with run 6). Then M-4 to M-6; the final merge waits until the load times deploy is reported fine.
+
 ## 2. What is built (modules)
 
 Product: a mutual-fund-led wealth platform for Indian households. Stack: React + Vite SPA (plus a separate Admin SPA), FastAPI
