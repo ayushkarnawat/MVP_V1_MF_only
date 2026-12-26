@@ -62,7 +62,7 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 45 5  1-25 * *             $RUN portfolio-disclosures-daily   scripts/jobs/refresh_portfolio_disclosures_daily.py
 55 5  *  *  *              $RUN stock-fundamentals-daily      scripts/jobs/refresh_stock_fundamentals_daily.py
 45 5  1-15 1,7 *           $RUN market-cap-half-yearly        scripts/jobs/refresh_market_cap_half_yearly.py
-0  6  1  1,4,7,10 *        $RUN aaum-quarterly                scripts/jobs/refresh_aaum_quarterly.py
+30 9  *  *       1        $RUN aaum-quarterly                scripts/jobs/refresh_aaum_quarterly.py
 30 6  *  *  *              $RUN analytics-recompute-all       scripts/run_analytics_recompute.py --all
 0  8  *  *  *              $RUN delete-expired-accounts-daily scripts/jobs/delete_expired_accounts_daily.py
 0  19 *  *  *              $RUN cas-file-expiry-daily         -m app.scripts.expire_cas_files

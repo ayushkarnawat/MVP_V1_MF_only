@@ -31,6 +31,7 @@ from __future__ import annotations
 import re
 import uuid
 from calendar import monthrange
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -93,10 +94,10 @@ async def _fetch_aaum_rows(fy_id: int, period_id: int) -> list[dict]:
     for entry in data or []:
         if not isinstance(entry, dict):
             continue
-        if "AMFI_Code" in entry:
-            rows.append(entry)
-        elif "schemes" in entry:
+        if "schemes" in entry and "AMFI_Code" not in entry:
             rows.extend(entry["schemes"])
+        else:
+            rows.append(entry)
     return rows
 
 
@@ -144,36 +145,44 @@ def _upsert_scheme_aaum(db: Session, scheme_id: uuid.UUID, reference_period: dat
         db.add(SchemeAaum(scheme_id=scheme_id, reference_period=reference_period, aaum_value=aaum_value))
 
 
-async def refresh_aaum_data(db: Session) -> bool:
+@dataclass(frozen=True)
+class AaumResult:
+    saved: int
+    quarter_end: date | None
+    reason: str | None
+
+
+async def refresh_aaum_data(db: Session) -> AaumResult:
     """Fetch the latest financial year's latest period's scheme-wise AAUM
     and upsert `scheme_aaum` for every locally-known scheme matched
-    directly by `AMFI_Code` (no fuzzy matching needed here — unlike TER,
-    this feed carries a clean, directly joinable code). Returns False if
-    nothing was ingested this run (fetch failure, no years/periods
-    available, an unparseable period label, or zero scheme matches) —
-    same degrade-gracefully posture as `amfi_ter_client.py`."""
+    directly by `AMFI_Code`. Return the count and a reason when nothing was saved."""
     try:
         years = await _fetch_financial_years()
         latest_year = _most_recent_by_id(years)
         if latest_year is None:
-            return False
-        periods = await _fetch_periods(latest_year["id"])
-        latest_period = _most_recent_by_id(periods)
+            return AaumResult(0, None, "no financial years returned")
+        latest_period = _most_recent_by_id(await _fetch_periods(latest_year["id"]))
+        if latest_period is None and len(years) > 1:
+            # A new financial year can be listed before its first quarter is out: read the year before it.
+            latest_year = _most_recent_by_id([year for year in years if year is not latest_year])
+            latest_period = _most_recent_by_id(await _fetch_periods(latest_year["id"]))
         if latest_period is None:
-            return False
+            return AaumResult(0, None, "no periods returned")
         rows = await _fetch_aaum_rows(latest_year["id"], latest_period["id"])
     except httpx.HTTPError:
-        return False
-
-    if not rows:
-        return False
+        return AaumResult(0, None, "could not read AMFI fund sizes")
 
     reference_period = _period_end_date(latest_period)
     if reference_period is None:
-        return False
+        return AaumResult(0, None, "could not read the quarter end")
+
+    if not rows:
+        return AaumResult(0, reference_period, "no rows returned")
+    if not any("AMFI_Code" in row for row in rows):
+        return AaumResult(0, reference_period, f"{len(rows)} rows, none with the field AMFI_Code")
 
     local_by_code = {s.amfi_code: s for s in db.query(Scheme).all()}
-    matched_any = False
+    saved = 0
     for row in rows:
         scheme = local_by_code.get(str(row.get("AMFI_Code") or ""))
         if scheme is None:
@@ -182,7 +191,7 @@ async def refresh_aaum_data(db: Session) -> bool:
         if aaum_value is None:
             continue
         _upsert_scheme_aaum(db, scheme.id, reference_period, aaum_value)
-        matched_any = True
+        saved += 1
 
     await commit_off_loop(db)
-    return matched_any
+    return AaumResult(saved, reference_period, None if saved else "no rows matched a saved fund with a fund size")

@@ -3,6 +3,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from datetime import date
+from decimal import Decimal
+from unittest.mock import AsyncMock
 from sqlalchemy import select
 
 from app.models.metals import MetalRateAnchor
@@ -67,3 +70,60 @@ def test_summary_alert_emails_on_a_successful_run():
     from tests.scripts.test_run_job_attention_pattern import matches_attention
     assert matches_attention("WARNING:scripts.jobs.load_sgb_notices:SGB_NOTICE_ALERT unparsed=1 of 6 notices; skipped, nothing guessed")
     assert not matches_attention("WARNING:scripts.jobs.load_sgb_notices:SGB_NOTICE_UNPARSED source=x reason=y")
+
+
+NOTICE = """<p>Premature redemption due on November 18, 2026.</p>
+<p>The redemption price is Rs 10000 per gram based on the closing prices for November 13, November 16 and November 17, 2026.</p>"""
+
+
+def _last_notice(db):
+    db.add(MetalRateAnchor(anchor_date=date(2026, 11, 18), window_start=date(2026, 11, 13),
+        window_end=date(2026, 11, 17), metal="gold", price_per_g_999=Decimal("10000"),
+        kind="sgb_premature_redemption", source_url="https://example.invalid/123"))
+    db.commit()
+
+
+def _listing(db, monkeypatch, notices):
+    from contextlib import nullcontext
+    monkeypatch.setattr(job, "SessionLocal", lambda: nullcontext(db))
+    fetch = AsyncMock(return_value=notices)
+    monkeypatch.setattr(job, "fetch_notices", fetch)
+    return fetch
+
+
+def test_list_covering_last_saved_month_with_no_notice_exits_1(db_session, monkeypatch, caplog):
+    _last_notice(db_session)
+    fetch = _listing(db_session, monkeypatch, [])
+    assert job.main(["--to", "2026-12-20"]) == 1
+    fetch.assert_awaited_once_with(date(2026, 11, 1), date(2026, 12, 20))
+    assert "RBI's list from 2026-11-01 holds no gold bond notice; the last saved one is 2026-11-18" in caplog.text
+    assert len(anchors(db_session)) == 1
+
+
+def test_list_with_last_saved_notice_and_nothing_new_exits_0(db_session, monkeypatch):
+    _last_notice(db_session)
+    _listing(db_session, monkeypatch, [("https://example.invalid/123", NOTICE)])
+    assert job.main(["--to", "2026-12-20"]) == 0
+    assert len(anchors(db_session)) == 1
+
+
+def test_due_date_early_in_a_month_also_reads_the_month_before(db_session, monkeypatch):
+    _last_notice(db_session)
+    anchors(db_session)[0].anchor_date = date(2026, 12, 1)
+    db_session.commit()
+    fetch = _listing(db_session, monkeypatch, [("https://example.invalid/123", NOTICE)])
+    assert job.main(["--to", "2026-12-20"]) == 0
+    fetch.assert_awaited_once_with(date(2026, 11, 1), date(2026, 12, 20))
+
+
+def test_first_run_with_no_notice_exits_0(db_session, monkeypatch):
+    _listing(db_session, monkeypatch, [])
+    assert job.main(["--to", "2026-12-20"]) == 0
+    assert anchors(db_session) == []
+
+
+def test_explicit_start_with_no_notice_exits_0(db_session, monkeypatch):
+    _last_notice(db_session)
+    _listing(db_session, monkeypatch, [])
+    assert job.main(["--from", "2026-12-01", "--to", "2026-12-20"]) == 0
+    assert len(anchors(db_session)) == 1

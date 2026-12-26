@@ -5,7 +5,7 @@ import asyncio
 import logging
 import sys
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -115,10 +115,14 @@ def main(argv=None) -> int:
             latest = db.scalar(select(MetalRateAnchor.anchor_date).where(
                 MetalRateAnchor.metal == 'gold', MetalRateAnchor.kind != 'rbi_statistics')
                 .order_by(MetalRateAnchor.anchor_date.desc()).limit(1))
-            start = args.start or (latest.replace(day=1) if latest else date(2015, 1, 1))
+            # RBI publishes a notice a day or more before its due date, so a due date early in a month
+            # has its notice in the month before.
+            start = args.start or ((latest - timedelta(days=7)).replace(day=1) if latest else date(2015, 1, 1))
             if start > end or (args.file and not args.source_url):
                 raise ValueError('Invalid date range or missing --source-url for local notice')
             notices = [(args.source_url, args.file.read_text(encoding='utf-8'))] if args.file else asyncio.run(fetch_notices(start, end))
+            if args.start is None and not args.file and latest and not notices:
+                raise ValueError(f"RBI's list from {start} holds no gold bond notice; the last saved one is {latest}")
             run(db, notices)
             db.commit()
     except Exception:

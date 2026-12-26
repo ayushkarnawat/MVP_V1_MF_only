@@ -374,7 +374,9 @@ def test_refresh_ter_data_converts_a_stale_zero_row_from_a_pre_fix_refresh_into_
     to get corrected -- the scheme silently never gets a real TER."""
     db = _session()
     regular = _scheme(db, "HDFC Flexi Cap Fund - Regular Plan - Growth", PlanNameVariant.REGULAR, base_name='HDFC Flexi Cap Fund')
+    direct = _scheme(db, "Invented Fund Direct", PlanNameVariant.DIRECT, base_name="Invented Fund")
     db.add(SchemeTer(scheme_id=regular.id, reference_period=date(2026, 8, 1), ter_value=Decimal("0")))
+    db.add(SchemeTer(scheme_id=direct.id, reference_period=date(2026, 8, 1), ter_value=Decimal("0.60")))
     db.commit()
 
     rows = [
@@ -383,7 +385,8 @@ def test_refresh_ter_data_converts_a_stale_zero_row_from_a_pre_fix_refresh_into_
             "TER_Date": "10-Aug-2026",
             "R_TER": "0",
             "D_TER": "0.75",
-        }
+        },
+        {"NSDLSchemeCode": "INVENTED", "Scheme_Name": "Invented Fund", "TER_Date": "10-Aug-2026", "R_TER": "1.00", "D_TER": "0.60"},
     ]
     with (
         patch("app.services.analytics.amfi_ter_client._fetch_latest_ter_month", new=AsyncMock(return_value="08-2026")),
@@ -529,6 +532,91 @@ def _refresh(db, rows, month="10-2026"):
         return asyncio.run(refresh_ter(db))
 
 
+def _saved_ratios(db, count=10, month=date(2026, 12, 1)):
+    for i in range(count):
+        scheme = _master(db, f"Invented Fund {i} Direct", f"Invented Fund {i}", SchemePlanType.DIRECT,
+                         code=f"S{i}", source="exact_name")
+        db.add(SchemeTer(scheme_id=scheme.id, reference_period=month, ter_value=Decimal("0.60")))
+    db.commit()
+
+
+def _ratios(db):
+    return {row.scheme_id: row.ter_value for row in db.query(SchemeTer)}
+
+
+def _ratio_rows(count):
+    return [_feed_row(f"Invented Fund {i}", f"S{i}", d_ter="0.50", on="2026-12-20") for i in range(count)]
+
+
+def test_empty_direct_column_keeps_the_saved_ratios(db_session):
+    _saved_ratios(db_session, 1)
+    result = _refresh(db_session, [_feed_row("Invented Fund 0", "S0", d_ter="", on="2026-12-20")], "12-2026")
+    assert list(_ratios(db_session).values()) == [Decimal("0.60")]
+    assert not result.success and "kept" in result.reason
+
+
+def test_fewer_than_half_left_keeps_everything(db_session):
+    _saved_ratios(db_session)
+    unlinked = _master(db_session, "New Fund Direct", "New Fund", SchemePlanType.DIRECT)
+    before = _ratios(db_session)
+    result = _refresh(db_session, _ratio_rows(4) + [_feed_row("New Fund", "NEW", d_ter="")], "12-2026")
+    db_session.expire_all()
+    assert _ratios(db_session) == before
+    assert unlinked.ter_scheme_code is None
+    assert not result.success
+    assert result.reason == "would leave 4 of 10 saved ratios for 2026-12; kept the old ones"
+
+
+def test_an_empty_direct_column_is_not_hidden_by_good_regular_ratios(db_session):
+    _saved_ratios(db_session)
+    for i in range(10):
+        scheme = _master(db_session, f"Invented Fund {i} Regular", f"Invented Fund {i}", SchemePlanType.REGULAR,
+                         code=f"S{i}", source="exact_name")
+        db_session.add(SchemeTer(scheme_id=scheme.id, reference_period=date(2026, 12, 1), ter_value=Decimal("1.50")))
+    db_session.commit()
+    before = _ratios(db_session)
+    result = _refresh(db_session, [{**row, "D_TER": "", "R_TER": "1.40"} for row in _ratio_rows(10)], "12-2026")
+    db_session.expire_all()
+    assert _ratios(db_session) == before
+    assert not result.success and "0 of 10" in result.reason
+
+
+def test_a_new_month_with_no_readable_ratio_is_not_a_success(db_session):
+    _saved_ratios(db_session, month=date(2026, 11, 1))
+    result = _refresh(db_session, [{**row, "D_TER": "", "R_TER": ""} for row in _ratio_rows(10)], "12-2026")
+    assert not result.success and "no ratio could be read" in result.reason
+    assert db_session.query(SchemeTer).filter_by(reference_period=date(2026, 12, 1)).count() == 0
+
+
+def test_exactly_half_left_is_accepted(db_session):
+    _saved_ratios(db_session)
+    result = _refresh(db_session, _ratio_rows(5), "12-2026")
+    assert result.success
+    assert list(_ratios(db_session).values()).count(None) == 5
+
+
+def test_a_few_funds_truly_without_a_ratio_still_clear(db_session):
+    _saved_ratios(db_session)
+    result = _refresh(db_session, _ratio_rows(8), "12-2026")
+    assert result.success
+    assert list(_ratios(db_session).values()).count(None) == 2
+
+
+def test_first_run_of_a_new_month_is_not_compared_with_the_old_one(db_session):
+    _saved_ratios(db_session, month=date(2026, 11, 1))
+    result = _refresh(db_session, _ratio_rows(1), "12-2026")
+    assert result.success
+    assert db_session.query(SchemeTer).filter_by(reference_period=date(2026, 11, 1), ter_value=Decimal("0.60")).count() == 10
+
+
+def test_job_exits_1_when_success_is_false(db_session, monkeypatch, capsys):
+    from scripts.jobs import refresh_ter_daily as job
+    monkeypatch.setattr(job, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(job, "refresh_ter", AsyncMock(return_value=TerRefreshResult(success=False)))
+    assert job.main([]) == 1
+    assert "ALERT ter-daily:" in capsys.readouterr().err
+
+
 def test_exact_name_links_direct_and_regular_to_one_code():
     db = _session()
     direct = _master(db, "HDFC Flexi Cap Fund - Direct Plan - Growth", "HDFC Flexi Cap Fund", SchemePlanType.DIRECT)
@@ -596,9 +684,11 @@ def test_a_wrong_ter_saved_earlier_this_month_is_cleared():
     the new job can't link must not keep one."""
     db = _session()
     kotak = _master(db, "Kotak Business Cycle Fund - Regular Plan - Growth", "Kotak Business Cycle Fund", SchemePlanType.REGULAR)
+    other = _master(db, "Invented Fund Regular", "Invented Fund", SchemePlanType.REGULAR, code="INVENTED")
     db.add(SchemeTer(scheme_id=kotak.id, reference_period=date(2026, 10, 1), ter_value=Decimal("1.99")))
+    db.add(SchemeTer(scheme_id=other.id, reference_period=date(2026, 10, 1), ter_value=Decimal("0.60")))
     db.commit()
-    _refresh(db, [_feed_row("TATA BUSINESS CYCLE FUND", "TATA/O/E/THE/21/06/0099")])
+    _refresh(db, [_feed_row("TATA BUSINESS CYCLE FUND", "TATA/O/E/THE/21/06/0099"), _feed_row("Invented Fund", "INVENTED", d_ter="0.60")])
     assert db.get(SchemeTer, (kotak.id, date(2026, 10, 1))).ter_value is None
 
 

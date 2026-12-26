@@ -343,6 +343,7 @@ class TerRefreshResult:
     pages_total: int = 0
     pages_failed: int = 0
     incomplete_days: int = 0
+    reason: str | None = None
 
 
 async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult:
@@ -365,15 +366,15 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
         if month is None:
             month = await _fetch_latest_ter_month(financial_year)
         if month is None:
-            return TerRefreshResult(success=False)
+            return TerRefreshResult(success=False, reason="no months returned")
         rows = await _fetch_ter_rows(month)
     except _TerPageError as exc:
         logger.warning("refresh_ter_data: fetch failed: %r", exc)
         return TerRefreshResult(success=False, month=month,
-                                pages_total=exc.pages_total, pages_failed=exc.pages_failed)
+                                pages_total=exc.pages_total, pages_failed=exc.pages_failed, reason="could not read every page")
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
         logger.warning("refresh_ter_data: fetch failed: %r", exc)
-        return TerRefreshResult(success=False, month=month)
+        return TerRefreshResult(success=False, month=month, reason="could not read expense ratios")
     counts = dict(pages_total=getattr(rows, "pages_total", 0), pages_failed=getattr(rows, "pages_failed", 0),
                   incomplete_days=getattr(rows, 'incomplete_days', 0))
     partial = bool(counts['pages_failed'])
@@ -385,14 +386,14 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
                         f"{counts['pages_failed']} of {counts['pages_total']} pages missing")
     if not rows:
         logger.warning("refresh_ter_data: AMFI returned no rows for month %s", month)
-        return TerRefreshResult(success=False, month=month, **counts)
+        return TerRefreshResult(success=False, month=month, reason="no expense ratio rows returned", **counts)
 
     by_code = _rows_by_code(rows)
     if not by_code:
         # No usable SEBI code in the whole feed (a format change): writing
         # would clear every scheme's TER for the month (final review, 8 Oct).
         logger.warning("refresh_ter_data: no rows with a SEBI scheme code for month %s", month)
-        return TerRefreshResult(success=False, month=month, **counts)
+        return TerRefreshResult(success=False, month=month, reason="no rows with a scheme code", **counts)
     codes_by_key: dict[str, set[str]] = {}
     for code, row in by_code.items():
         codes_by_key.setdefault(_compact_key(row["Scheme_Name"]), set()).add(code)
@@ -405,19 +406,44 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
     )).all()
     existing = {row.scheme_id: row for row in
                 db.query(SchemeTer).filter(SchemeTer.reference_period == reference_period).all()}
+    planned: list[tuple[Scheme, str | None, Decimal | None]] = []
+    projected = {key: row.ter_value for key, row in existing.items()}
+    for scheme in schemes:
+        code = scheme.ter_scheme_code
+        key = _compact_key(scheme.base_name) if scheme.base_name else ""
+        if code is None and scheme.ter_link_source != TER_LINK_MANUAL and key:
+            codes = codes_by_key.get(key, set())
+            if len(codes) == 1:
+                code = next(iter(codes))
+        value = _ter_value(scheme, by_code.get(code)) if code else None
+        planned.append((scheme, code, value))
+        if value is not None or not keep_unmatched:
+            projected[scheme.id] = value
+    # Direct and Regular come from two columns, so each is counted by itself: one emptied column
+    # must not hide behind the other, still good one.
+    plan_of = {scheme.id: (scheme.plan_type or scheme.plan_name_variant).value for scheme in schemes}
+    reason = None
+    for plan in set(plan_of.values()):
+        saved = sum(bool(row.ter_value) for key, row in existing.items() if plan_of.get(key) == plan)
+        remaining = sum(value is not None for key, value in projected.items() if plan_of.get(key) == plan)
+        if remaining * 2 < saved:
+            reason = f"would leave {remaining} of {saved} saved ratios for {reference_period:%Y-%m}; kept the old ones"
+            break
+    if reason is None and any(code in by_code for _, code, _ in planned) and not any(
+            value is not None for value in projected.values()):
+        reason = f"no ratio could be read for {reference_period:%Y-%m}"  # e.g. both columns empty in a new month
+    if reason:
+        degraded.record_degraded("Expense ratios", "incomplete", month, reason)
+        return TerRefreshResult(success=False, month=month, reason=reason, **counts)
     now = datetime.now(timezone.utc)
     matched = no_match = new_links = 0
-    for scheme in schemes:
-        key = _compact_key(scheme.base_name) if scheme.base_name else ""
+    for scheme, code, ter_value in planned:
         # A manual entry (even "deliberately no code") is never touched.
-        if scheme.ter_scheme_code is None and scheme.ter_link_source != TER_LINK_MANUAL and key:
-            codes = codes_by_key.get(key, set())
-            if len(codes) == 1:  # exactly one fund with this name: link it once
-                scheme.ter_scheme_code = next(iter(codes))
-                scheme.ter_link_source = TER_LINK_EXACT
-                scheme.ter_linked_at = now
-                new_links += 1
-        ter_value = _ter_value(scheme, by_code.get(scheme.ter_scheme_code)) if scheme.ter_scheme_code else None
+        if scheme.ter_scheme_code is None and code is not None:
+            scheme.ter_scheme_code = code
+            scheme.ter_link_source = TER_LINK_EXACT
+            scheme.ter_linked_at = now
+            new_links += 1
         if ter_value is None:
             if not keep_unmatched:
                 _mark_checked_no_match(db, existing, scheme.id, reference_period)
@@ -429,6 +455,7 @@ async def refresh_ter(db: Session, month: str | None = None) -> TerRefreshResult
     await commit_off_loop(db)
     return TerRefreshResult(success=not partial, month=month, schemes=len(schemes), matched=matched,
                             no_match=no_match, new_links=new_links, seconds=round(time.perf_counter() - started, 1),
+                            reason="could not read every page" if partial else None,
                             **counts)
 
 
