@@ -290,6 +290,7 @@ GOOD: list[Case] = [_aaum("good file"), _ter("good file"), _directory("good page
 
 READS_NOTHING_OUTSIDE: dict[str, str] = {
     "reg-watch-weekly": "Emails titles the watcher already saved.",
+    "amc-arrivals-daily": "Reads saved job results.",
     "asset-reminders-daily": "Uses saved assets and reminder rules.",
     "partition-guard-yearly": "Maintains database partitions.",
     "peer-median-daily": "Computes from local NAV rows.",

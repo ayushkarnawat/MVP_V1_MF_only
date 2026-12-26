@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from app.db.session import SessionLocal
 from app.services.analytics.amfi_factsheet_client import FundManagerRefreshResult, refresh_fund_managers
 from scripts.job_summary import emit_summary
+from app.services.intake.arrivals import arrived, newest_months
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +28,11 @@ async def main_async(db) -> FundManagerRefreshResult:
 def main() -> int:
     logging.basicConfig(level=logging.INFO)
     with SessionLocal() as db:
+        before = newest_months(db, 'factsheet')
         result = asyncio.run(main_async(db))
+        new_houses = arrived(before, newest_months(db, 'factsheet'))
     emit_summary(done=result.amcs_processed, waiting=result.amcs_waiting, failed=result.amcs_failed,
-                 by_hand=result.by_hand, schemes_saved=result.schemes_matched)
+                 by_hand=result.by_hand, schemes_saved=result.schemes_matched, arrived=new_houses)
     return 0 if result.success else 1
 
 

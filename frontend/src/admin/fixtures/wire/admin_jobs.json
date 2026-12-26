@@ -29,6 +29,19 @@
     },
     {
       "can_run_now": true,
+      "display_name": "Amc arrivals daily",
+      "group": "amc-arrivals-daily",
+      "has_dry_run": false,
+      "job": "amc-arrivals-daily",
+      "last_run_at": null,
+      "next_at": "2026-12-05T03:50:00Z",
+      "schedule_text": "09:20, days 1–25",
+      "status": "ok",
+      "took_seconds": null,
+      "warnings": []
+    },
+    {
+      "can_run_now": true,
       "display_name": "Analytics recompute all",
       "group": "analytics-recompute-all",
       "has_dry_run": false,
