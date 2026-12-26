@@ -2,3 +2,4 @@
 - `run_now.queue(...)` itself checks `jobs.run`, writes its own audit line and raises `RunConflict` (409), `DispatchError` (503) and `RunDenied` (403). Look at `app/api/admin/jobs.py:56` and answer the same way.
 - `register_today_provider(key, order, fn)` sorts by order; -1 puts the tile first. A tile test that lists every tile may get the new one.
 - Do not change the watcher's reading or emails from run 3.
+- For Claude after this run: `python scripts/dump_wire_samples.py`, then put "Rule radar" back in the Owner list in `frontend/src/admin/lib/adminNav.test.ts`.

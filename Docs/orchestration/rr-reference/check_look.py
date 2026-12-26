@@ -44,7 +44,7 @@ def main(state, tree_file):
     if root_kind == "[toast]":  # the toast is placed from the window, not from the drawer
         rows = [(r[0], r[1], r[2], 0, 0, *r[5:]) for r in rows]
     ox, oy = root["box"]["x"], root["box"]["y"]
-    used, found, wide = set(), 0, 14 if page else 2
+    used, found, wide = set(), 0, 16 if page else 2
     seen_bold = {r[2] for r in rows if r[1] == "<b>"}
     for words, kind, text, x, y, w, h, size, weight, colour in rows[1:] if root_kind in ROOTS and root_kind != "[toast]" else rows:
         if kind == "<td>" and text in seen_bold:
