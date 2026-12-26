@@ -17,7 +17,7 @@
 - Every text is copied letter for letter from this packet, with its `·`, `’`, `“ ”` and `…`. All texts live in `radarCopy.ts`.
 - Colours only through the variables in the CSS file. Light and dark both work without extra code.
 - Use the parts in `frontend/src/admin/ui/` and `components/Chip.tsx` as they are; do not change them. Copy `radarPage.css` as it is attached; if a value seems wrong, report it.
-- No new package. Touch only the files the packet names. No git.
+- No new package. Touch only the files the packet names. **File tools only: no shell, no npm, no tests, no git.** Write the tests; Claude runs them.
 - Text from the server is shown as text. No `dangerouslySetInnerHTML`. Links open with `target="_blank" rel="noopener noreferrer"`, and only when they start with `https://`.
 - Dates look like `18 Dec 2026`; without the year where the packet shows it so. `istTime.ts` gives `formatClock` (13:05).
 - Every button has `type="button"`, `data-clickable` and a `data-effect`, as elsewhere in Admin.
@@ -115,11 +115,11 @@ it("loads more rows on Everything published")
 it("shows the menu entry with its count only with radar.view")
 it("shows markup in a title as text")
 ```
-- [ ] **Step 2:** Build. Run `npx vitest run src/admin/features/radar src/admin/shell src/admin/lib` and `npm run typecheck`. Expected: PASS.
-- [ ] **Step 3: Look at it yourself.** Open the page at 1440 × 900 beside each picture, light and dark. Compare: tile number size (28 px), tile gap (16 px), row heights, chip colours, column order. Fix until there is no difference you can see.
+- [ ] **Step 2:** Build. (Claude) runs `src/admin/features/radar`, `src/admin/shell`, `src/admin/lib` and the type check.
+- [ ] **Step 3: Compare by reading.** Open each picture and `measures.md` and go through your markup line by line: every text, its order, its class, the column order, which tab has tiles. Fix every difference.
 - [ ] **Step 4: Look (Claude).** Cases `RR/01` to `RR/04` in `frontend/fidelity/cases/admin.tsx`; numbers against `measures.md`, then the pictures. Commit `RR-10: Rule radar page`.
 
-**Report:** 10 lines at most, in one code block: files · tests and result · what you compared and what still differs · anything left out.
+**Report:** 10 lines at most, in one code block: files · tests written · what you compared and what still differs · anything left out.
 
 ---
 
@@ -208,8 +208,8 @@ it("hides the decision buttons and Check now without radar.triage")
 it("checks now, waits for a new time, and stops when the page is left") // fake timers
 it("closes with Escape and gives the focus back to the title")
 ```
-- [ ] **Step 2:** Build. Run `npx vitest run src/admin/features/radar` and `npm run typecheck`. Expected: PASS.
-- [ ] **Step 3: Look at it yourself** beside the six pictures: drawer 600 px wide, line spacing 16 px, date line with a thin rule under it, dialog 500 px wide and 150 px from the top, toast 28 px from the bottom. In the pictures the green button sits 4 px too low: yours stands in line with the others.
+- [ ] **Step 2:** Build. (Claude) runs `src/admin/features/radar` and the type check.
+- [ ] **Step 3: Compare by reading** with the six pictures and `measures.md`: drawer 600 px wide, line spacing 16 px, date line with a thin rule under it, dialog 500 px wide and 150 px from the top, toast 28 px from the bottom. In the pictures the green button sits 4 px too low: yours stands in line with the others.
 - [ ] **Step 4: Look (Claude).** Cases `RR/05` to `RR/07`; numbers, then pictures. Commit `RR-10: item, decision and check now`.
 
 **Report:** as in F1.

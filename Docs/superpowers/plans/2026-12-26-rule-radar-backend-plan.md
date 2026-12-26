@@ -34,7 +34,7 @@ See the master plan. The five lines are pinned by tests marked `# [RF]` in A3, C
 
 **Interfaces:** Produces `CASES: list[Case]`, `Case(job: str, name: str, run: Callable[[Session, MonkeyPatch], Outcome])`, `Outcome(told: bool, how: str)`; `GOOD: list[Case]`, one per job; `READS_NOTHING_OUTSIDE: dict[str, str]` (job name to reason).
 
-- [ ] **Step 1: Write the tests.** "Told" means exit code other than 0, an exception out of `main`, or a call of `record_degraded`.
+- [ ] **Step 1: Write the tests.** "Told" means exit code other than 0, an exception out of `main`, a call of `record_degraded`, or a log line that matches `ATTENTION_PATTERN` of `../deploy/leapswitch/scripts/run-job.sh` (the evidence script counts the same way). The evidence script reads a whole NAVAll file for its last case; build that file in the test from invented rows.
 
 ```python
 @pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c.job}: {c.name}")
@@ -53,7 +53,7 @@ def test_every_job_that_reads_an_outside_file_has_a_broken_one():
 
 **Files:** Modify `app/services/analytics/amfi_aaum_client.py`, `scripts/jobs/refresh_aaum_quarterly.py`, crontab, catalogue. Test `tests/services/analytics/` (the existing file for this client).
 
-**Interfaces:** Produces `AaumResult(saved: int, quarter_end: date | None, reason: str | None)`; `async refresh_aaum_data(db: Session) -> AaumResult`. `reason` is None only on success. Change every caller (grep) from the old `bool`.
+**Interfaces:** Produces `AaumResult(saved: int, quarter_end: date | None, reason: str | None)`; `async refresh_aaum_data(db: Session) -> AaumResult`. `reason` is None only on success. Change every caller (grep) from the old `bool`; `tests/scripts/test_background_jobs.py` and `tests/services/analytics/test_amfi_aaum_client.py` state the old answer and may be changed to the new one.
 
 - [ ] **Step 1: Failing tests**
 
@@ -135,7 +135,7 @@ def test_an_unknown_heading_is_reported_again_the_next_day(db_session): assert l
 ```python
 def test_unreadable_statement_is_counted(client): assert calls == [("statement-import", "parse_failed", "", "")]
 def test_unknown_issuer_is_counted(client): assert calls[0][1] == "unknown_issuer"
-@pytest.mark.parametrize("code", ["wrong_password", "not_a_pdf"])      # use the real codes of ParseError
+@pytest.mark.parametrize("code", ["wrong_password", "scanned_pdf", "demat_cas"])
 def test_a_users_own_mistake_is_not_counted(client, code): assert calls == []
 def test_report_holds_no_personal_detail(client): assert not any(x in str(calls) for x in (NAME, PAN, FILE_NAME))
 def test_rate_changes_in_the_middle_of_a_statement(): assert (before.stamp_duty, after.stamp_duty) == (Decimal("0.50"), Decimal("1.00"))
@@ -199,12 +199,13 @@ def test_replay_of_200_circulars(): assert (matched("2026"), matched("2025")) ==
 def test_regulations_always_match(): assert match_words("sebi_regulations", ANY_TITLE)
 def test_income_tax_words(): assert match_words("incometax_news", "... capital gains ...") and not match_words("incometax_news", "... aircraft leasing ...")
 def test_advertisement_code_date(): assert find_dates("...shall come into force with effect from April 08, 2027. ...")[0]["date"] == "2027-04-08"
+def test_rbi_text_comes_from_the_notice_page(): assert doc.text and "rbidocs.rbi.org.in" not in requested_hosts
 def test_scanned_or_broken_or_huge_pdf_gives_no_text(): assert doc.pdf_url and doc.text is None     # [RF]
 def test_only_the_four_regulator_hosts_are_opened(): assert requested == []                         # a row that links to another host
 def test_every_path_in_the_impact_map_exists(): assert missing == []
 def test_every_area_is_reachable_by_a_word(): ...
 ```
-- [ ] **Step 2: Reading.** Patterns from the attached file. `address` is the absolute link without fragment. Hosts allowed for pages, documents and redirects: `sebi.gov.in`, `rbi.org.in`, `incometax.gov.in`, `amfiindia.com` and their subdomains; https only. User agent: the one `source_watch/check.py` uses. Timeout 30 s, one page after the other. Document: the link itself when it ends in `.pdf`; on a SEBI page the address after `file=`; on an RBI page the first `.pdf` link on `rbidocs.rbi.org.in`. At most 15 MB and 200,000 letters; spaces joined to one.
+- [ ] **Step 2: Reading.** Patterns from the attached file. `address` is the absolute link without fragment. Hosts allowed for pages, documents and redirects: `sebi.gov.in`, `rbi.org.in`, `incometax.gov.in`, `amfiindia.com` and their subdomains; https only. User agent: the one `source_watch/check.py` uses. Timeout 30 s, one page after the other. Document: the link itself when it ends in `.pdf`; on a SEBI page the address after `file=`; for RBI the text of `<div id="NotificationUser">` on the notice page itself, with `pdf_url` the notice's `rbidocs.rbi.org.in` link and `pages` null (checked 26 Dec: that PDF host asks programs for a browser check; we never open it and never work around it). At most 15 MB and 200,000 letters; spaces joined to one.
 - [ ] **Step 3: Dates.** A date (`8 April 2027`, `April 08, 2027`, `1st April, 2027`) counts when one of `effect, effective, applicable, into force, on or before, not later than, by, within` stands at most 60 letters before it in the same sentence. `quote` is that sentence, at most 160 letters with `…` where cut. One entry per date, at most 8, in the order of the text.
 - [ ] **Step 4: Words.** `WORDS` and `NOT_WORDS` from the attached file for SEBI, RBI and AMFI pages; `match_words` returns the distinct matched texts in lower case, widened to the whole word (`advertis` gives `advertisement`). Income Tax uses its own list: `capital gain, mutual fund, securities transaction, section 112A, cost inflation, surcharge, stamp duty, Finance Act, gold bond`. `sebi_regulations` returns the name in brackets.
 - [ ] **Step 5: Impact map.** The twelve rows of the spec's section 8, in that order: `touches`, `paths` (full, from the repository root; for "52 and 55 houses" the two reader folders), `path_labels` (as printed there), `needs` (as printed there). `short` is the text for the table column. Pinned by the approved screens: privacy and disclaimers area: `short="Disclaimers, returns, scores"`, `touches="Disclaimers, how we show returns and scores"`, `path_labels=("services/legal/", "content versions", "text files")`, `needs="A lawyer first, then text changes"`; exchange data: `short="Stock prices"`; categories and expense ratios together on one item read `Categories, expense ratios`. Words come from the title and the first 3,000 letters of the text; at most three areas per item.

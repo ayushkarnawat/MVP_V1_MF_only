@@ -70,11 +70,11 @@ The owner's usage must last through execution. These are rules, not advice.
 |---|---|---|---|---|
 | 1 | A1 to A5 | Codex | `C:\Users\Dell\lanes\unifolio-rr-a`, `batch/rr-a` | first |
 | 2 | B1, B2 | Codex | `…\unifolio-rr-b`, `batch/rr-b` | with 1 |
-| 3 | C1, C2 | Codex | `…\unifolio-rr-c`, `batch/rr-c` | with 1, after the server check in M-1 |
-| 4 | F1 | Antigravity | `…\unifolio-rr-d`, `batch/rr-d` | with 1; needs only the contract below |
+| 3 | C1, C2 | Codex | `…\unifolio-rr-c`, `batch/rr-c` | with 1; the server check runs beside it |
+| 4 | F1 | Antigravity | `C:\Users\Dell\ag-rr-1`, `ag/rr-f1` | with 1; needs only the contract below |
 | 5 | C3, C4 | Codex | lane C | after 3 is merged |
 | 6 | E1 | Codex | lane A, new branch `batch/rr-e` | after 1 is merged |
-| 7 | F2 | Antigravity | lane D | after 4 is merged |
+| 7 | F2 | Antigravity | same clone, new branch `ag/rr-f2` | after 4 is merged |
 
 Shared files: only Claude resolves `crontab.leapswitch` and `job_catalog.py`. Each run adds its own lines there; merge order is 1, 2, 3, 5, 6. Front end merges at any time.
 
@@ -115,9 +115,9 @@ The Today tile comes from the server (`register_today_provider`), so the front e
 
 ### M-1: Prepare (before any run)
 
-- [ ] Confirm the owner has said "start". Pull `leapswitch-redesign`; if the head is no longer `0103` or the line numbers moved, say so in the note, do not rewrite the plan.
-- [ ] **Server check.** From the staging VM, as the app's worker, fetch the seven addresses in task C1 with the app's user agent; write status, size and row count into `rr-reference/README.md`. A page that refuses: keep its entry, set `enabled=False`, tell the owner that its email subscription takes over. All seven refuse: stop lane C and ask.
-- [ ] Create the program branch `leapswitch-redesign-rr`, then the four lanes and their branches from it; `pytest_tmp` exists in each `backend/`. Copy `rr-reference/` into lanes C and D, and `common-rules-codex.md` into every Codex lane. Front-end checks run in WSL.
+- [x] The owner said "start" on 26 Dec 2026. Pull `leapswitch-redesign`; if the head is no longer `0103` or the line numbers moved, say so in the note, do not rewrite the plan.
+- [ ] **Server check.** The manager's Claude runs `rr-reference/check_pages_from_server.py` on the staging VM; write the result into `rr-reference/README.md`. A page that refuses: keep its entry, set `enabled=False`, tell the owner that its email subscription takes over. All seven refuse: stop lane C and ask.
+- [ ] Create the program branch `batch/rr-int` (folder `C:\Users\Dell\lanes\unifolio-rr-int`), then the four lanes and their branches from it; `pytest_tmp` exists in each `backend/`. Copy `rr-reference/` into lanes C and D, and `common-rules-codex.md` into every Codex lane. Front-end checks run in WSL.
 - [ ] Baseline in lane A: `python Docs/orchestration/rule-radar-evidence/break_files.py` still says 16 silent, 6 told.
 - [ ] `python Docs/orchestration/lt-packets/cut.py --plan rr A1 A2 A3 A4 A5 --lane … --branch batch/rr-a --out rr-run1 --copy`, and the same for runs 2, 3 and 4. Commit, `ls` the packet in the lane, then give the owner one prompt per lane with worker, folder, branch, "new or reuse".
 
@@ -125,7 +125,7 @@ The Today tile comes from the server (`register_today_provider`), so the front e
 
 - [ ] `git diff --stat` against the task's file list; anything else is sent back.
 - [ ] Run the task's tests, then what the report lists "for Claude to run" (API and Postgres tests), in separate temp folders. For run 3 also `tests/test_migrations.py -k 0104`, up, down and up again on Postgres.
-- [ ] One Sonnet review of the diff against the task. Fix or send back. Commit with the task's message, merge to `leapswitch-redesign-rr` (the program branch), one line in `delegation-log.md`.
+- [ ] One Sonnet review of the diff against the task. Fix or send back. Commit with the task's message, merge to `batch/rr-int`, one line in `delegation-log.md`.
 - [ ] After runs 1 and 2: `break_files` as a test shows **22 of 22 told**, good files raise nothing. Try fix 4 on six past months from the VM's saved notices before merging it.
 
 ### M-3: Take in a front-end run
