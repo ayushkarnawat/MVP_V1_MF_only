@@ -13,7 +13,7 @@ def job(monkeypatch):
     from scripts.jobs import reg_watch_poll as job
     from app.services.reg_watch.poll import PollResult
     state = SimpleNamespace(summary=[], package=0, weekly=0)
-    monkeypatch.setattr(job, 'SessionLocal', lambda: nullcontext(object()))
+    monkeypatch.setattr(job, 'SessionLocal', lambda: nullcontext(SimpleNamespace(rollback=lambda: None)))
     async def poll(db, client, now):
         return PollResult(7, 7, 2, 0)
     async def package(db, client):
@@ -81,6 +81,16 @@ def test_job_package_only_first_run_of_day(job, monkeypatch):
     monkeypatch.setattr(module, '_first_run_today', lambda db, now: False)
     assert module.main([]) == 0 and state.package == 1
     assert state.summary[0] == dict(pages_ok=7, pages_total=7, new=2, emailed=2)
+
+
+def test_a_run_that_ends_beside_the_first_does_not_cost_the_package_check(job, monkeypatch):
+    from app.services.reg_watch.poll import PollResult
+    module, state = job
+    async def poll(db, client, now):
+        monkeypatch.setattr(module, '_first_run_today', lambda db, now: False)
+        return PollResult(7, 7, 0, 0)
+    monkeypatch.setattr(module, 'poll', poll)
+    assert module.main([]) == 0 and state.package == 1
 
 
 def test_first_run_uses_persisted_ist_day_and_ignores_missed_runs(db_session):

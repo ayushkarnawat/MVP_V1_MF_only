@@ -75,9 +75,12 @@ def _run(*, weekly: bool) -> int:
                 # Preserve the page counters if sending fails after a successful poll.
                 async def run() -> None:
                     nonlocal result
+                    # Asked before the pages: a run that starts and ends beside this one would count as the first.
+                    first = _first_run_today(db, now)
+                    db.rollback()  # no open transaction while the pages download
                     async with httpx.AsyncClient() as client:
                         result = await poll(db, client, now)
-                        if _first_run_today(db, now):  # before sending: a mail failure must not cost the day's check
+                        if first:  # before sending: a mail failure must not cost the day's check
                             await check_package(db, client)
                         result = result._replace(emailed=send_waiting(db, now))
                 asyncio.run(run())

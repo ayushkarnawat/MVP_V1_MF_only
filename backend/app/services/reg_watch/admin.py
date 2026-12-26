@@ -134,7 +134,7 @@ def list_items(db: Session, *, tab: Tab, page: int, now: datetime) -> RadarList:
     latest = next((run for run in db.scalars(select(JobExecution).where(
         JobExecution.job == 'reg-watch-poll', JobExecution.ended_at.is_not(None),
         JobExecution.status != 'missed', JobExecution.dry_run.is_(False)
-    ).order_by(JobExecution.ended_at.desc(), JobExecution.id.desc()).limit(5)) if (run.counts or {}).get('pages_total')), None)
+    ).order_by(JobExecution.ended_at.desc(), JobExecution.id.desc()).limit(50)) if (run.counts or {}).get('pages_total')), None)
     query = select(RegItem)
     if tab == 'decision':
         query = query.where(*_waiting())
