@@ -8,8 +8,8 @@
       "has_dry_run": false,
       "job": "aaum-quarterly",
       "last_run_at": null,
-      "next_at": "2027-01-01T00:30:00Z",
-      "schedule_text": "0 6 1 1,4,7,10 *",
+      "next_at": "2026-12-07T04:00:00Z",
+      "schedule_text": "30 9 * * 1",
       "status": "ok",
       "took_seconds": null,
       "warnings": []
