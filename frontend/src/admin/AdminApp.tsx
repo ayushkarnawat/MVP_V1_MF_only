@@ -17,6 +17,7 @@ import { ResultsPage } from "./features/results/ResultsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { TaxRulesPage } from "./features/settings/TaxRulesPage";
 import { SignInPage } from "./features/sign-in/SignInPage";
+import { RadarPage } from "./features/radar/RadarPage";
 import { SourcesPage } from "./features/sources/SourcesPage";
 import { SystemPage } from "./features/system/SystemPage";
 import { TodayPage } from "./features/today/TodayPage";
@@ -90,6 +91,7 @@ function ProtectedAdminLayout() {
         <Route path="pipelines" element={<PipelinesPage me={me} />} />
         <Route path="imports" element={<QualityPage me={me} />} />
         <Route path="sources" element={<SourcesPage me={me} />} />
+        <Route path="radar" element={<RadarPage me={me} />} />
         <Route path="settings" element={<SettingsPage me={me} />} />
         <Route path="tax-rules" element={<TaxRulesPage me={me} />} />
         {/* Tax D3: the page moved to its own menu entry; the old address still opens it. */}

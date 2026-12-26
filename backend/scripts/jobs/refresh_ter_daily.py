@@ -46,6 +46,9 @@ def main(argv: list[str] | None = None) -> int:
     if result.pages_failed > 0:
         print(f"ALERT ter-daily: {result.pages_failed} of {result.pages_total} pages failed", file=sys.stderr)
         return 1
+    if not result.success:
+        print(f"ALERT ter-daily: {result.reason or 'no expense ratios saved'}", file=sys.stderr)
+        return 1
     return 0
 
 

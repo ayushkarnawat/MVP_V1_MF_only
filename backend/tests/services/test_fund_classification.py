@@ -673,3 +673,8 @@ def test_clear_debt_headings_still_classify(heading, debt, caplog):
     result = classify_fund(heading)
     assert (result.asset_class, result.debt_type, result.tax_class) == (AssetClass.DEBT, debt, "specified")
     assert not caplog.records
+@pytest.mark.parametrize("years", [5, 10, 15, 20, 25, 30])
+def test_any_life_cycle_length_is_hybrid(years):
+    heading = f"Life Cycle Funds - Life Cycle Fund with Maturity of {years} Years"
+    assert classify_fund(heading).asset_class is AssetClass.HYBRID
+

@@ -12,6 +12,7 @@
       "average_ret_3y": "12.000000",
       "total_aum": "200.0000",
       "data_flags": [],
+      "held_count": 2,
       "group": "equity",
       "criterion": "ret_3y",
       "top_funds": [
@@ -58,8 +59,7 @@
           "data_flags": []
         }
       ],
-      "notes": [],
-      "held_count": 2
+      "notes": []
     },
     {
       "key": "mid_cap",
@@ -68,6 +68,7 @@
       "average_ret_3y": "12.000000",
       "total_aum": "100.0000",
       "data_flags": [],
+      "held_count": 0,
       "group": "equity",
       "criterion": "ret_3y",
       "top_funds": [
@@ -93,8 +94,7 @@
           "data_flags": []
         }
       ],
-      "notes": [],
-      "held_count": 0
+      "notes": []
     }
   ],
   "groups": [
@@ -129,6 +129,13 @@
         "Equity Savings",
         "Retirement",
         "Children's"
+      ]
+    },
+    {
+      "key": "life_cycle",
+      "name": "Life Cycle",
+      "categories": [
+        "Life Cycle"
       ]
     },
     {

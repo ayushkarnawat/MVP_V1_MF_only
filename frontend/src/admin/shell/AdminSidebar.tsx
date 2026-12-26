@@ -53,6 +53,12 @@ const NAV_ICONS: Record<string, ReactNode> = {
       <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
     </>
   ),
+  radar: (
+    <>
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" />
+      <path d="M10 21h4" />
+    </>
+  ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />
@@ -159,6 +165,9 @@ export function AdminSidebar({ me, onSignOut }: AdminSidebarProps) {
                 {NAV_ICONS[entry.id]}
               </svg>
               <span>{entry.label}</span>
+              {entry.id === "radar" && (me.counts?.radar ?? 0) > 0 ? (
+                <span className="ufa-nav-count">{me.counts?.radar}</span>
+              ) : null}
             </Link>
           );
         })}

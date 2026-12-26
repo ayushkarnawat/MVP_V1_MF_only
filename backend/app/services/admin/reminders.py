@@ -49,6 +49,9 @@ def run_due_reminders(db: Session, today: date) -> list[str]:
             if reminder.key.startswith("amc-"):
                 first_line, _, body = reminder.message.partition("\n")
                 subject = "Unifolio data check: " + first_line
+            elif reminder.key.startswith("radar-"):
+                first_line, _, body = reminder.message.partition("\n")
+                subject = "Rule radar: " + first_line
             get_email_provider().send_email(to=recipient, subject=subject, body=body)
             reminder.sent_at = datetime.now(timezone.utc)
             audit_system(db, "admin_reminder.sent", reminder.key,

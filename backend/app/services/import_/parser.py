@@ -16,6 +16,7 @@ holds; see crypto.py for how it's encrypted at rest.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -205,15 +206,18 @@ STAMPED_TYPES = {TransactionType.PURCHASE, TransactionType.PURCHASE_SIP,
                  TransactionType.SWITCH_IN, TransactionType.DIVIDEND_REINVEST}
 
 
-def _attach_stamp_duty(rows: list["NormalizedTransaction"], stamps: list[tuple[date, Decimal]]) -> None:
-    """Give each stamp-duty row to the same-day purchase it is 0.005% of. With
+def _attach_stamp_duty(rows: list["NormalizedTransaction"], stamps: list[tuple[date, Decimal]],
+                       stamp_rate: Callable[[date], Decimal] | None = None) -> None:
+    """Give each stamp-duty row to the same-day purchase using its dated rate. With
     several purchases that day the closest match wins, so a lump sum and a SIP
     each get their own. One with no purchase that day is dropped, as before."""
     for on, duty in stamps:
         candidates = [r for r in rows if r.txn_date == on and r.txn_type in STAMPED_TYPES
                       and r.stamp_duty is None and r.amount]
         if candidates:
-            min(candidates, key=lambda r: abs(r.amount * STAMP_DUTY_RATE - duty)).stamp_duty = duty
+            # A zero rate cannot tell two purchases apart, so the fixed rate decides then too.
+            rate = (stamp_rate(on) if stamp_rate is not None else None) or STAMP_DUTY_RATE
+            min(candidates, key=lambda r: abs(r.amount * rate - duty)).stamp_duty = duty
 
 
 @dataclass
@@ -423,7 +427,8 @@ def _fact_fields(value: object, names: tuple[str, ...]) -> dict:
             if (item := getattr(value, name, absent)) is None or isinstance(item, (str, list))}
 
 
-def _normalize_cas_data(data: CASData, lines: list[str] | None = None) -> ParseResult:
+def _normalize_cas_data(data: CASData, lines: list[str] | None = None, *,
+                        stamp_rate: Callable[[date], Decimal] | None = None) -> ParseResult:
     if data.cas_type == CASFileType.SUMMARY or str(data.cas_type).upper() == "SUMMARY":
         raise ParseError(
             "summary_cas",
@@ -557,7 +562,7 @@ def _normalize_cas_data(data: CASData, lines: list[str] | None = None) -> ParseR
                 transactions.append(norm)
                 scheme_map[key].transaction_count += 1
 
-            _attach_stamp_duty(transactions[first_row:], stamps)
+            _attach_stamp_duty(transactions[first_row:], stamps, stamp_rate)
 
     _pair_conversions(amountless, transactions, scheme_map, parse_warnings)
 
@@ -590,7 +595,8 @@ def _normalize_cas_data(data: CASData, lines: list[str] | None = None) -> ParseR
     )
 
 
-def parse_cas_pdf_bytes(pdf_bytes: bytes, password: str) -> ParseResult:
+def parse_cas_pdf_bytes(pdf_bytes: bytes, password: str, *,
+                        stamp_rate: Callable[[date], Decimal] | None = None) -> ParseResult:
     """Parse CAS bytes and delete the temporary parsing file afterwards."""
     import tempfile
     from pathlib import Path
@@ -621,4 +627,4 @@ def parse_cas_pdf_bytes(pdf_bytes: bytes, password: str) -> ParseResult:
     if not isinstance(result, CASData):
         raise ParseError("parse_failed", "Unexpected parser output type.")
 
-    return _normalize_cas_data(result, lines)
+    return _normalize_cas_data(result, lines, stamp_rate=stamp_rate)

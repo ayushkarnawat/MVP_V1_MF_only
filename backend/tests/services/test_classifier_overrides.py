@@ -176,3 +176,42 @@ def test_newest_same_day_row_is_chosen_by_seen_at_not_random_id(monkeypatch):
         monkeypatch.setattr(job.uuid, "uuid4", lambda: uuid.UUID(int=3))
         assert run(db, today=ON, now=datetime(2026, 2, 10, 3, tzinfo=timezone.utc)) == 0
         assert len(list(db.scalars(select(FundClassLog)))) == 2
+HEADING = "Invented new heading"
+
+
+def _capture_categories(monkeypatch):
+    from app.services.admin import degraded
+    calls = []
+    monkeypatch.setattr(degraded, "record_degraded", lambda feature, kind, scope_key="", detail="":
+                        calls.append((feature, kind, scope_key, detail)))
+    return calls
+
+
+def test_each_unknown_heading_is_reported_with_its_count(db_session, monkeypatch):
+    calls = _capture_categories(monkeypatch)
+    for i in range(3):
+        scheme(db_session, str(i), HEADING)
+    scheme(db_session, "good")
+    assert run(db_session, today=ON) == 0
+    assert calls == [("fund-categories", "unknown_name", HEADING, "3 funds")]
+
+
+def test_todays_amfi_headings_report_nothing(db_session, monkeypatch):
+    import csv
+    calls = _capture_categories(monkeypatch)
+    path = Path(__file__).resolve().parents[1] / "fixtures/classification/amfi_rows_2026-11-28.tsv"
+    with path.open(encoding="utf-8") as rows:
+        headings = sorted({row["heading"] for row in csv.DictReader(rows, delimiter="\t")})
+    for i, heading in enumerate(headings):
+        scheme(db_session, str(i), heading)
+    assert run(db_session, today=ON) == 0
+    assert calls == []
+
+
+def test_an_unknown_heading_is_reported_again_the_next_day(db_session, monkeypatch):
+    calls = _capture_categories(monkeypatch)
+    scheme(db_session, "a", HEADING)
+    assert run(db_session, today=ON) == 0
+    assert run(db_session, today=ON + timedelta(days=1)) == 0
+    assert len(calls) == 2
+

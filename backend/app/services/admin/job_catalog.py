@@ -61,6 +61,8 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
 
 
 CATALOG: tuple[JobSpec, ...] = (
+    _job('reg-watch-poll', '5 7-23/2 * * *', 'scripts/jobs/reg_watch_poll.py'),
+    replace(_job('reg-watch-weekly', '30 17 * * 5', 'scripts/jobs/reg_watch_poll.py', '--weekly'), run_now=False),
     replace(_job('pipeline-intake', '@manual', 'scripts/jobs/pipeline_intake.py', expected=10),
             internal_only=True, run_now=False,
             params=MappingProxyType({'intake_id': ParamSpec('int', min=1),
@@ -105,9 +107,10 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("fund-managers-monthly", "0 6 8-25 * *", "scripts/jobs/refresh_fund_managers_monthly.py"),
     _job("scheme-facts-extract", "0 3 * * 0", "scripts/jobs/scheme_facts_extract.py"),
     _job("portfolio-disclosures-daily", "45 5 1-25 * *", "scripts/jobs/refresh_portfolio_disclosures_daily.py"),
+    _job("amc-arrivals-daily", "20 9 1-25 * *", "scripts/jobs/amc_arrivals_daily.py"),
     _job("stock-fundamentals-daily", "55 5 * * *", "scripts/jobs/refresh_stock_fundamentals_daily.py"),
     _job("market-cap-half-yearly", "45 5 1-15 1,7 *", "scripts/jobs/refresh_market_cap_half_yearly.py"),
-    _job("aaum-quarterly", "0 6 1 1,4,7,10 *", "scripts/jobs/refresh_aaum_quarterly.py"),
+    _job("aaum-quarterly", "30 9 * * 1", "scripts/jobs/refresh_aaum_quarterly.py"),
     _job("analytics-recompute-family", "@manual", "scripts/run_analytics_recompute.py"),
     _job("analytics-recompute-all", "30 6 * * *", "scripts/run_analytics_recompute.py", "--all"),
     _job("delete-expired-accounts-daily", "0 8 * * *", "scripts/jobs/delete_expired_accounts_daily.py"),

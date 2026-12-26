@@ -4,12 +4,12 @@ import type { AdminMe } from "./adminTypes";
 import ownerMe from "../fixtures/wire/admin_me.json";
 
 const staff: AdminMe = { id: "staff-1", name: "Alpha", email: "alpha@example.test", role: "support", permissions: ["today.view", "system.view", "jobs.view", "users.support", "privacy.manage"], environment: "staging", idle_seconds_left: 1440, session_seconds_left: 28000, features: { mfcentral: false } };
-it("nav lists nineteen modules in order", () => {
-  expect(ADMIN_NAV.map(n => n.label)).toEqual(["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rules & settings", "Tax rules", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "Page speed", "System", "Content & consents", "Scorer review", "Admins & audit"]);
-  expect(ADMIN_NAV.map(n => n.route)).toEqual(["/admin", "/admin/jobs", "/admin/results", "/admin/pipelines", "/admin/imports", "/admin/sources", "/admin/settings", "/admin/tax-rules", "/admin/reference", "/admin/flags", "/admin/users", "/admin/privacy", "/admin/email", "/admin/mf-central", "/admin/speed", "/admin/system", "/admin/content", "/admin/scorer-review", "/admin/audit"]);
+it("nav lists twenty modules in order", () => {
+  expect(ADMIN_NAV.map(n => n.label)).toEqual(["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rule radar", "Rules & settings", "Tax rules", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "Page speed", "System", "Content & consents", "Scorer review", "Admins & audit"]);
+  expect(ADMIN_NAV.map(n => n.route)).toEqual(["/admin", "/admin/jobs", "/admin/results", "/admin/pipelines", "/admin/imports", "/admin/sources", "/admin/radar", "/admin/settings", "/admin/tax-rules", "/admin/reference", "/admin/flags", "/admin/users", "/admin/privacy", "/admin/email", "/admin/mf-central", "/admin/speed", "/admin/system", "/admin/content", "/admin/scorer-review", "/admin/audit"]);
 });
 it("an Owner with the real /me sample sees every built page including Data pipelines", () => {
-  expect(visibleNav(ownerMe as AdminMe).map(n => n.label)).toEqual(["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rules & settings", "Tax rules", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "Page speed", "System", "Content & consents", "Scorer review", "Admins & audit"]);
+  expect(visibleNav(ownerMe as AdminMe).map(n => n.label)).toEqual(["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rule radar", "Rules & settings", "Tax rules", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "Page speed", "System", "Content & consents", "Scorer review", "Admins & audit"]);
 });
 it("every admin role sees Tax rules (read-only unless Owner)", () => {
   for (const role of ["owner", "ops", "support", "reviewer"] as const) expect(visibleNav({ ...staff, role, permissions: [] }).map(n => n.id)).toContain("tax-rules");

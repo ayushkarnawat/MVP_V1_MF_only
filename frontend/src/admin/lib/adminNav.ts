@@ -8,6 +8,7 @@ export const ADMIN_NAV: readonly { id: string; label: string; route: string; ico
   { id: "pipelines", label: "Data pipelines", route: "/admin/pipelines", icon: "Workflow", permission: "pipelines.run" },
   { id: "imports", label: "Imports & data quality", route: "/admin/imports", icon: "FileCheck", permission: "dataquality.run" },
   { id: "sources", label: "Source checks", route: "/admin/sources", icon: "ScanSearch", permission: "system.view" },
+  { id: "radar", label: "Rule radar", route: "/admin/radar", icon: "Bell", permission: "radar.view" },
   { id: "settings", label: "Rules & settings", route: "/admin/settings", icon: "SlidersHorizontal", permission: "settings.draft" },
   // Tax D3: every admin role can read the tax rules; only an Owner can change them.
   { id: "tax-rules", label: "Tax rules", route: "/admin/tax-rules", icon: "Percent", permission: "taxrules.edit" },

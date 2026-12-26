@@ -43,7 +43,8 @@ def test_no_banned_words():
 
 
 def test_slug_resolves_for_every_group_category():
-    resolved = [explainers.explainer_slug(None, name) for group in CATEGORY_GROUPS[:3] for name in group.categories]
+    resolved = [explainers.explainer_slug(None, name) for group in CATEGORY_GROUPS
+                if group.key in {"equity", "hybrid", "debt"} for name in group.categories]
     assert len(resolved) == len(set(resolved)) == 37
     assert set(resolved) == CORE
 
@@ -208,3 +209,9 @@ def test_explainer_added_after_the_cache(db_session, owner):
         assert sum(s.startswith('SELECT explore_fund_metrics.scheme_id') for s in statements) == 1
     finally:
         event.remove(engine, 'before_cursor_execute', record)
+def test_life_cycle_funds_have_their_own_group():
+    from app.services.explore.category_groups import group_for
+    assert group_for("Life Cycle Funds - Life Cycle Fund with Maturity of 20 Years") == "life_cycle"
+    keys = [group.key for group in CATEGORY_GROUPS]
+    assert keys[keys.index("hybrid") + 1] == "life_cycle"
+

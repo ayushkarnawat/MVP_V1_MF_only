@@ -104,13 +104,14 @@ def test_refresh_ter_daily_logs_counts_from_a_fresh_event_loop(db_session, monke
 
 
 def test_refresh_aaum_quarterly_logs_expected_refresh_failure(db_session, monkeypatch, caplog):
+    from app.services.analytics.amfi_aaum_client import AaumResult
     job = _load_job("refresh_aaum_quarterly")
     calls = []
 
     async def fake_refresh_aaum_data(db):
         assert asyncio.get_running_loop().is_running()
         calls.append(db)
-        return False
+        return AaumResult(0, None, "no years")
 
     monkeypatch.setattr(job, "SessionLocal", lambda: db_session)
     monkeypatch.setattr(job, "refresh_aaum_data", fake_refresh_aaum_data)
