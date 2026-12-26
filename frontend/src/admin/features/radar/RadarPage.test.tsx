@@ -193,6 +193,17 @@ it("loads more rows on Everything published", async () => {
   expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
 });
 
+it("offers Show more when more than one page needs a decision", async () => {
+  const second = { ...radarDecision, page: 2, total: 4, rows: [{ ...radarDecision.rows[0], id: 99, title: "Fourth rule" }] };
+  const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(second))));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<RadarPage me={radarOwner} initialData={{ ...radarDecision, total: 4 }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  expect(await screen.findByText("Fourth rule")).toBeVisible();
+  expect(screen.getByText(radarDecision.rows[0].title)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+});
+
 it("shows the menu entry with its count only with radar.view", () => {
   const noRadarMe: AdminMe = {
     ...radarOps,

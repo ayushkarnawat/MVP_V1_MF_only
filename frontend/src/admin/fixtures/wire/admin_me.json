@@ -1,4 +1,7 @@
 {
+  "counts": {
+    "radar": 0
+  },
   "email": "wire-owner@example.invalid",
   "environment": "development",
   "features": {
@@ -19,6 +22,8 @@
     "jobs.view",
     "pipelines.run",
     "privacy.manage",
+    "radar.triage",
+    "radar.view",
     "refdata.edit",
     "refdata.taxclass",
     "results.rebuild",

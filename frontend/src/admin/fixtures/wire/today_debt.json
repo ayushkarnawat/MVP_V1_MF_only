@@ -72,6 +72,13 @@
   "recent_runs": [],
   "tiles": [
     {
+      "key": "radar",
+      "label": "Rule radar",
+      "note": "Nothing waiting",
+      "tone": "neutral",
+      "value": "0"
+    },
+    {
       "key": "jobs",
       "label": "Jobs today",
       "note": "",

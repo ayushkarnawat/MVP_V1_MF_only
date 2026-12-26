@@ -8,9 +8,8 @@ it("nav lists twenty modules in order", () => {
   expect(ADMIN_NAV.map(n => n.label)).toEqual(["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rule radar", "Rules & settings", "Tax rules", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "Page speed", "System", "Content & consents", "Scorer review", "Admins & audit"]);
   expect(ADMIN_NAV.map(n => n.route)).toEqual(["/admin", "/admin/jobs", "/admin/results", "/admin/pipelines", "/admin/imports", "/admin/sources", "/admin/radar", "/admin/settings", "/admin/tax-rules", "/admin/reference", "/admin/flags", "/admin/users", "/admin/privacy", "/admin/email", "/admin/mf-central", "/admin/speed", "/admin/system", "/admin/content", "/admin/scorer-review", "/admin/audit"]);
 });
-// Rule radar joins this list when run 5 adds its permissions to the server and the sample.
 it("an Owner with the real /me sample sees every built page including Data pipelines", () => {
-  expect(visibleNav(ownerMe as AdminMe).map(n => n.label)).toEqual(["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rules & settings", "Tax rules", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "Page speed", "System", "Content & consents", "Scorer review", "Admins & audit"]);
+  expect(visibleNav(ownerMe as AdminMe).map(n => n.label)).toEqual(["Today", "Jobs & schedules", "Stored results", "Data pipelines", "Imports & data quality", "Source checks", "Rule radar", "Rules & settings", "Tax rules", "Reference data", "Feature flags", "Users & support", "Privacy requests", "Email & messages", "MF Central", "Page speed", "System", "Content & consents", "Scorer review", "Admins & audit"]);
 });
 it("every admin role sees Tax rules (read-only unless Owner)", () => {
   for (const role of ["owner", "ops", "support", "reviewer"] as const) expect(visibleNav({ ...staff, role, permissions: [] }).map(n => n.id)).toContain("tax-rules");

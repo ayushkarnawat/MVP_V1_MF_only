@@ -370,19 +370,38 @@ export function RadarPage({ me, initialData, onOpen }: RadarPageProps) {
       );
     }
 
+    const showMore =
+      data.rows.length < data.total ? (
+        <div className="ufa-radar-more">
+          <button
+            type="button"
+            data-clickable=""
+            data-effect="load-more-radar"
+            className="ufa-btn ufa-btn-o ufa-btn-s"
+            disabled={loadingMore}
+            onClick={handleShowMore}
+          >
+            {copy.showMore}
+          </button>
+        </div>
+      ) : null;
+
     if (tab === "decision") {
       return data.rows.length ? (
-        <DataTable
-          compact
-          heads={copy.heads.decision}
-          rows={data.rows.map((row) => [
-            renderTitleButton(row),
-            row.source_label,
-            row.published ? formatRadarDate(row.published, true) : copy.dash,
-            row.touches || copy.dash,
-            row.date_found ? formatRadarDate(row.date_found, true) : copy.noneDate,
-          ])}
-        />
+        <>
+          <DataTable
+            compact
+            heads={copy.heads.decision}
+            rows={data.rows.map((row) => [
+              renderTitleButton(row),
+              row.source_label,
+              row.published ? formatRadarDate(row.published, true) : copy.dash,
+              row.touches || copy.dash,
+              row.date_found ? formatRadarDate(row.date_found, true) : copy.noneDate,
+            ])}
+          />
+          {showMore}
+        </>
       ) : (
         <div className="ufa-radar-empty">{copy.empty.decision}</div>
       );
@@ -390,17 +409,20 @@ export function RadarPage({ me, initialData, onOpen }: RadarPageProps) {
 
     if (tab === "action") {
       return data.rows.length ? (
-        <DataTable
-          compact
-          heads={copy.heads.action}
-          rows={data.rows.map((row) => [
-            renderTitleButton(row),
-            row.source_label,
-            row.published ? formatRadarDate(row.published, true) : copy.dash,
-            row.touches || copy.dash,
-            row.deadline ? formatRadarDate(row.deadline, true) : copy.dash,
-          ])}
-        />
+        <>
+          <DataTable
+            compact
+            heads={copy.heads.action}
+            rows={data.rows.map((row) => [
+              renderTitleButton(row),
+              row.source_label,
+              row.published ? formatRadarDate(row.published, true) : copy.dash,
+              row.touches || copy.dash,
+              row.deadline ? formatRadarDate(row.deadline, true) : copy.dash,
+            ])}
+          />
+          {showMore}
+        </>
       ) : (
         <div className="ufa-radar-empty">{copy.empty.action}</div>
       );
@@ -418,20 +440,7 @@ export function RadarPage({ me, initialData, onOpen }: RadarPageProps) {
             formatDecision(row),
           ])}
         />
-        {data.rows.length < data.total ? (
-          <div className="ufa-radar-more">
-            <button
-              type="button"
-              data-clickable=""
-              data-effect="load-more-radar"
-              className="ufa-btn ufa-btn-o ufa-btn-s"
-              disabled={loadingMore}
-              onClick={handleShowMore}
-            >
-              {copy.showMore}
-            </button>
-          </div>
-        ) : null}
+        {showMore}
       </>
     ) : (
       <div className="ufa-radar-empty">{copy.empty.all}</div>
