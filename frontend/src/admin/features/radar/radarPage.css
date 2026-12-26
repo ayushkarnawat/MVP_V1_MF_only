@@ -25,6 +25,10 @@
 .ufa-radar-dlg { width: 500px; max-width: calc(100vw - 32px); box-sizing: border-box; background: var(--ui-elevated); border-radius: 16px; box-shadow: 0 24px 64px color-mix(in srgb, black 28%, transparent); padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .ufa-radar-dlg .ufa-inp { height: 40px; }
 .ufa-radar-dlg textarea.ufa-inp { height: 96px; padding: 10px 12px; resize: none; }
+.ufa-radar-field { display: block; }
+.ufa-radar-dlg .ufa-btn:disabled, .ufa-radar-actions .ufa-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+[data-theme="dark"] .ufa-radar-dlg .ufa-inp { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ufa-radar-dlg .ufa-inp { color-scheme: dark; } }
 
 .ufa-radar-toast { position: fixed; z-index: 60; bottom: 28px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, black 83.5%, white); color: white; font-size: 13.5px; box-shadow: 0 12px 32px color-mix(in srgb, black 25%, transparent); }
 .ufa-nav-count { margin-left: auto; padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; background: var(--warn-bg); color: var(--warn-text); }

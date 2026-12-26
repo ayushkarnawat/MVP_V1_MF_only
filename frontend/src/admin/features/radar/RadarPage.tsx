@@ -1,21 +1,28 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Chip } from "../../components/Chip";
+import { AdminRequestError } from "../../lib/adminApi";
 import type { AdminMe } from "../../lib/adminTypes";
 import { Banner } from "../../ui/Banner";
 import { DataTable } from "../../ui/DataTable";
 import { KpiTiles, type KpiTileItem } from "../../ui/KpiTiles";
 import { Segmented } from "../../ui/Segmented";
+import { DecisionDialog } from "./DecisionDialog";
 import {
+  checkNow,
   daysBetweenIso,
   fetchRadar,
+  fetchRadarItem,
   formatDecision,
   formatLastRead,
   formatRadarDate,
+  type RadarItem,
   type RadarList,
   type RadarRow,
+  type RadarStatus,
   type RadarTab,
 } from "./radarApi";
 import { radarCopy as copy } from "./radarCopy";
+import { RadarDrawer } from "./RadarDrawer";
 import "./radarPage.css";
 
 export interface RadarPageProps {
@@ -38,6 +45,24 @@ function RefreshIcon({ size = 14 }: { size?: number }) {
       aria-hidden="true"
     >
       <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4" />
+    </svg>
+  );
+}
+
+function CheckIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m5 12 5 5 9-10" />
     </svg>
   );
 }
@@ -113,8 +138,10 @@ function buildTiles(data: RadarList): KpiTileItem[] {
   ];
 }
 
-export function RadarPage({ me: _me, initialData, onOpen }: RadarPageProps) {
+export function RadarPage({ me, initialData, onOpen }: RadarPageProps) {
+  const canTriage = me.permissions.includes("radar.triage");
   const [tab, setTab] = useState<RadarTab>("decision");
+  const [reloadCount, setReloadCount] = useState<number>(0);
   const [reply, setReply] = useState<{ tab: RadarTab; data: RadarList } | null>(
     initialData ? { tab: "decision", data: initialData } : null,
   );
@@ -122,8 +149,49 @@ export function RadarPage({ me: _me, initialData, onOpen }: RadarPageProps) {
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<boolean>(false);
 
+  const [selectedRow, setSelectedRow] = useState<{ id: number; title: string } | null>(null);
+  const [selectedItem, setSelectedItem] = useState<RadarItem | null>(null);
+  const [itemLoading, setItemLoading] = useState<boolean>(false);
+  const [itemError, setItemError] = useState<boolean>(false);
+  const [decisionStatus, setDecisionStatus] = useState<Exclude<RadarStatus, "new"> | null>(null);
+
+  const [checking, setChecking] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const tabRef = useRef<RadarTab>(tab);
+  tabRef.current = tab;
+  const pollIntervalRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const stopPolling = useCallback(() => {
+    if (pollIntervalRef.current !== null) {
+      window.clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+  }, []);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToastMessage(message);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
+    }, 4000);
+  }, []);
+
   useEffect(() => {
-    if (initialData && tab === "decision") {
+    return () => {
+      stopPolling();
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, [stopPolling]);
+
+  useEffect(() => {
+    if (initialData && tab === "decision" && reloadCount === 0) {
       setReply({ tab: "decision", data: initialData });
       setLoading(false);
       setLoadError(false);
@@ -149,11 +217,100 @@ export function RadarPage({ me: _me, initialData, onOpen }: RadarPageProps) {
       active = false;
       controller.abort();
     };
-  }, [tab, initialData]);
+  }, [tab, initialData, reloadCount]);
+
+  useEffect(() => {
+    if (!selectedRow) return;
+    let active = true;
+    const controller = new AbortController();
+    setItemLoading(true);
+    setItemError(false);
+    setSelectedItem(null);
+    fetchRadarItem(selectedRow.id, controller.signal)
+      .then((item) => {
+        if (!active) return;
+        setSelectedItem(item);
+        setItemLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setItemError(true);
+        setItemLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [selectedRow]);
 
   const data = reply?.tab === tab ? reply.data : null;
   const headerSource = data ?? reply?.data ?? null;
   const showTiles = tab === "decision" || tab === "action";
+
+  async function handleCheckNow() {
+    if (checking) return;
+    const baselineCheckedAt = headerSource?.checked_at ?? null;
+    setChecking(true);
+    try {
+      await checkNow();
+    } catch (err) {
+      setChecking(false);
+      if (err instanceof AdminRequestError && err.status === 409) {
+        showToast(copy.toast.alreadyChecking);
+      } else {
+        showToast(copy.toast.checkFailed);
+      }
+      return;
+    }
+
+    const startedAt = Date.now();
+    stopPolling();
+    pollIntervalRef.current = window.setInterval(async () => {
+      const currentTab = tabRef.current;
+      if (Date.now() - startedAt > 180_000) {
+        stopPolling();
+        setChecking(false);
+        return;
+      }
+      try {
+        const next = await fetchRadar(currentTab, 1);
+        if (next.checked_at !== baselineCheckedAt) {
+          setReply({ tab: currentTab, data: next });
+          stopPolling();
+          setChecking(false);
+          return;
+        }
+      } catch {
+        // Keep polling until checked_at changes or 3 minutes elapse.
+      }
+      if (Date.now() - startedAt >= 180_000) {
+        stopPolling();
+        setChecking(false);
+      }
+    }, 10_000);
+  }
+
+  async function handleCopy(item: RadarItem) {
+    try {
+      await navigator.clipboard.writeText(item.copy_text);
+      showToast(
+        item.copy_text.includes(copy.noTextMarker)
+          ? copy.toast.copiedNoText
+          : copy.toast.copiedFull,
+      );
+    } catch {
+      showToast(copy.toast.copyRefused);
+    }
+  }
+
+  function handleDecisionSaved() {
+    setDecisionStatus(null);
+    setSelectedRow(null);
+    setSelectedItem(null);
+    setReloadCount((c) => c + 1);
+    showToast(copy.toast.saved);
+  }
 
   async function handleShowMore() {
     if (!data || loadingMore) return;
@@ -182,7 +339,10 @@ export function RadarPage({ me: _me, initialData, onOpen }: RadarPageProps) {
         data-clickable=""
         data-effect="open-radar-item"
         className={`ufa-radar-title${isPlain ? " is-plain" : ""}`}
-        onClick={() => onOpen?.(row.id)}
+        onClick={() => {
+          onOpen?.(row.id);
+          setSelectedRow({ id: row.id, title: row.title });
+        }}
       >
         {renderTitleText(row.title)}
       </button>
@@ -297,6 +457,19 @@ export function RadarPage({ me: _me, initialData, onOpen }: RadarPageProps) {
               )}
             </span>
           ) : null}
+          {canTriage ? (
+            <button
+              type="button"
+              data-clickable=""
+              data-effect="check-radar-now"
+              className="ufa-btn ufa-btn-o ufa-btn-s"
+              disabled={checking}
+              onClick={handleCheckNow}
+            >
+              <RefreshIcon size={14} />
+              {checking ? copy.checking : copy.checkNow}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -316,6 +489,40 @@ export function RadarPage({ me: _me, initialData, onOpen }: RadarPageProps) {
       ) : null}
 
       {renderTable()}
+
+      {selectedRow ? (
+        <RadarDrawer
+          item={selectedItem}
+          fallbackTitle={selectedRow.title}
+          loading={itemLoading}
+          error={itemError}
+          canTriage={canTriage}
+          onClose={() => {
+            setDecisionStatus(null);
+            setSelectedRow(null);
+            setSelectedItem(null);
+          }}
+          onCopy={handleCopy}
+          onDecide={(status) => setDecisionStatus(status)}
+        />
+      ) : null}
+
+      {selectedItem && decisionStatus ? (
+        <DecisionDialog
+          item={selectedItem}
+          status={decisionStatus}
+          today={headerSource?.today ?? ""}
+          onClose={() => setDecisionStatus(null)}
+          onSaved={handleDecisionSaved}
+        />
+      ) : null}
+
+      {toastMessage ? (
+        <div role="status" className="ufa-radar-toast">
+          <CheckIcon size={16} />
+          {toastMessage}
+        </div>
+      ) : null}
     </div>
   );
 }
