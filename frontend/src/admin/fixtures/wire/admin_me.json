@@ -19,6 +19,8 @@
     "jobs.view",
     "pipelines.run",
     "privacy.manage",
+    "radar.triage",
+    "radar.view",
     "refdata.edit",
     "refdata.taxclass",
     "results.rebuild",
