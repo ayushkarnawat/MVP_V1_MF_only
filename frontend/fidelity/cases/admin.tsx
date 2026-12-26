@@ -32,7 +32,7 @@ import {
 import { SignInPage } from "@/admin/features/sign-in/SignInPage";
 import { stateCodeStep } from "@/admin/features/sign-in/fixtures";
 import { RadarPage } from "@/admin/features/radar/RadarPage";
-import { radarAhead, radarAll, radarDecision, radarOwner, radarQuiet } from "@/admin/features/radar/fixtures";
+import { radarAhead, radarAll, radarDecision, radarItem, radarOwner, radarQuiet } from "@/admin/features/radar/fixtures";
 import { SourcesPage } from "@/admin/features/sources/SourcesPage";
 import { sourcesOneMoved, sourcesOps } from "@/admin/features/sources/fixtures";
 import { SystemPage } from "@/admin/features/system/SystemPage";
@@ -341,6 +341,54 @@ export const cases: FidelityCase[] = [
     render: () =>
       withApp(
         <AdminFetchStub me={radarOwner} onFetch={() => radarAll}>
+          <AdminShell initialMe={radarOwner}>
+            <RadarPage me={radarOwner} initialData={radarDecision} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/radar" },
+      ),
+  },
+  {
+    id: "RR/05",
+    set: "RR",
+    state: 5,
+    clicks: ['.ufa-radar-title'],
+    render: () =>
+      withApp(
+        <AdminFetchStub me={radarOwner} onFetch={() => radarItem}>
+          <AdminShell initialMe={radarOwner}>
+            <RadarPage me={radarOwner} initialData={radarDecision} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/radar" },
+      ),
+  },
+  {
+    id: "RR/06",
+    set: "RR",
+    state: 6,
+    clicks: ['.ufa-radar-title', '[data-effect="copy-radar-item"]'],
+    render: () => {
+      // The capture browser refuses the clipboard; the approved picture shows a copy that worked.
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
+      return withApp(
+        <AdminFetchStub me={radarOwner} onFetch={() => radarItem}>
+          <AdminShell initialMe={radarOwner}>
+            <RadarPage me={radarOwner} initialData={radarDecision} />
+          </AdminShell>
+        </AdminFetchStub>,
+        { path: "/admin/radar" },
+      );
+    },
+  },
+  {
+    id: "RR/07",
+    set: "RR",
+    state: 7,
+    clicks: ['.ufa-radar-title', '[data-effect="decide-radar-action"]'],
+    render: () =>
+      withApp(
+        <AdminFetchStub me={radarOwner} onFetch={() => radarItem}>
           <AdminShell initialMe={radarOwner}>
             <RadarPage me={radarOwner} initialData={radarDecision} />
           </AdminShell>

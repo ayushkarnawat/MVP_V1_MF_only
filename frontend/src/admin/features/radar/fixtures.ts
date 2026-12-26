@@ -1,5 +1,5 @@
 import type { AdminMe } from "../../lib/adminTypes";
-import type { RadarList } from "./radarApi";
+import type { RadarItem, RadarList } from "./radarApi";
 
 export const radarOwner: AdminMe = {
   id: "adm_owner",
@@ -153,6 +153,97 @@ export const radarAhead: RadarList = {
   total: 5,
   page: 1,
   page_size: 20,
+};
+
+export const radarItem: RadarItem = {
+  id: 1,
+  title: "Common Advertisement Code for Specified SEBI Regulated Entities",
+  source_label: "SEBI circular",
+  published: "2026-12-18",
+  matched: true,
+  emailed: true,
+  touches: "Disclaimers, returns, scores",
+  date_found: "2027-04-08",
+  status: "new",
+  deadline: null,
+  note: null,
+  pages: 5,
+  page_url: "https://www.sebi.gov.in/legal/circulars/dec-2026/common-advertisement-code.html",
+  pdf_url: "https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/123456.pdf",
+  words: ["advertisement"],
+  dates: [
+    {
+      date: "2027-04-08",
+      quote: "…shall come into force with effect from April 08, 2027.",
+    },
+  ],
+  areas: [
+    {
+      touches: "Disclaimers, how we show returns and scores",
+      paths: ["services/legal/", "content versions", "text files"],
+      needs: "A lawyer first, then text changes",
+    },
+  ],
+  copy_text: "Common Advertisement Code for Specified SEBI Regulated Entities\n\nFull text of the circular.",
+  decided_by: null,
+  decided_at: null,
+};
+
+export const radarItemBare: RadarItem = {
+  id: 3,
+  title: "Securities and Exchange Board of India (Mutual Funds) Regulations, 2026 [Last amended on October 10, 2026]",
+  source_label: "SEBI regulation",
+  published: "2026-10-10",
+  matched: false,
+  emailed: false,
+  touches: "",
+  date_found: null,
+  status: "new",
+  deadline: null,
+  note: null,
+  pages: null,
+  page_url: "https://www.sebi.gov.in/legal/regulations/oct-2026/mutual-funds.html",
+  pdf_url: null,
+  words: [],
+  dates: [],
+  areas: [],
+  copy_text: "Securities and Exchange Board of India (Mutual Funds) Regulations, 2026\n\nThe text could not be read.",
+  decided_by: null,
+  decided_at: null,
+};
+
+export const radarItemAction: RadarItem = {
+  id: 2,
+  title: "Norms for sharing and usage of price data for educational purposes",
+  source_label: "SEBI circular",
+  published: "2026-05-08",
+  matched: true,
+  emailed: true,
+  touches: "Stock prices",
+  date_found: "2026-07-01",
+  status: "action",
+  deadline: "2027-04-08",
+  note: "Ask the lawyer whether the code covers us.",
+  pages: 1,
+  page_url: "https://www.sebi.gov.in/legal/circulars/may-2026/price-data.html",
+  pdf_url: "https://www.sebi.gov.in/sebi_data/attachdocs/may-2026/price-data.pdf",
+  words: ["price data", "educational"],
+  dates: [
+    {
+      date: "2026-07-01",
+      quote: "Applicable from July 01, 2026.",
+    },
+  ],
+  areas: [
+    {
+      touches: "Stock prices",
+      paths: ["services/market/"],
+      needs: "Text changes",
+    },
+  ],
+  copy_text: "Norms for sharing and usage of price data for educational purposes\n\nCircular text.",
+  decided_by: "Asha",
+  decided_at: "2026-12-26T07:35:00Z",
 };
 
 export const radarAll: RadarList = {

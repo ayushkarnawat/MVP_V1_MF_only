@@ -97,6 +97,38 @@ export function formatDecision(row: Pick<RadarRow, "status" | "matched" | "note"
   return `${base}: ${shortNote}`;
 }
 
+export interface RadarItem extends RadarRow {
+  pages: number | null;
+  page_url: string;
+  pdf_url: string | null;
+  words: string[];
+  dates: { date: string; quote: string }[];
+  areas: { touches: string; paths: string[]; needs: string }[];
+  copy_text: string;
+  decided_by: string | null;
+  decided_at: string | null;
+}
+
 export async function fetchRadar(tab: RadarTab, page = 1, signal?: AbortSignal): Promise<RadarList> {
   return adminFetch<RadarList>(`/radar?tab=${tab}&page=${page}`, signal ? { signal } : undefined);
+}
+
+export async function fetchRadarItem(id: number, signal?: AbortSignal): Promise<RadarItem> {
+  return adminFetch<RadarItem>(`/radar/${id}`, signal ? { signal } : undefined);
+}
+
+export async function decide(
+  id: number,
+  body: { status: Exclude<RadarStatus, "new">; deadline: string | null; note: string },
+): Promise<RadarItem> {
+  return adminFetch<RadarItem>(`/radar/${id}/decision`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function checkNow(): Promise<{ execution_id: number }> {
+  return adminFetch<{ execution_id: number }>("/radar/check-now", {
+    method: "POST",
+  });
 }
