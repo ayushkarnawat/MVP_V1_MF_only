@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unifolio demo guide</title>
+<meta name="claude:search" content="A presenter's guide for showing the new Unifolio features in order. It has a 45-minute running order, nine demo stops with click steps to tick off, drawn app screens, and what changed in the front end, back end and database for each. Also a pre-demo checklist, pages to avoid and likely questions. Demo script, walkthrough, run sheet.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fcfcfc,#0f0f0f);--ink:light-dark(#111,#f5f5f5);--soft:light-dark(#5c5c5c,#a9a9a9);--line:light-dark(#e2e2e2,#2e2e2e);--card:light-dark(#fff,#1a1a1a);--sub:light-dark(#f3f4f3,#171817);
+--g:#22c55e;--gt:light-dark(#15803d,#4ade80);--gb:light-dark(#e4f8eb,#12301d);
+--b:light-dark(#0369a1,#38bdf8);--bb:light-dark(#e3f2fa,#0c2937);--v:light-dark(#6d28d9,#b9a3fb);--vb:light-dark(#efe9fd,#251b41);
+--w:light-dark(#92500a,#fbbf4d);--wb:light-dark(#fdf1dc,#33260d);--r:light-dark(#b91c1c,#f87171);--rb:light-dark(#fdeaea,#381616);
+--deep:#081a12;--dm:"DM Sans",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:68px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--dm);line-height:1.08;margin:0;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:18px;line-height:1.3;letter-spacing:0}
+p{margin:0;max-width:68ch}a{color:inherit}ul{margin:0;padding:0;list-style:none}
+code{font:.88em/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.band{padding:clamp(36px,5vw,68px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+.soft{color:var(--soft)}.scroll{overflow-x:auto}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+/* first screen */
+.hero{background:var(--deep);color:#f5f7f4;color-scheme:dark}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,60px);align-items:center}
+.hero p{margin-top:18px;color:#c9d3cc;font-size:17px}.hero p b{color:#fff}
+.run a{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;text-decoration:none;border-radius:10px;padding:3px 10px 3px 0}
+.run a:hover{background:#12301f}.run time{color:#9fb0a5;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.run span{position:relative;display:block;height:36px}
+.run i{position:absolute;inset-block:0;border-radius:8px;background:#1d5b37}.run a.cond i{background:repeating-linear-gradient(135deg,#1d5b37 0 8px,#174429 8px 16px)}
+.run a.done i{background:var(--g)}
+.run b{position:absolute;inset-block:0;display:flex;align-items:center;font-weight:600;font-size:15px;white-space:nowrap}
+.run em{font-style:normal;font-size:14px;color:#c9d3cc}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{display:flex;max-width:1260px;margin:auto;padding:0 max(5vw - 10px,6px)}
+nav .scroll{scrollbar-width:none}nav a{flex:none;padding:14px 10px;font-size:14px;font-weight:600;text-decoration:none;color:var(--soft)}nav a:hover{color:var(--ink)}
+/* before you start */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:26px}
+.alert{background:var(--wb);border-radius:16px;padding:20px 22px;margin-top:26px}.alert h3{color:var(--w);margin-bottom:6px}.alert p{max-width:90ch}
+label.t{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;min-height:44px}
+label.t input{appearance:none;width:24px;height:24px;margin:1px 0 0;border:2px solid var(--soft);border-radius:7px;background:var(--card);cursor:pointer}
+label.t input:checked{background:var(--g) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='%23062012' stroke-width='3'/%3E%3C/svg%3E") center/18px no-repeat;border-color:var(--g)}
+label.t input:checked+span{color:var(--soft)}
+label.t b{font-weight:700}
+.no li{padding:11px 0;border-bottom:1px solid var(--line)}.no b{display:block}
+/* stops */
+.stop:nth-of-type(even){background:var(--sub)}
+.head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}
+.head .n{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--g);color:#062012;font:700 20px var(--dm)}
+.chip{font-size:13px;font-weight:600;border-radius:99px;padding:4px 11px;background:var(--gb);color:var(--gt);white-space:nowrap}
+.chip.c{background:var(--wb);color:var(--w)}.chip.t0{background:var(--line);color:var(--ink)}
+.say{font-size:clamp(18px,2vw,21px);line-height:1.45;max-width:62ch;margin:14px 0 26px}
+.show{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,3.5vw,48px);align-items:start}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:30px}
+.col{border-radius:16px;padding:18px 20px;font-size:15px}.col h3{margin-bottom:8px}.col li{padding:5px 0 5px 16px;position:relative}.col li::before{content:"";position:absolute;left:0;top:14px;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
+.fe{background:var(--gb)}.fe h3{color:var(--gt)}.be{background:var(--bb)}.be h3{color:var(--b)}.db{background:var(--vb)}.db h3{color:var(--v)}
+.care{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 20px;margin-top:22px;font-size:15px}.care h3{font-size:15px;color:var(--w)}.care li{padding:2px 0}
+/* drawn app screens */
+.win{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden;box-shadow:0 18px 40px -22px #0007;font-size:13px;line-height:1.4}
+.bar{display:flex;gap:6px;align-items:center;padding:9px 13px;background:light-dark(#ececec,#242424);color:var(--soft)}.bar i{width:9px;height:9px;border-radius:50%;background:light-dark(#c6c6c6,#4a4a4a)}.bar span{margin-left:8px}
+.app{display:grid;grid-template-columns:128px minmax(0,1fr)}
+.side{background:light-dark(#f6f6f6,#151515);padding:14px 8px;border-right:1px solid var(--line)}
+.side b{display:block;padding:0 8px 10px;font:700 15px var(--dm)}.side span{display:block;padding:6px 8px;color:var(--soft);border-radius:7px}.side .on{background:var(--gb);color:var(--gt);font-weight:700}.side .k{padding-left:18px}
+.pg{padding:15px 16px 17px;display:grid;gap:13px;align-content:start}
+.pg h4{margin:0;font:700 18px/1.2 var(--dm)}.tabs{display:flex;gap:3px 12px;flex-wrap:wrap;color:var(--soft);border-bottom:1px solid var(--line);padding-bottom:7px}.tabs b{color:var(--gt)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.tiles.t3{grid-template-columns:repeat(3,minmax(0,1fr))}.tiles div,.box{border:1px solid var(--line);border-radius:10px;padding:9px 11px}.tiles strong{display:block;font:700 16px/1.3 var(--dm)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0;padding-bottom:0}
+.box>b:first-child{display:block;margin-bottom:4px;font-size:14px}
+.stack{display:flex;height:18px;border-radius:6px;overflow:hidden;gap:2px}.stack i{display:block}
+.key{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:7px}.key i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.m{display:grid;grid-template-columns:118px minmax(0,1fr) 34px;gap:9px;align-items:center;padding:3px 0}.m u{height:9px;border-radius:5px;background:var(--line);overflow:hidden;text-decoration:none}.m u i{display:block;height:100%;background:var(--g);border-radius:5px}.m span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.pill{font-size:13px;font-weight:700;border-radius:99px;padding:1px 9px;background:var(--gb);color:var(--gt);white-space:nowrap}.pill.a{background:var(--wb);color:var(--w)}.pill.x{background:var(--rb);color:var(--r)}.pill.q{background:var(--line);color:var(--ink)}
+.btn{display:inline-block;background:var(--g);color:#062012;font-weight:700;border-radius:8px;padding:6px 12px}.btn.o{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cap{font-size:13px;color:var(--soft);margin-top:9px}
+/* speed race */
+.race{display:grid;gap:14px;margin-top:10px}.race div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px}.race u{grid-column:1/-1;height:26px;border-radius:7px;background:var(--line);overflow:hidden;text-decoration:none}.race u i{display:block;height:100%;width:100%;border-radius:7px}
+button{font:700 15px Manrope,sans-serif;min-height:44px;border:0;border-radius:10px;padding:0 18px;background:var(--g);color:#062012;cursor:pointer}button.o{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--soft)}
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}th{font-weight:700}
+.dbx{display:grid;gap:7px;margin-top:26px}.dbx div{display:grid;grid-template-columns:190px 120px minmax(0,1fr);gap:14px;align-items:center}.dbx u{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700}.dbx u i{height:30px;border-radius:7px;background:var(--v)}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;font-weight:700;min-height:44px}details p{padding:0 0 16px}
+.end{background:var(--deep);color:#f5f7f4}.end p{color:#c9d3cc;margin-top:14px}
+@media(max-width:920px){.hero .in,.show,.two{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.tiles,.tiles.t3{grid-template-columns:repeat(2,minmax(0,1fr))}.care{grid-template-columns:minmax(0,1fr)}.half{grid-template-columns:minmax(0,1fr)}.dbx div{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.dbx u{grid-column:1/-1}.run em{display:none}.run a{grid-template-columns:44px minmax(0,1fr)}.run b{font-size:14px}
+.stk thead{display:none}.stk tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stk td{border:0;padding:2px 0}.stk td:first-child{font-weight:700}.stk td:nth-child(2)::before{content:"Before: ";color:var(--soft)}.stk td:nth-child(3)::before{content:"Now: ";color:var(--soft)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="band hero"><div class="in">
+<div>
+<h1>Everything new in Unifolio, in 45 minutes</h1>
+<p>Nine stops, in the order to show them. Each stop has what to say, where to click, a drawing of the screen, and what changed in the <b>front end</b>, <b>back end</b> and <b>database</b>.</p>
+<p>Tick the steps as you go; a stop turns bright green here when all its steps are done. Ticks stay in this browser only.</p>
+<p>App: <b>ls-redesign.unifolio.in</b><br>Admin: <b>admin.unifolio.in</b></p>
+</div>
+<div class="run" id="run"></div>
+</div></header>
+
+<nav aria-label="Sections"><div class="scroll" id="nav"></div></nav>
+
+<main>
+<section class="band" id="before"><div class="in">
+<h2>Before the meeting, take 20 minutes</h2>
+<div class="alert"><h3>Check one thing first: is the newest release on staging?</h3>
+<p>Our notes of 24 December say the loading time and stopped SIP release (<code>lt-sips-rc2</code>) is finished and merged, but not yet deployed. Sign in to Admin and look for <b>Page speed</b> in the left menu. If it is there, show stop 7 live. If not, deploy it first with <code>2026-12-24-staging-deploy-guide-lt-sips.md</code>, or present stop 7 from this page and say it is built and waiting to go live.</p></div>
+<div class="two">
+<div><h3>Get ready</h3><div id="prep"></div></div>
+<div><h3>Do not open these on screen</h3>
+<ul class="no">
+<li><b>Portfolio › Debt, Direct Stocks, US Stock, FDs &amp; bonds, Others</b>These say “coming soon”. Debt mutual funds are shown inside Mutual Fund, not in the Debt menu item.</li>
+<li><b>Liabilities, Help &amp; Support, Profile › Connected Accounts</b>Placeholders.</li>
+<li><b>The Explore search results page</b>Pick a fund from the list that drops down while you type. The separate results page is not built.</li>
+<li><b>Admin › Users &amp; support, Privacy requests, Admins &amp; audit</b>They can show real people's email addresses.</li>
+<li><b>Admin › MF Central</b>The switch is off; the live connection is not finished.</li>
+</ul></div>
+</div>
+</div></section>
+
+<div id="stops"></div>
+
+<section class="band" id="database"><div class="in">
+<h2>The database in one picture: 82 new tables</h2>
+<p class="say">All of it arrived in 49 numbered migrations, 0055 to 0103. Almost everything was added beside the old tables; the one planned removal is the old fund score, dropped in 0097.</p>
+<div class="dbx" id="dbx"></div>
+<p class="cap">Bar length is the number of new tables. The score's own table was created with Explore (0079), so Fund score V2 shows none of its own. Staging is at 0102 until the speed release is deployed.</p>
+</div></section>
+
+<section class="band" id="questions" style="background:var(--sub)"><div class="in">
+<h2>Questions they may ask</h2>
+<div style="margin-top:18px" id="qa"></div>
+</div></section>
+
+<section class="band end"><div class="in">
+<h2>Close with this</h2>
+<p>“A family can now see mutual funds, gold and property in one place, research any fund in the market, and understand tax before they sell. Behind it, the data loads itself, and when a source fails we are told which one.”</p>
+<p>Then ask for the decisions we need: the chartered accountant's remaining tax answers, the final legal texts, an SMS provider for phone codes, and a date for the production environment.</p>
+<p style="font-size:14px">Prepared 26 December 2026 from the code, deploy records and plans on <code>leapswitch-redesign</code>. Screens are drawings with sample numbers; the labels are the app's own.</p>
+</div></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const win=(url,side,body)=>`<div class="win" role="img" aria-label="Drawing of the ${url} screen, sample numbers"><div class="bar"><i></i><i></i><i></i><span>${url}</span></div><div class="app"><div class="side"><b>Unifolio</b>${side}</div><div class="pg">${body}</div></div></div><p class="cap">Drawing with sample numbers.</p>`;
+const menu=on=>['Home','Portfolio','-Mutual Fund','-Gold','-Real Estate','Explore','Planning','Contacts','Profile'].map(x=>{const k=x[0]==='-',t=x.replace('-','');return `<span class="${k?'k ':''}${t===on?'on':''}">${t}</span>`}).join('');
+const adm=on=>['Today','Jobs & schedules','Data pipelines','Source checks','Page speed','Scorer review'].map(t=>`<span class="${t===on?'on':''}">${t.replace('&','&amp;')}</span>`).join('');
+const tiles=(a,c='')=>`<div class="tiles ${c}">${a.map(([l,v,s])=>`<div>${l}<strong>${v}</strong>${s?`<span class="soft">${s}</span>`:''}</div>`).join('')}</div>`;
+const split=a=>`<div class="stack">${a.map(([l,p,c])=>`<i style="width:${p}%;background:${c}"></i>`).join('')}</div><div class="key">${a.map(([l,p,c])=>`<span><i style="background:${c}"></i>${l} ${p}%</span>`).join('')}</div>`;
+const rows=a=>a.map(([l,r])=>`<div class="row"><span>${l}</span><span>${r}</span></div>`).join('');
+const G='#22c55e',G2='#85dfa6',S='#94a3b8',A='#f59e0b',B='#0284c7';
+const mfTabs=on=>`<div class="tabs">${['Overview','Performance','Allocation','Holdings','Overlap','Tax & Gains','What-If','Journal','Vault'].map(t=>t===on?`<b>${t.replace('&','&amp;')}</b>`:`<span>${t.replace('&','&amp;')}</span>`).join('')}</div>`;
+
+const stops=[
+{id:'mutual-funds',t:'Mutual Funds: the new features',s:'Mutual Funds',min:9,live:'On staging since 4 Dec',
+say:'“Until now we showed people what they own. Now we help them understand the tax, test a change before making it, remember why they decided, and keep the papers in one place.”',
+steps:['<b>Portfolio › Mutual Fund › Overview.</b> Show the “At a glance” band: spread, mix, members, what is big, what is small.',
+'<b>Tax &amp; Gains.</b> Read the four tiles, then “How the estimate is worked out”, then the sold lots below.',
+'<b>What-If.</b> Pick a member, choose a fund to sell, type an amount. Walk through Sell, Replace, Costs, Assumptions, Compare.',
+'<b>Journal.</b> Show “Worth noting”, then open a note and point at the fund snapshot and the review date.',
+'<b>Vault.</b> Show All documents, then By folio, then “Get statements”.',
+'<b>Profile › Folio health</b>, then <b>Contacts</b> in the left menu, then the bell at the top for notifications.'],
+mock:win('Mutual Fund › Tax & Gains'.replace('&','&amp;'),menu('Mutual Fund'),mfTabs('Tax & Gains')+tiles([['Realised short-term','₹18,400','Equity at 20%'],['Realised long-term','₹1,62,000','₹1,25,000 exempt'],['Estimated tax','₹8,637','Incl. 4% cess'],['Unrealised gain','₹31.4 L','Still held']])+`<div class="half"><div class="box"><b>How the estimate is worked out</b>${rows([['₹18,400 at 20%','₹3,680'],['₹37,000 at 12.5%','₹4,625'],['Cess 4%','₹332']])}</div><div class="box"><b>Worth noting <span class="soft">in Journal</span></b>${rows([['Fund manager changed','<span class="pill q">Note this</span>'],['Two funds now overlap more','<span class="pill q">Note this</span>']])}</div></div>`),
+fe:['Four new tabs: Tax &amp; Gains, What-If, Journal, Vault.','“At a glance” band on the Overview.','New pages: Folio health, Contacts, Tax Information, notifications and their settings.','A separate Admin site with its own sign-in.'],
+be:['A tax engine that sells the oldest units first and applies the 31 Jan 2018 rule. What-If uses the same engine, so the two agree.','Vault files are each encrypted with their own key. Staff cannot open them.','Notifications go out every 5 minutes; tax and review reminders run nightly.','Tax, Journal and What-If reports as PDF.'],
+db:['44 new tables, migrations 0055 to 0069.','Tax: <code>tax_rules</code>, <code>member_tax_profiles</code>','Journal: 7 tables, from <code>journal_notes</code> to <code>portfolio_events</code>','Vault: <code>vault_documents</code>, <code>statement_requests</code>, <code>stored_objects</code>','Also folio facts, contacts, notifications, and admin users, jobs and audit log.'],
+care:['Say “estimate”. Some tax rule values still wait for the chartered accountant.','Make one PDF report before the meeting. PDF export failed on staging on 17 Dec; it was fixed later, but our notes do not record a successful run since.','Forwarding statements to the Vault by email is switched off. Do not promise it.']},
+
+{id:'debt',t:'Debt funds: see what is inside them',s:'Debt funds',min:5,live:'On staging since 7 Dec',
+say:'“A debt fund used to open to blank cards. Now you can see who the money is lent to, how safe they are, and what happens if interest rates move.”',
+steps:['<b>Mutual Fund › Allocation.</b> Scroll to the “Your debt” card. Switch between Debt type, Credit quality and Maturity.',
+'Point at the four tiles, ending with “If rates rise 1%”.',
+'<b>Mutual Fund › Holdings.</b> Open <b>HDFC Corporate Bond Fund</b> (the Suresh and Lakshmi test statement holds it).',
+'On its page show Debt profile, Credit quality, Maturity ladder, and the bonds in Top holdings.',
+'If a card is empty, show that it says why, for example “Holdings not loaded yet.”'],
+mock:win('Mutual Fund › Allocation',menu('Mutual Fund'),mfTabs('Allocation')+`<div class="box"><b>Your debt</b><span class="soft">₹14.2 L across 3 funds · look-through of 3</span><div class="tabs" style="margin:9px 0 11px"><span>Debt type</span><b>Credit quality</b><span>Maturity</span></div>${split([['AAA / A1+',67,G],['Sovereign',24,B],['AA',7,A],['Unrated',2,S]])}</div>`+tiles([['Weighted YTM','7.1%'],['Weighted mod. duration','3.1 yrs'],['AAA &amp; sovereign','91%'],['If rates rise 1%','≈ −₹44,000']])),
+fe:['“Your debt” card for the whole family.','Debt cards on the fund page: profile, credit quality, maturity ladder, bond list.','Every empty card gives its reason.','Matured funds move to “Closed holdings”; split-off bad bonds get their own explanation.'],
+be:['One classifier decides “is this debt?” for every screen. Three used to disagree.','The monthly files are read for rating, yield and maturity. We used to throw these away.','The risk-free rate comes from the weekly RBI Treasury bill auction.','Three new daily jobs: T-bill rate, fund classes, peer averages.'],
+db:['2 new tables, migrations 0070 and 0071: <code>debt_peer_stats</code>, <code>fund_class_log</code>','5 new columns on each stored holding: <code>rating_raw</code>, <code>rating_bucket</code>, <code>ytm</code>, <code>maturity_date</code>, <code>instrument_kind</code>'],
+extra:`<h3 style="margin-top:32px">The open items, one by one</h3><table class="stk"><thead><tr><th>Item</th><th>Before</th><th>Now</th></tr></thead><tbody>
+<tr><td>T-bill rate</td><td>Stopped at 10 June 2026</td><td>Closed. 558 weekly rates, Jan 2016 to 9 Dec 2026</td></tr>
+<tr><td>Fund house files</td><td>First run read 12 of 45 houses</td><td>Mostly closed. 33 read on 10 Dec; 44 of 52 had November data by 21 Dec</td></tr>
+<tr><td>Index funds filed under “Other”</td><td>84 fund lines</td><td>Closed. All 84 are now equity</td></tr>
+<tr><td>Tax class of Conservative Hybrid funds</td><td>Taxed as hybrid</td><td>Closed. Taxed as debt-type (“specified”), split by purchase date</td></tr>
+<tr><td>A score for debt funds</td><td>None</td><td>Open. The page says “Not scored”</td></tr>
+<tr><td>CRISIL-type debt benchmarks</td><td>None</td><td>Open. We show the peer average and the fund house's printed figures</td></tr>
+<tr><td>Bond maturity dates</td><td>None</td><td>Partly open. Some houses do not print them</td></tr></tbody></table>`,
+care:['The rate estimate is a simple calculation, not a forecast. The card says so.']},
+
+{id:'gold',t:'Gold: every gram the family owns',s:'Gold',min:4,live:'On staging since 15 Dec',
+say:'“Jewellery, bonds, ETFs and gold funds, together, valued every day with our own gold rate.”',
+steps:['<b>Portfolio › Gold.</b> Read the total, invested, profit and quantity.',
+'Open the gold rate line. Explain that we work it out each morning from gold ETF prices.',
+'Show “By gold type”, then “Your gold vs plain 24K gold”.',
+'<b>Add gold.</b> Show the four types. Choose SGB, search by name, and let the details fill in. Cancel at the end.'],
+mock:win('Portfolio › Gold',menu('Gold'),`<h4>Gold</h4>`+tiles([['Total gold value','₹12.4 L'],['Total invested','₹9.1 L'],['Profit / loss','+₹3.3 L','+36.3%'],['Next SGB maturity','Feb 2029']])+`<div class="half"><div class="box"><b>By gold type</b>${split([['SGB',48,A],['Physical',28,'#b45309'],['Gold ETF',14,'#fcd34d'],['Gold Fund',10,S]])}</div><div class="box"><b>Your gold vs plain 24K gold</b>${rows([['Your family gold XIRR','13.1%'],['Same rupees in 24K gold','12.4%']])}</div></div><div><span class="btn">Add gold</span> <span class="btn o">Past holdings</span></div>`),
+fe:['Gold dashboard, holding pages and past holdings.','Add gold in three steps: Type, Details, Review.','Gold funds from the statement appear by themselves.','Gold counts in Home and in the Investments chart.'],
+be:['Our own daily gold rate from gold ETF prices, checked against RBI. Runs at 07:00, again at 10:30 if needed.','All 67 Sovereign Gold Bond issues loaded, with a weekly check for RBI notices.','Reminders before a bond matures.'],
+db:['7 gold tables: <code>gold_details</code>, <code>sgb_series</code>, <code>scheme_corporate_actions</code>, <code>metal_rates</code> and 3 that support the rate.','5 tables shared with Real Estate: <code>assets</code>, <code>asset_owners</code>, <code>asset_cash_flows</code>, <code>asset_valuations</code>, <code>asset_reminder_state</code>'],
+care:['The first visit shows a consent screen. Accept it before the meeting.','Holdings under a year old show no yearly return. That is on purpose.','Look at the “This month” line beforehand. QA questioned it on 18 Dec, and we have no record of it being cleared.']},
+
+{id:'real-estate',t:'Real Estate: value, loan and rent together',s:'Real Estate',min:4,live:'On staging since 15 Dec',
+say:'“What is the house worth, what do we still owe, and what does it earn? One page answers all three, and it feeds the family’s net worth.”',
+steps:['<b>Portfolio › Real Estate.</b> Read total value, loans and net wealth.',
+'Open a property. Go through the tabs: Valuation, Rent, Loan, Notes.',
+'<b>Add property.</b> Type PIN <b>400001</b> and watch the locality fill in. Cancel at the end.',
+'<b>Home.</b> Show mutual funds, gold and property in one wealth bar.'],
+mock:win('Portfolio › Real Estate',menu('Real Estate'),`<h4>Real Estate</h4>`+tiles([['Total property value','₹1.45 Cr'],['Property loans','₹38 L'],['Net real estate wealth','₹1.07 Cr'],['Annual rental income','₹4.2 L']])+`<div class="half"><div class="box"><b>Flat, Mumbai <span class="pill">Rented</span></b>${rows([['Gross yield','2.9%'],['Loan to value','26%'],['Source','Self-estimated']])}</div><div class="box"><b>Gross vs net</b><div class="m"><span>Gross value</span><u><i style="width:100%"></i></u><span>145</span></div><div class="m"><span>Net of loans</span><u><i style="width:74%"></i></u><span>107</span></div><span class="soft">₹ lakh</span></div></div>`),
+fe:['Dashboard, property page with four tabs, and Add property in three steps.','Loan helper: give three of amount, EMI, rate and tenure; it works out the fourth.','Every value shows its source and date.'],
+be:['Value estimates follow the official NHB city price index.','PIN lookup from the India Post directory.','Stamp duty is suggested only where an official rate is loaded.','Reminders for old values, rent renewal and loan balance.'],
+db:['9 property tables: <code>property_details</code>, <code>property_recurring_items</code>, <code>property_reference_values</code>, <code>asset_liabilities</code>, <code>liability_balances</code>, <code>price_index_series</code>, <code>pin_directory</code>, <code>stamp_duty_rules</code>, <code>rr_rates</code>','Gold and Real Estate together: 21 tables, migrations 0085 to 0096.'],
+care:['Values are estimates. The Ready Reckoner rate is a government reference for stamp duty, not a market price.','Reference rates cover only some places. Delhi has Ready Reckoner rates; Delhi stamp duty is not loaded.']},
+
+{id:'explore',t:'Explore: the whole market, not just your funds',s:'Explore',min:7,live:'On staging since 15 Dec',
+say:'“Anyone can now research any mutual fund in India here, and see how it fits with what they already own.”',
+steps:['<b>Explore.</b> Show the search box, the category groups and the top 5 lists. Switch between 1Y, 3Y, 5Y and Risk-adj.',
+'Search for a fund and pick it from the list that drops down.',
+'On the fund page, show the nine tabs. Stop at Portfolio, Performance and Risk.',
+'In <b>Performance</b>, use the “What if I had invested?” calculator with a monthly amount.',
+'Add two or three funds to <b>Compare</b> and open it. Show the overlap.',
+'<b>Screener:</b> filter by category, cost and size. Then star a fund and open the <b>Watchlist</b>.'],
+mock:win('Explore',menu('Explore'),`<h4>See the whole market, not just your own funds.</h4><div class="box soft">Search a fund, fund house or ISIN…</div><div class="tabs"><b>Equity</b><span>Hybrid</span><span>Debt</span><span>Index and ETFs</span><span>International</span><span>Gold and Silver</span></div><div class="box"><b>Flexi Cap: top 5 by 3-year return</b>${rows([['Sample Fund A <span class="pill">You hold this</span>','21.4%'],['Sample Fund B','20.8%'],['Sample Fund C','19.9%'],['Sample Fund D','19.1%'],['Sample Fund E','18.7%']])}</div>`),
+fe:['Explore home, category, fund house, fund, stock, screener, compare and watchlist pages.','A fund page with nine tabs for every fund, held or not.','“You hold this” badges across Explore.','Price date and fund size month on every fund page.'],
+be:['34 new API addresses under <code>/explore</code>.','Risk and return figures are worked out each morning for 172 fund groups. That job went from 79 minutes to under 3.','Search covers about 14,500 schemes and forgives small typing mistakes.','Six new scheduled jobs.'],
+db:['10 new tables, migrations 0072 to 0083, including <code>explore_fund_metrics</code>, <code>scheme_holdings_history</code>, <code>scheme_facts</code>, <code>user_watchlist</code>, <code>fund_news_items</code>','Price and transaction storage prepared for 2027 and 2028.'],
+care:['Watchlist alerts are not sent yet. Call it a list, not an alert.','“Fit with your portfolio” appears only once its consent text is published. Check beforehand.','Holdings are missing for funds whose fund house file is not in yet. The page says so.']},
+
+{id:'score',t:'Unifolio score: one number, fully explained',s:'Unifolio score',min:4,live:'On staging since 15 Dec',
+say:'“One score out of 100, compared only with similar funds, and you can open it to see all seven parts.”',
+steps:['<b>Explore ›</b> open <b>Nippon India Small Cap</b>, Direct plan. Show the score, the band and the seven bars.',
+'Click <b>How is this calculated?</b>',
+'Open a debt or index fund. It says “Not scored” with the reason, instead of a made-up number.',
+'<b>Mutual Fund › Other Analytics.</b> Show the scores of the funds the family holds.',
+'<b>Admin › Scorer review.</b> Big jumps wait here for a person before they are published.'],
+mock:win('Explore › Fund page',menu('Explore'),`<div class="row"><h4>Unifolio score</h4><span class="soft">As of 30 Nov 2026</span></div><div style="display:flex;gap:12px;align-items:center"><strong style="font:700 44px/1 var(--dm)">73.4</strong><span class="pill">Good</span></div><div class="box">${[['Market capture',74,25],['Rolling returns',78,20],['Beats benchmark',72,15],['Sortino',76,15],['Information ratio',70,10],['Valuation',58,10],['Cost',86,5]].map(([l,v,w])=>`<div class="m"><span>${l}</span><u><i style="width:${v}%"></i></u><span>${w}%</span></div>`).join('')}</div><span class="soft">Bar: this fund's part score. Right: its weight. Bands: Weak under 35 · Below average 35 · Average 50 · Good 65 · Excellent 80.</span>`),
+fe:['Score card on fund pages, scores in Other Analytics, a card on Home and a page in the PDF.','“How is this calculated?” page.','Admin page for scores that need a review.','All old score screens removed.'],
+be:['A new monthly score with seven parts, for diversified equity funds.','Needs at least 6 similar funds and 3 years of history.','Runs on the 22nd of each month. The first run scored 459 funds.','A change of more than 15 points is held for review.'],
+db:['<code>fund_score_v2</code> (0079) holds one row per fund and month.','0084 adds <code>held_reason</code> and <code>published_at</code> for the review step.','0097 drops the old <code>fund_scores</code> table.'],
+care:['It is information, not advice. The card says so; repeat it.','The band words still need a lawyer’s review before commercial launch.']},
+
+{id:'speed',t:'Loading times and stopped SIPs',s:'Speed and SIPs',min:5,live:'Built. Check it is deployed',cond:1,
+say:'“The first page of the day took 25 seconds in our test. It now takes about one and a half, and the figures on the page are the same.”',
+steps:['<b>Mutual Fund › Overview.</b> Refresh the page and let it load. Do not talk over it.',
+'<b>Portfolio.</b> Open it the same way.',
+'Back on Overview, scroll to SIPs. Show Upcoming, This month and <b>Stopped</b>, with “Last paid”.',
+'<b>Admin › Page speed.</b> Show the slowest parts of the week.'],
+mock:`<div class="box" style="background:var(--card);padding:18px 20px;border-radius:14px"><b style="font:700 18px var(--dm)">First Overview of the day</b><div class="race"><div><span>Before</span><b id="r1">25.0 s</b><u><i id="b1" style="background:${S}"></i></u></div><div><span>After</span><b id="r2">1.4 s</b><u><i id="b2" style="width:5.6%;background:var(--g)"></i></u></div></div><p style="margin-top:14px"><button id="go" type="button">Race them, 5 times faster</button></p></div>
+<table><thead><tr><th>Also measured</th><th>Before</th><th>After</th></tr></thead><tbody><tr><td>Portfolio, first open</td><td>11.8 s</td><td>3.1 s</td></tr><tr><td>Full PDF, 471 pages</td><td>3 min 21 s</td><td>19 s</td></tr><tr><td>Analytics after an import</td><td>77 s</td><td>10 s</td></tr></tbody></table>
+<p class="cap">Measured on a laptop with an invented family of 3 members and 45 funds. Use the staging numbers instead once the deploy report has them.</p>
+<div class="win" style="margin-top:18px"><div class="pg"><div class="tabs"><span>Upcoming (1)</span><span>This month</span><b>Stopped (1)</b></div>${rows([['₹5,000 on the 5th','<span class="pill">Active</span>'],['₹5,000 on the 20th<br><span class="soft">Last paid 20 Apr 2026</span>','<span class="pill x">Stopped</span>']])}</div></div><p class="cap">Two SIPs of the same amount in one fund. Before, the stopped one was hidden behind the running one.</p>`,
+fe:['Smaller first download; the PDF pages load only when needed.','Stopped SIPs show “Last paid”; payments not yet in a statement show “Expected”.','A wait that never ended now stops and offers Retry.','New Admin page: Page speed.'],
+be:['Pages use the prices we already saved instead of downloading them again.','One fast return (XIRR) calculator replaces two. Checked on 879 cases.','A SIP is Stopped after three missed payments, followed by its own dates.','Replies are compressed.'],
+db:['1 new table, <code>page_speed</code> (0103). It holds daily timings with no personal data and clears itself after 90 days.','Far fewer database questions after an import: about 42,000 became 4 for index history.'],
+care:['For the SIP demo, load <code>08_twin_0.pdf</code> from the synthetic <code>sips</code> folder into a separate test account.','Not deployed yet? Use this page for stop 7 and say so plainly.']},
+
+{id:'pipelines',t:'AMC pipelines: the data behind every page',s:'AMC pipelines',min:5,live:'On staging since 24 Dec',
+say:'“Every month more than 50 fund houses publish their files in their own way. Most now load by themselves. For the rest, a person downloads the file and we do everything after that.”',
+steps:['<b>Admin › Data pipelines.</b> Show the month, the fund houses and their status.',
+'Click a house that is still due. Show the two ways in: <b>Collect</b> and <b>Drop files</b>.',
+'Explain the check: right house, right month, compared with last month. Nothing is saved before <b>Save</b>.',
+'Open <b>History</b>, then the <b>Collector</b> tab. If it is installed, open the Chrome side panel.',
+'Back in the app, open any fund in Explore and show the date of its holdings and price.'],
+mock:win('Admin › Data pipelines',adm('Data pipelines'),`<div class="tabs"><b>This month</b><span>History</span><span>Collector</span></div><h4>Data pipelines</h4><div class="box">${rows([['<b>Edelweiss</b> · Holdings','<span class="pill">Saved</span>'],['<b>HSBC</b> · Holdings','<span class="pill a">Due</span>'],['<b>Kotak</b> · Factsheet','<span class="pill x">Late</span>'],['<b>JM Financial</b> · Holdings','<span class="pill a">1 needs a look</span>']])}</div><div class="box"><b>HSBC · holdings</b><div class="m" style="grid-template-columns:88px minmax(0,1fr) 62px"><span>Collecting</span><u><i style="width:70%"></i></u><span>31 of 44</span></div><p style="margin-top:9px"><span class="btn">Collect</span> <span class="btn o">Drop files</span></p></div>`),
+fe:['New Admin page with This month, History and Collector.','The Collector: a Chrome side panel that picks up each downloaded file.','Explore shows the true price date and the month of the fund size.'],
+be:['SBI and LIC November files, missed before, can now be read.','A bad file can no longer wipe good data, and a file for the wrong month is refused.','Holdings are tried daily on days 1 to 25, factsheets on days 8 to 25. Factsheets used to get one try a month.','Alerts name the fund house and the reason. Every job has a time limit.'],
+db:['2 new tables (0102): <code>pipeline_intakes</code>, <code>collector_devices</code>','0101 adds seven dated reminders for the January checks.'],
+care:['Do not press Save on a house that is already loaded. Remove cannot bring the earlier data back.','Some fund houses refuse our server. Those files still need a person each month.']},
+
+{id:'reliability',t:'How we know when something breaks',s:'Reliability',min:2,live:'On staging since 22 Dec',
+say:'“The last piece is not a feature. If a part of the app fails quietly, we find out before a customer does.”',
+steps:['<b>Admin › Today.</b> Show the tiles and the “Needs a person” list.',
+'<b>Admin › Jobs &amp; schedules.</b> Show when each job last ran and when it runs next.',
+'Say what QA fixed: the rupee sign, tax tiles, allocation of funds with no holdings file, and a wrong lifetime return of −17.9%.'],
+mock:win('Admin › Today',adm('Today'),`<h4>Today</h4>`+tiles([['Jobs today','38 of 39'],['Outside sources','0 changed'],['Data quality','2 to review']],'t3')+`<div class="box"><b>Needs a person</b>${rows([['<span class="pill x">Failed job</span> Expense ratios','Jobs &amp; schedules →'],['<span class="pill a">Data quality</span> 2 items need review','Review →']])}</div>`),
+fe:['A tile on Admin Today for parts that fail quietly.','New fund lists, clearer reports and correct tax tiles from the December QA rounds.'],
+be:['A failing part is recorded, and the owners get an hourly email if there is something new.','The three server processes now always agree after an import. That was the cause of the wrong return.'],
+db:['2 new tables: <code>admin_reminders</code> (0098) and <code>degraded_parts</code> (0100)','0099 records the source of each stamp duty rule.'],
+care:['Real warnings may be on this page during the demo. Look at it first and be ready to explain them.']}
+];
+
+const prep=['<b>Sign in to both sites</b> in one browser window, before anyone is watching. Phone codes by SMS are not connected yet.',
+'<b>Use an invented family only.</b> The test statements are in <code>Docs/CAS Files/synthetic/pdfs/realistic</code>; the password is in the <code>README.md</code> one level up from <code>pdfs</code>. Load <code>r2_couple_rohan_priya</code> and <code>r3_family_minor_suresh</code>. They come to about ₹84 lakh and ₹95 lakh.',
+'<b>Add one gold holding and one property</b> with a loan and rent, so stops 3 and 4 are not empty. Accept the consent screen.',
+'<b>Write two Journal notes and upload one document</b> to the Vault, so those pages have something in them.',
+'<b>Set the tax slab</b> in Profile › Tax Information, so the tax estimate is complete.',
+'<b>Make one Tax report and one full PDF.</b> If either fails, leave PDFs out of the demo.',
+'<b>Click through all nine stops once.</b> It finds surprises, and pages open faster the second time.'];
+
+const qa=[['Is this live for customers?','No. Everything runs on one staging server. There is no production environment yet. Before launch we need the final legal texts, an SMS provider and the production setup.'],
+['Are the tax numbers final?','They are estimates. The 2026-27 rates are loaded, but some inputs, such as surcharge on debt gains, still wait for the chartered accountant. Rules are changed in Admin, with a version and an approval.'],
+['Does the score tell people what to buy?','No. It compares a fund with similar funds and shows how. We never say buy, sell or best.'],
+['Why is some fund data missing?','A fund’s holdings appear only when its fund house has published a file we can read. On 21 December, 44 of 52 houses had November data. The page tells the user when a file is not in yet.'],
+['How do you know the faster pages show the same numbers?','We compared 14 pages word for word before and after, and 879 return calculations between the old and new calculator. They matched. The SIP list is meant to change, because the rule for a stopped SIP is new.'],
+['Is the family’s data safe?','Vault files and PAN numbers are stored encrypted. Staff cannot open Vault files, admin changes need a reason and go into an audit log, and gold and property tracking asks for separate consent. A penetration test is still to be done before launch.'],
+['What is next?','Finish QA, get November and December files complete for every fund house, then the items for launch above.']];
+
+const dbx=[['Mutual Funds and Admin','0055 to 0069',44],['Debt funds','0070 to 0071',2],['Explore','0072 to 0083',10],['Fund score V2','0084, 0097',0],['Gold and Real Estate','0085 to 0096',21],['Reliability and QA','0098 to 0100',2],['AMC pipelines','0101 to 0102',2],['Page speed','0103',1]];
+
+let store={};try{store=JSON.parse(localStorage.getItem('unifolio-demo')||'{}')}catch(e){}
+const tick=(id,h)=>`<label class="t"><input type="checkbox" id="${id}" ${store[id]?'checked':''}><span>${h}</span></label>`;
+const list=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+const total=stops.reduce((n,s)=>n+s.min,0);
+
+let at=0;
+$('#run').innerHTML=stops.map((s,i)=>{const a=at;at+=s.min;return `<a href="#${s.id}" id="go-${s.id}" class="${s.cond?'cond':''}"><time>${a} min</time><span><i style="left:${a/total*62}%;width:${s.min/total*62}%"></i><b style="left:calc(${at/total*62}% + 10px)">${i+1}. ${s.s}</b></span><em>${s.min} min</em></a>`}).join('');
+$('#nav').innerHTML=[['before','Before you start'],...stops.map(s=>[s.id,s.s]),['database','Database'],['questions','Questions']].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('');
+$('#prep').innerHTML=prep.map((p,i)=>tick('prep-'+i,p)).join('');
+$('#stops').innerHTML=stops.map((s,i)=>`<section class="band stop" id="${s.id}"><div class="in">
+<div class="head"><span class="n">${i+1}</span><h2>${s.t}</h2></div>
+<div class="head"><span class="chip t0">${s.min} minutes</span><span class="chip ${s.cond?'c':''}">${s.live}</span></div>
+<p class="say">${s.say}</p>
+<div class="show"><div><h3>Show this, in order</h3>${s.steps.map((x,j)=>tick(s.id+'-'+j,x)).join('')}</div><div>${s.mock}</div></div>
+<div class="cols"><div class="col fe"><h3>Front end</h3>${list(s.fe)}</div><div class="col be"><h3>Back end</h3>${list(s.be)}</div><div class="col db"><h3>Database</h3>${list(s.db)}</div></div>
+${s.extra||''}<div class="care"><h3>Be careful</h3>${list(s.care)}</div></div></section>`).join('');
+$('#dbx').innerHTML=dbx.map(([a,m,n])=>`<div><b>${a}</b><span class="soft">${m}</span><u><i style="width:${n/44*82}%"></i>${n||'none'}</u></div>`).join('');
+$('#qa').innerHTML=qa.map(([q,a])=>`<details open><summary>${q}</summary><p>${a}</p></details>`).join('');
+
+const paint=()=>stops.forEach(s=>$('#go-'+s.id).classList.toggle('done',s.steps.every((x,j)=>$('#'+s.id+'-'+j).checked)));
+paint();
+document.addEventListener('change',e=>{if(e.target.type!=='checkbox')return;store[e.target.id]=e.target.checked;try{localStorage.setItem('unifolio-demo',JSON.stringify(store))}catch(x){}paint()});
+
+let raf=0;
+$('#go').addEventListener('click',()=>{cancelAnimationFrame(raf);const t0=performance.now(),X=[['#b1','#r1',25],['#b2','#r2',1.4]];
+const f=t=>{const s=Math.max(0,(t-t0)/1000*5);let more=false;for(const [b,r,m] of X){const v=Math.min(s,m);$(b).style.width=v/25*100+'%';$(r).textContent=v.toFixed(1)+' s';if(v<m)more=true}if(more)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)});
+if(location.hash){const el=document.getElementById(location.hash.slice(1));if(el)el.scrollIntoView()}
+}
+</script>
+</body>
+</html>
