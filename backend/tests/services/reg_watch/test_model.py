@@ -39,6 +39,8 @@ def test_migration_table_seed_and_downgrade():
     spec.loader.exec_module(migration)
     engine = create_engine('sqlite://')
     with engine.begin() as conn:
+        from app.models.admin_reminders import AdminReminder
+        AdminReminder.__table__.create(conn)
         migration.op = Operations(MigrationContext.configure(conn))
         migration.upgrade()
         row = conn.exec_driver_sql('SELECT source,address,baseline,status,note FROM reg_items').one()
@@ -46,7 +48,15 @@ def test_migration_table_seed_and_downgrade():
         indexes = inspect(conn).get_indexes('reg_items')
         assert any(i['column_names'] == ['address'] and i['unique'] for i in indexes)
         assert any(i['column_names'] == ['status', 'published'] for i in indexes)
+        reminders = conn.exec_driver_sql('SELECT key, earliest_date, condition_key, recipient FROM admin_reminders ORDER BY key').all()
+        assert len(reminders) == 8
+        assert tuple(reminders[0]) == ('radar-date-2027-01-04', '2027-01-04', 'always', 'team')
+        assert conn.exec_driver_sql("SELECT message FROM admin_reminders WHERE key='radar-date-2027-02-01'").scalar_one().startswith('Budget day: compare with our tax rules\n')
+        # A reminder of one item goes with the items; another feature's reminder stays.
+        for key in ('radar-item-7-2027-04-08-3', 'scorer-review'):
+            conn.exec_driver_sql(f"INSERT INTO admin_reminders (key, message, earliest_date, condition_key, recipient) VALUES ('{key}', 'x', '2027-04-05', 'always', 'team')")
         migration.downgrade()
+        assert conn.exec_driver_sql('SELECT key FROM admin_reminders').scalars().all() == ['scorer-review']
         assert not inspect(conn).has_table('reg_items')
         migration.upgrade()
 
@@ -70,6 +80,8 @@ def test_postgres_migration_up_down_up():
             conn.execute(text(f'CREATE SCHEMA {schema}'))
             conn.execute(text(f'SET LOCAL search_path TO {schema}'))
             conn.execute(text('CREATE TABLE admin_users (id UUID PRIMARY KEY)'))
+            from app.models.admin_reminders import AdminReminder
+            AdminReminder.__table__.create(conn)
             migration.op = Operations(MigrationContext.configure(conn))
             for _ in range(2):
                 migration.upgrade()

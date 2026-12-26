@@ -13,6 +13,7 @@ from app.api.admin.origin import AdminOriginMiddleware
 from app.config import settings
 from app.db.base import Base
 from app.db.session import get_db
+from app.models.reg_items import RegItem
 from app.models.admin import AdminAuditLog, AdminSession, AdminUser
 from app.models.app_settings import AppSetting, FeatureFlag
 from app.services.admin import admins, session
@@ -27,7 +28,7 @@ def api(monkeypatch):
     clear_settings_cache()
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine, tables=[AdminUser.__table__, AdminSession.__table__, AdminAuditLog.__table__,
-                                            AppSetting.__table__, FeatureFlag.__table__])
+                                            AppSetting.__table__, FeatureFlag.__table__, RegItem.__table__])
 
     class Provider:
         def send_email(self, to, subject, body, html_body=None):
