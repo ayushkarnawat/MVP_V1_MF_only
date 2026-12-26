@@ -1,6 +1,6 @@
 # Staging deploy guide: load times and stopped SIPs, 24 Dec 2026
 
-> **Do not run this guide (26 Dec 2026).** Load times and stopped SIPs go to staging together with Rule Radar, with a new guide that is not written yet. Ask the owner.
+> **Do not run this guide (26 Dec 2026).** Load times and stopped SIPs go to staging together with Rule Radar, with the guide `2026-12-26-staging-deploy-guide-lt-sips-rr.md`.
 
 **Tag: `lt-sips-rc2` = `f62498e277f3a50779094777393e082317a6b32d` (pushed). Alembic head moves `0102` to `0103`:** one new, empty table (`page_speed`). No existing table changes, no new `.env` name, no cron change. **Staging must already run the AMC release `amc-all-rc1` (`dbb3e70d9c07af7728e6274dba8d560439c93c68`, Alembic `0102`), and that release must have been checked.** If not, do not start.
 

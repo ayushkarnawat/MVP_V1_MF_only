@@ -11,4 +11,4 @@ Plans: `Docs/superpowers/plans/2026-12-26-rule-radar-{master,backend,frontend-pa
 | `check_look.py` | Claude (M-3) | Compares a captured screen with `measures.md` and prints every difference. Tried on a page built from the real styles, and on one with planted faults. |
 | `check_pages_from_server.py` | the manager's Claude | Do the seven pages open from the VM? |
 
-Server check from the staging VM (M-1): not done yet.
+Server check from the staging VM (M-1): not done yet; it is step B6 of `Docs/orchestration/2026-12-26-staging-deploy-guide-lt-sips-rr.md`.
