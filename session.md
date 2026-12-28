@@ -1,4 +1,4 @@
-# Session state: 2026-12-24 (current-state snapshot)
+# Session state: 2026-12-28 (current-state snapshot)
 
 **Status:** Current. **Last verified against code:** 2026-12-26 (`leapswitch-redesign`; app code identical to tag `lt-sips-rr-rc1`, Alembic head **0104**).
 
@@ -11,14 +11,14 @@ orchestration records. Read this file, then `CLAUDE.md` and `AGENTS.md`, before 
 ## 1. One-paragraph state
 
 The web app is feature complete for the current scope and **deployed to the one staging environment** (LeapSwitch VM,
-`ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag **`amc-all-rc1`** (`dbb3e70d`); the QA round 3 base was `qa-fixes-rc2` (`36a7d8f1dae94b14ff848be238dd5c7fedda85e8`,
+`ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag **`lt-sips-rr-rc1`** (`27b3e3a5`); the QA round 3 base was `qa-fixes-rc2` (`36a7d8f1dae94b14ff848be238dd5c7fedda85e8`,
 deployed by the manager on 18 Dec 2026, no migration in that release; since 21 Dec that code is merged into `leapswitch-redesign`). QA round 3 is under way:
 the automated half is done and passed; the owner's 45-minute manual list (M-01 to M-23) is the open gate.
 No production environment exists.
 
 **24 Dec 2026, staging:** the three AMC releases (`amc-all-rc1` = `dbb3e70d`, Alembic **0102**) are on staging and checked (the owner's word, 24 Dec; the deploy report is not in the repo).
 
-**Next deploy (owner, 26 Dec 2026): load times, stopped SIPs and Rule Radar together, tag `lt-sips-rr-rc1`** (Alembic 0102 to **0104**: tables `page_speed` and `reg_items`). Built, tested, reviewed and merged into `leapswitch-redesign`. **Not on staging yet.** Guide: `Docs/orchestration/2026-12-26-staging-deploy-guide-lt-sips-rr.md` (written 26 Dec on the owner's word; the manager's Claude runs it; the older `2026-12-24-...-lt-sips.md` is not to be run). After the deploy: judge the page speed page (LT-12), take out any fix that brings nothing, and change the export window's text to "can take up to a minute" if a full PDF takes at most a minute. Next free migration number: 0105.
+**28 Dec 2026, staging runs `lt-sips-rr-rc1`** (`27b3e3a5`, Alembic **0104**): load times, stopped SIPs and Rule Radar (the owner's word, and the live files match the tag; the deploy report is not in the repo). **QA round 4:** automated part done, five findings, none from this release's code (`Docs/orchestration/2026-12-28-qa-round4-report.md`); the owner's manual list (`2026-12-28-qa-round4-manual-list.md`) and the manager's server check (`qa-round4/server_check.sql`) are open.
 
 **26 Dec 2026, Rule Radar:** all seven runs merged, two Opus reviews done and fixed (details in `Docs/orchestration/delegation-log.md`). Open: whether the seven regulator pages open from the VM, now step B6 of the guide and no reason to wait (a page that refuses is skipped, and later switched off in `services/reg_watch/sources.py`); by hand on 1 January look at the fund size job in Admin, Jobs; on 4 January add AMFI's large, mid and small cap list (small code change).
 

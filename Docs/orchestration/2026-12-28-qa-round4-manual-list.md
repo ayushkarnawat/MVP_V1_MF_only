@@ -16,16 +16,20 @@ Release `lt-sips-rr-rc1`, on staging. About 60 minutes for all of it. The automa
 - upgrade the statement reader (casparser), even though an email says a newer one is out;
 - upload a real statement into a test account.
 
+**Test PDFs:** you do not have to open them, just upload them. The password is `MF@123` with a capital M and F. If a double-click only downloads the file, open it with Microsoft Edge.
+
+**Already known, no need to report:** Tax & Gains is slow with many funds; a doubled ₹ in the small line under "Unrealised gain" when it is a loss; a quarterly SIP counts in full in the monthly SIP total; Home and Overview can differ by ₹1.
+
 ## 1. Load times
 | ID | Where and what to do | Pass when | Send |
 |---|---|---|---|
 | **L-01 ★** | Close all Unifolio tabs. Open the app and go to Home. | Numbers are there in about 3 s. | Seconds |
 | **L-02 ★** | Portfolio, then Mutual Funds (Overview). Time it. Go to Home and back to Overview, and time it again. | About 3 s the first time, about 2 s the second time. | Both times |
-| L-03 | Mutual Funds: click each tab once: Performance, Allocation, Holdings, Transactions, Overlap, Tax & Gains, What-If, Journal, Vault, Other Analytics. Then click through them all once more. | Each opens in about 3 s, the second time in about 2 s. No tab stays grey or empty. | Any tab over 3 s, with its time |
+| L-03 | Mutual Funds: click each tab once: Performance, Allocation, Holdings, Transactions, Overlap, Tax & Gains, What-If, Journal, Vault, Other Analytics. Then click through them all once more. | Each opens in about 3 s, the second time in about 2 s. No tab stays grey or empty. **Tax & Gains may be slower: known, please send its time.** | Any tab over 3 s, with its time |
 | L-04 | Explore: open a category, then a fund, then its Portfolio and Performance tabs. | Each opens in about 3 s, charts are drawn. | Any slow one |
 | L-05 | Gold and Real Estate pages. | They open in about 3 s with the same amounts as before. | Any slow one |
 | **L-06 ★** | Change the member at the top from Family Combined to one member and back. | Every number changes to that member, then back to the same family total as before. | Screenshot of both |
-| L-07 | Add up the members' values by hand (Portfolio, Family Members). | The sum equals the family total, to the rupee. | The numbers, if not |
+| L-07 | Add up the members' values by hand (Portfolio, Family Members). | The sum equals the family total. ₹1 or ₹2 of rounding is fine. | The numbers, if not |
 | L-08 | Overview and Portfolio in dark mode, then on your phone. | All text is readable, nothing is cut off or overlaps. | Screenshot of anything odd |
 | L-09 | Press F12, Console, and open Home, Overview, Holdings, Overlap and one Explore fund. | No red errors. | Screenshot, if any |
 
@@ -63,7 +67,7 @@ Release `lt-sips-rr-rc1`, on staging. About 60 minutes for all of it. The automa
 | **R-02 ★** | Open Rule radar. Read the line "Last read … pages OK". | The time is from today (it reads every 2 hours from 07:05 to 23:05), and it says **7 of 7 pages OK**. | Screenshot. If it is less than 7, this is the most useful thing to send |
 | R-03 | The four tiles. | Needs a decision, Next date, Action, Published this month. "Needs a decision" is the same number as in the menu. | Screenshot |
 | R-04 | Tab **Dates ahead**. | The first date is 4 January 2027. No date lies in the past. | Screenshot |
-| R-05 | Tab **Everything published**, then **Show more**. | More titles are added below. None appears twice. | Only if it fails |
+| R-05 | Tab **Everything published**, then **Show more**. | More titles are added below. Two notices may have the same title (RBI published two on 4 December), but they open different documents. | Only if it fails |
 | **R-06 ★** | Tab **Needs a decision**, click a SEBI title. Then use the link in the item to open the document. | The item opens at the side with dates, matching words and what it touches in our app. The link opens the right document on the regulator's site. | Screenshot |
 | **R-07 ★** | In that item press **Copy for Claude**. Paste it into an empty note. | The message says "Copied, with the full text of the circular…". The pasted text is that circular, readable and complete. | The first few lines |
 | R-08 | Pick one item that you are sure does not matter to us. Press **Not relevant**, write a short note, Save. | It leaves Needs a decision, and both numbers go down by one. Everything published shows "Not relevant". You can change it later, but not back to undecided. | Screenshot |
