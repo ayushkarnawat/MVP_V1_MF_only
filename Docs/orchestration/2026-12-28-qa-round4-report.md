@@ -1,6 +1,6 @@
 # QA round 4: load times, stopped SIPs, Rule Radar (28 Dec 2026)
 
-Release `lt-sips-rr-rc1` (`27b3e3a5`, Alembic 0104), on staging since 26 Dec. Status: **automated part done; manual list and server check open.**
+Release `lt-sips-rr-rc1` (`27b3e3a5`, Alembic 0104), on staging. Status: **automated part done; manual list done except Rule radar (R-01 to R-12); server check open.** Issues are recorded and nothing is fixed (owner, 28 Dec).
 Part B is `2026-12-28-qa-round4-manual-list.md`. The server check is `qa-round4/server_check.sql`, run by the manager.
 
 ## Part A: automated
@@ -36,3 +36,25 @@ Three places: the live site from outside (signed out), the deployed code on a la
 - Gold, Real Estate, Vault, Documents: the lab has no published consent texts, so they only showed their error state. Explore lists, look-through and overlap: the lab has no market data. All are in the manual list or were tested in earlier rounds.
 - Whether the seven regulator pages open **from the server**, the jobs since 26 Dec and the emails: server check, and R-02, A-02, E-01.
 - The manager's deploy report has not been received here.
+
+## Part B result: the owner's manual QA (28 Dec 2026)
+**Owner, 28 Dec: record the two issues M1 and M2, do not fix anything yet.**
+
+| Rows | Result |
+|---|---|
+| L-01 to L-09 | PASS. Tax & Gains 6 s the first time, then at once (F1). The other tabs about 2 s the first time, then at once |
+| P-01, P-03 to P-06 | PASS |
+| P-02 | FAIL, see M2 |
+| S-01 to S-09 | PASS |
+| R-01 to R-12 (Rule radar) | **Not in the owner's results. Open** |
+| A-01 to A-03, E-01 to E-03 | PASS |
+| W-01 to W-03 | Sent as pass, but these can only be seen in January (from 1 Jan, 5 Jan, and before a chosen deadline). Kept as **due** |
+
+### Issues found by the owner: recorded, not to be fixed until the owner says so
+| # | What | Where it comes from | Weight |
+|---|---|---|---|
+| M1 | **Sign-up, step 5 "What would you like to connect first?": Gold and Real estate say "Coming soon"** and cannot be chosen, although both are live in the app. | Fixed text: `frontend/src/features/auth/redesign/finishCopy.ts` lines 40 and 41 (`comingSoon: true`). Not changed by this release | Medium: a new user is told that two finished parts do not exist |
+| M2a | **PDF, "At a glance" (synopsis), page 4 of the owner's 207-page family report:** "Top stocks" runs over into "What's small", so names, percentages and bars are printed on top of each other. The names in "Mix" are cut to one letter ("E…", "D…", "O…"). | The screen's `SynopsisBand` is printed on the narrower paper page (`print/groups/overview/OverviewSections.tsx`). Its files were not changed by this release | Medium: the first numbers page of the report looks broken |
+| M2b | **PDF: no fund house logos.** | The report never had them (nothing in `frontend/src/print` draws one), so it is a missing feature and not a fault of this release. Row P-02 of the manual list was worded wrongly by Claude: the sharper logos of this release are Unifolio's own, and the file holds one on each of its 207 pages | Low |
+
+Missed by the automated part: the PDF was checked for time, text and empty pages, not by looking at the pages; the sign-up was tested through the API, not on the screen.

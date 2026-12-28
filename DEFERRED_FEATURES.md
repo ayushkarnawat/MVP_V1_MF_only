@@ -58,6 +58,9 @@ When an item is built, move it from A to B; do not mark it done in place.
 | 28 | **Equity look-through is built; stock-level holdings of direct stocks, NSDL/CDSL demat parsing, bank-account cash flow, regulated advice and KYC** remain permanent or later non-goals. | Non-goals |
 | 29 | **Signup drop-off tracking, GeoIP enrichment, abandoned `pending_identity_verifications` cleanup.** | Not built |
 | 30 | **Mobile-specific code** (`frontend/src/mobile`) is the responsive web layer only. | n/a |
+| 34 | **Sign-up step 5 still says "Coming soon" for Gold and Real estate** (`frontend/src/features/auth/redesign/finishCopy.ts`). QA round 4, M1. | Recorded 28 Dec 2026; owner: do not fix yet |
+| 35 | **PDF "At a glance": "Top stocks" prints over "What's small", and the names in "Mix" are cut.** Fund house logos are not in the PDF either (never built). QA round 4, M2. | Recorded 28 Dec 2026; owner: do not fix yet |
+| 36 | **Tax & Gains is slow with many funds; a doubled rupee sign on a loss; a quarterly SIP counts in full in "Monthly SIP total"; two small differences between pages.** QA round 4, F1 to F5. | Recorded; F3 needs an owner decision |
 
 ### A4. Process and platform
 

@@ -37,7 +37,7 @@ Release `lt-sips-rr-rc1`, on staging. About 60 minutes for all of it. The automa
 | ID | Where and what to do | Pass when | Send |
 |---|---|---|---|
 | **P-01 ★** | Family Combined, **Export PDF**, choose everything, start. Time it. | The PDF is ready within 60 s. Over 120 s is a FAIL. | Seconds, and the PDF |
-| P-02 | In that PDF, look at the fund house logos. Zoom to 200%. | Logos are sharp, none is missing or stretched. | Screenshot, if not |
+| P-02 | In that PDF, look at the Unifolio logo on the cover and at the top of the pages. Zoom to 200%. (Fund house logos were never part of the PDF.) | The logo is sharp and not stretched. | Screenshot, if not |
 | P-03 | In that PDF, find Common Holdings, All Stocks, Top Holdings by Fund and Top Fund Pairs. | All four lists are there, readable, and no row is cut at a page end. | Page number, if not |
 | P-04 | Compare total value, invested and XIRR in the PDF with the Overview screen. | The same numbers. | Both, if not |
 | P-05 | Export again and choose to run it in the background. Open another page. | The top bar shows the progress, then that the report is ready. It opens from there. | Screenshot of the top bar |
