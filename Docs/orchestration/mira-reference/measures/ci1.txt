@@ -1,0 +1,10 @@
+div.mira-crd  (box)  249 237 714 508  15/400  rgb(17,17,17)  16px
+button.mira-pl  "Circle to ask"  811 258 129 36  13.5/600  rgb(17,17,17)  99px
+h4  "Your funds, week by week"  272 258 668 22  17/600  rgb(17,17,17)  0px
+p  "Value of each fund"  272 282 632 21  14/400  rgb(107,107,107)  0px
+button  "Alpha Flexi Cap"  272 653 138 36  13.5/600  rgb(17,17,17)  99px
+span  "●"  287 661 8 18  13.5/600  rgb(22,163,74)  0px
+button  "Beacon Large Cap"  418 653 156 36  13.5/600  rgb(17,17,17)  99px
+span  "●"  433 661 8 18  13.5/600  rgb(37,99,235)  0px
+button  "Foxtrot Gold"  582 653 120 36  13.5/600  rgb(17,17,17)  99px
+span  "●"  597 661 8 18  13.5/600  rgb(194,65,12)  0px

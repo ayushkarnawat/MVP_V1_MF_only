@@ -102,7 +102,7 @@ def _old_rule_averages(detailed: Mapping[uuid.UUID, PeriodReturns],
     return category_ranking.category_period_weighted_averages(eligible, aaum_by_scheme or {})
 
 
-async def _stored_nav_only(db: Session, schemes: list[Scheme]) -> None:
+async def _stored_nav_only(db: Session, schemes: list[Scheme], **_) -> None:
     pass
 
 

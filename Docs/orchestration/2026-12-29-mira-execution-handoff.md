@@ -67,6 +67,12 @@ ls Docs/orchestration/2026-12-29-mira-accuracy-test   # must say: No such file o
 
 Codex cannot run API (TestClient) or Postgres tests: Claude runs the first, the manager's Claude the second. Screens are checked in WSL with `Docs/orchestration/wave-fe-check.sh`.
 
+## When 1a and 1f come back
+
+1. **At the 1a merge, Claude adds:** `mira_explainer` to `ck_content_versions_kind` (model and migration 0106, not yet deployed), and a required `covers: str` in the `@skill` decorator, filled for the three trial skills. The wave 2 notes rely on both.
+2. **At the 1f merge:** new Hindi-script reply texts for `m4` (then `j4`, `n5`) in markup, fixture and pictures.
+3. Wave 2 run notes are ready in `Docs/orchestration/mira-packets/notes/2a.md` to `2i.md`, checked against the code before wave 1. Read them once against what 1a and 1f really built, then cut with `--note`. A test cut of all nine worked on 29 December.
+
 ## The wave 1 prompts
 
 Send them only when T1 is done and the lane steps above have passed. Change a line only if T1 changed the fact behind it.
@@ -113,18 +119,18 @@ Reply with a report of at most 10 lines, all inside ONE fenced code block so I c
 
 - All 54 packages in one staging deploy. The first models: Gemma 4 E4B (Google's smaller file, one-letter answers, helper file, facts read at login, four cores with the app first) and our own small checker. Qwen3.5 4B is the backup. Today's server, no extra cost.
 - The picture reader for the browser (PaddleOCR's, free) is approved for F8. No other new package is.
-- Claude draws the five missing screens and shows one picture of all five. **The owner's yes to that picture is still to come** and is needed before F6, F7, F11 and F12.
+- Claude draws the five missing screens and shows one picture of all five. The owner said yes on 29 December.
 - Testers: the owner, the manager, the stakeholders. Suggestions are built, behind their own switch.
-- English and Hindi. Silent unless a voice chat is open. No plans or prices. No AWS now.
+- Hindi, distress message, consent texts and the 40 explainers: checked and approved by the owner (29 December).
+- Claude's questions are used to train the checker (owner, 29 December). They keep the label `claude`.
+- The manager is the second person who corrects the exam (29 December).
+- English and Hindi. Hindi typed in English letters is understood and answered in Hindi script. Silent unless a voice chat is open. No plans or prices. No AWS now.
 
 ## Still open
 
 | What | Needed before |
 |---|---|
-| The second person who corrects the exam. Claude suggested the manager; the owner still has to confirm | T4 |
-| Anthropic's answer on training the checker with Claude's questions. Until then they are labelled and can be left out | A real release of the checker |
 | The lawyer's look at the public question sets | Training on those sets |
-| A Hindi speaker's check of T3's sentences | Customers |
 
 **Ask the owner at the time, for each of these:** uploading the checker to a GitHub release (T5), writing the staging guide and deploying (T8), any pull request to `main`, anything that costs money, any other new package.
 

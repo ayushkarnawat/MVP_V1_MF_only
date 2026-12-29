@@ -1,7 +1,7 @@
 """Compare a Mira screen in the running app with the approved measurements.
 
 python check_look.py k2 "http://localhost:5199/__mira?case=k2"      one state against measures/k2.txt
-python check_look.py --kit                                          prove the kit itself (58 of 61 exact; m1 is empty, two live-open states are scrolled)
+python check_look.py --kit                                          prove the kit itself (63 of 66 exact; m1 is empty, two live-open states are scrolled)
 python check_look.py --write co1                                    make measures and pictures from markup/co1.html
 Sizes and positions may differ by 1 px; text, font, colour and corner must be equal. The last line is "0 differences" when the screen is right.
 """

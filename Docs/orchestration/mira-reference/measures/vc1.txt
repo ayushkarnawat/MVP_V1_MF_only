@@ -1,0 +1,41 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Voice is on. Mira speaks its answers."  1009 83 398 36  14/400  rgb(107,107,107)  0px
+div.mira-qq  "How much gold do we have?"  1009 137 398 26  20/600  rgb(17,17,17)  0px
+div.mira-num  "₹5,54,800"  1009 175 398 46  44/600  rgb(17,17,17)  0px
+p  "All of it is Papa’s, in one gold fund. It rose thi"  1009 228 398 45  15/400  rgb(75,75,75)  0px
+b  "₹14,600"  1286 228 58 21  15/700  rgb(17,17,17)  0px
+span.mira-chk  "Prices of 24 December"  1009 287 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "Stop speaking"  1009 314 123 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Show the working"  1140 314 146 40  14.5/400  rgb(17,17,17)  99px
+div.mira-heard  (box)  1009 380 398 116  14.5/400  rgb(75,75,75)  18px
+i  (box)  1027 419 7 8  14.5/400  rgb(75,75,75)  9px
+i  (box)  1039 416 7 14  14.5/400  rgb(75,75,75)  9px
+i  (box)  1051 412 7 22  14.5/400  rgb(75,75,75)  9px
+i  (box)  1063 406 7 34  14.5/400  rgb(75,75,75)  9px
+i  (box)  1075 410 7 26  14.5/400  rgb(75,75,75)  9px
+i  (box)  1087 401 7 44  14.5/400  rgb(75,75,75)  9px
+i  (box)  1099 408 7 30  14.5/400  rgb(75,75,75)  9px
+i  (box)  1111 398 7 50  14.5/400  rgb(75,75,75)  9px
+i  (box)  1123 404 7 38  14.5/400  rgb(75,75,75)  9px
+i  (box)  1135 411 7 24  14.5/400  rgb(75,75,75)  9px
+i  (box)  1147 403 7 40  14.5/400  rgb(75,75,75)  9px
+i  (box)  1159 409 7 28  14.5/400  rgb(75,75,75)  9px
+i  (box)  1171 414 7 18  14.5/400  rgb(75,75,75)  9px
+i  (box)  1183 407 7 32  14.5/400  rgb(75,75,75)  9px
+i  (box)  1195 400 7 46  14.5/400  rgb(75,75,75)  9px
+i  (box)  1207 408 7 30  14.5/400  rgb(75,75,75)  9px
+i  (box)  1219 413 7 20  14.5/400  rgb(75,75,75)  9px
+i  (box)  1231 410 7 26  14.5/400  rgb(75,75,75)  9px
+i  (box)  1243 416 7 14  14.5/400  rgb(75,75,75)  9px
+i  (box)  1255 419 7 8  14.5/400  rgb(75,75,75)  9px
+small  "Listening. Ask the next question when you are read"  1027 460 312 18  13/400  rgb(107,107,107)  0px
+span.mira-chk  "Your voice is deleted as soon as it is written dow"  1009 514 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "End voice chat"  1009 541 125 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px
+span.mira-micb  (box)  1344 811 62 62  14.5/400  rgb(75,75,75)  50%

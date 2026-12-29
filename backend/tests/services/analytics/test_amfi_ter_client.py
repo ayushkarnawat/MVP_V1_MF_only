@@ -1,6 +1,6 @@
 import asyncio
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
@@ -13,6 +13,7 @@ from sqlalchemy.pool import StaticPool
 from app.db.base import Base
 from app.models.enums import PlanNameVariant
 from app.models.reference import Scheme, SchemeTer
+from tests.services.analytics.ter_workbook import ter_workbook
 from app.services.analytics.amfi_ter_client import (
     _current_financial_year,
     _fetch_ter_rows,
@@ -31,175 +32,60 @@ def _session():
 
 
 @pytest.fixture(autouse=True)
-def no_ter_wait_or_storage(monkeypatch):
+def no_ter_wait(monkeypatch):
     from app.services.analytics import amfi_ter_client as ter
     monkeypatch.setattr(ter, '_sleep', AsyncMock(), raising=False)
-    monkeypatch.delenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET', raising=False)
 
 
-@pytest.fixture
-def paged_feed(monkeypatch):
+def _amfi_file(monkeypatch, handler):
     from app.services.analytics import amfi_ter_client as ter
-    saved, calls, slept = {}, [], []
-
-    class Store:
-        def load(self, month):
-            return dict(saved)
-
-        def save(self, month, page, payload):
-            saved[page] = payload
-
-        def incomplete_days(self, month, incomplete):
-            return 3 if incomplete else 0
-
-    monkeypatch.setattr(ter, 'TerPageStore', Store, raising=False)
-
-    async def sleep(seconds):
-        slept.append(seconds)
-
-    monkeypatch.setattr(ter, '_sleep', sleep, raising=False)
-
-    def install(count=6, fail=(), once=False):
-        def handler(request):
-            page = int(request.url.params['page'])
-            calls.append(page)
-            if page in fail and (not once or calls.count(page) == 1):
-                return httpx.Response(429, headers={'Retry-After': '30'})
-            return httpx.Response(200, json={'data': [_feed_row('Example Fund', 'E/1')],
-                                            'meta': {'pageCount': count}})
-        real_client = httpx.AsyncClient
-        monkeypatch.setattr(ter.httpx, 'AsyncClient',
-                            lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
-
-    return saved, calls, slept, install
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(ter.httpx, 'AsyncClient',
+                        lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
 
 
-def _paged_db():
+def test_the_whole_month_is_read_from_one_excel_download(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(dict(request.url.params))
+        return httpx.Response(200, content=ter_workbook([
+            ('E/1', 'Example Fund', datetime(2026, 12, 1), 1.85, 0.75),
+            ('E/2', 'Other Fund', datetime(2026, 12, 2), 0, None),
+        ]))
+
+    _amfi_file(monkeypatch, handler)
+    rows = asyncio.run(_fetch_ter_rows('12-2026'))
+    assert len(calls) == 1 and calls[0]['excel'] == 'true' and calls[0]['Month'] == '12-2026'
+    # the disclaimer lines under the table are not rows
+    assert rows == [
+        {'NSDLSchemeCode': 'E/1', 'Scheme_Name': 'Example Fund', 'TER_Date': '2026-12-01', 'R_TER': 1.85, 'D_TER': 0.75},
+        {'NSDLSchemeCode': 'E/2', 'Scheme_Name': 'Other Fund', 'TER_Date': '2026-12-02', 'R_TER': 0, 'D_TER': None},
+    ]
+
+
+def test_a_429_is_waited_out_and_asked_again(monkeypatch):
+    from app.services.analytics import amfi_ter_client as ter
+    answers = [httpx.Response(429, headers={'Retry-After': '30'}),
+               httpx.Response(200, content=ter_workbook([('E/1', 'Example Fund', datetime(2026, 12, 1), 1.85, 0.75)]))]
+    _amfi_file(monkeypatch, lambda request: answers.pop(0))
+    assert len(asyncio.run(_fetch_ter_rows('12-2026'))) == 1
+    ter._sleep.assert_awaited_once_with(30)
+
+
+@pytest.mark.parametrize('response', [
+    httpx.Response(429), httpx.Response(500), httpx.Response(200, content=b'<html>blocked</html>'),
+    httpx.Response(200, content=ter_workbook([], header=('Code', 'Name'))),
+])
+def test_a_download_that_is_not_the_expected_file_saves_nothing(monkeypatch, response):
+    _amfi_file(monkeypatch, lambda request: response)
     db = _session()
-    _master(db, 'Example Fund Direct', 'Example Fund', SchemePlanType.DIRECT, code='E/1')
-    return db
-
-
-def test_429_on_page_5_then_success(paged_feed):
-    saved, calls, slept, install = paged_feed
-    install(count=5, fail=(5,), once=True)
-    result = asyncio.run(refresh_ter(_paged_db(), month='01-2027'))
-    assert result.success and calls.count(5) == 2
-    assert [s for s in slept if s != 1] == [30]
-    assert slept.count(1) == 4
-
-
-def test_429_all_day_keeps_the_other_pages(paged_feed):
-    saved, calls, slept, install = paged_feed
-    install(count=5, fail=(5,))
-    result = asyncio.run(refresh_ter(_paged_db(), month='01-2027'))
-    assert set(saved) == {1, 2, 3, 4}
-    assert not result.success and result.matched > 0
-    assert sum(s for s in slept if s != 1) == 1200
-
-
-def test_next_day_asks_only_for_missing_pages(paged_feed):
-    saved, calls, slept, install = paged_feed
-    for page in range(1, 5):
-        saved[page] = {'data': [_feed_row('Example Fund', 'E/1')], 'meta': {'pageCount': 6}}
-    install()
-    assert asyncio.run(refresh_ter(_paged_db(), month='01-2027')).success
-    assert calls == [1, 5, 6]
-
-
-def test_changed_page_count_starts_again(paged_feed):
-    saved, calls, slept, install = paged_feed
-    for page in range(1, 5):
-        saved[page] = {'data': [_feed_row('Example Fund', 'E/1')], 'meta': {'pageCount': 6}}
-    install(count=7)
-    assert asyncio.run(refresh_ter(_paged_db(), month='01-2027')).success
-    assert calls == [1, 2, 3, 4, 5, 6, 7]
-
-
-def test_partial_run_never_clears_a_ratio(paged_feed):
-    saved, calls, slept, install = paged_feed
-    install(count=5, fail=(5,))
-    db = _paged_db()
-    unseen = _master(db, 'Unseen Direct', 'Unseen', SchemePlanType.DIRECT, code='U/1')
-    db.add(SchemeTer(scheme_id=unseen.id, reference_period=date(2027, 1, 1), ter_value=Decimal('0.52')))
+    fund = _master(db, 'Example Fund Direct', 'Example Fund', SchemePlanType.DIRECT, code='E/1')
+    db.add(SchemeTer(scheme_id=fund.id, reference_period=date(2026, 12, 1), ter_value=Decimal('0.52')))
     db.commit()
-    result = asyncio.run(refresh_ter(db, month='01-2027'))
-    assert not result.success and result.matched == 1
-    assert db.get(SchemeTer, (unseen.id, date(2027, 1, 1))).ter_value == Decimal('0.52')
-
-
-def test_alert_after_three_incomplete_days(paged_feed, monkeypatch):
-    from app.services.admin import degraded
-    saved, calls, slept, install = paged_feed
-    install(count=5, fail=(5,))
-    alerts = []
-    monkeypatch.setattr(degraded, 'record_degraded', lambda *args: alerts.append(args[:3]))
-    result = asyncio.run(refresh_ter(_paged_db(), month='01-2027'))
-    assert result.incomplete_days == 3
-    assert alerts == [('Expense ratios', 'incomplete', '01-2027')]
-
-
-def test_resumed_run_never_clears_a_ratio(paged_feed):
-    saved, calls, slept, install = paged_feed
-    for page in range(1, 5):
-        saved[page] = {'data': [_feed_row('Example Fund', 'E/1')], 'meta': {'pageCount': 6}}
-    install()
-    db = _paged_db()
-    unseen = _master(db, 'Unseen Direct', 'Unseen', SchemePlanType.DIRECT, code='U/1')
-    db.add(SchemeTer(scheme_id=unseen.id, reference_period=date(2027, 1, 1), ter_value=Decimal('0.52')))
-    db.commit()
-    assert asyncio.run(refresh_ter(db, month='01-2027')).success
-    assert db.get(SchemeTer, (unseen.id, date(2027, 1, 1))).ter_value == Decimal('0.52')
-
-
-def test_page_store_saves_metadata_and_ignores_old_pages(monkeypatch):
-    import io
-    import json
-    from datetime import datetime, timedelta, timezone
-    from app.services.analytics import ter_page_store as storage
-    objects = {}
-
-    class Client:
-        def put_object(self, *, Bucket, Key, Body):
-            objects[Key] = Body
-
-        def get_object(self, *, Bucket, Key):
-            return {'Body': io.BytesIO(objects[Key])}
-
-        def get_paginator(self, name):
-            return self
-
-        def paginate(self, *, Bucket, Prefix):
-            return [{'Contents': [{'Key': key} for key in objects if key.startswith(Prefix)]}]
-
-    monkeypatch.setenv('PORTFOLIO_DISCLOSURE_ARCHIVE_BUCKET', 'synthetic-bucket')
-    monkeypatch.setattr(storage, 'build_s3_client', Client)
-    store = storage.TerPageStore()
-    payload = {'data': [], 'meta': {'pageCount': 6}}
-    store.save('01-2027', 1, payload)
-    stored = json.loads(objects['ter/01-2027/page-1.json'])
-    assert stored['page_count'] == 6 and stored['saved_at']
-    assert store.load('01-2027') == {1: payload}
-    assert store.load('02-2027') == {}
-    assert store.incomplete_days('01-2027', True) == 1
-    assert store.load('01-2027') == {1: payload}  # an unfinished run is resumed
-    assert store.incomplete_days('01-2027', False) == 0
-    assert store.load('01-2027') == {}  # a complete one is not reused the next day
-    store.incomplete_days('01-2027', True)
-    stored['saved_at'] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-    objects['ter/01-2027/page-1.json'] = json.dumps(stored).encode()
-    assert store.load('01-2027') == {}  # left by yesterday's complete run, not by today's unfinished one
-    stored['saved_at'] = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
-    objects['ter/01-2027/page-1.json'] = json.dumps(stored).encode()
-    assert store.load('01-2027') == {}
-
-
-def test_page_store_without_bucket_is_noop(monkeypatch):
-    from app.services.analytics import ter_page_store as storage
-    monkeypatch.setattr(storage, 'build_s3_client', lambda: pytest.fail('No storage without bucket'))
-    store = storage.TerPageStore()
-    store.save('01-2027', 1, {'data': [], 'meta': {'pageCount': 1}})
-    assert store.load('01-2027') == {}
+    result = asyncio.run(refresh_ter(db, month='12-2026'))
+    assert not result.success and result.reason
+    assert db.get(SchemeTer, (fund.id, date(2026, 12, 1))).ter_value == Decimal('0.52')
 
 
 def _scheme(db, name, plan_name_variant, base_name=None):
@@ -235,71 +121,6 @@ def test_parse_amfi_date_accepts_iso_datetime_with_milliseconds_and_z():
     # emits TER_Date as an ISO-8601 datetime, not the "DD-Mon-YYYY" this
     # parser originally targeted.
     assert _parse_amfi_date("2026-08-01T00:00:00.000Z") == date(2026, 8, 1)
-
-
-def test_fetch_ter_rows_unwraps_data_meta_envelope_and_paginates():
-    # Live-verified 2026-08-14: this endpoint wraps each page's rows in
-    # {"data": [...], "meta": {"page", "pageSize", "total", "pageCount"}}
-    # rather than returning a bare list — treating the envelope itself as
-    # the row list silently iterated over its two string keys ("data",
-    # "meta") instead of any real row, which is the true root cause behind
-    # the earlier "stray non-dict row" symptom.
-    pages = {
-        1: {
-            "data": [{"NSDLSchemeCode": "TEST/CODE", "Scheme_Name": "HDFC Flexi Cap Fund", "TER_Date": "2026-08-01T00:00:00.000Z"}],
-            "meta": {"page": 1, "pageSize": 1, "total": 2, "pageCount": 2},
-        },
-        2: {
-            "data": [{"NSDLSchemeCode": "TEST/CODE", "Scheme_Name": "ICICI Prudential Bluechip Fund", "TER_Date": "2026-08-01T00:00:00.000Z"}],
-            "meta": {"page": 2, "pageSize": 1, "total": 2, "pageCount": 2},
-        },
-    }
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        page = int(request.url.params["page"])
-        return httpx.Response(200, json=pages[page])
-
-    transport = httpx.MockTransport(handler)
-    real_async_client = httpx.AsyncClient
-
-    async def _run():
-        with patch(
-            "app.services.analytics.amfi_ter_client.httpx.AsyncClient",
-            lambda *a, **k: real_async_client(*a, transport=transport, **k),
-        ):
-            return await _fetch_ter_rows("08-2026")
-
-    rows = asyncio.run(_run())
-    assert [r["Scheme_Name"] for r in rows] == ["HDFC Flexi Cap Fund", "ICICI Prudential Bluechip Fund"]
-
-
-def test_fetch_ter_rows_fetches_pages_one_at_a_time_in_order():
-    """Fetch every page one at a time, in order."""
-    page_count = 5
-    pages = {
-        p: {
-            "data": [{"NSDLSchemeCode": "TEST/CODE", "Scheme_Name": f"Fund {p}", "TER_Date": "2026-08-01T00:00:00.000Z"}],
-            "meta": {"page": p, "pageSize": 1, "total": page_count, "pageCount": page_count},
-        }
-        for p in range(1, page_count + 1)
-    }
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        page = int(request.url.params["page"])
-        return httpx.Response(200, json=pages[page])
-
-    transport = httpx.MockTransport(handler)
-    real_async_client = httpx.AsyncClient
-
-    async def _run():
-        with patch(
-            "app.services.analytics.amfi_ter_client.httpx.AsyncClient",
-            lambda *a, **k: real_async_client(*a, transport=transport, **k),
-        ):
-            return await _fetch_ter_rows("08-2026")
-
-    rows = asyncio.run(_run())
-    assert [r["Scheme_Name"] for r in rows] == [f"Fund {p}" for p in range(1, page_count + 1)]
 
 
 def test_refresh_ter_data_upserts_regular_and_direct_variants_from_shared_row():

@@ -150,7 +150,7 @@ def install_read_only_guard(db: Session, allow_nav_cache_writes: bool = False) -
 def disable_live_nav_warming() -> None:
     """The comparison and ranking normally top up missing NAVs from the network first (and write them).
     This export reads only the NAVs already stored."""
-    async def _no_warm(db, schemes):
+    async def _no_warm(db, schemes, **_):
         return None
 
     category_ranking.warm_nav_history = _no_warm

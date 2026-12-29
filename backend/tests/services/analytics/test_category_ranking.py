@@ -924,3 +924,19 @@ def test_legacy_is_the_three_year_average_when_no_fund_has_a_five_year_return():
     assert category_blended_weighted_average(detailed, sizes) == periods["3y"] == (
         Decimal("0.25"), 3, "fund_size", 1,
     )
+
+
+def test_a_ranking_waits_only_for_peers_that_have_no_price_history():
+    """A stale peer with history was fetched live on every rebuild and often
+    hung for 30 s (29 Dec). The 06:00 job keeps peer prices; only a peer with
+    nothing stored is fetched here."""
+    ranking = category_ranking_module
+    db = _session()
+    stale, empty, one_row = (_scheme(db, name) for name in ("Stale", "Empty", "One row"))
+    for scheme, days in ((stale, (400, 40)), (one_row, (400,))):
+        for ago in days:
+            db.add(NavHistory(scheme_id=scheme.id, date=date.today() - timedelta(days=ago), nav=Decimal("10")))
+    db.commit()
+    with patch.object(ranking, "warm_nav_history", new=AsyncMock()) as warm:
+        asyncio.run(ranking._compute_category_returns_detailed(db, [stale, empty, one_row], date.today()))
+    assert warm.await_args.kwargs["fresh_ids"] == {stale.id}

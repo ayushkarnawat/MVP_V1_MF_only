@@ -115,7 +115,7 @@ def test_every_summary_total_is_a_countifs_over_pool_and_equals_the_product_tota
     monkeypatch.setattr(category_ranking, "_category_returns_cache", {})
     monkeypatch.setattr(category_ranking, "_category_short_history_cache", {})
 
-    async def no_warming(db, peers):
+    async def no_warming(db, peers, **_):
         pass
 
     monkeypatch.setattr(category_ranking, "warm_nav_history", no_warming)
