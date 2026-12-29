@@ -19,9 +19,11 @@ import { pickBiggestMove } from "./circle/pick";
 import { MIRA_COPY } from "./copy";
 import type { SendReact } from "./KnowsAboutYou";
 import { askMira, getBriefing, getMiraStatus, postPoints, sendReaction, changeMemory, type PointsIn } from "./miraApi";
+import { createJob, listJobs, undoJob } from "./jobsApi";
+import { DropAnywhere } from "./jobs/DropAnywhere";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
-import type { Briefing, Chip, Do, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
+import type { Briefing, Chip, Do, Job, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
 import type { CircleChartRegistration, ToastItem, UseMiraValue } from "./uiTypes";
 
 const LazyMiraPanel = lazy(() =>
@@ -113,6 +115,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [sheetId, setSheetId] = useState<string | undefined>(undefined);
   const [lastCircle, setLastCircle] = useState<{ body: PointsIn; dates: string[]; turnId: string } | null>(null);
   const [circleRange, setCircleRange] = useState<{ chart: string; series: string; fromIndex: number; toIndex: number } | null>(null);
+  const [activeJob, setActiveJob] = useState<Job | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const lastAskRef = useRef<
@@ -234,11 +237,71 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     }
   }, [scopeKey, whoLabel, turns.length, streaming, pendingQuestion, copy]);
 
-  const showToast = useCallback((text: string, onUndo?: () => void) => {
+  useEffect(() => {
+    if (!status?.enabled || consentNeeded) return;
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/mira-share-sw.js").catch(() => {});
+    }
+  }, [status?.enabled, consentNeeded]);
+
+  useEffect(() => {
+    if (!isOpen || !status?.enabled || consentNeeded) return;
+    const controller = new AbortController();
+    listJobs(controller.signal)
+      .then(jobs => {
+        const openJob = jobs.find(j => j.status === "reading" || j.status === "needs" || j.status === "ready");
+        if (openJob) setActiveJob(prev => prev ?? openJob);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isOpen, status?.enabled, consentNeeded]);
+
+  const showToast = useCallback((text: string, onUndo?: () => void, durationMs = 5000) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ text, onUndo });
-    toastTimerRef.current = setTimeout(() => setToast(null), 5000);
+    toastTimerRef.current = setTimeout(() => setToast(null), durationMs);
   }, []);
+
+  const handleFiles = useCallback((files: File[]) => {
+    if (files.length === 0) return;
+    void createJob({ files })
+      .then(job => {
+        setActiveJob(job);
+        setIsOpen(true);
+        if (files.length >= 2) {
+          setActiveSheet("drawer");
+          setSheetId(job.id);
+        }
+      })
+      .catch(err => {
+        const msg = err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined;
+        showToast(msg ?? copy.streamFailedText);
+      });
+  }, [copy.streamFailedText, showToast]);
+
+  useEffect(() => {
+    if (!status?.enabled || consentNeeded || typeof window === "undefined" || !("caches" in window)) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mira-share") !== "1") return;
+    params.delete("mira-share");
+    const nextSearch = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`);
+
+    void window.caches.open("mira-share").then(async cache => {
+      const keys = await cache.keys();
+      const files: File[] = [];
+      for (const req of keys) {
+        const res = await cache.match(req);
+        if (res) {
+          const blob = await res.blob();
+          const rawName = res.headers.get("X-Mira-Filename") ?? `shared-${files.length}`;
+          files.push(new File([blob], decodeURIComponent(rawName), { type: blob.type }));
+        }
+        await cache.delete(req);
+      }
+      if (files.length > 0) handleFiles(files);
+    }).catch(() => {});
+  }, [status?.enabled, consentNeeded, handleFiles]);
 
   const currentChips = useMemo<Chip[]>(() => {
     const route = overridePage?.route ?? location.pathname;
@@ -588,6 +651,12 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   return (
     <MiraContext.Provider value={value}>
       {children}
+      <DropAnywhere
+        enabled={isOpen}
+        language={status?.language ?? "en"}
+        onFiles={handleFiles}
+        onError={msg => showToast(msg)}
+      />
       {popupPortal}
       {toastPortal}
       {isOpen && activeSheet !== "lives" && (
@@ -645,8 +714,29 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           <LazySheetHost
             sheet={activeSheet}
             id={sheetId}
+            job={activeJob ?? undefined}
             memberId={viewMode === "member" ? memberId : null}
             language={status?.language ?? "en"}
+            onJobUpdate={setActiveJob}
+            onJobDone={doneJob => {
+              setActiveJob(doneJob);
+              if (doneJob.toast) {
+                showToast(
+                  doneJob.toast,
+                  doneJob.can_undo
+                    ? () => {
+                        void undoJob(doneJob.id)
+                          .then(undone => {
+                            setActiveJob(undone);
+                            showToast(undone.toast ?? copy.undone);
+                          })
+                          .catch(err => showToast(failedWords(err)));
+                      }
+                    : undefined,
+                  10_000,
+                );
+              }
+            }}
             onClose={closeSheet}
             onDo={d => {
               if (d.kind === "react") { void handleReact(d); return; }

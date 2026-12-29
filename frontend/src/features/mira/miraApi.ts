@@ -266,3 +266,51 @@ export async function postPoints(body: PointsIn, signal?: AbortSignal): Promise<
     signal?.removeEventListener("abort", onParentAbort);
   }
 }
+
+export async function orderCheck(
+  body: { lines: string[] } | { fields: Record<string, string> },
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch("/mira/order-check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export async function getOutgoings(
+  month: string,
+  memberId?: string | null,
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const query = new URLSearchParams({ month });
+  if (memberId) query.set("member_id", memberId);
+  const res = await miraFetch(`/mira/outgoings?${query.toString()}`, { signal });
+  return (await res.json()) as WideSheet;
+}
+
+export async function addOutgoing(
+  body: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch("/mira/outgoings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export async function deleteOutgoing(
+  id: string,
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch(`/mira/outgoings?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}

@@ -68,6 +68,28 @@ export interface GalleryCase {
   lasso?: { d: string; dashed?: boolean };
   pointer?: { left: number; top: number; d?: string };
   tip?: { left: number; top: number; text: string };
+  attachment?: { badge: string; name: string };
+  staticToast?: { text: string; action: string };
+  drawer?: {
+    stage: "start" | "sorted" | "done";
+    pileMore?: string;
+    pileBgs?: string[];
+    summaryTitle?: string;
+    summaryText?: string;
+    choices?: string[];
+    confirmLabel?: string;
+  };
+  say?: {
+    savedTitle?: string;
+    savedText?: string;
+    examples: string[];
+  };
+  phoneShot?: {
+    title: string;
+    rows: { label: string; value: string }[];
+    badge: string;
+  };
+  orderLive?: boolean;
 }
 
 export interface CircleChartRegistration {

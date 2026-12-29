@@ -93,6 +93,41 @@ export const MIRA_COPY: Record<Lang, {
   circleOneForMe: string;
   pointerGo: string;
   pointerPressItYourself: string;
+  dropAnywhereHint: string;
+  maxFilesError: string;
+  changedPreviewNotice: string;
+  nothingSavedYet: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  passwordSubmit: string;
+  yesSave: string;
+  cancel: string;
+  undoEverything: string;
+  giveAllToMira: string;
+  emptyTheDrawer: string;
+  whatYouDropped: string;
+  activityTitle: string;
+  activitySub: string;
+  activityFoot: string;
+  activityLook: string;
+  activityToday: string;
+  activityYesterday: string;
+  activityEarlier: string;
+  drawerEmpty: string;
+  saved: string;
+  allPapersSorted: string;
+  readingPaper: string;
+  stillInPile: string;
+  readOnDevice: string;
+  cannotReadOnDevice: string;
+  sendPictureToServer: string;
+  maskingNotice: string;
+  previousMonth: string;
+  nextMonth: string;
+  noPaymentsMonth: string;
+  confirmCell: string;
+  addPicture: string;
+  editFieldSave: string;
 }> = {
   en: {
     name: "Mira",
@@ -197,6 +232,41 @@ export const MIRA_COPY: Record<Lang, {
     circleOneForMe: "Circle one for me",
     pointerGo: "Go",
     pointerPressItYourself: "Please press that button yourself.",
+    dropAnywhereHint: "Drop anywhere for Mira",
+    maxFilesError: "20 files at most.",
+    changedPreviewNotice: "Something changed since. Please look again.",
+    nothingSavedYet: "Nothing is saved until you say yes",
+    passwordLabel: "Password",
+    passwordPlaceholder: "Type the file password",
+    passwordSubmit: "Open file",
+    yesSave: "Yes",
+    cancel: "Cancel",
+    undoEverything: "Undo everything",
+    giveAllToMira: "Give it all to Mira",
+    emptyTheDrawer: "Empty the drawer",
+    whatYouDropped: "What you dropped",
+    activityTitle: "Activity",
+    activitySub: "Everything Mira did for you",
+    activityFoot: "Mira never deletes, pays or sends anything.",
+    activityLook: "Look",
+    activityToday: "Today",
+    activityYesterday: "Yesterday",
+    activityEarlier: "Earlier",
+    drawerEmpty: "Drawer empty",
+    saved: "Saved",
+    allPapersSorted: "All {n} papers have been sorted. Undo puts them back here.",
+    readingPaper: "Reading paper {i} of {n}: {name}",
+    stillInPile: "{n} papers, still in a pile.",
+    readOnDevice: "Read on this device",
+    cannotReadOnDevice: "I cannot read pictures on this device. Send this picture to the server to read it?",
+    sendPictureToServer: "Send picture",
+    maskingNotice: "Card, PAN and account numbers are hidden before anything leaves.",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    noPaymentsMonth: "No payments in this month.",
+    confirmCell: "Confirm",
+    addPicture: "Add a picture",
+    editFieldSave: "Save",
   },
   hi: {
     name: "Mira",
@@ -297,6 +367,41 @@ export const MIRA_COPY: Record<Lang, {
     circleOneForMe: "मेरे लिए एक घेरा बनाएँ",
     pointerGo: "चलो",
     pointerPressItYourself: "कृपया यह बटन खुद दबाएँ।",
+    dropAnywhereHint: "Mira के लिए कहीं भी छोड़िए",
+    maxFilesError: "एक बार में ज़्यादा से ज़्यादा 20 फ़ाइलें।",
+    changedPreviewNotice: "तब से कुछ बदला है। कृपया फिर से देखिए।",
+    nothingSavedYet: "जब तक आप हाँ नहीं कहते, कुछ सेव नहीं होता",
+    passwordLabel: "पासवर्ड",
+    passwordPlaceholder: "फ़ाइल का पासवर्ड लिखिए",
+    passwordSubmit: "फ़ाइल खोलिए",
+    yesSave: "हाँ",
+    cancel: "रद्द कीजिए",
+    undoEverything: "सब वापस लीजिए",
+    giveAllToMira: "सब Mira को दीजिए",
+    emptyTheDrawer: "दराज खाली कीजिए",
+    whatYouDropped: "आपने क्या डाला",
+    activityTitle: "गतिविधि",
+    activitySub: "Mira ने आपके लिए जो कुछ किया",
+    activityFoot: "Mira कभी कुछ डिलीट नहीं करती, पैसे नहीं भेजती।",
+    activityLook: "देखिए",
+    activityToday: "आज",
+    activityYesterday: "कल",
+    activityEarlier: "पहले",
+    drawerEmpty: "दराज खाली",
+    saved: "सेव हो गया",
+    allPapersSorted: "सभी {n} काग़ज़ अलग-अलग कर दिए गए। वापस लेने पर वे फिर यहाँ आ जाएँगे।",
+    readingPaper: "{n} में से {i}वाँ काग़ज़ पढ़ रही हूँ: {name}",
+    stillInPile: "{n} काग़ज़, अभी एक ढेर में हैं।",
+    readOnDevice: "इसी डिवाइस पर पढ़ा गया",
+    cannotReadOnDevice: "मैं इस डिवाइस पर तस्वीर नहीं पढ़ पा रही। क्या इसे पढ़ने के लिए सर्वर पर भेजें?",
+    sendPictureToServer: "तस्वीर भेजिए",
+    maskingNotice: "कुछ भी बाहर जाने से पहले कार्ड, PAN और खाता नंबर छिपा दिए जाते हैं।",
+    previousMonth: "पिछला महीना",
+    nextMonth: "अगला महीना",
+    noPaymentsMonth: "इस महीने कोई भुगतान नहीं है।",
+    confirmCell: "पक्का कीजिए",
+    addPicture: "तस्वीर डालिए",
+    editFieldSave: "सेव कीजिए",
   },
 };
 
