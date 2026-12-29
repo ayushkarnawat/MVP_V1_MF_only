@@ -5,6 +5,17 @@ import { fixture } from "./fixtures";
 import { newsFixture } from "./fixtures/newsFixtures";
 import { greetingLine } from "./homeFormat";
 import { HomePage } from "./HomePage";
+import { MiraProvider } from "../../shell";
+import { ApiError } from "../../lib/apiClient";
+
+vi.mock("../mira/miraApi", () => ({
+  getMiraStatus: () => Promise.reject(new ApiError(404, { code: "not_enabled" })),
+  getBriefing: () => Promise.resolve(null),
+  askMira: vi.fn(),
+  getReceipt: vi.fn(),
+  saveReceiptPdf: vi.fn(),
+  sendTurnFeedback: vi.fn(),
+}));
 import { DEV, HttpFailure, MEMBERS, PENDING, mockHomeApi, type HomeRouteName } from "./testing/homeApi";
 import type { MoversResponse, SummaryResponse } from "./types";
 
@@ -17,7 +28,7 @@ function renderHome(options: { member?: boolean } = {}) {
   const scope = options.member
     ? { members: MEMBERS, viewMode: "member" as const, memberId: DEV }
     : { members: MEMBERS };
-  return renderInShell(<HomePage today={TODAY} />, { scope });
+  return renderInShell(<MiraProvider><HomePage today={TODAY} /></MiraProvider>, { scope });
 }
 
 async function allLoaded() {
@@ -314,6 +325,6 @@ describe("HomePage: the greeting's top mover opens the movers popup (register C9
     renderHome();
     await allLoaded();
     fireEvent.click(screen.getByText("Your money, at a glance"));
-    expect(await screen.findByRole("dialog", { name: "Ask Mira" })).toBeInTheDocument();
+    expect(await screen.findByText("Mira is coming soon. Your portfolio assistant will be here to help.")).toBeInTheDocument();
   });
 });

@@ -4,6 +4,17 @@ import { renderInShell } from "../../shell/testing";
 import { fixture } from "./fixtures";
 import { formatRupees } from "./homeFormat";
 import { HomePage } from "./HomePage";
+import { MiraProvider } from "../../shell";
+import { ApiError } from "../../lib/apiClient";
+
+vi.mock("../mira/miraApi", () => ({
+  getMiraStatus: () => Promise.reject(new ApiError(404, { code: "not_enabled" })),
+  getBriefing: () => Promise.resolve(null),
+  askMira: vi.fn(),
+  getReceipt: vi.fn(),
+  saveReceiptPdf: vi.fn(),
+  sendTurnFeedback: vi.fn(),
+}));
 import { HttpFailure, MEMBERS, PENDING, mockHomeApi } from "./testing/homeApi";
 import type { AllocationResponse, WealthSeriesResponse } from "./types";
 
@@ -11,7 +22,7 @@ import type { AllocationResponse, WealthSeriesResponse } from "./types";
 configure({ asyncUtilTimeout: 5000 });
 
 function renderHome() {
-  return renderInShell(<HomePage today="2026-10-23" />, { scope: { members: MEMBERS } });
+  return renderInShell(<MiraProvider><HomePage today="2026-10-23" /></MiraProvider>, { scope: { members: MEMBERS } });
 }
 
 async function ready() {
@@ -314,9 +325,7 @@ describe("HomePage: Mira and information buttons", () => {
     renderHome();
     await ready();
     fireEvent.click(within(screen.getByTestId("home-glance")).getByRole("button"));
-    expect(await screen.findByRole("dialog", { name: "Ask Mira" })).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Ask Mira" }), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask Mira" })).toBeNull());
+    expect(await screen.findByText("Mira is coming soon. Your portfolio assistant will be here to help.")).toBeInTheDocument();
   });
 
   it("opens the same dialog from the wealth card's calculation button", async () => {
@@ -324,7 +333,7 @@ describe("HomePage: Mira and information buttons", () => {
     renderHome();
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "How is this calculated?" }));
-    expect(await screen.findByRole("dialog", { name: "Ask Mira" })).toBeInTheDocument();
+    expect(await screen.findByText("Mira is coming soon. Your portfolio assistant will be here to help.")).toBeInTheDocument();
   });
 
   it("starts with no dialog open", async () => {

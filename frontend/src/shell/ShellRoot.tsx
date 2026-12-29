@@ -10,6 +10,7 @@ import { usePageModule } from "./layout/pageModules";
 import { PageState } from "./layout/PageState";
 import { ScopeProvider } from "./scope/ScopeProvider";
 import { ImportProvider } from "./nav/ImportProvider";
+import { MiraProvider } from "../features/mira";
 
 function LazyPage({ route }: { route: ShellRoute }) {
   const Page = usePageModule(route.page);
@@ -35,5 +36,5 @@ export function ShellRoutes({ routes: supplied }: { routes?: ShellRoute[] } = {}
 }
 
 export function ShellRoot() {
-  return <BrowserRouter><ScopeProvider><ImportProvider><ShellRoutes /></ImportProvider></ScopeProvider></BrowserRouter>;
+  return <BrowserRouter><ScopeProvider><ImportProvider><MiraProvider><ShellRoutes /></MiraProvider></ImportProvider></ScopeProvider></BrowserRouter>;
 }

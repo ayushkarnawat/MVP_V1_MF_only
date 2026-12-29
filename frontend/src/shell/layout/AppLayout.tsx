@@ -47,7 +47,7 @@ export function AppLayout() {
     <Sidebar pathname={pathname} />
     <div className="flex min-w-0 flex-1 flex-col">
       <TopBar />
-      <main ref={pageArea} className="min-h-0 flex-1 overflow-y-auto p-6">
+      <main ref={pageArea} data-mira-page="" className="min-h-0 flex-1 overflow-y-auto p-6">
         {isHome && freshness.data && (
           <FreshnessBar
             key={freshnessUserId}

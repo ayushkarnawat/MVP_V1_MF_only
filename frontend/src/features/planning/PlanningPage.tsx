@@ -2,7 +2,7 @@ import { ArrowRight, ChartColumn, ChevronLeft, Sprout } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { PageSearch } from "@/components/search/PageSearch";
 import { PageLayout } from "@/shell/layout/PageLayout";
-import { MiraComingSoonDialog } from "@/shell/mira/MiraComingSoonDialog";
+import { useMira } from "@/shell";
 import { useImport, useScope } from "@/shell/scope/ScopeContext";
 import {
   BACK_LABEL,
@@ -66,7 +66,7 @@ function ChoiceCard({ title, line, icon, tint, onClick }: ChoiceCardProps) {
 
 export default function PlanningPage() {
   const [state, setState] = useState<PlanningHistoryState>(LANDING);
-  const [miraOpen, setMiraOpen] = useState(false);
+  const { openMira } = useMira();
   const { openImport } = useImport();
   const { userId } = useScope();
   const search = (
@@ -139,10 +139,9 @@ export default function PlanningPage() {
             selectedId={state.scenarioId}
             onSelect={id => go({ planning: "market", scenarioId: id })}
             onImport={() => openImport()}
-            onLearnMore={() => setMiraOpen(true)}
+            onLearnMore={() => openMira({ ask: "Tell me about this scenario", page: { route: "/planning", card: state.scenarioId ?? undefined } })}
           />
         </PageLayout>
-        <MiraComingSoonDialog open={miraOpen} onOpenChange={setMiraOpen} />
       </div>
     );
   }

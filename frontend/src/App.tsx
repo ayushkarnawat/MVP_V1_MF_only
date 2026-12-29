@@ -1,10 +1,14 @@
 import { lazy, Suspense, useState, useEffect } from "react";
+import { MemoryRouter } from "react-router";
 import { AuthProvider, useAuth } from "./features/auth/AuthContext";
 import { AuthEntryFlow } from "./features/auth/AuthEntryFlow";
 import { OnboardingFlow } from "./features/auth/OnboardingFlow";
 import { variantFor } from "./features/auth/redesign/variant";
 import { devIndexEnabled } from "./features/auth/redesign/devIndexGuard";
+import { miraGalleryEnabled } from "./features/mira/galleryGuard";
 import { ShellRoot } from "./shell/ShellRoot";
+import { ScopeProvider } from "./shell/scope/ScopeProvider";
+import { MiraProvider } from "./features/mira";
 import { MobileRoot } from "./mobile/MobileRoot";
 import { MobileLandingPage } from "./mobile/features/landing/MobileLandingPage";
 import { MobileJourneyContext } from "./features/auth/mobileJourneyContext";
@@ -17,6 +21,7 @@ import { MaintenanceBanner } from "./components/core/maintenance-banner";
 
 // The dev index of the new auth screens is a separate chunk, reachable only in a development build.
 const DevIndex = lazy(() => import("./features/auth/redesign/DevIndex").then((m) => ({ default: m.DevIndex })));
+const MiraGallery = lazy(() => import("./features/mira/gallery/Gallery").then((m) => ({ default: m.Gallery })));
 
 function useIsMobileViewport(breakpoint = 768) {
   const [isMobile, setIsMobile] = useState(() => {
@@ -118,7 +123,8 @@ function MainApp() {
 
     return (
       <ReconsentGate>
-        <MobileRoot />
+        {/* Mira needs the family selection and a page. The phone app stays outside the browser router, so its page lives in memory. */}
+        <MemoryRouter initialEntries={["/home"]}><ScopeProvider><MiraProvider><MobileRoot /></MiraProvider></ScopeProvider></MemoryRouter>
       </ReconsentGate>
     );
   }
@@ -144,6 +150,13 @@ function App() {
     return (
       <Suspense fallback={null}>
         <DevIndex />
+      </Suspense>
+    );
+  }
+  if (typeof window !== "undefined" && miraGalleryEnabled(import.meta.env.DEV, window.location.pathname)) {
+    return (
+      <Suspense fallback={null}>
+        <MiraGallery />
       </Suspense>
     );
   }

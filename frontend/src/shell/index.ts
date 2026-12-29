@@ -23,4 +23,4 @@ export { PageState } from "./layout/PageState";
 export type { PageStateProps } from "./layout/PageState";
 export { default as PlaceholderPage } from "./layout/PlaceholderPage";
 export { default as NotFoundPage } from "./layout/NotFoundPage";
-export { MiraComingSoonDialog } from "./mira/MiraComingSoonDialog";
+export { MiraProvider, useMira } from "../features/mira";

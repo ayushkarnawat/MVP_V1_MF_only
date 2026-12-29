@@ -33,11 +33,11 @@ span  "Suresh (Papa)"  1027 282 113 32  13/600  rgb(17,17,17)  99px
 span  "Gold"  1147 282 53 32  13/600  rgb(17,17,17)  99px
 span  "Today"  1206 282 61 32  13/600  rgb(17,17,17)  99px
 div.mira-num  "₹5,54,800"  1009 348 398 46  44/600  rgb(17,17,17)  0px
-p  "Papa ka poora portfolio gold fund mein hai. Is mah"  1009 400 398 45  15/400  rgb(75,75,75)  0px
-b  "₹14,600"  1009 422 58 21  15/700  rgb(17,17,17)  0px
-span.mira-chk  "Prices 24 Dec ke. Awaaz likhne ke baad delete ho g"  1009 459 398 20  13/400  rgb(107,107,107)  0px
-button.mira-pl  "Bolkar sunao"  1009 486 114 40  14.5/400  rgb(17,17,17)  99px
-button.mira-pl  "Working dikhao"  1131 486 130 40  14.5/400  rgb(17,17,17)  99px
+p  "पापा का पूरा पोर्टफोलियो गोल्ड फंड में है। इस महीन"  1009 400 398 23  15/400  rgb(75,75,75)  0px
+b  "₹14,600"  1300 400 58 21  15/700  rgb(17,17,17)  0px
+span.mira-chk  "24 दिसंबर के दाम। लिखने के बाद आवाज़ मिटा दी गई।"  1009 436 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "सुनाइए"  1009 464 68 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "हिसाब दिखाइए"  1085 464 112 40  14.5/400  rgb(17,17,17)  99px
 div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
 button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px
 span.mira-micb  (box)  1344 811 62 62  14.5/400  rgb(75,75,75)  50%

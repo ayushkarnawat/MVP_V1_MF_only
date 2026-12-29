@@ -40,13 +40,24 @@ import { analyticsStore } from "../data/analyticsStore";
 import OverviewPage from "./OverviewPage";
 import { familyView } from "../fixtures/synopsis";
 import type { SynopsisResponse } from "../types";
+import { MiraProvider } from "../../../shell";
+import { ApiError } from "../../../lib/apiClient";
+
+vi.mock("@/features/mira/miraApi", () => ({
+  getMiraStatus: () => Promise.reject(new ApiError(404, { code: "not_enabled" })),
+  getBriefing: () => Promise.resolve(null),
+  askMira: vi.fn(),
+  getReceipt: vi.fn(),
+  saveReceiptPdf: vi.fn(),
+  sendTurnFeedback: vi.fn(),
+}));
 
 const members = [{ id: "m1", name: "Siddharth" }, { id: "m2", name: "Aarohi" }, { id: "m3", name: "Parents" }];
 const bundle = (rows = fx.holdings()) => { const r = fx.aggregateHoldings(); return { holdings: rows, members: r.members, xirr: { lifetime: "0.1612", current: "0.1480", disclaimers: { lifetime: { alt_xirr: "0.1105", opening_cost_share: "0.3800" }, current: null } }, realized: r.realized_summary! }; };
 
 function Probe() { const l = useLocation(); return <output data-testid="loc">{l.pathname + l.search}</output>; }
 function mount(opts: Parameters<typeof renderInShell>[1] = {}, path = "/portfolio/mutual-funds") {
-  return renderInShell(<><OverviewPage /><Probe /></>, { path, scope: { members }, ...opts });
+  return renderInShell(<MiraProvider><OverviewPage /><Probe /></MiraProvider>, { path, scope: { members }, ...opts });
 }
 const page = async () => { await screen.findByTestId("value-total"); await screen.findByTestId("row-S-KOTAK:m1"); await screen.findByRole("heading", { name: "AMC Allocation" }); };
 
@@ -169,7 +180,7 @@ describe("OverviewPage", () => {
     mount();
     await page();
     fireEvent.click(screen.getByRole("button", { name: "Analyse with Mira" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Mira is coming soon");
+    expect(await screen.findByText("Mira is coming soon. Your portfolio assistant will be here to help.")).toBeInTheDocument();
   });
   it("shows the empty state with an Add your first investment button that opens the import flow", async () => {
     mocks.getHoldingsBundle.mockResolvedValue(bundle([]));

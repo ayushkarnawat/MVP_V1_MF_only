@@ -1,0 +1,21 @@
+/* Mira in the real app. mira.css holds the approved look; this file only says where things sit. Copy as it is. */
+.mira-app { position: static; }
+.mira-app .mira-mp, .mira-app .mira-ws, .mira-app .mira-dim, .mira-app .mira-toast, .mira-app .mira-wb1, .mira-app .mira-lit, .mira-app .mira-ptr, .mira-app .mira-las, .mira-app .mira-tipx, .mira-app .mira-micb { position: fixed; z-index: 60; }
+.mira-app .mira-ws { z-index: 62; }
+.mira-app .mira-dim { z-index: 61; }
+.mira-app .mira-toast { z-index: 64; }
+.mira-app .mira-ptr, .mira-app .mira-las, .mira-app .mira-lit { pointer-events: none; }
+.mira-app .mira-toast { left: 50%; top: auto; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); }
+.mira-app .mira-toast button { border: 0; background: none; padding: 0; color: #22C55E; font: 700 15px var(--mira-b); cursor: pointer; }
+[data-theme="dark"] .mira-app .mira-toast button { color: #15803D; }
+.mira-app .mira-stage button { cursor: pointer; }
+.mira-app .mira-ws { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1100px, calc(100vw - 48px)); height: min(704px, calc(100dvh - 48px)); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.mira-app .mira-wl, .mira-app .mira-wr { overflow: auto; }
+@media (min-width: 1280px) { html.mira-open [data-mira-page] { padding-right: 464px; } }
+@media (max-width: 767px) {
+  .mira-app .mira-mp { inset: 0; width: auto; border: 0; border-radius: 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
+  .mira-app .mira-ws { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; display: flex; flex-direction: column; overflow: auto; transform: none; }
+  .mira-app .mira-wl, .mira-app .mira-wr { width: auto; overflow: visible; padding: 16px; }
+  .mira-app .mira-wb1 { left: 12px; right: 12px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .mira-app *, .mira-app *::before { animation: none !important; transition: none !important; } }

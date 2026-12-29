@@ -6,8 +6,8 @@ import { rowsInScope } from "@/lib/freshness/format";
 import { useFreshness } from "@/lib/freshness/useFreshness";
 import { paths } from "@/shell/nav/paths";
 import { useAppNavigate } from "@/shell/nav/useAppNavigate";
+import { useMira } from "@/shell";
 import { useImport, useScope } from "../../shell/scope/ScopeContext";
-import { MiraComingSoonDialog } from "../../shell/mira/MiraComingSoonDialog";
 import {
   getAllocation,
   getBenchmarks,
@@ -45,6 +45,7 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
   const todayIso = today ?? istToday();
   const { viewMode, memberId, scopeKey, selectedMember, userId, setMember, setAggregate } = useScope();
   const { openImport } = useImport();
+  const { openMira } = useMira();
   const navigate = useAppNavigate();
   const freshness = useFreshness();
   const scopedFreshness = freshness.data ? rowsInScope(freshness.data.rows, { viewMode, memberId }) : undefined;
@@ -56,7 +57,6 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
   const [chosenBenchmarks, setChosenBenchmarks] = useState<string[]>(() => readStoredBenchmarks());
   const [hidden, setHidden] = useState<boolean>(false);
   const [moversView, setMoversView] = useState<MoversView>("sector");
-  const [miraOpen, setMiraOpen] = useState<boolean>(false);
   const [topMoverRequest, setTopMoverRequest] = useState<{ name: string; schemeId: string | null; token: number } | null>(null);
 
   const summary = useHomeSection(signal => getHomeSummary(scope, signal), [scopeKey]);
@@ -157,7 +157,7 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
         />
       </div>
 
-      <div data-testid="home-wealth">
+      <div data-testid="home-wealth" data-mira-card="home-wealth">
         <WealthCard
           status={wealth.status}
           data={wealth.data}
@@ -176,7 +176,7 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
           onRetry={wealth.retry}
           refreshing={wealth.refreshing}
           onImport={importForScope}
-          onInfo={() => setMiraOpen(true)}
+          onInfo={() => openMira({ ask: "How is this calculated?", page: { route: "/home", card: "home-wealth" } })}
           contractWealth={contractWealth}
         />
       </div>
@@ -193,10 +193,10 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
                 status={glanceStatus}
                 summary={summary.data}
                 movers={movers.data}
-                onOpen={() => setMiraOpen(true)}
+                onOpen={() => openMira({ ask: "Understand today's change", page: { route: "/home", card: "home-wealth" } })}
               />
             </div>
-            <div data-testid="home-allocation" className="xl:col-start-2 xl:row-span-2 xl:row-start-1">
+            <div data-testid="home-allocation" data-mira-card="home-allocation" className="xl:col-start-2 xl:row-span-2 xl:row-start-1">
               <Allocation
                 status={allocation.status}
                 data={allocation.data}
@@ -240,8 +240,6 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
           </div>
         </>
       )}
-
-      <MiraComingSoonDialog open={miraOpen} onOpenChange={setMiraOpen} />
     </div>
   );
 }
