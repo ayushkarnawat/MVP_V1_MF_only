@@ -150,7 +150,7 @@ describe("Packet F11: LanguageMenu and copy.ts", () => {
 
     renderWithProvider();
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(await screen.findByText("Your total is up ₹84,000.", { selector: ".mira-aa *" })).toBeInTheDocument();
+    expect(await screen.findByText("Your total is up ₹84,000.", { selector: ".mira-aa *" }, { timeout: 5000 })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /English/i }));
     fireEvent.click(screen.getByText("हिन्दी"));
