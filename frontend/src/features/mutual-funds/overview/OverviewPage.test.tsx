@@ -169,7 +169,7 @@ describe("OverviewPage", () => {
     mount();
     await page();
     fireEvent.click(screen.getByRole("button", { name: "Analyse with Mira" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Mira is coming soon");
+    expect(await screen.findByText("Mira is coming soon. Your portfolio assistant will be here to help.")).toBeInTheDocument();
   });
   it("shows the empty state with an Add your first investment button that opens the import flow", async () => {
     mocks.getHoldingsBundle.mockResolvedValue(bundle([]));

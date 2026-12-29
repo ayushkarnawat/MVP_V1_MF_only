@@ -4,6 +4,7 @@ import { AuthEntryFlow } from "./features/auth/AuthEntryFlow";
 import { OnboardingFlow } from "./features/auth/OnboardingFlow";
 import { variantFor } from "./features/auth/redesign/variant";
 import { devIndexEnabled } from "./features/auth/redesign/devIndexGuard";
+import { miraGalleryEnabled } from "./features/mira/galleryGuard";
 import { ShellRoot } from "./shell/ShellRoot";
 import { MobileRoot } from "./mobile/MobileRoot";
 import { MobileLandingPage } from "./mobile/features/landing/MobileLandingPage";
@@ -17,6 +18,7 @@ import { MaintenanceBanner } from "./components/core/maintenance-banner";
 
 // The dev index of the new auth screens is a separate chunk, reachable only in a development build.
 const DevIndex = lazy(() => import("./features/auth/redesign/DevIndex").then((m) => ({ default: m.DevIndex })));
+const MiraGallery = lazy(() => import("./features/mira/gallery/Gallery").then((m) => ({ default: m.Gallery })));
 
 function useIsMobileViewport(breakpoint = 768) {
   const [isMobile, setIsMobile] = useState(() => {
@@ -144,6 +146,13 @@ function App() {
     return (
       <Suspense fallback={null}>
         <DevIndex />
+      </Suspense>
+    );
+  }
+  if (typeof window !== "undefined" && miraGalleryEnabled(import.meta.env.DEV, window.location.pathname)) {
+    return (
+      <Suspense fallback={null}>
+        <MiraGallery />
       </Suspense>
     );
   }

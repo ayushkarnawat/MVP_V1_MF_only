@@ -5,6 +5,17 @@ import { clearBackgroundReport, handOffReportJob, updateBackgroundReport } from 
 import { REPORTS_COPY, REPORTS_VAULT_PATH } from "../../components/reports/reportsCopy";
 import { ImportContext, ScopeContext } from "../scope/ScopeContext";
 import { TopBar } from "./TopBar";
+import { MiraProvider } from "../../features/mira";
+import { ApiError } from "../../lib/apiClient";
+
+vi.mock("../../features/mira/miraApi", () => ({
+  getMiraStatus: () => Promise.reject(new ApiError(404, { code: "not_enabled" })),
+  getBriefing: () => Promise.resolve(null),
+  askMira: vi.fn(),
+  getReceipt: vi.fn(),
+  saveReceiptPdf: vi.fn(),
+  sendTurnFeedback: vi.fn(),
+}));
 
 afterEach(() => {
   cleanup();
@@ -17,7 +28,7 @@ vi.mock("../../features/auth/AuthContext", () => ({ useAuth: () => ({ me: null }
 
 function mount(path = "/home") {
   const openImport = vi.fn();
-  render(<MemoryRouter initialEntries={[path]}><ScopeContext.Provider value={{ viewMode: "aggregate", memberId: null, members: [{ id: "a", name: "Alice" }], scopeKey: "aggregate", setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() }}><ImportContext.Provider value={{ openImport }}><TopBar /></ImportContext.Provider></ScopeContext.Provider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[path]}><ScopeContext.Provider value={{ viewMode: "aggregate", memberId: null, members: [{ id: "a", name: "Alice" }], scopeKey: "aggregate", setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() }}><ImportContext.Provider value={{ openImport }}><MiraProvider><TopBar /></MiraProvider></ImportContext.Provider></ScopeContext.Provider></MemoryRouter>);
   return openImport;
 }
 
@@ -39,7 +50,7 @@ it("TopBar has no search input and its Ask Mira button still opens the Mira dial
   mount();
   expect(screen.queryByPlaceholderText("Search")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /Ask Mira/ }));
-  expect(await screen.findByRole("dialog", { name: "Ask Mira" })).toHaveTextContent(/coming soon/i);
+  expect(await screen.findByRole("status")).toHaveTextContent("Mira is coming soon. Your portfolio assistant will be here to help.");
 });
 
 it("the Ask Mira pill carries its hint line and a spark mark", () => {

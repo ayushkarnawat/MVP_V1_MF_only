@@ -4,11 +4,24 @@ import { fixture } from "../fixtures";
 import type { InsightsResponse } from "../types";
 import type { FundSection } from "../useFundSection";
 import { SmartInsightsCards } from "./SmartInsightsCards";
+import { MemoryRouter } from "react-router";
+import { MiraProvider } from "@/shell";
+import { ApiError } from "@/lib/apiClient";
+
+vi.mock("@/features/mira/miraApi", () => ({
+  getMiraStatus: () => Promise.reject(new ApiError(404, { code: "not_enabled" })),
+  getBriefing: () => Promise.resolve(null),
+  askMira: vi.fn(),
+  getReceipt: vi.fn(),
+  saveReceiptPdf: vi.fn(),
+  sendTurnFeedback: vi.fn(),
+}));
 
 const section = (over: Partial<FundSection<InsightsResponse>> = {}): FundSection<InsightsResponse> => ({
   status: "ready", data: fixture<InsightsResponse>("insights_full"), reason: null, error: null, retry: vi.fn(), ...over,
 });
-const mount = (s: FundSection<InsightsResponse> = section()) => render(<SmartInsightsCards insights={s} />);
+const mount = (s: FundSection<InsightsResponse> = section()) =>
+  render(<MemoryRouter><MiraProvider><SmartInsightsCards insights={s} /></MiraProvider></MemoryRouter>);
 const cards = () => screen.getAllByTestId(/^smart-card-\d+$/);
 
 describe("SmartInsightsCards", () => {
@@ -56,15 +69,11 @@ describe("SmartInsightsCards", () => {
     expect(screen.getByTestId("evidence-text")).toHaveTextContent("The lead manager has managed the fund since 2018-04-01, 8.6 years.");
   });
 
-  it("test_follow_up_button_opens_mira_popup: Ask Mira a follow-up opens the shell's coming-soon dialog", () => {
+  it("test_follow_up_button_opens_mira_popup: Ask Mira a follow-up opens the shell's coming-soon dialog", async () => {
     mount();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ask Mira a follow-up" }));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Ask Mira")).toBeInTheDocument();
-    expect(within(dialog).getByText("Mira is coming soon. Your portfolio assistant will be here to help.")).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("status")).toHaveTextContent("Mira is coming soon. Your portfolio assistant will be here to help.");
   });
 
   it("the Mira button is there while the facts load and when they fail", () => {

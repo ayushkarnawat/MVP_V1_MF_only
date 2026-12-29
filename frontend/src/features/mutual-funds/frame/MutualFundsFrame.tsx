@@ -17,7 +17,7 @@ import { rowsInScope } from "../../../lib/freshness/format";
 import { FR } from "../../../lib/freshness/freshnessCopy";
 import { useFreshness } from "../../../lib/freshness/useFreshness";
 import { PageLayout } from "../../../shell/layout/PageLayout";
-import { MiraComingSoonDialog } from "../../../shell/mira/MiraComingSoonDialog";
+import { useMira } from "../../../shell";
 import { AppLink } from "../../../shell/nav/AppLink";
 import { paths } from "../../../shell/nav/paths";
 import { useAppNavigate } from "../../../shell/nav/useAppNavigate";
@@ -141,8 +141,11 @@ export interface MutualFundsFrameProps {
 }
 
 export function MutualFundsFrame({ tab, children, utility, actions: pageActions }: MutualFundsFrameProps) {
-  const [miraOpen, setMiraOpen] = useState(false);
-  const openMira = useCallback(() => setMiraOpen(true), []);
+  const { openMira: openMiraPanel } = useMira();
+  const openMira = useCallback(
+    () => openMiraPanel({ page: { route: "/portfolio/mutual-funds", card: "mf-overview-glance" } }),
+    [openMiraPanel],
+  );
   const scrollRoot = useRef<HTMLElement | null>(null);
   const frameRef = useCallback((element: HTMLDivElement | null) => {
     scrollRoot.current = element?.closest("main") ?? null;
@@ -336,7 +339,6 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
         </PageLayout>
         <SectionRail sections={renderedSections} activeId={activeId} onJump={jumpTo} />
       </div>
-      <MiraComingSoonDialog open={miraOpen} onOpenChange={setMiraOpen} />
     </MfFrameContext.Provider>
   );
 }

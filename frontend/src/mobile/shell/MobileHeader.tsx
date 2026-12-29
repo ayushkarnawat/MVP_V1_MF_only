@@ -2,6 +2,7 @@ import React from "react";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UnifolioLogo } from "@/components/UnifolioLogo";
+import { useMira } from "@/shell";
 
 export interface MobileHeaderProps {
   title?: string;
@@ -18,6 +19,7 @@ export function MobileHeader({
   rightAction,
   className,
 }: MobileHeaderProps) {
+  const { openMira, isOpen } = useMira();
   return (
     <header
       className={cn(
@@ -51,7 +53,18 @@ export function MobileHeader({
       )}
 
       {/* Right: Action Slot (Theme toggle, Member Avatar, or CTA) */}
-      <div className="flex items-center justify-end min-w-[44px]">
+      <div className="flex items-center justify-end gap-1 min-w-[44px]">
+        {!isOpen && (
+          <button
+            type="button"
+            aria-label="Ask Mira"
+            onClick={() => openMira()}
+            className="h-9 px-2.5 rounded-xl flex items-center gap-1 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-bg)] active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+          >
+            <span aria-hidden="true">✦</span>
+            <span>Ask Mira</span>
+          </button>
+        )}
         {rightAction}
       </div>
     </header>

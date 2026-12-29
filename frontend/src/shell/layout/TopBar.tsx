@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense } from "react";
 import { useNavigate } from "react-router";
 import { PenLine, X } from "lucide-react";
 import { ThemeToggle } from "../../components/ThemeToggle";
@@ -9,7 +9,7 @@ import { ExportHost } from "../../features/export/ExportHost";
 import { openNote } from "../../lib/journal/noteIntent";
 import { AddDataMenu } from "../AddDataMenu";
 import { useScope } from "../scope/ScopeContext";
-import { MiraComingSoonDialog } from "../mira/MiraComingSoonDialog";
+import { useMira } from "../../features/mira";
 import { BellButton } from "../../features/notifications/BellButton";
 import { FamilySelector } from "./FamilySelector";
 
@@ -24,7 +24,7 @@ const MIRA_PILL = "group flex h-11 min-w-64 flex-1 items-center gap-3 rounded-xl
 
 export function TopBar() {
   const { viewMode, memberId, members } = useScope();
-  const [miraOpen, setMiraOpen] = useState(false);
+  const { openMira, isOpen } = useMira();
   const navigate = useNavigate();
   const bgReport = useBackgroundReport();
   const handleNewNote = () => {
@@ -37,11 +37,13 @@ export function TopBar() {
     });
   };
   return <header className="flex flex-wrap items-center gap-3 border-b border-[var(--shell-divider)] bg-[var(--shell-card)] px-6 py-5 font-body text-[var(--shell-text)]">
-    <button type="button" aria-label="Ask Mira" onClick={() => setMiraOpen(true)} className={MIRA_PILL}>
-      <span data-testid="mira-spark" aria-hidden="true" className="text-[var(--shell-accent)]">✦</span>
-      <span className="font-semibold">Ask Mira</span>
-      <span className="truncate text-[var(--shell-text-secondary)]">Ask anything about your funds…</span>
-    </button>
+    {!isOpen && (
+      <button type="button" aria-label="Ask Mira" onClick={() => openMira()} className={MIRA_PILL}>
+        <span data-testid="mira-spark" aria-hidden="true" className="text-[var(--shell-accent)]">✦</span>
+        <span className="font-semibold">Ask Mira</span>
+        <span className="truncate text-[var(--shell-text-secondary)]">Ask anything about your funds…</span>
+      </button>
+    )}
     <div className="ml-auto flex flex-wrap items-center gap-3">
       {bgReport && (
         <div
@@ -117,7 +119,6 @@ export function TopBar() {
       <span role="separator" aria-orientation="vertical" className="h-6 w-px bg-[var(--shell-border-input)]" />
       <ThemeToggle />
     </div>
-    <MiraComingSoonDialog open={miraOpen} onOpenChange={setMiraOpen} />
     <Suspense fallback={null}>
       <NoteDrawer />
     </Suspense>
