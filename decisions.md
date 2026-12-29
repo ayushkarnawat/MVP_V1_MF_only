@@ -1328,3 +1328,5 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Wording:** the owner checked and approved all of T3: the Hindi, the distress message and its two numbers, the consent texts and the 40 explainers. Mira speaks as a woman in Hindi. The lawyer's look at the working version on staging, before customers, stays as planned.
 - **Settings card (`m10`):** the overlap with the card below is fixed when F12 is built.
 - **Training the checker:** Claude's questions are used. This is the owner's decision, not an answer from Anthropic. They keep the label `claude`, so they can be left out with one flag, and scores are always shown by source.
+- **Mira, reviews and staging:** after everything is built, two Opus reviews of the whole build, with fixes after each. Then the owner is told. The staging guide and the prompt for the manager are written only on the owner's word. Replaces one Opus review per wave.
+- **Sharing files from Android to Mira:** needs a very small service worker. It handles only shared files and stores no page.

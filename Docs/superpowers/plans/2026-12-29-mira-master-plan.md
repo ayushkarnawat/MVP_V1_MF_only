@@ -58,7 +58,7 @@
 1. One Claude session orchestrates. No teams of helper agents. Fresh session after each wave, started from `session.md`.
 2. Packets are **cut by script** (`Docs/orchestration/lt-packets/cut.py --plan mira`), never retyped. The script adds the task, the constraints, the contracts and the named files.
 3. Few, large runs, as in the table below. A worker gets everything in one file and reports in **10 lines, one code block**.
-4. Claude reads the diff and the task, not the whole code. One Sonnet review per run. Opus only for the final review of each wave (three in all) and for T-tasks.
+4. Claude reads the diff and the task, not the whole code. One Sonnet review per run. Opus only for the two final reviews of the whole build (owner, 29 December: see the execution handoff, "The end") and for T-tasks.
 5. Quiet commands only: `-q 2>&1 | tail -n 15`. Never print a whole file, log or page.
 6. Looks are checked **by numbers first** (`check_look.py`, one line per screen), then one overview picture per packet, not one per screen.
 7. Two correction rounds at most. After that Claude fixes it.

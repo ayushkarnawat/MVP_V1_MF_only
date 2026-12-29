@@ -84,6 +84,12 @@ Both workers had been started twice in the same folder, and the two chats damage
 2. The phone app is one page without addresses. Mira's "Open …" buttons and the link to Data & privacy do nothing there yet, so permission cannot be given on a phone until F12's consent view.
 3. `TurnIn.sliders` is new in the contract: A7 must read it.
 4. Of the twelve card names, three are on pages. F10 adds the rest.
+5. `types.ts` holds only names that `schemas.py` has too (a back-end test compares them). At each screen merge, move names the server does not have to `uiTypes.ts` or the feature's own API file.
+
+**Prepared for later (29 December, evening)**
+- Codex folders `unifolio-mira-b` to `-e` exist, exam hidden, tested in Codex's own sandbox with the network off and on. Before their prompts go out: fetch, merge `leapswitch-redesign`, cut the packet.
+- Notes `3f.md` to `3i.md` for wave 3's screens are checked against the code. 3h and 3i need only 1f and can start as soon as an Antigravity folder is free. 3f and 3g wait for 2h.
+- Before 3i is cut, Claude adds `mira.view` and `mira.manage` to A10's note, and `mira.view` to `services/admin/roles.py` there. Before 3f is cut, Claude fetches the picture reader's files for `/mira-reader/` and tests its own addresses once.
 
 ## The wave 1 prompts
 
@@ -126,6 +132,19 @@ Rules:
 
 Reply with a report of at most 10 lines, all inside ONE fenced code block so I can copy it with one click: files created and changed, tests written, what you compared, known differences, and what Claude must run. Nothing before or after the block.
 ```
+
+## The end: two reviews of everything, then wait for the owner (owner, 29 December 2026)
+
+The same way as Rule Radar and the AMC pipelines. **This replaces "one Opus review per wave"** in the master plan (token rule 4) and in T7 step 1. One Sonnet review per run stays.
+
+1. Build everything that has to be built before staging: all runs of waves 1 to 4, T4, T5, T6.
+2. **First Opus review of the whole build.** Fix everything it finds.
+3. **Second Opus review: the fixes and the whole build again.** Fix what it finds.
+4. The rest of T7 (security review, full test suites, the record files) and everything else that staging needs.
+5. Tell the owner that everything is done. **Then stop.** Do not write, offer or start the staging guide.
+6. **Only on the owner's word:** write the guide (read `deploy-guide-standing-lessons.md` first), commit and push it with everything else the other laptop needs, and give the owner ONE copy-paste prompt in the chat for the manager's Claude.
+
+The manager stages from **another laptop**: whatever is only here does not exist for them. Before the prompt goes out, check from a fresh clone of GitHub that the guide, the tag, the scripts and the fingerprints are there. The model files are too big for git: they need a GitHub release, and **uploading to a release needs its own yes from the owner**. The files marked "on this laptop only" above stay here.
 
 ## Decided, do not ask again
 

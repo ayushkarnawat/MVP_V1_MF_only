@@ -74,7 +74,7 @@ See the master plan. Of its own: a model that looks good on Claude's questions a
 
 ### Task T7: The final review
 
-- [ ] **Step 1:** One Opus review per wave over the whole diff, against the master plan's Review Focus and may/may-not table. **Step 2:** `/security-review` on the joined branch: other people's data, passwords, files, prompts, logs. **Step 3:** Fix, run the touched tests, then the full suites once in parallel parts. **Step 4:** Update `backend.md`, `database.md`, `decisions.md`, `log.md`, `session.md`.
+- [ ] **Step 1:** Two Opus reviews of the whole build, one after the other, with all fixes in between (owner, 29 December: see the execution handoff, "The end"), against the master plan's Review Focus and may/may-not table. **Step 2:** `/security-review` on the joined branch: other people's data, passwords, files, prompts, logs. **Step 3:** Fix, run the touched tests, then the full suites once in parallel parts. **Step 4:** Update `backend.md`, `database.md`, `decisions.md`, `log.md`, `session.md`.
 
 ### Task T8: Staging, once (the manager's Claude)
 
