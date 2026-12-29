@@ -369,15 +369,15 @@ def ppfas_managers(page: str) -> list[dict] | None:
 
 
 def nj_managers(page: str) -> list[dict] | None:
-    names = re.search(r"Name of the Fund Manager:(.*?)Work Experience:", page, re.S)
-    since = re.search(r"Managing the Scheme Since:(.*?)Total Expense Ratio", page, re.S)
+    names = re.search(r"Name of the Fund Managers?:(.*?)Work Experience:", page, re.S)
+    since = re.search(r"Managing (?:the Scheme )?Since:(.*?)(?:Total Expense Ratio|QUANTITATIVE|\*Please|$)", page, re.S)
     if not names:
         return None
     printed = re.findall(r"Mr\.\s*([A-Za-z]+\s+[A-Za-z]+)", " ".join(names.group(1).split()))
     dates = {}
     if since:
         note = " ".join(since.group(1).split())
-        for clause in re.finditer(rf"((?:Mr\.\s*[A-Za-z]+\s+[A-Za-z]+(?:\s+and\s+)?)+)\s+(?:is\s+)?managing\s+(?:the\s+)?scheme\s+(?:since|from)\s+(inception|{_DATE})", note):
+        for clause in re.finditer(rf"((?:Mr\.\s*[A-Za-z]+\s+[A-Za-z]+(?:\s+and\s+)?)+)\s+(?:(?:is|are)\s+)?managing\s+(?:the\s+)?scheme\s+(?:since|from)\s+(?:since\s+)?(inception|{_DATE})", note):
             for name in re.findall(r"Mr\.\s*([A-Za-z]+\s+[A-Za-z]+)", clause.group(1)):
                 dates[name] = clause.group(2)
     return [{"name": name, "role": None, "since_raw": dates.get(name)} for name in printed]
@@ -1320,6 +1320,135 @@ def axis_nov2026(page: str) -> list[dict] | None:
             for m in re.finditer(rf"({_HONORIFIC}\s*[A-Za-z.' ]+?)\s*(?:\(([^)]+)\))?\s*\d+\s*Years\s+(\d{{2}})\.(\d{{2}})\.(\d{{2}})",
                                  _joined(block.group(1)))] or None
 
+# --- November 2026 templates (group B). Each sits behind the older reader of the same house. ---
+
+def motilal_nov2026(page: str) -> list[dict] | None:
+    """Motilal Nov 2026: "Mr. X / Total Experience: N Years / Managing Since: 06 February, 2024", under
+    "For Equity Component" style headings."""
+    lines = [line.strip() for line in page.splitlines()]
+    role, managers = None, []
+    for i, line in enumerate(lines):
+        if re.fullmatch(r"For [A-Za-z ]+(?:Component|Securities)", line):
+            role = line[4:].title()
+        elif line == "Fund Manager":
+            role = None
+        elif line == "Associate Fund Manager":
+            role = line
+        name = re.fullmatch(r"(?:Mr|Ms)\.\s*([A-Z][A-Za-z.' ]+?)", line)
+        if not name:
+            continue
+        since = re.search(r"^Managing Since:\s*(\d{1,2} [A-Za-z]+, \d{4})", "\n".join(lines[i + 1:i + 3]), re.M)
+        if since:
+            managers.append({"name": _clean_name(name.group(1)), "role": role, "since_raw": since.group(1)})
+    # One "Managing Since" per manager: a row this cannot read must not leave a partial list.
+    dated = sum(line.startswith("Managing Since:") for line in lines)
+    return managers if managers and len(managers) == dated else None
+
+
+def _motilal_nov2026_heading(page: str) -> str:
+    # The title is the first line that opens with the brand. Holdings of a fund of funds also
+    # do, but end in their weight ("Motilal Oswal Gold ETF 16.8") and come after the title.
+    for line in page.splitlines():
+        line = line.strip().removeprefix("@ ")
+        if not line.startswith("Motilal Oswal ") or re.search(r"\d\.\d+%?$|%$", line):
+            continue
+        title = line.split("(", 1)[0].strip(" @$#^*~")
+        if re.search(r"(?:Fund(?: of Funds?)?|ETF|FOF)$", title):
+            return title
+    return ""
+
+
+def unifi_nov2026(page: str) -> list[dict] | None:
+    """Unifi Nov 2026: a "Name of the Fund Manager / Total Experience / Managing Since" table whose
+    names wrap over two lines. Rows are read only as an unbroken run straight after the header."""
+    text = _joined(page)
+    header = re.search(r"Name of the Fund Manager Total Experience Managing Since ", text)
+    if not header:
+        return None
+    row = re.compile(r"([A-Z][A-Za-z]*(?: [A-Z][A-Za-z]*)+) \d+ years (\d{1,2}(?:st|nd|rd|th)? [A-Za-z]{3,9} \d{4})"
+                     r"(?: \(Inception\))? ?")
+    managers, position = [], header.end()
+    while found := row.match(text, position):
+        managers.append({"name": found.group(1), "role": None, "since_raw": found.group(2)})
+        position = found.end()
+    # Every "N years <date>" row on the page must be in the run, or the list is partial.
+    return managers if managers and len(managers) == len(re.findall(r"\d+ years \d{1,2}", text)) else None
+
+
+def _unifi_nov2026_heading(page: str) -> str:
+    title = re.search(r"(?m)^(Unifi [A-Za-z ]+ Fund)\s*\n\s*\(", page.replace("\r", ""))
+    return title.group(1).strip() if title else ""
+
+
+def wealth_nov2026(page: str) -> list[dict] | None:
+    """The Wealth Company Nov 2026: "Ms. X (Equity) / Total Experience 32 Years / Managing Since
+    October 2025" rows next to a "Fund Manager Details" caption."""
+    if "Fund Manager Details" not in page:
+        return None
+    text = _joined(page)
+    managers = [{"name": _clean_name(m.group(1)), "role": m.group(2), "since_raw": m.group(3)}
+                for m in re.finditer(rf"((?:Mr|Ms)\. [A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)+)(?: \((Equity|Debt|Commodity)\))?"
+                                     rf" Total Experience \d+ Years Managing Since ({_MONTH} \d{{4}})", text)]
+    # One "Managing Since" per manager: a row this cannot read must not leave a partial list.
+    return managers if managers and len(managers) == text.count("Managing Since") else None
+
+
+def oldbridge_nov2026(page: str) -> list[dict] | None:
+    """Old Bridge Nov 2026: "Mr. X / Total Experience: 34+ years / Managing Since: w.e.f March 02, 2026"."""
+    text = _joined(page)
+    if not re.search(r"Name of Fund Managers?:", text):
+        return None
+    managers = [{"name": _clean_name(m.group(1)), "role": None, "since_raw": m.group(2)}
+                for m in re.finditer(rf"((?:Mr|Ms)\. [A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)+) Total Experience: \d+\+? years "
+                                     rf"Managing Since: (?:w\.e\.f\.? )?({_DATE})", text)]
+    return managers if managers and len(managers) == text.count("Managing Since") else None
+
+
+def edelweiss_nov2026(page: str) -> list[dict] | None:
+    """Edelweiss Nov 2026: repeated "Name of Fund Manager: Mr. X / Total Experience / Managing Since"."""
+    if "Fund Manager Details" not in page:
+        return None
+    text = _joined(page)
+    managers = [{"name": _clean_name(m.group(1)), "role": None, "since_raw": m.group(2)}
+                for m in re.finditer(r"Name of Fund Manager: ((?:Mr|Ms|Mrs|Dr)\. [A-Za-z.' ]+?) Total Experience: (?:\d+ Years?|-) "
+                                     r"Managing Since: (\d{1,2} [A-Za-z]+,? \d{4})", text)]
+    return managers if managers and len(managers) == text.count("Name of Fund Manager:") else None
+
+
+def _edelweiss_nov2026_heading(page: str) -> str:
+    # The full title is printed once on one line, directly above the printed page number.
+    lines = [line.strip() for line in page.splitlines() if line.strip()]
+    if len(lines) > 1 and lines[-1].isdigit() and lines[-2].startswith(("Edelweiss ", "BHARAT ", "Bharat ")):
+        return lines[-2]
+    return ""
+
+
+def pgim_nov2026(page: str, words: list[Word] | None = None) -> SchemePage | None:
+    """PGIM Nov 2026: the manager column reads "Mr. X (Equity Portion) / Total Experience / Managing
+    Since: date" top to bottom, but the extracted text scrambles it (both experience lines before the
+    first name), so only the word positions can pair a name with its date."""
+    if not words:
+        return None
+    lines = [" ".join(w[4] for w in line) for line in _position_lines(words)]
+    title = re.fullmatch(r"PGIM INDIA [A-Z0-9 &-]+ FUND(?: OF FUND)?", lines[0])
+    column = [" ".join(w[4] for w in line)
+              for line in _position_lines([w for w in words if w[0] < 180])]
+    start = next((i for i, line in enumerate(column) if "Name of Fund Managers:" in line), None)
+    if not title or start is None:
+        return None
+    text = " ".join(column[start + 1:])
+    text = re.split(r"Lump sum|Minimum Investment|Income Distribution", text)[0]
+    managers = []
+    for chunk in re.split(r"(?=\b(?:Mr|Ms)\.)", text)[1:]:
+        name = re.match(r"(?:Mr|Ms)\. ?([A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)+)", chunk)
+        # A stray footnote mark from the next column can sit between the name and its role.
+        role = re.search(r"\(((?:Equity|Debt) [Pp]ortion)\)", chunk.split("Total Experience")[0])
+        since = re.findall(rf"Managing:? Since: ({_DATE})", chunk)
+        if not name or len(since) != 1:
+            return None
+        managers.append({"name": name.group(1), "role": role.group(1) if role else None, "since_raw": since[0]})
+    return _page(title.group(0), managers, page)
+
 
 def _first_reading(*readers: Callable[..., SchemePage | list[SchemePage] | None]) -> Callable[..., SchemePage | list[SchemePage] | None]:
     """The first reader that reads a scheme from the page wins (page-level, so a new template's
@@ -1346,15 +1475,18 @@ def _first_reading(*readers: Callable[..., SchemePage | list[SchemePage] | None]
 # Task 8 adds an entry per onboarded AMC (reusing a layout where the shape matches).
 LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
     "navi": _reader(lambda p: bullets_slash(p.replace("Name Of Fund", "Name of Fund")), lambda p: _run9_heading(p, "Navi ")),
-    "oldbridge": _reader(oldbridge_managers, lambda p: _run9_heading(p, "OLD BRIDGE ")),
+    "oldbridge": _first_reading(_reader(oldbridge_managers, lambda p: _run9_heading(p, "OLD BRIDGE ")),
+                                _reader(oldbridge_nov2026, lambda p: _run9_heading(p, "OLD BRIDGE "))),
     "union": _reader(union_managers, lambda p: _run9_heading(p, "Union ")),
-    "wealth": _reader(wealth_managers, lambda p: _run9_heading(p, "The Wealth Company ")),
+    "wealth": _first_reading(_reader(wealth_managers, lambda p: _run9_heading(p, "The Wealth Company ")),
+                             _reader(wealth_nov2026, lambda p: _run9_heading(p, "The Wealth Company "))),
     "taurus": taurus_page,
     "samco": _reader(samco_managers, lambda p: _run9_heading(p, "Samco ")),
     "sbi": _reader(sbi_managers, _sbi_heading),
     "tata": _reader(bullets_slash, lambda p: _brand_line_heading(p, "Tata ")),
     "mahindra": _reader(mahindra_managers, _mahindra_heading),
-    "motilal": _reader(motilal_managers, _motilal_heading),
+    "motilal": _first_reading(_reader(motilal_managers, _motilal_heading),
+                              _reader(motilal_nov2026, _motilal_nov2026_heading)),
     "ask": _reader(ask_managers, lambda p: _brand_line_heading(p, "ASK Liquid Fund")),
     "bandhan": _reader(bullets_slash, _bandhan_heading),
     "invesco": _first_reading(_reader(invesco_managers, _invesco_heading), _reader(invesco_nov2026, _invesco_heading)),
@@ -1373,12 +1505,12 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
                             _reader(trust_nov2026, lambda p: _brand_line_heading(p, "TRUSTMF "))),
     "whiteoak": _first_reading(_reader(whiteoak_managers, _whiteoak_heading), _reader(whiteoak_nov2026, _whiteoak_heading)),
     "choice": _reader(choice_managers, _choice_heading),
-    "pgim": _reader(pgim_managers, _pgim_heading),
+    "pgim": _first_reading(_reader(pgim_managers, _pgim_heading), pgim_nov2026),
     "uti": _reader(uti_managers, _uti_heading),
     "mirae": _reader(mirae_managers, _mirae_heading),
     "sundaram": _reader(sundaram_managers, _sundaram_heading),
     "zerodha": _reader(zerodha_managers, lambda p: _brand_line_heading(p, "Zerodha ")),
-    "unifi": _reader(unifi_managers, _unifi_heading),
+    "unifi": _first_reading(_reader(unifi_managers, _unifi_heading), _reader(unifi_nov2026, _unifi_nov2026_heading)),
     "shriram": _reader(bullets_slash, lambda p: _brand_line_heading(p, "Shriram ")),
     "quantum": _reader(quantum_managers, _quantum_heading),
     "quant": _reader(quant_managers, lambda p: _brand_line_heading(p, "quant ")),
@@ -1394,7 +1526,8 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
     "abakkus": _reader(abakkus_bullets, lambda p: _brand_line_heading(p, "Abakkus ")),
     "absl_september": _reader(bullets_slash, _absl_scheme_heading),
     "nippon": _reader(bullets_slash, lambda p: _brand_line_heading(p, "Nippon India")),
-    "edelweiss": _reader(bullets_slash, _first_line_heading),
+    "edelweiss": _first_reading(_reader(bullets_slash, _first_line_heading),
+                                _reader(edelweiss_nov2026, _edelweiss_nov2026_heading)),
     "hdfc": _reader(hdfc_table, _first_line_heading),
     "kotak": _first_reading(_reader(kotak_line, lambda p: _brand_line_heading(p, "KOTAK ")), _reader(kotak_nov2026, _kotak_nov2026_heading)),
     "absl": _reader(absl_line, lambda p: _brand_line_heading(p, "Aditya Birla Sun Life")),

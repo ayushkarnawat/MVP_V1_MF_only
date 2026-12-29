@@ -214,7 +214,7 @@ def _parse_managing_since(raw: str) -> date | None:
     text = re.sub(r"\bSept\b", "Sep", text)
     for fmt in ("%b. %d, %Y", "%b %d, %Y", "%B %d, %Y", "%d %B %Y", "%d %b %Y", "%d %B, %Y", "%d %b, %Y", "%d-%b-%Y",
                 "%d-%B-%Y", "%b %Y", "%B %Y", "%b-%y", "%b-%Y", "%B-%Y", "%b %y", "%d-%b-%y", "%d-%B-%y",
-                "%d-%m-%Y", "%B, %Y", "%b, %Y", "%B %d-%Y"):
+                "%d-%m-%Y", "%B, %Y", "%b, %Y", "%B %d-%Y", "%d %b %y"):
         try:
             return datetime.strptime(text, fmt).date()
         except ValueError:
