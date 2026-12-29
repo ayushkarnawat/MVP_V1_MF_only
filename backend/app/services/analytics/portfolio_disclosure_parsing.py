@@ -450,6 +450,18 @@ _CONTRACT = re.compile(
 )
 
 
+def _repeats_as_total(name, market_value, holdings, value_multiplier):
+    """Mahindra Manulife (Nov 2026) prints "Margin placed with CCIL", then "Net Receivables /
+    (Payables)", then a second row with that same label holding the total of the two. Only that exact
+    shape counts, and the amounts must add up (to 0.02 in the file's own unit)."""
+    if len(holdings) < 2 or not re.match(r"net\s+(?:receiv|current)", name, re.I):
+        return False
+    margin, detail = holdings[-2], holdings[-1]
+    return (detail.instrument_name == name and detail.isin is None and detail.quantity is None
+            and margin.instrument_name.lower().startswith("margin")
+            and abs(market_value - margin.market_value - detail.market_value) <= Decimal("0.02") * value_multiplier)
+
+
 def _parse_unscaled_rows(rows: list[list], columns: dict[str, int], value_multiplier: Decimal, *, icici_summary_blocks=False) -> list[ParsedHolding]:
     current = AssetType.OTHER
     section = None
@@ -516,6 +528,9 @@ def _parse_unscaled_rows(rows: list[list], columns: dict[str, int], value_multip
             asset_type = AssetType.DERIVATIVE
         elif current is not AssetType.DERIVATIVE and re.search(r"\b(?:gold|silver)\b.*\bcommodity\b", name, re.I):
             asset_type = AssetType.GOLD_SILVER
+        if isin is None and quantity is None and _repeats_as_total(name, market * value_multiplier,
+                                                                  holdings, value_multiplier):
+            continue
         holding = ParsedHolding(name, isin, sector, asset_type,
                                 quantity, market * value_multiplier, pct)
         if asset_type in {AssetType.DEBT, AssetType.CASH_EQUIVALENT}:
