@@ -120,6 +120,8 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("nse-symbol-fill", "20 5 * * 0", "scripts/jobs/fill_nse_symbols.py"),
     _job("news-refresh", "15 7,10,13,16,19,22 * * *", "scripts/jobs/refresh_news.py", "--hours", "5"),
     _job("news-refresh-catchup", "30 23 * * *", "scripts/jobs/refresh_news.py", "--hours", "26"),
+    _job("mira-world", "35 7,10,13,16,19,22 * * *", "-m", "app.scripts.mira_world"),
+    _job("mira-world-night", "0 2 * * *", "-m", "app.scripts.mira_world"),
     _job("watch-missed-runs", "*/15 * * * *", "scripts/jobs/watch_missed_runs.py", expected=5, late=20, display="Missed-run watcher"),
     _job("degraded-digest-hourly", "10 * * * *", "scripts/jobs/degraded_digest.py", expected=5, display="Quietly failing parts email"),
     _job("admin-audit-verify-daily", "20 2 * * *", "scripts/jobs/verify_admin_audit.py", expected=5, display="Audit chain verification"),
