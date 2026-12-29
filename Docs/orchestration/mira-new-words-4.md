@@ -1,4 +1,4 @@
-# Mira: new words to read, fourth list
+# Mira: new words, fourth list (approved by the owner, 29 December 2026)
 
 Written on 29 December 2026. These came with circle to ask, show me where, jobs, pictures, Pitch Check, the Promise Book and voice. Lists one to three are approved and not repeated.
 

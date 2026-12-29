@@ -296,6 +296,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
                   <div>
                     <button
                       type="button"
+                      data-clickable
+                      data-effect="save-mira-limits"
                       className="ufa-btn ufa-btn-s"
                       disabled={!canManage || busy}
                       onClick={() => void handleSaveLimits()}
@@ -324,6 +326,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
                 </div>
                 <button
                   type="button"
+                  data-clickable
+                  data-effect="save-mira-testers"
                   className="ufa-btn ufa-btn-s"
                   disabled={!canManage || busy}
                   onClick={() => void handleSaveTesters()}
@@ -377,6 +381,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
             <button
               type="button"
+              data-clickable
+              data-effect="cancel-mira-switch"
               className="ufa-btn ufa-btn-o ufa-btn-s"
               disabled={busy}
               onClick={() => setPendingSwitch(null)}
@@ -385,6 +391,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
             </button>
             <button
               type="button"
+              data-clickable
+              data-effect="confirm-mira-switch"
               className="ufa-btn ufa-btn-s"
               disabled={busy}
               onClick={handleConfirmSwitchOn}

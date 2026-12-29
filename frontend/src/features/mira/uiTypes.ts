@@ -151,6 +151,8 @@ export interface UseMiraValue {
   fromBriefing?: (d: Do) => void;
   /** The phone app says when its first page is on screen. */
   showHome?: (on: boolean) => void;
+  /** The phone app says how to open an address. Its function returns false for a page the phone does not have. */
+  onPhoneOpen?: (open: ((href: string) => boolean) | null) => void;
   circleRange?: { chart: string; series: string; fromIndex: number; toIndex: number } | null;
   setCircleRange?: (range: { chart: string; series: string; fromIndex: number; toIndex: number } | null) => void;
   registerCircleChart?: (reg: CircleChartRegistration | null) => void;

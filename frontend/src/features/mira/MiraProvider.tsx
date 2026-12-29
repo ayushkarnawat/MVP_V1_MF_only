@@ -197,6 +197,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [location.pathname]);
 
   const [phoneHome, setPhoneHome] = useState(false);
+  const phoneOpenRef = useRef<((href: string) => boolean) | null>(null);
+  const onPhoneOpen = useCallback((open: ((href: string) => boolean) | null) => { phoneOpenRef.current = open; }, []);
   const onHome = phone ? phoneHome : isHomePath(location.pathname);
 
   // The pop-up belongs to Home, and opening Mira answers it.
@@ -784,6 +786,12 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [copy, failedWords, showToast]);
 
   const goTo = useCallback((href: string, card?: string) => {
+    if (phone) {
+      // Mira covers the whole phone, so it makes way for the page.
+      if (phoneOpenRef.current?.(href)) close();
+      else showToast(copy.phoneOnlyWebsite);
+      return;
+    }
     if (card) {
       if (href !== location.pathname) {
         pendingNavCardRef.current = { href, card };
@@ -791,7 +799,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       setActiveHighlight(card);
     }
     void navigate(href);
-  }, [location.pathname, navigate]);
+  }, [phone, close, showToast, copy, location.pathname, navigate]);
 
   /** A button on the pop-up or on the Home card. The panel opens with the briefing on top. */
   const fromBriefing = useCallback((d: Do) => {
@@ -913,6 +921,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       closeSheet,
       fromBriefing,
       showHome: setPhoneHome,
+      onPhoneOpen,
       circleRange,
       setCircleRange,
       registerCircleChart,
@@ -1038,6 +1047,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             }}
             focusSignal={focusSignal}
             onPromiseSaved={() => setPromisesVersion(v => v + 1)}
+            phone={phone}
             pathname={location.pathname}
             scopeKey={scopeKey}
           />

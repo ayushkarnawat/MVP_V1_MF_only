@@ -19,7 +19,6 @@ export const MIRA_COPY: Record<Lang, {
   stopAriaLabel: string;
   quickModeNotice: string;
   notEnabledToast: string;
-  consentNeededText: string;
   consentNeededLink: string;
   streamFailedText: string;
   tryAgain: string;
@@ -156,7 +155,6 @@ export const MIRA_COPY: Record<Lang, {
   promiseAddFileBtn: string;
   promiseSayItBtn: string;
   promiseDraftTitle: string;
-  promiseOpenVaultBtn: string;
   promiseDraftSubject: string;
   promiseDraftTold: string;
   promiseDraftFound: string;
@@ -220,6 +218,7 @@ export const MIRA_COPY: Record<Lang, {
   yesDelete: string;
   deleteSure: string;
   readingFiles: string;
+  phoneOnlyWebsite: string;
   promiseDayLeft: string;
   promiseLastDay: string;
   promiseDeleteSure: string;
@@ -248,7 +247,6 @@ export const MIRA_COPY: Record<Lang, {
   deleteAllConfirmTitle: string;
   deleteAllConfirmBody: string;
   savedChatsTitle: string;
-  savedChatsBanner: string;
   keepThemFor: string;
   days30: string;
   days90: string;
@@ -257,7 +255,6 @@ export const MIRA_COPY: Record<Lang, {
   deleteAllChats: string;
   noSavedChats: string;
   remindersTitle: string;
-  noReminders: string;
 }> = {
   en: {
     name: "Mira",
@@ -278,7 +275,6 @@ export const MIRA_COPY: Record<Lang, {
     stopAriaLabel: "Stop",
     quickModeNotice: "**Mira is in quick mode.** Answers are the same, but please keep questions simple for a few minutes.",
     notEnabledToast: "Mira is coming soon. Your portfolio assistant will be here to help.",
-    consentNeededText: "I need your permission to read this. You can give it in Data & Privacy.",
     consentNeededLink: "Open Data & privacy",
     streamFailedText: "I couldn't finish that. Please try again.",
     tryAgain: "Try again",
@@ -425,7 +421,6 @@ export const MIRA_COPY: Record<Lang, {
     promiseAddFileBtn: "Add a photo or PDF",
     promiseSayItBtn: "Say it",
     promiseDraftTitle: "Message to the insurer",
-    promiseOpenVaultBtn: "Open the Vault",
     promiseDraftSubject: "Subject: Clarification on {about}",
     promiseDraftTold: "I was told: “{promised}”.",
     promiseDraftFound: "The document states: “{found}”.",
@@ -489,6 +484,7 @@ export const MIRA_COPY: Record<Lang, {
     yesDelete: "Yes, delete",
     deleteSure: "Delete this?",
     readingFiles: "Reading your files…",
+    phoneOnlyWebsite: "This page is on the Unifolio website. The phone app does not have it yet.",
     promiseDayLeft: "1 day left",
     promiseLastDay: "Today is the last day",
     promiseDeleteSure: "Delete this promise?",
@@ -517,7 +513,6 @@ export const MIRA_COPY: Record<Lang, {
     deleteAllConfirmTitle: "Delete everything Mira remembers?",
     deleteAllConfirmBody: "This deletes all your chats and the facts Mira remembers. Reminders stay.",
     savedChatsTitle: "Saved chats",
-    savedChatsBanner: "Only you can see these",
     keepThemFor: "Keep them for",
     days30: "30 days",
     days90: "90 days",
@@ -526,7 +521,6 @@ export const MIRA_COPY: Record<Lang, {
     deleteAllChats: "Delete all chats",
     noSavedChats: "No saved chats.",
     remindersTitle: "Watches and reminders",
-    noReminders: "No watches or reminders.",
   },
   hi: {
     name: "Mira",
@@ -547,7 +541,6 @@ export const MIRA_COPY: Record<Lang, {
     stopAriaLabel: "रोकिए",
     quickModeNotice: "**अभी छोटे जवाब मिलेंगे।** आँकड़े वही हैं। कुछ मिनट तक सवाल आसान रखिए।",
     notEnabledToast: "Mira जल्द आ रही है। आपकी पोर्टफोलियो सहायक यहीं मिलेगी।",
-    consentNeededText: "इसे पढ़ने के लिए मुझे आपकी अनुमति चाहिए। आप इसे डेटा और प्राइवेसी में दे सकते हैं।",
     consentNeededLink: "डेटा और प्राइवेसी खोलिए",
     streamFailedText: "यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",
     tryAgain: "फिर कोशिश कीजिए",
@@ -690,7 +683,6 @@ export const MIRA_COPY: Record<Lang, {
     promiseAddFileBtn: "फ़ोटो या PDF जोड़िए",
     promiseSayItBtn: "बोलकर बताइए",
     promiseDraftTitle: "बीमा कंपनी को संदेश",
-    promiseOpenVaultBtn: "वॉल्ट खोलिए",
     promiseDraftSubject: "विषय: {about} के बारे में स्पष्टीकरण",
     promiseDraftTold: "मुझसे कहा गया था: “{promised}”।",
     promiseDraftFound: "काग़ज़ में लिखा है: “{found}”।",
@@ -754,6 +746,7 @@ export const MIRA_COPY: Record<Lang, {
     yesDelete: "हाँ, हटाइए",
     deleteSure: "क्या इसे हटाना है?",
     readingFiles: "आपकी फ़ाइलें पढ़ रही हूँ…",
+    phoneOnlyWebsite: "यह पेज Unifolio की वेबसाइट पर है। फ़ोन ऐप में यह अभी नहीं है।",
     promiseDayLeft: "1 दिन बाकी",
     promiseLastDay: "आज आख़िरी दिन है",
     promiseDeleteSure: "क्या यह वादा हटाना है?",
@@ -782,8 +775,7 @@ export const MIRA_COPY: Record<Lang, {
     deleteAllConfirmTitle: "क्या वह सब हटाना है जो Mira याद रखती है?",
     deleteAllConfirmBody: "इससे आपकी सारी बातचीत और Mira की याद रखी बातें हट जाती हैं। रिमाइंडर बने रहते हैं।",
     savedChatsTitle: "सेव बातचीत",
-    savedChatsBanner: "इन्हें सिर्फ़ आप देख सकते हैं",
-    keepThemFor: "इतने दिन रखें",
+    keepThemFor: "इतने दिन रखिए",
     days30: "30 दिन",
     days90: "90 दिन",
     year1: "1 साल",
@@ -791,7 +783,6 @@ export const MIRA_COPY: Record<Lang, {
     deleteAllChats: "सारी बातचीत हटाइए",
     noSavedChats: "कोई सेव बातचीत नहीं है।",
     remindersTitle: "वॉच और रिमाइंडर",
-    noReminders: "कोई वॉच या रिमाइंडर नहीं है।",
   },
 };
 

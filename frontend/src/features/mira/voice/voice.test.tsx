@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ScopeContext } from "../../../shell/scope/ScopeContext";
 import * as miraApi from "../miraApi";
+import { MIRA_COPY } from "../copy";
 import { MiraPanel } from "../MiraPanel";
 import { MiraProvider, useMira } from "../MiraProvider";
 import type { MiraStatus, Turn } from "../types";
@@ -574,5 +575,28 @@ describe("Packet F11: voice", () => {
     expect(stopTrack).toHaveBeenCalled();
     expect(onRecorded).not.toHaveBeenCalled();
     expect(button).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("while an answer is on its way the microphone leaves the Stop button free", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(VOICE_ON_STATUS);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    vi.spyOn(miraApi, "askMira").mockReturnValue(new Promise(() => {}));
+    function Opener() {
+      const { openMira } = useMira();
+      return <button type="button" onClick={() => openMira({ ask: "How much gold?" })}>Open</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={["/home"]}>
+        <ScopeContext.Provider value={{ viewMode: "aggregate", memberId: null, members: [], selectedMember: undefined, scopeKey: "aggregate", setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() }}>
+          <MiraProvider><Opener /></MiraProvider>
+        </ScopeContext.Provider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(miraApi.getMiraStatus).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    const stop = await screen.findByRole("button", { name: MIRA_COPY.en.stopAriaLabel });
+    expect(screen.queryByRole("button", { name: MIRA_COPY.en.talkAriaLabel })).toBeNull();
+    fireEvent.click(stop);
+    expect(await screen.findByRole("button", { name: MIRA_COPY.en.talkAriaLabel })).toBeInTheDocument();
   });
 });

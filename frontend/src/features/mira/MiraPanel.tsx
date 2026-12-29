@@ -18,6 +18,7 @@ import { getReceipt, postVoice, saveReceiptPdf, type PointsIn } from "./miraApi"
 import { LanguageMenu } from "./LanguageMenu";
 import { JobCard } from "./jobs/JobCard";
 import { PanelHeader } from "./PanelHeader";
+import { MiraSettings } from "./settings/MiraSettings";
 import { savePromiseOnce } from "./promises/savePromiseOnce";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { StartView } from "./StartView";
@@ -88,6 +89,8 @@ export interface MiraPanelProps {
   onConsentAskDone?: (status: MiraStatus | null) => void;
   focusSignal?: number;
   onPromiseSaved?: () => void;
+  /** The phone app has no Data & Privacy page, so Mira shows its own settings here. */
+  phone?: boolean;
   pathname?: string;
   scopeKey?: string;
 }
@@ -150,11 +153,13 @@ export function MiraPanel({
   onConsentAskDone,
   focusSignal = 0,
   onPromiseSaved,
+  phone = false,
   pathname,
   scopeKey,
 }: MiraPanelProps) {
   const copy = MIRA_COPY[language];
   const [draft, setDraft] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [voiceChatOpen, setVoiceChatOpen] = useState(false);
@@ -500,11 +505,13 @@ export function MiraPanel({
                 stopSpeaking();
                 setSpeakingTurnId(null);
                 setHeardDraft(null);
+                setSettingsOpen(false);
                 setVoiceChatOpen(true);
               }
             }}
             onNewChat={() => {
               endVoice();
+              setSettingsOpen(false);
               onNewChat();
             }}
             onClose={() => {
@@ -512,7 +519,14 @@ export function MiraPanel({
               onClose();
             }}
           />
-          {voiceChatOpen && voiceEnabled ? (
+          {phone && settingsOpen ? (
+            <div className="mira-body">
+              <MiraSettings />
+              <div className="mira-lgb" style={{ marginTop: 16 }}>
+                <button type="button" className="mira-pl" onClick={() => setSettingsOpen(false)}>{copy.receiptClose}</button>
+              </div>
+            </div>
+          ) : voiceChatOpen && voiceEnabled ? (
             <VoiceChat
               language={language}
               turns={turns}
@@ -760,7 +774,7 @@ export function MiraPanel({
           </div>
             </>
           )}
-          {!voiceChatOpen && !consentNeeded && onFiles && (
+          {!voiceChatOpen && !settingsOpen && !consentNeeded && onFiles && (
             <div className="mira-lgb">
               <input
                 ref={fileInputRef}
@@ -783,9 +797,12 @@ export function MiraPanel({
               >
                 {copy.addPicture}
               </button>
+              {phone && (
+                <button type="button" className="mira-pl" onClick={() => setSettingsOpen(true)}>{copy.consentNeededLink}</button>
+              )}
             </div>
           )}
-          <Composer
+          {!settingsOpen && <Composer
             language={language}
             value={draft}
             placeholder={placeholder}
@@ -795,9 +812,10 @@ export function MiraPanel({
             onChange={setDraft}
             onSend={handleSend}
             onStop={onStop}
-          />
+          />}
         </aside>
-        {micShown && draft.length === 0 && (
+        {/* It lies over the send button, so it makes way for Stop while an answer is on its way. */}
+        {micShown && draft.length === 0 && !settingsOpen && (isRecording || !streaming) && (
           <TalkButton
             language={language}
             disabled={!isRecording && (streaming || readingVoice)}
