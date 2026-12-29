@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { CloseIcon, MiraRingSvg, NewChatIcon, SendArrowIcon, VoiceIcon } from "../Icons";
+import { CloseIcon, MiraRingSvg, PlusIcon, SendIcon, VoiceIcon } from "../Icons";
 import type { GalleryCase } from "../uiTypes";
 
 const ALPHA_PATH =
@@ -28,7 +28,7 @@ function LivePanelHeader() {
         <VoiceIcon />
       </button>
       <button className="mira-ib" type="button" tabIndex={-1} aria-hidden="true">
-        <NewChatIcon />
+        <PlusIcon />
       </button>
       <button className="mira-ib" type="button" data-shut="" aria-label="Close Mira">
         <CloseIcon />
@@ -165,7 +165,7 @@ export function LiveCircleDemo({ item, theme }: { item: GalleryCase; theme?: str
             <form onSubmit={e => e.preventDefault()}>
               <input id="mira-czi" autoComplete="off" aria-label="Ask about this part" placeholder="Ask about this part" />
               <button className="mira-send" type="submit" id="mira-czg" aria-label="Send">
-                <SendArrowIcon />
+                <SendIcon />
               </button>
             </form>
           </div>
@@ -208,7 +208,7 @@ export function LiveSayDemo({ theme }: { item: GalleryCase; theme?: string }) {
             <form onSubmit={e => e.preventDefault()}>
               <input id="mira-sin" autoComplete="off" aria-label="Tell Mira what to do" placeholder="Tell Mira what to do" />
               <button className="mira-send" type="submit" id="mira-sgo" aria-label="Send">
-                <SendArrowIcon />
+                <SendIcon />
               </button>
             </form>
           </div>

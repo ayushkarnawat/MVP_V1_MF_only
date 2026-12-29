@@ -214,6 +214,8 @@ export async function changeMemory(id: string, text: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
   });
+}
+
 export interface PointsIn {
   chart: string;
   series: string;
