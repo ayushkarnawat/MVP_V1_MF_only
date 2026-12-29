@@ -1321,6 +1321,124 @@ def axis_nov2026(page: str) -> list[dict] | None:
                                  _joined(block.group(1)))] or None
 
 
+# Group A, also the 30 Nov 2026 factsheets (ASK, Bank of India, Choice, HSBC, 360 ONE, Franklin).
+# These refuse the whole page (None) unless every person in the manager block parses: a partial
+# manager list looks complete once stored.
+
+_PERSON = rf"(?P<name>{_HONORIFIC}\s*[A-Za-z.'\- ]+?)"
+
+
+def _every_person(block: str, pattern: str) -> list[re.Match]:
+    """One match per printed honorific, or nothing."""
+    found = list(re.finditer(pattern, block))
+    return found if len(found) == len(re.findall(_HONORIFIC, block)) else []
+
+
+def _since_block(page: str, start: str, end: str, pattern: str) -> list[dict] | None:
+    """Managers between two captions. The page's own "Managing Since" count must agree, so a
+    manager printed outside the block (column reordering) refuses the page."""
+    text = _joined(page)
+    block = re.search(rf"{start}(.*?)(?:{end})", text)
+    if not block:
+        return None
+    found = _every_person(block.group(1), pattern)
+    if len(found) != len(re.findall(r"Managing Since", text)):
+        return None
+    return [{"name": _clean_name(m.group("name")), "role": None, "since_raw": m.group("since")} for m in found] or None
+
+
+def ask_nov2026(page: str) -> list[dict] | None:
+    return _since_block(page, "Fund Manager Details", "Name of Fund Managers|Minimum Investment",
+                        _PERSON + r"\s*Total Experience:\s*\d+\+?\s*years?\s*Managing Since:\s*"
+                        r"(?P<since>\d{1,2}(?:st|nd|rd|th)? [A-Za-z]+,? \d{4})")
+
+
+def boi_nov2026(page: str) -> list[dict] | None:
+    return _since_block(page, "Name of Fund Managers?:", "Exit Load|Minimum Investment|Fund Manager Details|Load Structure",
+                        _PERSON + r"\s*Total Experience:\s*\d+\+?\s*years?\s*Managing Since:\s*"
+                        r"w\.e\.f\.?\s*(?P<since>[A-Z][a-z]+ \d{1,2}, ?\d{4})")
+
+
+def choice_nov2026(page: str) -> list[dict] | None:
+    return _since_block(page, r"Name of Fund Manager\(s\):", "Minimum Investment",
+                        _PERSON + r"\s*Total Experience:\s*(?:More than )?\d+\+?\s*years?\s*Managing Since:\s*"
+                        r"(?P<since>\d{1,2}-[A-Za-z]{3}-\d{4})")
+
+
+def hsbc_nov2026(page: str) -> list[dict] | None:
+    """A "Name / Total Experience / Managing Since" table: "Mr. X (role) 31 yrs May-2013"."""
+    text = _joined(page)
+    block = re.search(r"Name of Fund Managers Total Experience Managing Since(.*?)Minimum Investment", text)
+    if not block:
+        return None
+    found = _every_person(block.group(1), _PERSON + r"\s*(?:\((?P<role>[^)]*)\))?\s*\d+\s*yrs?\s+(?P<since>[A-Z][a-z]{2}-\d{4})")
+    if len(found) != len(re.findall(r"\d+\s*yrs?\s+[A-Z][a-z]{2}-\d{4}", text)):
+        return None
+    return [{"name": _clean_name(m.group("name")), "role": _role(m.group("role")), "since_raw": m.group("since")}
+            for m in found] or None
+
+
+def one360_nov2026(page: str) -> list[dict] | None:
+    """"Name of [Co - / Debt / Commodity] Fund Manager: Mr. X Total Experience: N years Managing
+    Since: 11-Nov-19". A second person under one caption carries only a "(Debt)" of their own."""
+    text = _joined(page)
+    found = _every_person(
+        "".join(re.findall(r"Name of (?:(?!Name of ).)*?Fund Manager.*?(?=Lumpsum|Systematic|Minimum|Exit Load|$)", text)),
+        r"(?:Name of (?P<label>[^:]*?Fund Manager[^:]*?):\s*)?" + _PERSON +
+        r"\s*(?:\((?P<paren>[^)]*)\))?\s*Total Experience:\s*\d+ years?\s*Managing Since:\s*(?P<since>\d{2}-[A-Za-z]{3}-\d{2})")
+    if len(found) != len(re.findall(r"Managing Since", text)):
+        return None
+    managers = []
+    for m in found:
+        label = m.group("label") or ""
+        if re.match(r"Co\s*-", label):
+            role = "Co-Fund Manager"
+        else:
+            role = m.group("paren") or (label if label not in ("", "Fund Manager") else None)
+        managers.append({"name": _clean_name(m.group("name")), "role": role, "since_raw": m.group("since")})
+    return managers or None
+
+
+def franklin_nov2026(page: str) -> list[dict] | None:
+    """One scheme per page, a bulleted list: "Name [\u2013 Debt] (21 Years | Since Oct 18, 2021)".
+    The US fund-of-funds page also lists the underlying fund's staff under a second caption;
+    only the "FUND OF FUNDS" caption's section is this scheme's."""
+    block = re.search(r"Name of Fund Managers;(.*?)(?:Lump sum|Benchmark Name|SIP Amount|\*[A-Z][a-z]+ [A-Z][a-z]+ was the)", page, re.S)
+    if not block:
+        return None
+    text = _joined(block.group(1))
+    captions = re.split(r"FUND MANAGER\(S\)\s*\(([^)]*)\)", text)
+    if len(captions) > 1:
+        own = [body for caption, body in zip(captions[1::2], captions[2::2]) if "FUND OF" in caption]
+        if len(own) != 1:
+            return None
+        text = own[0]
+    before, *entries = text.split("\u2022")
+    if before.strip():
+        return None
+    managers = []
+    for entry in entries:
+        m = re.fullmatch(
+            rf"\s*(?:(?:Mr|Ms|Mrs|Dr)\.\s*)?(?P<name>{_FRANKLIN_NAME})\*?\s*"
+            r"(?:[\u2013-]\s*(?P<sleeve>Debt|Equity|Foreign Sec\.)|\((?P<role>dedicated[^)]*)\))?\s*"
+            r"\((?:\d+\s*(?:Years|Yrs)\s*\|\s*Since|w\.e\.f\.?)\s*(?P<since>[A-Z][a-z]+ \d{1,2}, \d{4})\)\s*", entry)
+        if not m:
+            return None
+        managers.append({"name": m.group("name"), "role": m.group("sleeve") or m.group("role"), "since_raw": m.group("since")})
+    return managers or None
+
+
+def _franklin_nov2026_heading(page: str) -> str:
+    """The title is followed by "(Erstwhile ...)" or "An open ...": portfolio holdings lines,
+    which also start with "Franklin India", are not."""
+    lines = [line.strip() for line in page.splitlines()]
+    for i, line in enumerate(lines):
+        title = re.fullmatch(r"((?:Franklin|Templeton) (?:India|Asian|Build|U\.S\.)[^()]*?Fund(?: of Funds)?)(?:\s*\(Erstwhile.*)?", line)
+        if title and any(after.lower().startswith(("an open", "(erstwhile")) for after in lines[i + 1:i + 3]):
+            return title.group(1)
+    return ""
+
+
 def _first_reading(*readers: Callable[..., SchemePage | list[SchemePage] | None]) -> Callable[..., SchemePage | list[SchemePage] | None]:
     """The first reader that reads a scheme from the page wins (page-level, so a new template's
     reader never mixes its managers with an old reader's heading)."""
@@ -1355,15 +1473,17 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
     "tata": _reader(bullets_slash, lambda p: _brand_line_heading(p, "Tata ")),
     "mahindra": _reader(mahindra_managers, _mahindra_heading),
     "motilal": _reader(motilal_managers, _motilal_heading),
-    "ask": _reader(ask_managers, lambda p: _brand_line_heading(p, "ASK Liquid Fund")),
+    "ask": _first_reading(_reader(ask_managers, lambda p: _brand_line_heading(p, "ASK Liquid Fund")),
+                          _reader(ask_nov2026, lambda p: _brand_line_heading(p, "ASK Liquid Fund"))),
     "bandhan": _reader(bullets_slash, _bandhan_heading),
     "invesco": _first_reading(_reader(invesco_managers, _invesco_heading), _reader(invesco_nov2026, _invesco_heading)),
     "jm": _first_reading(_reader(jm_managers, _jm_heading), _reader(jm_nov2026, _jm_nov2026_heading)),
-    "360": one360_page,
+    "360": _first_reading(one360_page, _reader(one360_nov2026, lambda p: _run7_heading(p, "360 ONE "))),
     "angel": _reader(angel_managers, lambda p: _run7_heading(p, "Angel One ")),
-    "boi": _reader(boi_managers, lambda p: _run7_heading(p, "Bank of India ")),
+    "boi": _first_reading(_reader(boi_managers, lambda p: _run7_heading(p, "Bank of India ")),
+                          _reader(boi_nov2026, lambda p: _run7_heading(p, "Bank of India "))),
     "baroda": _reader(baroda_managers, lambda p: _run7_heading(p, "Baroda BNP Paribas ")),
-    "franklin": franklin_pages,
+    "franklin": _first_reading(franklin_pages, _reader(franklin_nov2026, _franklin_nov2026_heading)),
     "jio": _reader(jio_managers, lambda p: _run7_heading(p, "JioBlackRock ")),
     "axis": _first_reading(axis_pages, _reader(axis_nov2026, _axis_nov2026_heading)),
     "icici": icici_pages,
@@ -1372,7 +1492,7 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
     "trust": _first_reading(_reader(trust_managers, lambda p: _brand_line_heading(p, "TRUSTMF ")),
                             _reader(trust_nov2026, lambda p: _brand_line_heading(p, "TRUSTMF "))),
     "whiteoak": _first_reading(_reader(whiteoak_managers, _whiteoak_heading), _reader(whiteoak_nov2026, _whiteoak_heading)),
-    "choice": _reader(choice_managers, _choice_heading),
+    "choice": _first_reading(_reader(choice_managers, _choice_heading), _reader(choice_nov2026, _choice_heading)),
     "pgim": _reader(pgim_managers, _pgim_heading),
     "uti": _reader(uti_managers, _uti_heading),
     "mirae": _reader(mirae_managers, _mirae_heading),
@@ -1385,7 +1505,7 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
     "ppfas": _reader(ppfas_managers, lambda p: _brand_line_heading(p, "Parag Parikh ")),
     "nj": _reader(nj_managers, lambda p: _brand_line_heading(p, "NJ ")),
     "lic": lic_summary,
-    "hsbc": _reader(hsbc_managers, _hsbc_heading),
+    "hsbc": _first_reading(_reader(hsbc_managers, _hsbc_heading), _reader(hsbc_nov2026, _hsbc_heading)),
     "helios": _reader(helios_experience, lambda p: _brand_line_heading(p, "Helios ")),
     "groww": _reader(groww_scheme_managers, _groww_heading),
     "dsp": _reader(dsp_experience, _dsp_heading),
