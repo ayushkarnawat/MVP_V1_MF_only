@@ -1487,3 +1487,31 @@ def test_uti_average_maturity_after_the_scheme_total_is_read_but_annexure_is_not
 def test_as_on_with_a_comma_and_never_a_nav_date(text, expected):
     from app.services.analytics.portfolio_disclosure_parsing import read_as_on
     assert read_as_on([[text]]) == expected
+
+
+@pytest.mark.parametrize("margin,receivable,total", [(30.13, 1022.87, 1053.0), (0, -13.91, -13.91),
+                                                     (16.63, -21.27, -4.64)])
+def test_net_receivables_total_row_after_margin_is_not_counted_twice(margin, receivable, total):
+    # Mahindra Manulife (Nov 2026) prints margin, then net receivables, then a row with the same label
+    # carrying their total. The total was read as a third holding (MMF04: 102.1% against 100).
+    rows = [_HOLDING_ROWS[0], ["Debt Instruments"],
+            ["Bond", "INE040A07034", "CRISIL AAA", 1, 10000 - total, (10000 - total) / 100],
+            ["Margin placed with CCIL & ARCL", None, None, None, margin, margin / 100],
+            ["Net Receivables / (Payables)", None, None, None, receivable, receivable / 100],
+            ["Net Receivables / (Payables)", None, None, None, total, total / 100],
+            ["GRAND TOTAL", None, None, None, 10000, 100]]
+    sheet = parse_workbook(_xlsx_bytes({"MMF04": rows}))[0]
+    assert [h.instrument_name for h in sheet.holdings][1:] == [
+        "Margin placed with CCIL & ARCL", "Net Receivables / (Payables)"]
+    assert abs(sum(h.pct_to_nav for h in sheet.holdings) - 100) < Decimal("0.001")
+
+
+def test_two_net_receivables_rows_that_are_not_a_total_both_stay():
+    rows = [_HOLDING_ROWS[0], ["Debt Instruments"], ["Bond", "INE040A07034", "CRISIL AAA", 1, 9400, 94],
+            ["Margin placed with CCIL & ARCL", None, None, None, 100, 1],
+            ["Net Receivables / (Payables)", None, None, None, 200, 2],
+            ["Net Receivables / (Payables)", None, None, None, 300.5, 3.005],
+            ["GRAND TOTAL", None, None, None, 10000, 100]]
+    sheet = parse_workbook(_xlsx_bytes({"MMF04": rows}))[0]
+    assert len(sheet.holdings) == 4
+    assert sum(h.pct_to_nav for h in sheet.holdings) == Decimal("100.005")
