@@ -1481,6 +1481,8 @@ def pgim_nov2026(page: str, words: list[Word] | None = None) -> SchemePage | Non
         return None
     text = " ".join(column[start + 1:])
     text = re.split(r"Lump sum|Minimum Investment|Income Distribution", text)[0]
+    # One name is printed without "Mr." (Aggressive Hybrid, November 2026); it must not be dropped.
+    text = re.sub(r"^\s*(?=[A-Z][a-z]+(?: [A-Z][a-z]+)+ \((?:Equity|Debt) [Pp]ortion\))", "Mr. ", text)
     managers = []
     for chunk in re.split(r"(?=\b(?:Mr|Ms)\.)", text)[1:]:
         name = re.match(r"(?:Mr|Ms)\. ?([A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)+)", chunk)
@@ -1490,6 +1492,9 @@ def pgim_nov2026(page: str, words: list[Word] | None = None) -> SchemePage | Non
         if not name or len(since) != 1:
             return None
         managers.append({"name": name.group(1), "role": role.group(1) if role else None, "since_raw": since[0]})
+    # Every "Managing Since" belongs to a manager; a count mismatch means someone was missed.
+    if len(managers) != len(re.findall(r"Managing:? Since", text)):
+        return None
     return _page(title.group(0), managers, page)
 
 

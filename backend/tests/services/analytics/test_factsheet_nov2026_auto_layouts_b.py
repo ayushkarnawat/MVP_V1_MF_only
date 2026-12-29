@@ -167,3 +167,25 @@ def test_pgim_valuation_model_date_does_not_date_the_file():
     from app.services.analytics.amfi_factsheet_client import debt_factsheet_periods
 
     assert debt_factsheet_periods(pages, date(2026, 12, 29), entry.as_on_pattern) == {"": date(2026, 11, 30)}
+
+
+def _column(*texts):
+    """Words of the left column, one line per text, top to bottom."""
+    words = []
+    for i, text in enumerate(texts):
+        x = 18
+        for word in text.split():
+            words += _line(700 - 10 * i, (x, word))
+            x += 20
+    return words
+
+
+def test_pgim_keeps_a_manager_printed_without_an_honorific():
+    title = list(_line(820, (184, "PGIM"), (228, "INDIA"), (275, "HYBRID"), (370, "FUND")))
+    block = ("Name of Fund Managers:", "Vivek Sharma (Equity Portion)", "• Managing Since: April 15, 2024",
+             "Mr. Puneet Pal (Debt Portion)", "• Managing Since: April 01, 2023", "Lump sum Amount")
+    page = LAYOUTS["pgim"]("Fund Details", title + _column(*block))
+    assert [m["name"] for m in page.managers] == ["Vivek Sharma", "Puneet Pal"]
+    # An unreadable name must drop the whole page, never leave a shorter list.
+    broken = (block[0], "V. S. (Equity)", *block[2:])
+    assert LAYOUTS["pgim"]("Fund Details", title + _column(*broken)) is None
