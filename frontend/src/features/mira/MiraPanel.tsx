@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnswerBlocks } from "./AnswerBlocks";
 import type { Again } from "./blocks/Chart";
@@ -81,7 +81,8 @@ export function MiraPanel({
     savingPdf: boolean;
   } | null>(null);
 
-  useEffect(() => {
+  // Before the panel is painted, so that an Escape right after opening is not missed.
+  useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       // A dialog or menu of the page beside Mira closes first.
       const elsewhere = document.activeElement?.closest('[role="dialog"], [role="menu"], [role="listbox"]');

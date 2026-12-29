@@ -4,7 +4,7 @@ import { ContextChips } from "../ContextChips";
 import { PanelHeader } from "../PanelHeader";
 import { StartView } from "../StartView";
 import { Toast } from "../Toast";
-import type { GalleryCase, Mark } from "../types";
+import type { GalleryCase, Mark } from "../uiTypes";
 import { getGalleryCase } from "./cases";
 import "../mira.css";
 import "../mira-app.css";

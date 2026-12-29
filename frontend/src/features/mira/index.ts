@@ -5,3 +5,4 @@ export { MiraProvider, useMira } from "./MiraProvider";
 export { askMira } from "./miraApi";
 export { miraGalleryEnabled } from "./galleryGuard";
 export type * from "./types";
+export type * from "./uiTypes";

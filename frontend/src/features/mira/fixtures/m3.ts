@@ -1,4 +1,4 @@
-import type { GalleryCase } from "../types";
+import type { GalleryCase } from "../uiTypes";
 
 export const m3: GalleryCase = {
   name: "m3",

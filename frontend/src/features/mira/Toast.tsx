@@ -1,5 +1,6 @@
 import { MIRA_COPY } from "./copy";
-import type { Lang, ToastItem } from "./types";
+import type { Lang } from "./types";
+import type { ToastItem } from "./uiTypes";
 
 export function Toast({ toast, language = "en" }: { toast: ToastItem | null; language?: Lang }) {
   if (!toast) return null;

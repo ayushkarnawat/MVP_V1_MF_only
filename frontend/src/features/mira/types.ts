@@ -69,29 +69,3 @@ export interface LivesOut {
   tiles: Row[]; per_goal: { goal_id: string; name: string; alone: number; together: number }[]; sentence: string; help: string | null; months_of_history: number;
 }
 export interface OneLife { life: number; reached: boolean; sentence: string; points: Point[] }
-
-export type Mark = { kind: "lit" | "pointer" | "circle" | "fill"; box: [number, number, number, number]; label?: string };
-export interface ToastItem { text: string; onUndo?: () => void }
-export interface GalleryCase {
-  name: string;
-  page?: string;
-  chips: Chip[];
-  turns: Turn[];
-  briefing?: Briefing;
-  sheet?: WideSheet;
-  job?: Job;
-  marks?: Mark[];
-  toast?: ToastItem;
-  greetingName?: string;
-  suggestions?: string[];
-  placeholder?: string;
-  highlightBox?: [number, number, number, number];
-  fills?: { box: [number, number]; text: string }[];
-}
-
-export interface UseMiraValue {
-  status: MiraStatus | null;
-  openMira(o?: { ask?: string; page?: Partial<PageContext>; sheet?: Sheet; id?: string }): void;
-  close(): void;
-  isOpen: boolean;
-}

@@ -18,16 +18,8 @@ import { MIRA_COPY } from "./copy";
 import { askMira, getBriefing, getMiraStatus } from "./miraApi";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
-import type {
-  Briefing,
-  Chip,
-  MiraStatus,
-  PageContext,
-  Sheet,
-  ToastItem,
-  Turn,
-  UseMiraValue,
-} from "./types";
+import type { Briefing, Chip, MiraStatus, PageContext, Sheet, Turn } from "./types";
+import type { ToastItem, UseMiraValue } from "./uiTypes";
 
 const LazyMiraPanel = lazy(() =>
   import("./MiraPanel").then(m => ({ default: m.MiraPanel })),
