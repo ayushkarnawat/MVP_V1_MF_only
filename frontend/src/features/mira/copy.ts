@@ -46,6 +46,14 @@ export const MIRA_COPY: Record<Lang, {
   copyDraft: string;
   copiedDraft: string;
   draftNote: string;
+  briefingTitle: string;
+  closePopupAriaLabel: string;
+  notUsefulToast: string;
+  memoryConfirmedToast: string;
+  memoryForgottenToast: string;
+  memoryUpdatedToast: string;
+  suggestionNotedToast: string;
+  openItAgain: string;
 }> = {
   en: {
     name: "Mira",
@@ -103,6 +111,14 @@ export const MIRA_COPY: Record<Lang, {
     copyDraft: "Copy",
     copiedDraft: "Copied",
     draftNote: "Mira sends nothing. Paste this if you want to send it yourself.",
+    briefingTitle: "While you were away",
+    closePopupAriaLabel: "Close the pop-up",
+    notUsefulToast: "Noted. Less like this.",
+    memoryConfirmedToast: "Got it. Saved.",
+    memoryForgottenToast: "Forgotten.",
+    memoryUpdatedToast: "Updated.",
+    suggestionNotedToast: "Noted.",
+    openItAgain: "Open it again",
   },
   hi: {
     name: "Mira",
@@ -156,6 +172,14 @@ export const MIRA_COPY: Record<Lang, {
     copyDraft: "कॉपी कीजिए",
     copiedDraft: "कॉपी हो गया",
     draftNote: "Mira कुछ नहीं भेजती। चाहें तो इसे ख़ुद भेजें।",
+    briefingTitle: "जब आप नहीं थे",
+    closePopupAriaLabel: "पॉप-अप बंद कीजिए",
+    notUsefulToast: "समझ गया। ऐसा कम दिखाएँगे।",
+    memoryConfirmedToast: "समझ गया। सहेज लिया।",
+    memoryForgottenToast: "भुला दिया गया।",
+    memoryUpdatedToast: "बदल दिया गया।",
+    suggestionNotedToast: "नोट कर लिया।",
+    openItAgain: "फिर से खोलिए",
   },
 };
 

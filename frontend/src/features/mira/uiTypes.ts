@@ -1,5 +1,5 @@
 // Types only the screens need. types.ts is the contract with the server: a back-end test compares its names.
-import type { Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet } from "./types";
+import type { Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next } from "./types";
 
 export type Mark = { kind: "lit" | "pointer" | "circle" | "fill"; box: [number, number, number, number]; label?: string };
 export interface ToastItem { text: string; onUndo?: () => void }
@@ -18,10 +18,14 @@ export interface GalleryCase {
   placeholder?: string;
   highlightBox?: [number, number, number, number];
   fills?: { box: [number, number]; text: string }[];
+  popup?: boolean;
+  talk?: boolean;
+  followUps?: Next[];
 }
 
 export interface UseMiraValue {
   status: MiraStatus | null;
+  briefing?: Briefing | null;
   openMira(o?: { ask?: string; page?: Partial<PageContext>; sheet?: Sheet; id?: string }): void;
   close(): void;
   isOpen: boolean;

@@ -14,11 +14,12 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../lib/apiClient";
 import { useScope } from "../../shell/scope/ScopeContext";
+import { BriefingPopup } from "./BriefingPopup";
 import { MIRA_COPY } from "./copy";
-import { askMira, getBriefing, getMiraStatus } from "./miraApi";
+import { askMira, getBriefing, getMiraStatus, sendReaction } from "./miraApi";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
-import type { Briefing, Chip, MiraStatus, PageContext, Sheet, Turn } from "./types";
+import type { Briefing, Chip, Do, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
 import type { ToastItem, UseMiraValue } from "./uiTypes";
 
 const LazyMiraPanel = lazy(() =>
@@ -27,10 +28,36 @@ const LazyMiraPanel = lazy(() =>
 
 const DEFAULT_MIRA: UseMiraValue = {
   status: null,
+  briefing: null,
   openMira: () => {},
   close: () => {},
   isOpen: false,
 };
+
+const BRIEFING_SEEN_KEY = "mira:briefing:shown";
+
+function isHomePath(pathname: string): boolean {
+  return pathname === "/" || pathname === "/home";
+}
+
+function briefingToTurn(briefing: Briefing, language: Lang, title: string): Turn {
+  return {
+    id: "briefing",
+    thread_id: "briefing",
+    language,
+    question: title,
+    route: "button",
+    chips: [],
+    highlight: null,
+    test_version: false,
+    blocks: [
+      { type: "sentence", text: briefing.sentence, plain: briefing.sentence },
+      ...(briefing.rows.length > 0
+        ? [{ type: "rows" as const, style: "lines" as const, rows: briefing.rows, plain: briefing.rows.map(r => `${r.label} ${r.value ?? ""}`).join(" ") }]
+        : []),
+    ],
+  };
+}
 
 const MiraContext = createContext<UseMiraValue>(DEFAULT_MIRA);
 
@@ -64,6 +91,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const [notEnabled, setNotEnabled] = useState(false);
   const [consentNeeded, setConsentNeeded] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [popupOpen, setPopupOpen] = useState(false);
   const [toast, setToast] = useState<ToastItem | null>(null);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -106,14 +134,35 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   // Another page: the page Mira was opened with no longer counts.
   useEffect(() => setOverridePage(null), [location.pathname]);
 
+  const onHome = isHomePath(location.pathname);
+
   useEffect(() => {
-    if (!isOpen || !status?.enabled || consentNeeded) return;
+    if ((!isOpen && !onHome) || !status?.enabled || consentNeeded) return;
     const controller = new AbortController();
     getBriefing(controller.signal)
       .then(b => setBriefing(b))
       .catch(() => {});
     return () => controller.abort();
-  }, [isOpen, status?.enabled, consentNeeded]);
+  }, [isOpen, onHome, status?.enabled, consentNeeded]);
+
+  useEffect(() => {
+    if (!onHome || !status?.enabled || consentNeeded || !status.popup || !briefing || isOpen) return;
+    try {
+      if (sessionStorage.getItem(BRIEFING_SEEN_KEY)) return;
+    } catch {
+      // sessionStorage unavailable
+    }
+    const timer = setTimeout(() => {
+      if (document.querySelector('[role="dialog"]')) return;
+      try {
+        sessionStorage.setItem(BRIEFING_SEEN_KEY, briefing.id);
+      } catch {
+        // ignore
+      }
+      setPopupOpen(true);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [onHome, status?.enabled, status?.popup, consentNeeded, briefing, isOpen]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -288,10 +337,66 @@ export function MiraProvider({ children }: { children: ReactNode }) {
     setActiveHighlight(null);
   }, []);
 
-  const value = useMemo<UseMiraValue>(
-    () => ({ status, openMira, close, isOpen }),
-    [status, openMira, close, isOpen],
+  const handlePopupAction = useCallback(
+    (d: Do) => {
+      setPopupOpen(false);
+      if (d.kind === "react") {
+        void sendReaction({ target: d.target, id: d.id, value: d.value }).catch(() => {});
+        if (d.value === "not_useful") {
+          showToast(copy.notUsefulToast);
+        }
+        return;
+      }
+      if (briefing) {
+        const bTurn = briefingToTurn(briefing, status?.language ?? "en", copy.briefingTitle);
+        setTurns(prev => (prev.some(t => t.id === "briefing") ? prev : [bTurn, ...prev]));
+      }
+      if (d.kind === "ask") {
+        openMira({ ask: d.text });
+      } else if (d.kind === "focus") {
+        openMira();
+      } else if (d.kind === "open") {
+        openMira({ page: { route: d.href, card: d.card } });
+      }
+    },
+    [briefing, copy.briefingTitle, copy.notUsefulToast, openMira, showToast, status?.language],
   );
+
+  const handleReact = useCallback(
+    (d: Extract<Do, { kind: "react" }>) => {
+      void sendReaction({ target: d.target, id: d.id, value: d.value }).catch(() => {});
+      if (d.target === "memory") {
+        showToast(d.value === "forget" ? copy.memoryForgottenToast : copy.memoryConfirmedToast, () => {
+          void sendReaction({ target: d.target, id: d.id, value: "undo" }).catch(() => {});
+        });
+      } else if (d.target === "suggestion") {
+        showToast(copy.suggestionNotedToast);
+      }
+    },
+    [copy.memoryConfirmedToast, copy.memoryForgottenToast, copy.suggestionNotedToast, showToast],
+  );
+
+  const value = useMemo<UseMiraValue>(
+    () => ({ status, briefing, openMira, close, isOpen }),
+    [status, briefing, openMira, close, isOpen],
+  );
+
+  const popupPortal =
+    popupOpen && briefing && !isOpen
+      ? createPortal(
+          <div className="mira-shot mira-app">
+            <div className="mira-stage">
+              <BriefingPopup
+                briefing={briefing}
+                language={status?.language ?? "en"}
+                onAction={handlePopupAction}
+                onClose={() => setPopupOpen(false)}
+              />
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
 
   const toastPortal = toast
     ? createPortal(
@@ -307,6 +412,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   return (
     <MiraContext.Provider value={value}>
       {children}
+      {popupPortal}
       {toastPortal}
       {isOpen && (
         <Suspense fallback={null}>
@@ -335,6 +441,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
             onRetry={() => {
               if (lastAskRef.current) runAsk(...lastAskRef.current);
             }}
+            onReact={handleReact}
             onNavigate={(href, card) => {
               void navigate(href);
               if (card) setActiveHighlight(card);

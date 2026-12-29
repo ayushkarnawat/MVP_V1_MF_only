@@ -1,4 +1,36 @@
+import { useEffect, useState } from "react";
 import type { Do, Row, RowStyle } from "../types";
+
+function TimelineRows({ rows, staticMode }: { rows: Row[]; staticMode: boolean }) {
+  const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const immediate = staticMode || reducedMotion;
+  const [visibleCount, setVisibleCount] = useState(immediate ? rows.length : Math.min(1, rows.length));
+
+  useEffect(() => {
+    if (immediate) {
+      setVisibleCount(rows.length);
+      return;
+    }
+    setVisibleCount(Math.min(1, rows.length));
+    if (rows.length <= 1) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (let j = 1; j < rows.length; j++) {
+      timers.push(setTimeout(() => setVisibleCount(j + 1), j * 380));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [rows, immediate]);
+
+  return (
+    <ol className="mira-tl">
+      {rows.slice(0, visibleCount).map((r, i) => (
+        <li key={i} className={r.mark ? `mira-${r.mark}` : ""}>
+          <b>{r.label}</b>
+          {r.sub && <span>{r.sub}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function Rows({
   style,
@@ -154,16 +186,7 @@ export function Rows({
         </div>
       );
     case "timeline":
-      return (
-        <ol className="mira-tl">
-          {rows.map((r, i) => (
-            <li key={i} className={r.mark ? `mira-${r.mark}` : ""}>
-              <b>{r.label}</b>
-              {r.sub && <span>{r.sub}</span>}
-            </li>
-          ))}
-        </ol>
-      );
+      return <TimelineRows rows={rows} staticMode={staticMode} />;
     case "cards":
       return (
         <>
