@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.models.notifications import NotificationKind, NotificationPreference
 from app.models.user import HouseholdMember, User
-from app.services.settings import get_setting
+from app.services.settings import flag_enabled, get_setting
+
+_MIRA_KINDS = ("mira_watch", "personal_reminder")
 
 
 class ChannelPref(BaseModel):
@@ -55,7 +57,11 @@ def read_preferences(db: Session, account_id: uuid.UUID) -> PreferencesOut:
     )).all()
     choices = {(r.kind, r.channel): r for r in rows}
     kinds = []
+    mira = flag_enabled(db, "mira", account_id=account_id)
     for kind in db.scalars(select(NotificationKind).order_by(NotificationKind.sort_order, NotificationKind.key)):
+        if kind.key in _MIRA_KINDS and not mira:
+            continue  # only Mira sends these, so there is nothing to choose while she is off
+
         def channel_pref(channel: str) -> ChannelPref | None:
             if channel not in kind.channels:
                 return None

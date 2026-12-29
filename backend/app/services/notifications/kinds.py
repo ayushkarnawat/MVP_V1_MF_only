@@ -51,4 +51,6 @@ KIND_SEED: tuple[KindDef, ...] = (
     _kind(21, "asset_value_stale", "Property value update reminder"),
     _kind(22, "rent_renewal", "Rent renewal reminder"),
     _kind(23, "loan_balance_stale", "Loan balance update reminder"),
+    _kind(24, "mira_watch", "Something you asked Mira to watch", default_email=False, mode="digest"),
+    _kind(25, "personal_reminder", "Reminders you set", mode="immediate"),
 )

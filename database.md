@@ -256,3 +256,4 @@ Up, down, up was run on Postgres for 0050, 0051 and 0052. The next free number i
 | 0108 | `mira_memory` | Mira: memories, watches, reminders, briefings, public events, goals, suggestions, investigations. |
 | 0109 | `mira_jobs` | Mira: pitches, promises, jobs and their steps. |
 | 0110 | `mira_outgoings` | Mira: outgoings, for the goals. |
+| 0111 | `mira_notices` | Two kinds of notice: a watch that fired, a reminder the person set. |

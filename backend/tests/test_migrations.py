@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0110"
+HEAD_REVISION = "0111"
 
 
 def test_pipeline_intakes_0102_upgrade_downgrade(monkeypatch):
@@ -2633,7 +2633,7 @@ def _mira_columns_match(url):
 
 
 def _mira_round_trip(url):
-    for direction, revision in (("upgrade", "0104"), ("upgrade", "0110"), ("downgrade", "0104"), ("upgrade", "0110")):
+    for direction, revision in (("upgrade", "0104"), ("upgrade", "0111"), ("downgrade", "0104"), ("upgrade", "0111")):
         done = _alembic(direction, revision)
         assert done.returncode == 0, done.stderr[-2000:]
     _mira_columns_match(url)

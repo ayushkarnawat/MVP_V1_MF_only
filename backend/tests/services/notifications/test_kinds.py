@@ -24,6 +24,7 @@ KEYS = [
     "watchlist_manager_change", "watchlist_cost_change", "watchlist_exit_load_change",
     "watchlist_big_portfolio_change", "watchlist_month_published",
     "sgb_maturity", "asset_value_stale", "rent_renewal", "loan_balance_stale",
+    "mira_watch", "personal_reminder",
 ]
 
 

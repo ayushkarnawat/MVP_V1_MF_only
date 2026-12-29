@@ -53,6 +53,8 @@ _LINES = {
     "asset_value_stale": "We are estimating your flat from the city index. Update it for a more accurate net worth.",
     "rent_renewal": "A rent renewal date is approaching.",
     "loan_balance_stale": "Your loan balance is due for an update.",
+    "mira_watch": "Something you asked Mira to watch has happened.",
+    "personal_reminder": "You asked to be reminded today.",
 }
 DEFAULT_TEMPLATES: dict[str, EmailTemplate] = {
     kind.key: EmailTemplate(kind.label, kind.label, (_LINES[kind.key],), "/notifications",
@@ -93,7 +95,10 @@ def _details(facts: Mapping[str, Any]) -> tuple[str, ...]:
 
 def render_inapp(kind: str, facts: Mapping[str, Any]) -> tuple[str, str]:
     template = template_source(kind)
-    return template.headline, " ".join((*template.lines, *_details(facts)))
+    # The person's own words show in the app only. An email never carries them.
+    text = facts.get("text") if kind in ("mira_watch", "personal_reminder") else None
+    lines = (text,) if isinstance(text, str) and text.strip() else template.lines
+    return template.headline, " ".join((*lines, *_details(facts)))
 
 
 def _path(value: object, default: str) -> str:

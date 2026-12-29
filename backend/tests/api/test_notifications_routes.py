@@ -155,7 +155,8 @@ def test_preferences_show_required_kinds_locked_and_on(env):
     assert result.status_code == 200
     body = result.json()
     assert set(body) == {"kinds", "snooze_until", "monthly_day"}
-    assert len(body["kinds"]) == len(KIND_SEED)
+    # Mira is off here, so her two kinds are not offered.
+    assert {k["kind"] for k in body["kinds"]} == {k.key for k in KIND_SEED} - {"mira_watch", "personal_reminder"}
     for kind in body["kinds"]:
         if kind["required"]:
             for channel in ("in_app", "email"):
