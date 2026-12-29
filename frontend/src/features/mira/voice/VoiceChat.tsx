@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnswerBlocks } from "../AnswerBlocks";
 import { MIRA_COPY } from "../copy";
+import { StepsLine } from "../StepsLine";
 import type { Do, Lang, Turn } from "../types";
 import { DEFAULT_WAVE_HEIGHTS } from "./Heard";
 import { speakAnswer, stopSpeaking } from "./speak";
@@ -9,7 +10,14 @@ export interface VoiceChatProps {
   language?: Lang;
   turns: Turn[];
   listening?: boolean;
+  reading?: boolean;
+  streaming?: boolean;
+  steps?: string[];
+  pendingQuestion?: string | null;
+  streamError?: { text: string; retry: boolean } | null;
+  voiceError?: string | null;
   onAction?: (d: Do) => void;
+  onRetry?: () => void;
   onEnd: () => void;
   onAsk?: (text: string) => void;
 }
@@ -17,13 +25,20 @@ export interface VoiceChatProps {
 export function VoiceChat({
   language = "en",
   turns,
-  listening = true,
+  listening = false,
+  reading = false,
+  streaming = false,
+  steps = [],
+  pendingQuestion = null,
+  streamError = null,
+  voiceError = null,
   onAction,
+  onRetry,
   onEnd,
 }: VoiceChatProps) {
   const copy = MIRA_COPY[language];
   const [speaking, setSpeaking] = useState(false);
-  const lastSpokenIdRef = useRef<string | null>(null);
+  const lastSpokenIdRef = useRef<string | null>(turns.length > 0 ? turns[turns.length - 1].id : null);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -39,10 +54,18 @@ export function VoiceChat({
     };
   }, []);
 
+  useEffect(() => {
+    if (listening) {
+      stopSpeaking();
+      setSpeaking(false);
+    }
+  }, [listening]);
+
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
 
   useEffect(() => {
     if (!latestTurn || latestTurn.id === lastSpokenIdRef.current) return;
+    if (listening || (typeof document !== "undefined" && document.hidden)) return;
     lastSpokenIdRef.current = latestTurn.id;
     const text = latestTurn.blocks.map(b => b.plain).join(" ");
     if (!text.trim()) return;
@@ -54,7 +77,7 @@ export function VoiceChat({
       onEnd: () => setSpeaking(false),
       onError: () => setSpeaking(false),
     });
-  }, [latestTurn, language]);
+  }, [latestTurn, language, listening]);
 
   const handleStopSpeaking = () => {
     stopSpeaking();
@@ -82,6 +105,26 @@ export function VoiceChat({
             )}
           </div>
         ))}
+        {(streaming || streamError) && pendingQuestion && (
+          <div className="mira-turn">
+            <div className="mira-qq">{pendingQuestion}</div>
+            {streaming && <StepsLine steps={steps} />}
+            {streamError && (
+              <>
+                <div className="mira-miss">{streamError.text}</div>
+                {streamError.retry && (
+                  <div className="mira-lgb">
+                    <button type="button" className="mira-pl mira-s" onClick={onRetry}>
+                      {copy.tryAgain}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        {reading && !pendingQuestion && <StepsLine steps={[copy.loading]} />}
+        {voiceError && <div className="mira-miss">{voiceError}</div>}
         <div className="mira-heard">
           <div className="mira-wv">
             {DEFAULT_WAVE_HEIGHTS.map((h, i) => (

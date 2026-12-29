@@ -4,10 +4,14 @@ import type { Lang } from "../types";
 let activeAudio: HTMLAudioElement | null = null;
 let activeUrl: string | null = null;
 let activeController: AbortController | null = null;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+
+const FEMALE_VOICE_RE = /heera|swara|zira|neerja|lekha|veena|female/i;
 
 export function stopSpeaking(): void {
   activeController?.abort();
   activeController = null;
+  activeUtterance = null;
 
   if (typeof window !== "undefined" && window.speechSynthesis) {
     window.speechSynthesis.cancel();
@@ -30,7 +34,12 @@ function findLocalVoice(language: Lang): SpeechSynthesisVoice | undefined {
     return undefined;
   }
   const voices = window.speechSynthesis.getVoices();
-  return voices.find(v => v.localService && v.lang.toLowerCase().startsWith(language));
+  return voices.find(
+    v =>
+      v.localService &&
+      v.lang.toLowerCase().startsWith(language) &&
+      FEMALE_VOICE_RE.test(v.name ?? ""),
+  );
 }
 
 export async function speakAnswer(options: {
@@ -46,10 +55,19 @@ export async function speakAnswer(options: {
   const localVoice = findLocalVoice(options.language);
   if (localVoice && typeof SpeechSynthesisUtterance !== "undefined" && window.speechSynthesis) {
     const utterance = new SpeechSynthesisUtterance(options.text);
+    activeUtterance = utterance;
     utterance.voice = localVoice;
     utterance.lang = localVoice.lang;
-    utterance.onend = () => options.onEnd?.();
-    utterance.onerror = () => options.onError?.();
+    utterance.onend = () => {
+      if (activeUtterance !== utterance) return;
+      activeUtterance = null;
+      options.onEnd?.();
+    };
+    utterance.onerror = () => {
+      if (activeUtterance !== utterance) return;
+      activeUtterance = null;
+      options.onError?.();
+    };
     options.onStart?.();
     window.speechSynthesis.speak(utterance);
     return;
@@ -66,10 +84,12 @@ export async function speakAnswer(options: {
     const audio = new Audio(url);
     activeAudio = audio;
     audio.onended = () => {
+      if (activeAudio !== audio) return;
       stopSpeaking();
       options.onEnd?.();
     };
     audio.onerror = () => {
+      if (activeAudio !== audio) return;
       stopSpeaking();
       options.onError?.();
     };

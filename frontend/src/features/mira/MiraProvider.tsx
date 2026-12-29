@@ -74,14 +74,14 @@ export function useMira(): UseMiraValue {
   return useContext(MiraContext);
 }
 
-function pageLabelFromRoute(route: string): string {
-  if (route.includes("tax-and-gains")) return "Tax & Gains";
-  if (route.includes("what-if")) return "What-If";
-  if (route.includes("overlap")) return "Overlap";
-  if (route.includes("vault")) return "Vault";
-  if (route.includes("planning")) return "Planning";
-  if (route.includes("mutual-funds")) return "Overview";
-  return "Home";
+function pageLabelFromRoute(route: string, copy: (typeof MIRA_COPY)["en"]): string {
+  if (route.includes("tax-and-gains")) return copy.pageTax;
+  if (route.includes("what-if")) return copy.pageWhatIf;
+  if (route.includes("overlap")) return copy.pageOverlap;
+  if (route.includes("vault")) return copy.pageVault;
+  if (route.includes("planning")) return copy.pagePlanning;
+  if (route.includes("mutual-funds")) return copy.pageOverview;
+  return copy.pageHome;
 }
 
 function suggestionsFor(route: string, copy: (typeof MIRA_COPY)["en"]): readonly string[] {
@@ -130,6 +130,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, []);
 
   const abortRef = useRef<AbortController | null>(null);
+  const streamingRef = useRef(streaming);
+  streamingRef.current = streaming;
+  const pendingLanguageRef = useRef<Lang | null>(null);
   const lastAskRef = useRef<
     | { kind: "ask"; args: [string, Partial<PageContext>?, AskAgain?] }
     | { kind: "points"; body: PointsIn; dates?: string[]; replaceTurnId?: string }
@@ -233,6 +236,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   useEffect(() => {
     if (prevScopeRef.current === scopeKey) return;
     prevScopeRef.current = scopeKey;
+    pendingLanguageRef.current = null;
     abortRef.current?.abort();
     abortRef.current = null;
     const hadConversation = turns.length > 0 || streaming || pendingQuestion !== null;
@@ -493,7 +497,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const currentChips = useMemo<Chip[]>(() => {
     const route = overridePage?.route ?? location.pathname;
     return [
-      { kind: "page", key: route, label: pageLabelFromRoute(route) },
+      { kind: "page", key: route, label: pageLabelFromRoute(route, copy) },
       {
         kind: "person",
         key: viewMode === "member" && memberId ? memberId : "family",
@@ -501,10 +505,11 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       },
       ...(overridePage?.period ? [{ kind: "period" as const, key: overridePage.period, label: overridePage.period }] : []),
     ];
-  }, [overridePage, location.pathname, viewMode, memberId, whoLabel]);
+  }, [overridePage, location.pathname, viewMode, memberId, whoLabel, copy]);
 
   const runAsk = useCallback(
-    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain & { language?: Lang }) => {
+    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain) => {
+      const isReplace = Boolean(again?.replace);
       lastAskRef.current = { kind: "ask", args: [text, pagePatch, again] };
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -513,7 +518,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       setStreaming(true);
       setSteps([]);
       // With a replacement the old figures stay until the new ones come.
-      setPendingQuestion(again ? null : text);
+      setPendingQuestion(isReplace ? null : text);
       setStreamError(null);
       setScopeNotice(null);
       setActiveHighlight(null);
@@ -531,10 +536,10 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         {
           text,
           thread_id: threadId,
-          chips: currentChips,
+          chips: again?.chips ?? currentChips,
           page,
           language: again?.language ?? status?.language ?? "en",
-          source: again ? "button" : "typed",
+          source: again?.source ?? (isReplace ? "button" : "typed"),
           ...(again?.sliders ? { sliders: again.sliders } : {}),
         },
         {
@@ -546,7 +551,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       )
         .then(turn => {
           if (controller.signal.aborted) return;
-          setTurns(prev => (again ? prev.map(old => (old.id === again.replace ? turn : old)) : [...prev, turn]));
+          setTurns(prev => (again?.replace ? prev.map(old => (old.id === again.replace ? turn : old)) : [...prev, turn]));
           setThreadId(turn.thread_id);
           setStreaming(false);
           setPendingQuestion(null);
@@ -658,6 +663,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [activeSheet]);
 
   const close = useCallback(() => {
+    pendingLanguageRef.current = null;
     abortRef.current?.abort();
     setIsOpen(false);
     setActiveSheet(null);
@@ -678,6 +684,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [isOpen]);
 
   const handleNewChat = useCallback(() => {
+    pendingLanguageRef.current = null;
     abortRef.current?.abort();
     setTurns([]);
     setThreadId(undefined);
@@ -793,18 +800,30 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const handleChangeLanguage = useCallback(
     async (nextLang: Lang) => {
       if (!status || status.language === nextLang || languageBusy) return;
+      if (streamingRef.current) {
+        pendingLanguageRef.current = nextLang;
+        return;
+      }
       const prevStatus = status;
+      const askAtStart = lastAskRef.current;
       setLanguageBusy(true);
       setStatus({ ...status, language: nextLang });
       try {
         const updated = await setPreferences({ language: nextLang });
         setStatus(updated);
-        const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
-        const circle = lastCircleRef.current;
-        if (lastTurn && circle?.turnId === lastTurn.id) {
-          runPoints(circle.body, circle.dates, circle.turnId);   // the server answers in the language just saved
-        } else if (lastTurn) {
-          runAsk(lastTurn.question, undefined, { replace: lastTurn.id, language: nextLang });
+        if (lastAskRef.current === askAtStart && askAtStart) {
+          if (askAtStart.kind === "points") {
+            const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
+            const replaceId = askAtStart.replaceTurnId ?? lastTurn?.id;
+            runPoints(askAtStart.body, askAtStart.dates, replaceId);
+          } else {
+            const [qText, pagePatch, prevAgain] = askAtStart.args;
+            const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
+            const replaceId = prevAgain?.replace ?? lastTurn?.id;
+            if (replaceId) {
+              runAsk(qText, pagePatch, { ...prevAgain, replace: replaceId, language: nextLang });
+            }
+          }
         }
       } catch (err) {
         setStatus(prevStatus);
@@ -815,6 +834,14 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     },
     [status, languageBusy, turns, runAsk, runPoints, showToast, failedWords],
   );
+
+  useEffect(() => {
+    if (!streaming && pendingLanguageRef.current) {
+      const next = pendingLanguageRef.current;
+      pendingLanguageRef.current = null;
+      void handleChangeLanguage(next);
+    }
+  }, [streaming, handleChangeLanguage]);
 
   const value = useMemo<UseMiraValue>(
     () => ({
@@ -939,6 +966,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             onCancelSendPictures={() => setPendingPictureAsk(null)}
             focusSignal={focusSignal}
             onPromiseSaved={() => setPromisesVersion(v => v + 1)}
+            pathname={location.pathname}
+            scopeKey={scopeKey}
           />
         </Suspense>
       )}

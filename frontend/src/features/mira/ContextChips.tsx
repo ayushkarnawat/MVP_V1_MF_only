@@ -16,11 +16,11 @@ export function ContextChips({ chips, language = "en", staticMode = false, onChi
   const personChip = chips.find(c => c.kind === "person");
   const periodChip = chips.find(c => c.kind === "period");
 
-  const pageLabel = pageChip?.label ?? "Home";
+  const pageLabel = pageChip?.label ?? copy.pageHome;
   const personLabel = personChip?.label ?? copy.wholeFamily;
   const periodLabel = periodChip?.label;
 
-  const prefix = staticMode && language === "hi" ? `${pageLabel}${copy.forWord}` : `${copy.lookingAt} ${pageLabel}${copy.forWord}`;
+  const prefix = language === "hi" ? `${pageLabel}${copy.forWord}` : `${copy.lookingAt} ${pageLabel}${copy.forWord}`;
 
   return (
     <div className="mira-look">

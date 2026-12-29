@@ -192,6 +192,13 @@ export const MIRA_COPY: Record<Lang, {
   monthAmount: string;
   monthDayOfMonth: string;
   monthWeekdays: readonly string[];
+  pageHome: string;
+  pageOverview: string;
+  pageTax: string;
+  pageWhatIf: string;
+  pageOverlap: string;
+  pageVault: string;
+  pagePlanning: string;
 }> = {
   en: {
     name: "Mira",
@@ -395,6 +402,13 @@ export const MIRA_COPY: Record<Lang, {
     monthAmount: "Amount",
     monthDayOfMonth: "Day of month",
     monthWeekdays: ["M", "T", "W", "T", "F", "S", "S"],
+    pageHome: "Home",
+    pageOverview: "Overview",
+    pageTax: "Tax & Gains",
+    pageWhatIf: "What-If",
+    pageOverlap: "Overlap",
+    pageVault: "Vault",
+    pagePlanning: "Planning",
   },
   hi: {
     name: "Mira",
@@ -594,6 +608,13 @@ export const MIRA_COPY: Record<Lang, {
     monthAmount: "रक़म",
     monthDayOfMonth: "महीने की तारीख़",
     monthWeekdays: ["सो", "मं", "बु", "गु", "शु", "श", "र"],
+    pageHome: "होम",
+    pageOverview: "ओवरव्यू",
+    pageTax: "टैक्स और मुनाफ़ा",
+    pageWhatIf: "क्या हो अगर",
+    pageOverlap: "ओवरलैप",
+    pageVault: "वॉल्ट",
+    pagePlanning: "प्लानिंग",
   },
 };
 
