@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { MIRA_COPY } from "./copy";
 import type { Chip, Lang } from "./types";
 
@@ -6,9 +7,10 @@ export interface ContextChipsProps {
   language?: Lang;
   staticMode?: boolean;
   onChipClick?: (chip: Chip) => void;
+  languageMenu?: ReactNode;
 }
 
-export function ContextChips({ chips, language = "en", staticMode = false, onChipClick }: ContextChipsProps) {
+export function ContextChips({ chips, language = "en", staticMode = false, onChipClick, languageMenu }: ContextChipsProps) {
   const copy = MIRA_COPY[language];
   const pageChip = chips.find(c => c.kind === "page");
   const personChip = chips.find(c => c.kind === "person");
@@ -18,9 +20,11 @@ export function ContextChips({ chips, language = "en", staticMode = false, onChi
   const personLabel = personChip?.label ?? copy.wholeFamily;
   const periodLabel = periodChip?.label;
 
+  const prefix = staticMode && language === "hi" ? `${pageLabel}${copy.forWord}` : `${copy.lookingAt} ${pageLabel}${copy.forWord}`;
+
   return (
     <div className="mira-look">
-      {`${copy.lookingAt} ${pageLabel}${copy.forWord}`}
+      {prefix}
       <button
         type="button"
         tabIndex={staticMode ? -1 : undefined}
@@ -29,6 +33,7 @@ export function ContextChips({ chips, language = "en", staticMode = false, onChi
         {personLabel}
       </button>
       {periodLabel ? `, ${periodLabel}` : null}
+      {languageMenu}
     </div>
   );
 }

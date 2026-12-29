@@ -17,7 +17,7 @@ import { useScope } from "../../shell/scope/ScopeContext";
 import { BriefingPopup } from "./BriefingPopup";
 import { MIRA_COPY } from "./copy";
 import type { SendReact } from "./KnowsAboutYou";
-import { askMira, getBriefing, getMiraStatus, sendReaction, changeMemory } from "./miraApi";
+import { askMira, getBriefing, getMiraStatus, sendReaction, changeMemory, setPreferences } from "./miraApi";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
 import type { Briefing, Chip, Do, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
@@ -110,6 +110,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [activeHighlight, setActiveHighlight] = useState<string | null>(null);
   const [activeSheet, setActiveSheet] = useState<Sheet | null>(null);
   const [sheetId, setSheetId] = useState<string | undefined>(undefined);
+  const [languageBusy, setLanguageBusy] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const lastAskRef = useRef<[string, Partial<PageContext>?, AskAgain?] | null>(null);
@@ -233,7 +234,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [overridePage, location.pathname, viewMode, memberId, whoLabel]);
 
   const runAsk = useCallback(
-    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain) => {
+    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain & { language?: Lang }) => {
       lastAskRef.current = [text, pagePatch, again];
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -262,7 +263,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           thread_id: threadId,
           chips: currentChips,
           page,
-          language: status?.language ?? "en",
+          language: again?.language ?? status?.language ?? "en",
           source: again ? "button" : "typed",
           ...(again?.sliders ? { sliders: again.sliders } : {}),
         },
@@ -420,9 +421,32 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     else openMira();
   }, [briefing, copy.briefingTitle, goTo, handleReact, openMira, status?.language]);
 
+  const handleChangeLanguage = useCallback(
+    async (nextLang: Lang) => {
+      if (!status || status.language === nextLang || languageBusy) return;
+      const prevStatus = status;
+      setLanguageBusy(true);
+      setStatus({ ...status, language: nextLang });
+      try {
+        const updated = await setPreferences({ language: nextLang });
+        setStatus(updated);
+        const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
+        if (lastTurn) {
+          runAsk(lastTurn.question, undefined, { replace: lastTurn.id, language: nextLang });
+        }
+      } catch (err) {
+        setStatus(prevStatus);
+        showToast(failedWords(err));
+      } finally {
+        setLanguageBusy(false);
+      }
+    },
+    [status, languageBusy, turns, runAsk, showToast, failedWords],
+  );
+
   const value = useMemo<UseMiraValue>(
-    () => ({ status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, showHome: setPhoneHome }),
-    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing],
+    () => ({ status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, showHome: setPhoneHome, setLanguage: handleChangeLanguage }),
+    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, handleChangeLanguage],
   );
 
   const popupPortal =
@@ -493,6 +517,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
               close();
               void navigate("/profile/data-privacy");
             }}
+            onChangeLanguage={handleChangeLanguage}
+            languageBusy={languageBusy}
+            onShowToast={text => showToast(text)}
           />
         </Suspense>
       )}

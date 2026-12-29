@@ -6,6 +6,7 @@ export interface PanelHeaderProps {
   language?: Lang;
   testVersion?: boolean;
   staticMode?: boolean;
+  voiceEnabled?: boolean;
   onVoice?: () => void;
   onNewChat?: () => void;
   onClose?: () => void;
@@ -15,6 +16,7 @@ export function PanelHeader({
   language = "en",
   testVersion = false,
   staticMode = false,
+  voiceEnabled = true,
   onVoice,
   onNewChat,
   onClose,
@@ -29,15 +31,17 @@ export function PanelHeader({
         <div className="mira-d">{testVersion ? copy.testSubtitle : copy.subtitle}</div>
       </div>
       <span className="mira-g"></span>
-      <button
-        className="mira-ib"
-        type="button"
-        aria-label={staticMode ? undefined : copy.voiceAriaLabel}
-        onClick={onVoice}
-        {...hiddenProps}
-      >
-        <VoiceIcon />
-      </button>
+      {(staticMode || voiceEnabled) && (
+        <button
+          className="mira-ib"
+          type="button"
+          aria-label={staticMode ? undefined : copy.voiceAriaLabel}
+          onClick={onVoice}
+          {...hiddenProps}
+        >
+          <VoiceIcon />
+        </button>
+      )}
       <button
         className="mira-ib"
         type="button"

@@ -9,12 +9,17 @@ import { ContextChips } from "./ContextChips";
 import { MIRA_COPY } from "./copy";
 import { Feedback } from "./Feedback";
 import { Highlight } from "./Highlight";
-import { getReceipt, saveReceiptPdf } from "./miraApi";
+import { getReceipt, postVoice, saveReceiptPdf } from "./miraApi";
+import { LanguageMenu } from "./LanguageMenu";
 import { PanelHeader } from "./PanelHeader";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { StartView } from "./StartView";
 import { StepsLine } from "./StepsLine";
 import { Talk } from "./Talk";
+import { Heard } from "./voice/Heard";
+import { stopSpeaking } from "./voice/speak";
+import { TalkButton } from "./voice/TalkButton";
+import { VoiceChat } from "./voice/VoiceChat";
 import type { Briefing, Chip, Do, Lang, MiraStatus, Receipt, Turn, Sheet } from "./types";
 
 /** The same question once more, for another person or another slider value. The new answer takes the old one's place. */
@@ -44,6 +49,9 @@ export interface MiraPanelProps {
   onNavigate?: (href: string, card?: string) => void;
   onOpenSheet?: (sheet: Sheet, id?: string) => void;
   onOpenPrivacy?: () => void;
+  onChangeLanguage?: (language: Lang) => void;
+  languageBusy?: boolean;
+  onShowToast?: (text: string) => void;
 }
 
 function download(file: Blob, name: string) {
@@ -78,10 +86,17 @@ export function MiraPanel({
   onNavigate,
   onOpenSheet,
   onOpenPrivacy,
+  onChangeLanguage,
+  languageBusy = false,
+  onShowToast,
 }: MiraPanelProps) {
   const copy = MIRA_COPY[language];
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const [voiceChatOpen, setVoiceChatOpen] = useState(false);
+  const [heardDraft, setHeardDraft] = useState<{ text: string; chips: Chip[] } | null>(null);
+  const [micDenied, setMicDenied] = useState(false);
+  const voiceAbortRef = useRef<AbortController | null>(null);
   const [receiptState, setReceiptState] = useState<{
     id: string;
     data: Receipt | null;
@@ -106,6 +121,13 @@ export function MiraPanel({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, receiptState]);
+
+  useEffect(() => {
+    return () => {
+      voiceAbortRef.current?.abort();
+      stopSpeaking();
+    };
+  }, []);
 
   // The box is ready to type in. On a phone this would open the keyboard over the answer, so not there.
   useEffect(() => {
@@ -152,8 +174,39 @@ export function MiraPanel({
 
   const handleSend = (text: string) => {
     setDraft("");
+    setHeardDraft(null);
     onAsk(text);
   };
+
+  const handleRecorded = (blob: Blob) => {
+    setMicDenied(false);
+    voiceAbortRef.current?.abort();
+    const controller = new AbortController();
+    voiceAbortRef.current = controller;
+    void postVoice(blob, controller.signal)
+      .then(res => {
+        if (controller.signal.aborted) return;
+        if (voiceChatOpen) {
+          onAsk(res.text);
+        } else {
+          setHeardDraft({ text: res.text, chips: res.chips });
+        }
+      })
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        onShowToast?.(copy.voiceFailed);
+      });
+  };
+
+  const voiceEnabled = Boolean(status?.voice);
+  const placeholder = voiceChatOpen
+    ? copy.voiceChatInputPlaceholder
+    : turns.length > 0
+      ? copy.followUpPlaceholder
+      : voiceEnabled
+        ? copy.talkPlaceholder
+        : copy.askPlaceholder;
 
   const content = (
     <div className="mira-shot mira-app">
@@ -163,16 +216,74 @@ export function MiraPanel({
           <PanelHeader
             language={language}
             testVersion={latestTurn?.test_version ?? false}
-            onNewChat={onNewChat}
-            onClose={onClose}
+            voiceEnabled={voiceEnabled}
+            onVoice={() => {
+              if (!voiceEnabled) return;
+              setVoiceChatOpen(prev => {
+                if (prev) stopSpeaking();
+                return !prev;
+              });
+            }}
+            onNewChat={() => {
+              setHeardDraft(null);
+              stopSpeaking();
+              onNewChat();
+            }}
+            onClose={() => {
+              stopSpeaking();
+              setVoiceChatOpen(false);
+              onClose();
+            }}
           />
-          <ContextChips chips={chips} language={language} />
-          <div className="mira-body">
-            <div aria-live="polite" className="mira-vh">
-              {liveAnnouncement}
-            </div>
-            {scopeNotice && <p className="mira-sm">{scopeNotice}</p>}
-            {consentNeeded ? (
+          {voiceChatOpen && voiceEnabled ? (
+            <VoiceChat
+              language={language}
+              turns={turns}
+              onAction={d => handleAction(d)}
+              onEnd={() => {
+                stopSpeaking();
+                setVoiceChatOpen(false);
+              }}
+              onAsk={onAsk}
+            />
+          ) : (
+            <>
+              <ContextChips
+                chips={chips}
+                language={language}
+                languageMenu={
+                  <LanguageMenu
+                    language={language}
+                    busy={languageBusy}
+                    onChange={onChangeLanguage}
+                  />
+                }
+              />
+              <div className="mira-body">
+                <div aria-live="polite" className="mira-vh">
+                  {liveAnnouncement}
+                </div>
+                {scopeNotice && <p className="mira-sm">{scopeNotice}</p>}
+                {micDenied && (
+                  <div className="mira-miss">
+                    <p>{copy.micDeniedText}</p>
+                  </div>
+                )}
+                {heardDraft && (
+                  <div className="mira-turn">
+                    <Heard
+                      text={heardDraft.text}
+                      chips={heardDraft.chips}
+                      language={language}
+                      pending
+                      onSubmit={finalText => {
+                        setHeardDraft(null);
+                        onAsk(finalText);
+                      }}
+                    />
+                  </div>
+                )}
+                {consentNeeded ? (
               <div className="mira-miss">
                 <p>{copy.consentNeededText}</p>
                 <div className="mira-lgb">
@@ -246,10 +357,12 @@ export function MiraPanel({
               </>
             )}
           </div>
+            </>
+          )}
           <Composer
             language={language}
             value={draft}
-            placeholder={turns.length > 0 ? copy.followUpPlaceholder : copy.askPlaceholder}
+            placeholder={placeholder}
             quickMode={status?.mode === "quick"}
             streaming={streaming}
             inputRef={inputRef}
@@ -258,6 +371,18 @@ export function MiraPanel({
             onStop={onStop}
           />
         </aside>
+        {voiceEnabled && (
+          <TalkButton
+            language={language}
+            disabled={streaming}
+            onRecorded={handleRecorded}
+            onDenied={() => {
+              setMicDenied(true);
+              inputRef.current?.focus();
+            }}
+            onError={() => onShowToast?.(copy.voiceFailed)}
+          />
+        )}
         {receiptState && (
           <ReceiptSheet
             receipt={receiptState.data}

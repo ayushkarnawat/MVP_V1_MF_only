@@ -2,10 +2,12 @@ import {
   Bell,
   ChevronRight,
   History,
+  Languages,
   Lock,
   type LucideIcon,
   SlidersHorizontal,
 } from "lucide-react";
+import { useMira } from "@/shell";
 import { AppLink } from "@/shell/nav/AppLink";
 import { paths } from "@/shell/nav/paths";
 
@@ -54,6 +56,8 @@ const SETTINGS_ROWS: ReadonlyArray<SettingsRowItem> = [
 ];
 
 export function SettingsRows() {
+  const { status, setLanguage } = useMira();
+
   return (
     <ul
       aria-label="Settings sections"
@@ -98,6 +102,37 @@ export function SettingsRows() {
           </li>
         );
       })}
+      {status?.enabled && (
+        <li data-row="mira-language">
+          <div className="flex items-center gap-3 rounded-lg px-1 py-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--ui-card)] text-[var(--ui-text-muted)]">
+              <Languages size={19} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2">
+                <span
+                  data-testid="settings-row-title"
+                  className="text-sm font-semibold text-[var(--ui-text)]"
+                >
+                  Mira language
+                </span>
+              </span>
+              <span className="mt-0.5 block text-sm text-[var(--shell-text-body)]">
+                Choose English or हिन्दी for Mira
+              </span>
+            </span>
+            <select
+              aria-label="Mira language"
+              value={status.language}
+              onChange={e => void setLanguage?.(e.target.value as "en" | "hi")}
+              className="rounded-lg border border-[var(--ui-divider)] bg-[var(--ui-card)] px-2.5 py-1.5 text-sm font-medium text-[var(--ui-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
+            >
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+            </select>
+          </div>
+        </li>
+      )}
     </ul>
   );
 }

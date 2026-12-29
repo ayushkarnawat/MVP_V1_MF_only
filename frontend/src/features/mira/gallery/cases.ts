@@ -26,6 +26,10 @@ import { liveLivesRetirement } from "../fixtures/live-lives-retirement";
 import { liveLivesAll } from "../fixtures/live-lives-all";
 import { liveLivesOwnAsk } from "../fixtures/live-lives-own-ask";
 import { liveLivesOwnCard } from "../fixtures/live-lives-own-card";
+import { j12 } from "../fixtures/j12";
+import { liveLangEnglish } from "../fixtures/live-lang-english";
+import { liveLangHindi } from "../fixtures/live-lang-hindi";
+import { n5 } from "../fixtures/n5";
 import type { GalleryCase } from "../uiTypes";
 
 export const GALLERY_CASES: GalleryCase[] = [
@@ -57,6 +61,10 @@ export const GALLERY_CASES: GalleryCase[] = [
   liveLivesAll,
   liveLivesOwnAsk,
   liveLivesOwnCard,
+  j12,
+  liveLangEnglish,
+  liveLangHindi,
+  n5,
 ];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {

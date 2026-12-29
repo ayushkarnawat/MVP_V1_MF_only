@@ -1,6 +1,6 @@
 import { API_BASE_URL, ApiError } from "../../lib/apiClient";
 import { getToken } from "../auth/session";
-import type { Briefing, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
+import type { Briefing, Chip, Lang, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
 
 export const STREAM_TIMEOUT_MS = 20_000;
 
@@ -214,4 +214,37 @@ export async function changeMemory(id: string, text: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
   });
+}
+
+export async function setPreferences(body: { language?: Lang; popup?: boolean }): Promise<MiraStatus> {
+  const res = await miraFetch("/mira/preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return (await res.json()) as MiraStatus;
+}
+
+export async function postVoice(
+  sound: Blob,
+  signal?: AbortSignal,
+): Promise<{ text: string; language: Lang; chips: Chip[] }> {
+  const form = new FormData();
+  form.append("sound", sound, "voice.webm");
+  const res = await miraFetch("/mira/voice", {
+    method: "POST",
+    body: form,
+    signal,
+  });
+  return (await res.json()) as { text: string; language: Lang; chips: Chip[] };
+}
+
+export async function speakTurn(turnId: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await miraFetch("/mira/speak", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ turn_id: turnId }),
+    signal,
+  });
+  return res.blob();
 }

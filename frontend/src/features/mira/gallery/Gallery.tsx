@@ -2,12 +2,17 @@ import { AnswerBlocks } from "../AnswerBlocks";
 import { BriefingPopup } from "../BriefingPopup";
 import { Composer } from "../Composer";
 import { ContextChips } from "../ContextChips";
+import { MIRA_COPY } from "../copy";
+import { CloseIcon, MiraRingSvg, PlusIcon, SendIcon, VoiceIcon } from "../Icons";
+import { LanguageMenu } from "../LanguageMenu";
 import { Dots } from "../lives/Dots";
 import { LivesPanel } from "../lives/LivesPanel";
 import { PanelHeader } from "../PanelHeader";
 import { StartView } from "../StartView";
 import { Talk } from "../Talk";
 import { Toast } from "../Toast";
+import { Heard } from "../voice/Heard";
+import { TalkButton } from "../voice/TalkButton";
 import { WideSheetView } from "../WideSheet";
 import type { GalleryCase, Mark } from "../uiTypes";
 import { getGalleryCase } from "./cases";
@@ -22,6 +27,70 @@ const NO_LIVES = { per_goal: [], help: null, try_that: null, sliders: [], note: 
 
 /** One approved screen, drawn with the real components. The look check compares it with the picture. */
 export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: string }) {
+  if (item.liveLang) {
+    const ll = item.liveLang;
+    const copy = MIRA_COPY[ll.lang];
+    return (
+      <div className="mira-shot mira-live" id="mira-lv-lang" data-theme={theme}>
+        <div className="mira-stage">
+          <aside className="mira-mp mira-nw" aria-label="Mira panel">
+            <div className="mira-mh">
+              <MiraRingSvg />
+              <div>
+                <div className="mira-n">{copy.name}</div>
+                <div className="mira-d" id="mira-lgd" lang={ll.lang}>{copy.subtitle}</div>
+              </div>
+              <span className="mira-g"></span>
+              <button className="mira-ib" type="button" tabIndex={-1} aria-hidden="true"><VoiceIcon /></button>
+              <button className="mira-ib" type="button" tabIndex={-1} aria-hidden="true"><PlusIcon /></button>
+              <button className="mira-ib" type="button" data-shut="" aria-label="Close Mira"><CloseIcon /></button>
+            </div>
+            <div className="mira-look">
+              <span id="mira-lgh" lang={ll.lang}>{ll.lookingAt}</span>
+              <span className="mira-lgm">
+                <label>
+                  <span className="mira-vh" id="mira-lgl" lang={ll.lang}>{copy.languageLabel}</span>
+                  <select id="mira-lgs" value={ll.lang} onChange={nothing}>
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                  </select>
+                </label>
+              </span>
+            </div>
+            <div className="mira-body">
+              <div className="mira-qq" id="mira-lgqq" lang={ll.lang}>{ll.question}</div>
+              <div className="mira-res" id="mira-lga" aria-live="polite" lang={ll.lang}>
+                <p className="mira-big mira-sm2">{ll.lead}</p>
+                {ll.rows.map((r, i) => (
+                  <div key={i} className="mira-lgr">
+                    <span>{r.label}</span>
+                    <b>{r.value}</b>
+                  </div>
+                ))}
+                <p className="mira-sm">{ll.check}</p>
+              </div>
+              <div className="mira-bt" id="mira-lgq" lang={ll.lang}>
+                {ll.buttons.map((b, i) => (
+                  <button key={i} type="button" data-q={i} aria-pressed={i === 0 ? "true" : "false"}>
+                    {b}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mira-cmp">
+              <form onSubmit={e => e.preventDefault()}>
+                <input id="mira-lgi" autoComplete="off" aria-label="Ask about your money" placeholder={item.placeholder} />
+                <button className="mira-send" type="submit" id="mira-lgg" aria-label="Send">
+                  <SendIcon />
+                </button>
+              </form>
+            </div>
+          </aside>
+          <button type="button" className="mira-pl mira-again" data-again="">Open it again</button>
+        </div>
+      </div>
+    );
+  }
   if (item.lives) {
     const l = item.lives;
     return (
@@ -75,8 +144,17 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
 
   const renderPanel = (off = false) => (
     <aside className={off ? "mira-mp mira-nw mira-off" : "mira-mp mira-nw"} aria-label="Mira panel">
-      <PanelHeader staticMode testVersion={testVersion} />
-      <ContextChips chips={item.chips} staticMode />
+      <PanelHeader staticMode language={item.language} testVersion={testVersion} />
+      <ContextChips
+        chips={item.chips}
+        language={item.language}
+        staticMode
+        languageMenu={
+          item.languageMenuOpen ? (
+            <LanguageMenu language={item.language ?? "en"} staticMode defaultOpen />
+          ) : undefined
+        }
+      />
       <div className="mira-body">
         {isLiveOpen ? (
           <div id="mira-opt" aria-live="polite">
@@ -109,7 +187,11 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
         ) : (
           item.turns.map(turn => (
             <div key={turn.id} className="mira-turn">
-              <div className="mira-qq">{turn.question}</div>
+              {item.heard && turn.heard ? (
+                <Heard text={item.heard.text} chips={item.heard.chips} staticMode />
+              ) : (
+                <div className="mira-qq">{turn.question}</div>
+              )}
               <AnswerBlocks blocks={turn.blocks} staticMode />
             </div>
           ))
@@ -160,6 +242,7 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
         ) : (
           renderPanel()
         )}
+        {item.talkButton && <TalkButton staticMode />}
         {item.toast && <Toast toast={item.toast} />}
       </div>
     </div>
