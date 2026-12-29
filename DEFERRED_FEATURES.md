@@ -30,7 +30,7 @@ When an item is built, move it from A to B; do not mark it done in place.
 | # | Item | State |
 |---|---|---|
 | 7 | **Expense-ratio (TER) pull blocked by AMFI 429** from the VM (628 of 632 pages, twice, 17-18 Dec). November and December ratios are not loaded, so the Scorer's cost part is incomplete for some funds and the rankings rebuild (D3) is waiting. Fix: fetch one page at a time with a pause and retry. | Open, next release |
-| 8 | **Holdings-history backfill** for the 51 fund houses: dry runs done, no committed run. | Open |
+| 8 | **Holdings-history backfill**: dry runs done for 52 fund houses, no committed run; 33 have rows to write, 14 "complete" with none, 5 no archive. See `Docs/orchestration/2026-12-16-holdings-backfill-dry-run-results.md`. | Open |
 | 9 | **Fully read-only Analytics** (no live internet calls during a run) and **reliable peer NAV downloads** (limit concurrency, retry once). The held-fund half of the freshness problem was fixed on 16 Nov 2026 (`held_nav_refresh.py`). | Not built; later if needed (Section C 2026-10-07) |
 | 10 | **Category alias bug:** `"Exchange Traded Funds (ETFs) - Gold ETF"` vs `"Other Scheme - Gold ETF"` and the Children's Fund spelling pair are still two pools each: not in `_CATEGORY_ALIASES` (`backend/app/services/analytics/scheme_universe.py`). The bigger "Other Scheme - Index Funds / Other ETFs" mixed-content catch-alls also remain unsolved. | Open, small fix ready |
 | 11 | **Index-fund mega-category sub-bucketing** (1,150-scheme pool). | Reviewed and deferred; see `Docs/superpowers/specs/2026-08-20-index-fund-mega-category-split-deferred.md` |

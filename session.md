@@ -79,7 +79,7 @@ QA `2026-12-17-qa-round2-report.md`, `2026-12-18-qa-round3-report.md`. A deploy 
 5. Expense-ratio pull: AMFI answers 429 to the VM; fetch one page at a time with a pause and retry; then rebuild Scorer rankings (D3).
 6. Fix the five front-end contract tests and the home fixtures; make CI run the Postgres-only tests.
 7. Chain gold month line (F4) and Parag Parikh rank display (F6) to be confirmed in manual QA.
-8. Holdings-history backfill: dry runs done for 51 houses; no committed run.
+8. Holdings-history backfill: dry runs done for 52 houses; no committed run. Results: `Docs/orchestration/2026-12-16-holdings-backfill-dry-run-results.md`.
 9. Items listed in `DEFERRED_FEATURES.md` section A.
 
 **Found 21 Dec, fixed in `qa3-rc1` and on staging (checked on the VM 29 Dec, read-only)**
