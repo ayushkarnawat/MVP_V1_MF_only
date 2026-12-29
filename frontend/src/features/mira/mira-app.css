@@ -22,7 +22,7 @@
 .mira-app .mira-ln { gap: 12px; }
 .mira-app .mira-crd { position: static; width: auto; }
 /* The app draws every checkbox itself. Here it is the browser's own, as in the pictures. */
-#mira-lv-lives .mira-gr input { appearance: auto; width: 13px; height: 13px; margin: 3px 3px 3px 4px; }
+#mira-lv-lives .mira-gr input { appearance: auto; background: none; border: 0; border-radius: 0; margin: 3px 3px 3px 4px; }
 @media (min-width: 1280px) { html.mira-open [data-mira-page] { padding-right: 464px; } }
 @media (max-width: 767px) {
   .mira-app .mira-mp { inset: 0; width: auto; border: 0; border-radius: 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
