@@ -41,6 +41,33 @@ export const MIRA_COPY: Record<Lang, {
   undo: string;
   loading: string;
   receiptFailed: string;
+  livesScenarioAriaLabel: string;
+  livesCollege: string;
+  livesHouse: string;
+  livesCar: string;
+  livesRetire: string;
+  livesAll: string;
+  livesNew: string;
+  livesSavingEachMonth: string;
+  livesTryThat: string;
+  livesPickDot: string;
+  livesSparkAriaLabel: string;
+  livesUnlucky: string;
+  livesMiddling: string;
+  livesLucky: string;
+  livesCostToday: string;
+  livesWhen: string;
+  livesCostByThen: string;
+  livesYesShowMe: string;
+  livesStartAgain: string;
+  livesInputPlaceholder: string;
+  livesOwnExamples: readonly string[];
+  livesNotEnoughHistoryTitle: string;
+  livesNotEnoughHistoryBody: string;
+  livesCanvasAria: string;
+  livesOwnAddedToast: string;
+  livesKeepOneGoalToast: string;
+  livesOpenAgain: string;
 }> = {
   en: {
     name: "Mira",
@@ -93,6 +120,37 @@ export const MIRA_COPY: Record<Lang, {
     undo: "Undo",
     loading: "Loading…",
     receiptFailed: "I couldn't finish that. Please try again.",
+    livesScenarioAriaLabel: "Choose a scenario",
+    livesCollege: "College",
+    livesHouse: "House",
+    livesCar: "Car",
+    livesRetire: "Retirement",
+    livesAll: "All together",
+    livesNew: "+ Your own",
+    livesSavingEachMonth: "Saving each month",
+    livesTryThat: "Try that",
+    livesPickDot: "Every dot has its own story. Pick one, or start here.",
+    livesSparkAriaLabel: "How the money went in this life",
+    livesUnlucky: "An unlucky life",
+    livesMiddling: "A middling life",
+    livesLucky: "A lucky life",
+    livesCostToday: "Cost today",
+    livesWhen: "When",
+    livesCostByThen: "Cost by then, prices up 6% a year",
+    livesYesShowMe: "Yes, show me",
+    livesStartAgain: "Start again",
+    livesInputPlaceholder: "Type your own goal, cost and year",
+    livesOwnExamples: [
+      "Take my parents to Europe in 2029, around 8 lakh",
+      "My sister’s wedding in 3 years, 15 lakh",
+      "Start a bakery, 12 lakh",
+    ],
+    livesNotEnoughHistoryTitle: "Not enough history yet",
+    livesNotEnoughHistoryBody: "1,000 lives needs at least a year of investment history.",
+    livesCanvasAria: "1,000 dots, one for each possible future. {reached} are green, which means the plan works. Totals are written below.",
+    livesOwnAddedToast: "Added. It is in “All together” too.",
+    livesKeepOneGoalToast: "Keep at least one goal ticked.",
+    livesOpenAgain: "Open it again",
   },
   hi: {
     name: "Mira",
@@ -141,6 +199,37 @@ export const MIRA_COPY: Record<Lang, {
     undo: "वापस लीजिए",
     loading: "खुल रहा है…",
     receiptFailed: "यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",
+    livesScenarioAriaLabel: "कोई लक्ष्य चुनिए",
+    livesCollege: "कॉलेज",
+    livesHouse: "घर",
+    livesCar: "कार",
+    livesRetire: "रिटायरमेंट",
+    livesAll: "सब एक साथ",
+    livesNew: "+ अपना लक्ष्य",
+    livesSavingEachMonth: "हर महीने बचत",
+    livesTryThat: "इसे आज़माइए",
+    livesPickDot: "हर बिंदु की अपनी कहानी है। कोई एक चुनिए, या यहाँ से शुरू कीजिए।",
+    livesSparkAriaLabel: "इस जीवन में पैसा कैसे चला",
+    livesUnlucky: "मुश्किल जीवन",
+    livesMiddling: "औसत जीवन",
+    livesLucky: "अच्छा जीवन",
+    livesCostToday: "आज की लागत",
+    livesWhen: "कब",
+    livesCostByThen: "तब तक की लागत, 6% सालाना महंगाई से",
+    livesYesShowMe: "हाँ, दिखाइए",
+    livesStartAgain: "फिर से शुरू कीजिए",
+    livesInputPlaceholder: "अपना लक्ष्य, लागत और साल लिखिए",
+    livesOwnExamples: [
+      "2029 में माता-पिता को यूरोप ले जाना, लगभग 8 लाख",
+      "बहन की शादी 3 साल में, 15 लाख",
+      "बेकरी शुरू करना, 12 लाख",
+    ],
+    livesNotEnoughHistoryTitle: "अभी पर्याप्त इतिहास नहीं है",
+    livesNotEnoughHistoryBody: "1,000 जीवन देखने के लिए कम से कम एक साल का निवेश इतिहास चाहिए।",
+    livesCanvasAria: "1,000 बिंदु, हर संभावित भविष्य के लिए एक। {reached} हरे हैं, यानी योजना काम करती है। कुल नीचे लिखे हैं।",
+    livesOwnAddedToast: "जोड़ दिया गया। यह “सब एक साथ” में भी है।",
+    livesKeepOneGoalToast: "कम से कम एक लक्ष्य चुना रहने दीजिए।",
+    livesOpenAgain: "फिर से खोलिए",
   },
 };
 

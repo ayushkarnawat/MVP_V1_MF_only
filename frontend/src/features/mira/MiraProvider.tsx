@@ -30,6 +30,8 @@ const DEFAULT_MIRA: UseMiraValue = {
   openMira: () => {},
   close: () => {},
   isOpen: false,
+  activeSheet: null,
+  closeSheet: () => {},
 };
 
 const MiraContext = createContext<UseMiraValue>(DEFAULT_MIRA);
@@ -75,6 +77,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const [scopeNotice, setScopeNotice] = useState<string | null>(null);
   const [overridePage, setOverridePage] = useState<Partial<PageContext> | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<string | null>(null);
+  const [activeSheet, setActiveSheet] = useState<Sheet | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const lastAskRef = useRef<[string, Partial<PageContext>?, AskAgain?] | null>(null);
@@ -240,6 +243,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
       const open = () => {
         triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setOverridePage(o?.page ?? null);
+        setActiveSheet(o?.sheet ?? null);
         setIsOpen(true);
         if (o?.ask) runAsk(o.ask, o.page);
       };
@@ -258,9 +262,15 @@ export function MiraProvider({ children }: { children: ReactNode }) {
     [notEnabled, status, showToast, runAsk, loadStatus, copy],
   );
 
+  const closeSheet = useCallback(() => {
+    setActiveSheet(null);
+    setIsOpen(false);
+  }, []);
+
   const close = useCallback(() => {
     abortRef.current?.abort();
     setIsOpen(false);
+    setActiveSheet(null);
     setStreaming(false);
     setPendingQuestion(null);
     setActiveHighlight(null);
@@ -289,8 +299,8 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<UseMiraValue>(
-    () => ({ status, openMira, close, isOpen }),
-    [status, openMira, close, isOpen],
+    () => ({ status, openMira, close, isOpen, activeSheet, closeSheet }),
+    [status, openMira, close, isOpen, activeSheet, closeSheet],
   );
 
   const toastPortal = toast
@@ -308,7 +318,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
     <MiraContext.Provider value={value}>
       {children}
       {toastPortal}
-      {isOpen && (
+      {isOpen && activeSheet !== "lives" && (
         <Suspense fallback={null}>
           <LazyMiraPanel
             status={status}
@@ -339,6 +349,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
               void navigate(href);
               if (card) setActiveHighlight(card);
             }}
+            onOpenSheet={sheet => setActiveSheet(sheet)}
             onOpenPrivacy={() => {
               close();
               void navigate("/profile/data-privacy");

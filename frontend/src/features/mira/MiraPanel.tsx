@@ -37,6 +37,7 @@ export interface MiraPanelProps {
   onStop: () => void;
   onRetry: () => void;
   onNavigate?: (href: string, card?: string) => void;
+  onOpenSheet?: (sheet: import("./types").Sheet) => void;
   onOpenPrivacy?: () => void;
 }
 
@@ -68,6 +69,7 @@ export function MiraPanel({
   onStop,
   onRetry,
   onNavigate,
+  onOpenSheet,
   onOpenPrivacy,
 }: MiraPanelProps) {
   const copy = MIRA_COPY[language];
@@ -111,6 +113,8 @@ export function MiraPanel({
       inputRef.current?.focus();
     } else if (d.kind === "open") {
       onNavigate?.(d.href, d.card);
+    } else if (d.kind === "sheet") {
+      onOpenSheet?.(d.sheet);
     } else if (d.kind === "receipt") {
       setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
       void getReceipt(d.id)
