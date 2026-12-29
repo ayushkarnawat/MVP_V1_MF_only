@@ -1,5 +1,7 @@
-import { lazy } from "react";
+import { createElement, lazy, Suspense } from "react";
 import "./theme/shell-tokens.css";
+import { useMira } from "../features/mira";
+import type { CircleLayerProps } from "../features/mira/circle/CircleLayer";
 
 export { ShellRoot, ShellRoutes } from "./ShellRoot";
 export { ScopeContext, ImportContext, useScope, useImport } from "./scope/ScopeContext";
@@ -26,3 +28,19 @@ export { default as PlaceholderPage } from "./layout/PlaceholderPage";
 export { default as NotFoundPage } from "./layout/NotFoundPage";
 export { MiraProvider, useMira, BriefingCard } from "../features/mira";
 export const LivesView = lazy(() => import("../features/mira/lives/LivesView").then(m => ({ default: m.LivesView })));
+
+const LazyCircleLayer = lazy(() =>
+  import("../features/mira/circle/CircleLayer").then(m => ({ default: m.CircleLayer })),
+);
+
+export function CircleLayer(props: CircleLayerProps) {
+  const { status } = useMira();
+  if (!status?.enabled) return null;
+  return createElement(
+    Suspense,
+    { fallback: null },
+    createElement(LazyCircleLayer, props),
+  );
+}
+
+export type { CircleLayerProps };

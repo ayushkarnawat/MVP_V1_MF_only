@@ -67,7 +67,7 @@ export function EstimateCard({ data }: EstimateCardProps) {
   const surchargeNotice = data.parts.map((part) => part.estimate.surcharge_notice).find(Boolean);
 
   return (
-    <div data-testid="mf-tg-estimate" className={styles.card}>
+    <div data-testid="mf-tg-estimate" data-mira-card="mf-tax-working" className={styles.card}>
       <h3 className={`${styles.h3} ${styles.estimateTitle}`}>{TAX_GAINS_COPY.estimate}</h3>
 
       {aggregatedLines.map((line) => (

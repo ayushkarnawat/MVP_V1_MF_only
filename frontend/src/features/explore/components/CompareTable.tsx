@@ -393,6 +393,7 @@ export function CompareTable({ data, categoryNames, onRemove }: CompareTableProp
             {data.rows.length >= 2 && (
               <tr
                 data-testid="ex-compare-row-pairs"
+                data-mira-card="explore-compare-overlap"
                 style={{ backgroundColor: "var(--pos-bg)" }}
               >
                 <th scope="row" style={rowHeaderStyle}>

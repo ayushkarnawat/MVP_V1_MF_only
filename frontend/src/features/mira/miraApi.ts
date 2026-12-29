@@ -214,4 +214,20 @@ export async function changeMemory(id: string, text: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
   });
+export interface PointsIn {
+  chart: string;
+  series: string;
+  member_id: string | null;
+  from: string;
+  to: string;
+}
+
+export async function postPoints(body: PointsIn, signal?: AbortSignal): Promise<Turn> {
+  const res = await miraFetch("/mira/points", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as Turn;
 }

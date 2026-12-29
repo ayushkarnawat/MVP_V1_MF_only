@@ -64,6 +64,9 @@ export interface GalleryCase {
   popup?: boolean;
   talk?: boolean;
   followUps?: Next[];
+  lasso?: { d: string; dashed?: boolean };
+  pointer?: { left: number; top: number; d?: string };
+  tip?: { left: number; top: number; text: string };
 }
 
 export interface UseMiraValue {
