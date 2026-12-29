@@ -54,3 +54,12 @@ def test_six_consents_in_both_languages_with_the_same_lines():
 
 def test_model_instructions_stay_under_500_words():
     assert len((FOLDER.parent / "talk/instructions.md").read_text(encoding="utf-8").split()) < 500
+
+
+def test_forty_explainers_without_rates_that_go_stale():
+    drafts = runpy.run_path(str(FOLDER.parent / "library_drafts.py"))["DRAFTS"]
+    assert len(drafts) == 40 == len({row[0] for row in drafts})
+    for key, heading, body, heading_hi, body_hi in drafts:
+        assert len(body.split()) <= 60 and "—" not in body + body_hi, key
+        assert DEVANAGARI.search(heading_hi) and DEVANAGARI.search(body_hi), key
+        assert "₹" not in body + body_hi and "12.5" not in body, key

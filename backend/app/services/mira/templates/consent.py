@@ -8,17 +8,17 @@ Mira is an AI helper inside Unifolio. It is not an adviser.
 What it reads: the funds, gold, property, loans and dates already in your Unifolio account, and those of family members you can already see. Children are left out.
 Why: to answer your questions, show the working, and tell you what changed since your last visit.
 Where: on Unifolio's own server. Nothing goes to another AI company.
-What is kept: your questions for 24 hours, encrypted, unless you turn on saved chats. The working behind an answer, so you can open it again.
+What is kept: your questions for 24 hours, encrypted, unless you turn on saved chats. The working behind an answer, for the same time. What Mira told you about changes, for 90 days. A record of each job you said yes to, for 13 months.
 What Mira never does: buy, sell, move money, send a message, or save anything without your yes.
-You can stop at any time in Data & Privacy. That deletes your chats, memories, briefings and unfinished jobs. Anything you already said yes to stays in your account.""",
+You can stop at any time in Data & Privacy. That deletes your chats, memories, briefings and unfinished jobs. Anything you already said yes to stays in your account, with its record.""",
         "hi": """Mira आपका पोर्टफोलियो पढ़ सकती है
 Mira, Unifolio के अंदर की एक AI सहायक है। यह सलाहकार नहीं है।
 क्या पढ़ती है: आपके Unifolio खाते में पहले से मौजूद फंड, सोना, प्रॉपर्टी, लोन और तारीख़ें, और परिवार के उन लोगों की जिन्हें आप पहले से देख सकते हैं। बच्चे इसमें शामिल नहीं हैं।
 क्यों: आपके सवालों का जवाब देने, हिसाब दिखाने और पिछली बार के बाद क्या बदला यह बताने के लिए।
 कहाँ: Unifolio के अपने सर्वर पर। कुछ भी किसी दूसरी AI कंपनी को नहीं जाता।
-क्या रखा जाता है: आपके सवाल 24 घंटे तक, एन्क्रिप्ट करके, जब तक आप चैट सेव करना चालू न करें। जवाब के पीछे का हिसाब, ताकि आप उसे फिर खोल सकें।
+क्या रखा जाता है: आपके सवाल 24 घंटे तक, एन्क्रिप्ट करके, जब तक आप चैट सेव करना चालू न करें। जवाब के पीछे का हिसाब, उतने ही समय तक। बदलाव के बारे में Mira ने जो बताया, 90 दिन तक। जिस काम पर आपने हाँ कहा उसका रिकॉर्ड, 13 महीने तक।
 Mira कभी नहीं करती: खरीदना, बेचना, पैसा भेजना, संदेश भेजना, या आपकी हाँ के बिना कुछ सेव करना।
-आप इसे कभी भी डेटा और प्राइवेसी में बंद कर सकते हैं। इससे आपकी चैट, याद रखी बातें, सूचनाएँ और अधूरे काम मिट जाते हैं। जिन पर आप हाँ कह चुके हैं, वे आपके खाते में रहते हैं।"""},
+आप इसे कभी भी डेटा और प्राइवेसी में बंद कर सकते हैं। इससे आपकी चैट, याद रखी बातें, सूचनाएँ और अधूरे काम मिट जाते हैं। जिन पर आप हाँ कह चुके हैं, वे अपने रिकॉर्ड के साथ आपके खाते में रहते हैं।"""},
     "mira_journal": {
         "en": """Mira may read your Journal notes
 What it reads: the notes you wrote in your Journal.

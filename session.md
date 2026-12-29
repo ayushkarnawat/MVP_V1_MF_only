@@ -22,7 +22,7 @@ No production environment exists.
 
 **26 Dec 2026, Rule Radar:** all seven runs merged, two Opus reviews done and fixed (details in `Docs/orchestration/delegation-log.md`). Open: whether the seven regulator pages open from the VM, now step B6 of the guide and no reason to wait (a page that refuses is skipped, and later switched off in `services/reg_watch/sources.py`); by hand on 1 January look at the fund size job in Admin, Jobs; on 4 January add AMFI's large, mid and small cap list (small code change).
 
-**29 Dec 2026, Mira AI:** building has started (`Docs/superpowers/plans/2026-12-29-mira-master-plan.md`). T1 is done: rules, look check (`mira-reference/gallery-check.sh`), lanes `lanes/unifolio-mira-a` and `ag-mira-1`, packets `mira-packets/1a.md` and `1f.md`. Next step: reports of 1a (Codex) and 1f (Antigravity); Claude does T2 (five drawings, the owner says yes) and T3 (wording).
+**29 Dec 2026, Mira AI:** building has started (`Docs/superpowers/plans/2026-12-29-mira-master-plan.md`). T1 is done: rules, look check (`mira-reference/gallery-check.sh`), lanes `lanes/unifolio-mira-a` and `ag-mira-1`, packets `mira-packets/1a.md` and `1f.md`. T2 is drawn and waits for the owner's yes (needed before F6, F7, F11, F12). T3 is written: sentences, consent, 40 explainers (`backend/app/services/mira/library_drafts.py`), `mira-lawyer-pack.md`; all drafts, Hindi unchecked. Next step: reports of 1a (Codex) and 1f (Antigravity).
 
 ## 2. What is built (modules)
 
