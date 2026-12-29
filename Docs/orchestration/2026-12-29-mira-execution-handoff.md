@@ -74,14 +74,15 @@ Both workers had been started twice in the same folder, and the two chats damage
 | Run | State |
 |---|---|
 | 1a, task A1 | Merged. 21 tables, migrations 0105 to 0110, consents, flags, `mira_explainer` and `mira_receipt` allowed. The Postgres tests (`test_mira_migrations_up_and_down_postgres`, `test_account_deletion_leaves_no_mira_row`) have not run: no Postgres on this laptop. They belong in the staging guide |
-| 1a, tasks A2 and A3 | With Codex again: packet `mira-packets/1a2.md`, same folder. A2's failing tests lie there uncommitted. The required `covers: str` is in the packet |
+| 1a, tasks A2 and A3 | Merged after one Sonnet review. Claude fixed its findings and Codex's three open points: `portfolio.total_value` (Home's own function, moved to `home/context.py`), `mira_receipt` in the Vault, the setting `mira.packs_off` |
 | 1f | Merged, `m1` to `m9` exact, Hindi replies of `m4`, `j4`, `n5` in Hindi script |
 | Wave 2 screens 2f, 2g, 2h (F3, F4, F5) | Merged after three reviews. The live part of the 1,000 lives view was written again by Claude: it takes everything from the server. New in the contract: `GET /lives/setup`, `POST /goals/read`, `Do` of the kind `draft`, reaction `undo`. Note `3b.md` tells Codex |
 | Wave 2 screen 2i (F6, F10) | Pictures exact, but not connected in the app. Back to Antigravity 4 with `mira-packets/2i2.md`. First correction round. Joined state: `batch/mira-fe4` |
-| Wave 2 back end (2a to 2e) and T4 | Wait for A2 and A3. Notes `2a.md` to `2e.md` are ready; read them once against what A2 and A3 built, then cut |
+| Wave 2 back end (2a to 2e) | Packets cut, folders a to e brought up to date, prompts given to the owner. Workers list missing words; Claude writes them in `templates/working.py` at each merge |
+| Wave 2, T4 | Free to start, in its own chat |
 
 **Left over from 1f, for a later run**
-1. "Save as PDF" on the working sheet: the server answers with a report job. Wire it to the routes Codex names in its A2 report.
+1. Done: "Save as PDF" waits for the report job and gives the file. Not yet tried with a real server.
 2. The phone app is one page without addresses. Mira's "Open …" buttons and the link to Data & privacy do nothing there yet, so permission cannot be given on a phone until F12's consent view.
 3. `TurnIn.sliders` is new in the contract: A7 must read it.
 4. Of the twelve card names, three are on pages. F10 adds the rest.

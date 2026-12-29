@@ -1334,3 +1334,7 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **1,000 lives, where its data comes from:** the first build showed the invented family of the pictures in the app. The contract now has `GET /mira/lives/setup` and `POST /mira/goals/read`, so every goal, name, amount and sentence comes from the server. Rule for all runs: names and amounts from a picture stay in fixtures.
 - **Mira in dark mode:** in the approved dark pictures the bold words of some sentences are black on black. In the app they are light. Light mode is exactly as approved.
 - **Worker reports:** the first line is the title (run, tasks, worker, folder, branch, result), so the owner can paste a report without typing which one it is.
+- **Mira, change in value:** Home's "new money" also counts a switch that left one fund before the period and arrived inside it. Mira shows that as its own line, "switches still on the way", and gifts, bonus units and price differences as "other", so that the lines always add up to the total change. Home itself is unchanged.
+- **Mira, taking permission back:** it works even when Mira is switched off. It deletes what the approved text names: chats, their working, memories, briefings and unfinished jobs. Watches, goals, suggestions and records of finished jobs stay, unused.
+- **Mira, switching off one group of answers:** a setting, `mira.packs_off`, not one flag per group.
+
