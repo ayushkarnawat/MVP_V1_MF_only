@@ -1,4 +1,4 @@
-# Mira: new words to read, fifth list
+# Mira: new words, fifth list (approved by the owner, 30 December 2026)
 
 Written on 29 December 2026. These came with permission, settings, saved chats, jobs, Pitch Check, the Promise Book and the phone. Lists one to four are approved. A line you have read before is here again only because its wording changed.
 

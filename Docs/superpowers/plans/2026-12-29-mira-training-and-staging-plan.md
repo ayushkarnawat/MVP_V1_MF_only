@@ -17,7 +17,7 @@
 - The 300 questions in the repo are a smoke test only. A release is judged on the exam.
 - Claude's questions train the checker only, carry `source: claude`, and leave with one flag if Anthropic says no. Claude does not mark its own exam: the owner and one reviewer correct it.
 - This is the owner's own laptop: at most 5.2 GB of graphics memory, nothing heavy without telling them first, and every download is deleted the same day.
-- No private detail of anyone in a question. Public sets only after the lawyer has cleared them.
+- No private detail of anyone in a question. Public sets are cleared (owner, 30 December 2026), within each licence and without any exam row.
 
 ## Review Focus
 
