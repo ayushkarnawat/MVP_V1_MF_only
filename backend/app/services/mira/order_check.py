@@ -17,7 +17,7 @@ from app.models.folio import Folio
 from app.models.reference import Scheme
 from app.models.user import HouseholdMember, User
 from app.services.journal.notes import NoteLinkIn
-from app.services.journal.queries import search_notes
+from app.services.journal.search import search_notes
 from app.services.mira import sheet
 from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
@@ -62,7 +62,7 @@ _UNITS_RE = re.compile(
     re.I,
 )
 _FOLIO_RE = re.compile(
-    r'(?:folio|फ़ोलियो)\s*(?:no\.?|number|#|:)?\s*([*\dxX/\s-]{3,24})',
+    r'(?:folio|फ़ोलियो)\s*(?:no\.?|number|#|:)?\s*([*\dxX/ \t-]{3,24})',
     re.I,
 )
 _DAY_RE = re.compile(
@@ -101,6 +101,11 @@ _TITLES = {
     'en': ('Check before you press', 'Facts from your portfolio, not advice'),
     'hi': ('दबाने से पहले जाँच', 'आपके पोर्टफोलियो के तथ्य, सलाह नहीं'),
 }
+
+
+def _units(value: Decimal, language: Lang) -> str:
+    # normalize() alone writes 10 as 1E+1
+    return f"{value.normalize():,f} {'यूनिट' if language == 'hi' else 'units'}"
 
 
 @dataclass(frozen=True)
@@ -441,7 +446,7 @@ def check_order(
             if order.units is not None and order.units > held_units:
                 checks.append(
                     Row(
-                        label=say('order.not_enough', language, value=f'{held_units.normalize()} units'),
+                        label=say('order.not_enough', language, value=_units(held_units, language)),
                         mark='x',
                     )
                 )
@@ -461,7 +466,7 @@ def check_order(
                     if isinstance(exc, WhatIfInputError) and 'insufficient' in str(exc):
                         checks.append(
                             Row(
-                                label=say('order.not_enough', language, value=f'{held_units.normalize()} units'),
+                                label=say('order.not_enough', language, value=_units(held_units, language)),
                                 mark='x',
                             )
                         )
@@ -496,7 +501,7 @@ def check_order(
                     elif whatif.blocked:
                         checks.append(
                             Row(
-                                label=say('order.not_enough', language, value=f'{held_units.normalize()} units'),
+                                label=say('order.not_enough', language, value=_units(held_units, language)),
                                 mark='x',
                             )
                         )
@@ -554,7 +559,7 @@ def check_order(
     if order.amount is not None:
         out_fields.append(Field(key='amount', label=labels['amount'], value=rupees(order.amount), kind='money', unsure='amount' in order.unsure))
     if order.units is not None:
-        out_fields.append(Field(key='units', label=labels['units'], value=str(order.units.normalize()), kind='text', unsure=False))
+        out_fields.append(Field(key='units', label=labels['units'], value=f'{order.units.normalize():f}', kind='text', unsure=False))
     if order.day is not None:
         out_fields.append(Field(key='day', label=labels['day'], value=str(order.day), kind='text', unsure=False))
     if order.cta is not None:

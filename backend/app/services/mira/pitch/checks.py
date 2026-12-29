@@ -8,11 +8,11 @@ from decimal import Decimal, InvalidOperation
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.orm import Session
 
 from app.models.contacts import IntermediaryRegister
-from app.models.enums import ArnStatus
+from app.models.enums import ArnStatus, SchemePlanType
 from app.models.mira import MiraPitch
 from app.models.reference import ArnDirectory, Scheme
 from app.models.user import User
@@ -27,7 +27,7 @@ from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day as format_day, percent, rupees
 from app.services.mira.pitch.claims import Claim, find_claims
 from app.services.mira.pitch.work_out import work_out
-from app.services.mira.resolve import find_funds, read_amounts
+from app.services.mira.resolve import read_amounts
 from app.services.mira.schemas import (
     Block,
     Lang,
@@ -145,22 +145,31 @@ def _check_seller(claim: Claim, ctx: PitchContext) -> Check:
                  text=say('pitch.seller.none', lang, name=name or claim.words, date=format_day(reg_date, lang)))
 
 
+def _fund_in_text(db: Session, text: str) -> Scheme | None:
+    """The fund a message names. Most messages are about a fund the person does not own, so all funds are looked at."""
+    name = func.replace(Scheme.base_name, ' Fund', '')
+    rows = db.scalars(select(Scheme).where(func.length(name) >= 8, literal(text).ilike('%' + name + '%'))
+                      .order_by(func.length(name).desc()).limit(40)).all()
+    if not rows:
+        return None
+    longest = [s for s in rows if s.base_name == rows[0].base_name and s.amc_name == rows[0].amc_name]
+    plan = SchemePlanType.REGULAR if re.search(r'\bregular\b|रेगुलर', text, re.I) else SchemePlanType.DIRECT
+    return min(longest, key=lambda s: (s.plan_type != plan, 'growth' not in s.name.lower(), s.name))
+
+
 def _check_past_returns(claim: Claim, ctx: PitchContext) -> Check:
     lang = ctx.language
-    match = find_funds(ctx.db, ctx.user, ctx.full_text)
-    if match.kind == 'one':
-        try:
-            scheme = ctx.db.get(Scheme, UUID(match.options[0].key))
-        except ValueError:
-            scheme = None
-        if scheme is not None:
-            ret = inception_returns(ctx.db, scheme, ctx.today)
-            if not isinstance(ret, Unavailable):
-                period = '3Y' if re.search(r'\b3\s*years?\b', claim.words, re.I) else '1Y'
-                val = (ret.rows.get('fund') or {}).get(period) or (ret.rows.get('fund') or {}).get('since_inception')
-                if val is not None:
-                    msg = say('pitch.past_returns', lang, value=percent(Decimal(val)), period=period)
-                    return Check(mark='nn', title=claim.words, text=msg)
+    scheme = _fund_in_text(ctx.db, ctx.full_text)
+    if scheme is not None:
+        ret = inception_returns(ctx.db, scheme, ctx.today)
+        if not isinstance(ret, Unavailable):
+            asked = re.search(r'\b([135])\s*(?:years?|yrs?|साल)', claim.words.translate(_HINDI_DIGITS), re.I)
+            years = asked.group(1) if asked else '1'
+            period = (f'{years} साल' if lang == 'hi' else '1 year' if years == '1' else f'{years} years')
+            val = (ret.rows.get('fund') or {}).get(f'{years}Y')  # never another period under this name
+            if val is not None:
+                msg = say('pitch.past_returns', lang, value=percent(Decimal(val)), period=period)
+                return Check(mark='nn', title=claim.words, text=msg)
     return Check(mark='q', title=claim.words, text=say('pitch.not_checked', lang))
 
 
@@ -211,6 +220,7 @@ def _build_sheet(
         NextBlock(
             type='next',
             style='foot',
+            plain=save_label,
             items=[Next(label=save_label, primary=True, do=SheetAction(kind='sheet', sheet='promises', id=pitch_id))],
         ),
     ]

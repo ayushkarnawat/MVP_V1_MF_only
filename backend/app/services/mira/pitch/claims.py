@@ -19,7 +19,7 @@ _RULES: tuple[tuple[ClaimKind, re.Pattern[str]], ...] = (
         re.I,
     )),
     ('tax_free', re.compile(
-        r'(?:\btax[\s-]*free\b|\bzero\s+tax\b|\bno\s+tax\b|टैक्स\s*[फ़फ]्री|बिना\s+टैक्स|tax\s+nahi)',
+        r'(?:\btax[\s-]*free\b|\bzero\s+tax\b|\bno\s+tax\b|टैक्स\s*(?:फ\u093c?|\u095e)्री|बिना\s+टैक्स|tax\s+nahi)',
         re.I,
     )),
     ('deadline', re.compile(
@@ -29,7 +29,8 @@ _RULES: tuple[tuple[ClaimKind, re.Pattern[str]], ...] = (
     )),
     ('seller', re.compile(
         r'(?:\bARN[-\s]?\d{4,7}\b|\bINA\d{9}\b|\b(?:SEBI|AMFI)\s+registered\b|'
-        r'(?:advisor|distributor|agent|seller|from|by)\s+[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2})',
+        # A name is written with capitals. Without that, "by the way" would be a seller, and "from ARN-123" the name ARN.
+        r'(?:advisor|distributor|agent|seller|from|by)\s+(?!ARN\b)(?-i:[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2}))',
         re.I,
     )),
     ('past_returns', re.compile(

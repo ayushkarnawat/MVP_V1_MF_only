@@ -4,9 +4,10 @@ from uuid import UUID
 
 import pytest
 
-from app.models.enums import PlanNameVariant, Relationship, SchemePlanType, TransactionType
+from app.models.enums import ImportStatus, PlanNameVariant, PlanType, Relationship, SchemePlanType, TransactionType
 from app.models.folio import Folio, normalise_folio_key
 from app.models.journal import JournalNote
+from app.models.imports import Import
 from app.models.mira import MiraJob
 from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
@@ -60,16 +61,19 @@ def portfolio_world(db_session):
     ])
 
     f1 = Folio(household_member_id=me.id, scheme_id=direct.id, folio_number='1111/22',
-               folio_key=normalise_folio_key('1111/22'))
+               folio_key=normalise_folio_key('1111/22'), plan_type=PlanType.DIRECT)
     f2 = Folio(household_member_id=me.id, scheme_id=second.id, folio_number='3333/44',
-               folio_key=normalise_folio_key('3333/44'))
+               folio_key=normalise_folio_key('3333/44'), plan_type=PlanType.DIRECT)
     db.add_all([f1, f2])
     db.flush()
 
+    imp = Import(household_member_id=me.id, status=ImportStatus.CONFIRMED, uploaded_at=datetime.now(timezone.utc))
+    db.add(imp)
+    db.flush()
     db.add_all([
-        Transaction(folio_id=f1.id, date=date(2025, 1, 1), type=TransactionType.PURCHASE,
+        Transaction(folio_id=f1.id, import_id=imp.id, date=date(2025, 1, 1), type=TransactionType.PURCHASE,
                     amount=Decimal('10000.00'), units=Decimal('100.000'), nav=Decimal('100.00')),
-        Transaction(folio_id=f2.id, date=date(2025, 1, 1), type=TransactionType.PURCHASE,
+        Transaction(folio_id=f2.id, import_id=imp.id, date=date(2025, 1, 1), type=TransactionType.PURCHASE,
                     amount=Decimal('2500.00'), units=Decimal('50.000'), nav=Decimal('50.00')),
     ])
     db.commit()

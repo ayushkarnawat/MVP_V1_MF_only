@@ -51,6 +51,8 @@ class Holdings:
         if not source.rows:
             raise MiraError('bad_file', ctx.language)
         table = rows_to_table(source.rows)
+        # The engine keeps the source until the yes. The lines are read now, so nothing of the picture stays in it.
+        source.rows.clear()
         if not table.rows:
             raise MiraError('bad_file', ctx.language)
         # Keep only the parsed table; never store raw OCR boxes, confidences, or image data.

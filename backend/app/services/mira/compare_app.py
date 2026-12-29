@@ -12,10 +12,9 @@ from sqlalchemy import select
 
 from app.models.enums import PlanType, SchemePlanType
 from app.models.mira import MiraPreference
-from app.models.reference import Scheme
+from app.models.reference import NavHistory, Scheme
 from app.models.user import HouseholdMember
 from app.services.dashboard.holdings import compute_holdings
-from app.services.dashboard.nav import get_nav_on_or_before
 from app.services.mira import sheet
 from app.services.mira.jobs import store
 from app.services.mira.jobs.recipe import Context as JobContext
@@ -55,6 +54,12 @@ def _q(value: Decimal) -> Decimal:
     return value.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
 
 
+def _stored_nav(db, scheme_id: UUID, on: date):
+    """(date, price) from our own table. The dashboard's reader may ask a website, which Mira never does."""
+    return db.execute(select(NavHistory.date, NavHistory.nav).where(NavHistory.scheme_id == scheme_id, NavHistory.date <= on)
+                      .order_by(NavHistory.date.desc()).limit(1)).first()
+
+
 def _sibling_regular_nav(db, scheme_id: UUID, target_date: date) -> Decimal | None:
     scheme = db.get(Scheme, scheme_id)
     if scheme is None:
@@ -69,7 +74,7 @@ def _sibling_regular_nav(db, scheme_id: UUID, target_date: date) -> Decimal | No
     sibling = db.scalar(query.limit(1))
     if sibling is None:
         return None
-    nav_row = get_nav_on_or_before(db, sibling.id, target_date)
+    nav_row = _stored_nav(db, sibling.id, target_date)
     return Decimal(nav_row[1]) if nav_row is not None else None
 
 
@@ -108,7 +113,7 @@ def explain_gap(ctx, other: list[Line]) -> list[Cause]:
             missing_causes.append(Cause(u_val, line(ctx, TEXTS, 'gap.fund_missing', fund=h.scheme_name)))
             continue
 
-        u_units = Decimal(h.units)
+        u_units = Decimal(h.units_held)
         u_nav = Decimal(h.current_nav)
         u_date = h.current_nav_date
         used_nav = u_nav
@@ -126,7 +131,7 @@ def explain_gap(ctx, other: list[Line]) -> list[Cause]:
                 # Compare against same-date direct NAV if date also differs, else u_nav
                 base_direct_nav = u_nav
                 if match.as_of is not None and match.as_of < u_date:
-                    older_direct = get_nav_on_or_before(ctx.db, UUID(h.scheme_id), match.as_of)
+                    older_direct = _stored_nav(ctx.db, UUID(h.scheme_id), match.as_of)
                     if older_direct is not None:
                         base_direct_nav = Decimal(older_direct[1])
                 plan_amt = _q((base_direct_nav - reg_nav) * u_units)
@@ -136,7 +141,7 @@ def explain_gap(ctx, other: list[Line]) -> list[Cause]:
 
         # 3. Older price date
         if match.as_of is not None and u_date is not None and match.as_of < u_date:
-            older_direct = get_nav_on_or_before(ctx.db, UUID(h.scheme_id), match.as_of)
+            older_direct = _stored_nav(ctx.db, UUID(h.scheme_id), match.as_of)
             old_nav = Decimal(older_direct[1]) if older_direct is not None else (Decimal(match.nav) if match.nav is not None else None)
             if old_nav is not None and old_nav != u_nav:
                 date_amt = _q((u_nav - old_nav) * u_units)

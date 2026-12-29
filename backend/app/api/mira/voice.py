@@ -118,6 +118,7 @@ async def voice(
         held_ids = held_scheme_ids(db, user_id)
         funds = list(db.scalars(select(Scheme).where(Scheme.id.in_(held_ids)))) if held_ids else []
         people = list(db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user_id)))
+        db.expunge_all()  # the commit below would empty them, and the session is given back before the long wait
         db.commit()
         db.close()
 

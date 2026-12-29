@@ -330,3 +330,4 @@ Built test-first, review gates run, all additive for old clients (a response wit
 - **New delete routes, live:** `DELETE /gold/holdings/{id}` and `DELETE /real-estate/properties/{id}`, 204, or 404 for anything not one's own.
 - **What leaves my account:** `services/mira/outgoings.py`, sheet `month`, `GET/POST/DELETE /mira/outgoings`; typed payments are encrypted. **Explainers:** content kind `mira_explainer`, only published ones are read (`services/mira/library.py`).
 - **Why it moved:** `services/mira/detective/**` and skill `explain.why_moved`; stored prices only, saves nothing. **Money map:** `services/mira/money_map.py`, which holdings a public event touches.
+- **Mira, 30 December (off):** `/mira/order-check`, `/mira/pitches`, `/mira/promises`, `/mira/points`, `/mira/voice`, `/mira/speak`; jobs `papers` and `holdings`; container `mira-voice` (compose profile `mira`, internal network only, setting `mira_voice_url`).

@@ -18,7 +18,7 @@ MAX_SPEAK_CHARS = 600
 MAX_SPEAK_ROWS = 5
 VOICE_TIMEOUT_SECONDS = 20.0
 
-_RUPEE_RE = re.compile(r"₹\s*([\d,]+(?:\.\d+)?)")
+_RUPEE_RE = re.compile(r"₹\s*(\d[\d,]*(?:\.\d+)?)(?<!,)")
 _PCT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 
 

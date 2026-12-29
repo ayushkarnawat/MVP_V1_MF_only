@@ -72,7 +72,8 @@ def _add_holding(db, member, scheme, *, folio_number='123456/78', units=Decimal(
         nav=nav,
     )
     db.add(txn)
-    db.add(NavHistory(scheme_id=scheme.id, date=on, nav=nav))
+    if db.get(NavHistory, (scheme.id, on)) is None:
+        db.add(NavHistory(scheme_id=scheme.id, date=on, nav=nav))
     db.flush()
     return folio
 
@@ -178,7 +179,7 @@ def test_own_note_is_shown(db_session):
         user_id=user.id,
         type='fund_note',
         title='Keep for 5 years',
-        body_doc={'type': 'doc', 'content': []},
+        body_json={'type': 'doc', 'content': []},
         body_text='Keep for 5 years for house goal',
         note_date=date(2026, 11, 15),
     )

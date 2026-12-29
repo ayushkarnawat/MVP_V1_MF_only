@@ -1,6 +1,7 @@
 """API tests for `/mira/voice`, `/mira/speak`, and `voice_server.py`."""
 import importlib.util
 import logging
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,6 +27,7 @@ VOICE_SERVER_PATH = Path(__file__).resolve().parents[4] / "deploy" / "leapswitch
 def _load_voice_server():
     spec = importlib.util.spec_from_file_location("mira_voice_server", VOICE_SERVER_PATH)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -37,8 +39,8 @@ def voice_user_client(db_session, monkeypatch):
     user = User(phone_number="+919000000110", created_at=datetime.now(timezone.utc))
     db_session.add(user)
     db_session.flush()
-    db_session.add(HouseholdMember(user_id=user.id, name="Asha", relationship="self"))
-    db_session.add(HouseholdMember(user_id=user.id, name="Rohan", relationship="spouse"))
+    db_session.add(HouseholdMember(user_id=user.id, name="Asha", relationship="self", created_at=datetime.now(timezone.utc)))
+    db_session.add(HouseholdMember(user_id=user.id, name="Rohan", relationship="spouse", created_at=datetime.now(timezone.utc)))
     db_session.flush()
 
     real_status = status_routes.load_status
