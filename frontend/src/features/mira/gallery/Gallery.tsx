@@ -4,6 +4,7 @@ import { ContextChips } from "../ContextChips";
 import { PanelHeader } from "../PanelHeader";
 import { StartView } from "../StartView";
 import { Toast } from "../Toast";
+import { WideSheetView } from "../WideSheet";
 import type { GalleryCase, Mark } from "../uiTypes";
 import { getGalleryCase } from "./cases";
 import "../mira.css";
@@ -15,7 +16,7 @@ const place = ([left, top, width, height]: Mark["box"]) => ({ left, top, width, 
 
 /** One approved screen, drawn with the real components. The look check compares it with the picture. */
 export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: string }) {
-  const bare = item.turns.length === 0 && !item.briefing;
+  const bare = item.turns.length === 0 && !item.briefing && !item.sheet;
   return (
     <div
       className={item.name.startsWith("live-") ? "mira-shot mira-live" : "mira-shot"}
@@ -29,7 +30,9 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
             {fill.text}
           </span>
         ))}
-        {bare ? (
+        {item.sheet ? (
+          <WideSheetView sheet={item.sheet} staticMode onClose={nothing} />
+        ) : bare ? (
           item.marks?.map(mark => (
             <div key={mark.box.join()} className="mira-bar mira-cg" style={place(mark.box)} />
           ))

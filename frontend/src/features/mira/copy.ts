@@ -41,6 +41,11 @@ export const MIRA_COPY: Record<Lang, {
   undo: string;
   loading: string;
   receiptFailed: string;
+  bothRightNoted: string;
+  draftTitle: string;
+  copyDraft: string;
+  copiedDraft: string;
+  draftNote: string;
 }> = {
   en: {
     name: "Mira",
@@ -93,6 +98,11 @@ export const MIRA_COPY: Record<Lang, {
     undo: "Undo",
     loading: "Loading…",
     receiptFailed: "I couldn't finish that. Please try again.",
+    bothRightNoted: "Noted — you are both right.",
+    draftTitle: "Draft to copy",
+    copyDraft: "Copy",
+    copiedDraft: "Copied",
+    draftNote: "Mira sends nothing. Paste this if you want to send it yourself.",
   },
   hi: {
     name: "Mira",
@@ -141,6 +151,11 @@ export const MIRA_COPY: Record<Lang, {
     undo: "वापस लीजिए",
     loading: "खुल रहा है…",
     receiptFailed: "यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",
+    bothRightNoted: "नोट कर लिया — आप दोनों सही हैं।",
+    draftTitle: "कॉपी करने के लिए ड्राफ़्ट",
+    copyDraft: "कॉपी कीजिए",
+    copiedDraft: "कॉपी हो गया",
+    draftNote: "Mira कुछ नहीं भेजती। चाहें तो इसे ख़ुद भेजें।",
   },
 };
 
