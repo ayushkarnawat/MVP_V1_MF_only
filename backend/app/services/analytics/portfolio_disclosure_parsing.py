@@ -454,6 +454,16 @@ def _repeats_as_total(name, market_value, holdings, value_multiplier):
     """Mahindra Manulife (Nov 2026) prints "Margin placed with CCIL", then "Net Receivables /
     (Payables)", then a second row with that same label holding the total of the two. Only that exact
     shape counts, and the amounts must add up (to 0.02 in the file's own unit)."""
+    if len(holdings) >= 2 and re.match(r"net\s+current\s+assets", name, re.I):
+        # Bandhan (Nov 2026): "Net Current Assets" totals the margin, bank and receivables rows above it.
+        total, seen_receivable = Decimal("0"), False
+        for count, row in enumerate(reversed(holdings), 1):
+            if row.isin is not None or row.quantity is not None:
+                break
+            total += row.market_value
+            seen_receivable |= bool(re.match(r"net\s+receiv", row.instrument_name, re.I))
+            if count >= 2 and seen_receivable and abs(market_value - total) <= Decimal("0.02") * value_multiplier:
+                return True
     if len(holdings) < 2 or not re.match(r"net\s+(?:receiv|current)", name, re.I):
         return False
     margin, detail = holdings[-2], holdings[-1]

@@ -291,6 +291,7 @@ def sundaram_managers(page: str) -> list[dict] | None:
     if not block_names:
         return None
     managers = []
+    by_ordinal = {}
     # The September 2026 file prints "I. Clyton Richard Fernandes; II. Bharath S" with a bullet (a private-use or
     # replacement character once extracted) before each line: split on those and on ";" and ",", and drop the
     # printed ordinal ("I.", "II.", "IV.") so the stored name is the person's own.
@@ -298,10 +299,13 @@ def sundaram_managers(page: str) -> list[dict] | None:
         if not raw.strip():
             continue
         role = re.search(r"\(([^)]+)\)", raw)
+        ordinal = re.match(r"\s*([IVX]+)\.", raw)
         name = _clean_name(re.sub(r"^\s*[IVX]+\.\s*", "", re.sub(r"\([^)]*\)", "", raw)))
         if not name or any(m["name"] == name for m in managers):
             continue
         managers.append({"name": name, "role": role.group(1) if role else None, "since_raw": None})
+        if ordinal:
+            by_ordinal[ordinal.group(1)] = managers[-1]
     block = re.search(r"Managing Since:(.*?)Minimum Investment", page, re.S)
     if block:
         for match in re.finditer(rf"(\d{{1,2}} {_MONTH} \d{{4}})\s*\(([^)]+)\)", " ".join(block.group(1).split())):
@@ -310,10 +314,22 @@ def sundaram_managers(page: str) -> list[dict] | None:
                 named = [m for m in managers if m["name"].split()[0].startswith(label)]
                 if len(named) == 1:
                     named[0]["since_raw"] = match.group(1)
+        # The November 2026 file turns it round: "(I) 04 Oct 2024; (II, III) 01-Jan-2022", keyed by
+        # the ordinal printed beside each name. An ordinal with no name (a misprint) is left undated.
+        for match in re.finditer(rf"\(([IVX]+(?:\s*[,&]\s*[IVX]+)*)\)\s*:?\s*(\d{{1,2}}[ -]{_MONTH}[ -]\d{{4}})",
+                                 " ".join(block.group(1).split())):
+            for label in re.split(r"\s*[,&]\s*", match.group(1)):
+                if label in by_ordinal:
+                    by_ordinal[label]["since_raw"] = match.group(2).replace("-", " ")
     return managers
 
 
 def _sundaram_heading(page: str) -> str:
+    # A renamed scheme's title carries "(Formerly ...)" and wraps: without this the old name's
+    # tail line was taken as the heading, and six debt and hybrid funds were missed.
+    renamed = re.search(r"(Sundaram [^\r\n(]+?)\s*\(\s*Formerly[^()]*\)\s*Type Of Scheme:", page)
+    if renamed:
+        return renamed.group(1)
     match = re.search(r"(Sundaram [^\r\n]+)(?:\s*(Fund - Series [IVX]+))?\s*Type Of Scheme:", page)
     return " ".join(part.strip() for part in match.groups() if part) if match else ""
 
@@ -997,6 +1013,26 @@ def jio_managers(page: str) -> list[dict] | None:
             for m in re.finditer(r"((?:Mr|Ms)\.\s+[A-Za-z. ]+)\s+Total Experience\s+\d+ Years\s+Managing this fund since\s+([A-Za-z]+ \d{4})", page)] or None
 
 
+def jio_nov2026(page: str) -> list[dict] | None:
+    """Jio BlackRock Nov 2026: the manager column extracts as every "Managing Since" line, then every
+    bulleted name, both top to bottom. Unequal counts mean someone was missed: read nothing."""
+    if "Name of Fund Managers:" not in page:
+        return None
+    names = re.findall(r"(?m)^\W*((?:Mr|Ms|Mrs)\. [A-Za-z][A-Za-z. ]+?)\s*$", page)
+    since = re.findall(r"(?m)^\s*Managing Since:\s*([A-Za-z]+ \d{4})\s*$", page)
+    if not names or len(names) != len(since) or len(since) != page.count("Managing Since"):
+        return None
+    return [{"name": _clean_name(n), "role": None, "since_raw": d} for n, d in zip(names, since)]
+
+
+def _jio_nov2026_heading(page: str) -> str:
+    lines = [line.strip() for line in page.splitlines() if line.strip()]
+    for i, line in enumerate(lines):
+        if line.startswith("Past Performance is not") and i and lines[i - 1].startswith("JioBlackRock "):
+            return lines[i - 1]
+    return ""
+
+
 def _position_lines(words: list[Word]) -> list[list[Word]]:
     """Group by vertical centre, then sort horizontally; input order is irrelevant."""
     lines: list[list[Word]] = []
@@ -1664,7 +1700,8 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
                           _reader(boi_nov2026, lambda p: _run7_heading(p, "Bank of India "))),
     "baroda": _reader(baroda_managers, lambda p: _run7_heading(p, "Baroda BNP Paribas ")),
     "franklin": _first_reading(franklin_pages, _reader(franklin_nov2026, _franklin_nov2026_heading)),
-    "jio": _reader(jio_managers, lambda p: _run7_heading(p, "JioBlackRock ")),
+    "jio": _first_reading(_reader(jio_managers, lambda p: _run7_heading(p, "JioBlackRock ")),
+                          _reader(jio_nov2026, _jio_nov2026_heading)),
     "axis": _first_reading(axis_pages, _reader(axis_nov2026, _axis_nov2026_heading)),
     "icici": icici_pages,
     "iti": _first_reading(_reader(iti_nov2026, lambda p: _brand_line_heading(p, "ITI ")),

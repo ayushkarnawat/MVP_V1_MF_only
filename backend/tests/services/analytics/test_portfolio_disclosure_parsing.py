@@ -1515,3 +1515,17 @@ def test_two_net_receivables_rows_that_are_not_a_total_both_stay():
     sheet = parse_workbook(_xlsx_bytes({"MMF04": rows}))[0]
     assert len(sheet.holdings) == 4
     assert sum(h.pct_to_nav for h in sheet.holdings) == Decimal("100.005")
+
+
+@pytest.mark.parametrize("net_current,kept", [(-20.0523, False), (-20.0, True)])
+def test_net_current_assets_total_of_the_rows_above_is_not_counted_twice(net_current, kept):
+    # Bandhan Multi-Factor (30 Nov 2026) read 96.64 against 100: the last row totals the three above it.
+    parts = [("Cash Margin - CCIL", 0.2148), ("Cash Margin - Derivatives", 1.0), ("Cash / Bank Balance", 0.1615),
+             ("Net Receivables/Payables", -21.2138)]
+    held = 10000 - sum(v for _, v in parts) - net_current * kept
+    rows = [_HOLDING_ROWS[0], ["Debt Instruments"], ["Bond", "INE040A07034", "CRISIL AAA", 1, held, held / 100],
+            *[[name, None, None, None, value, value / 100] for name, value in parts],
+            ["Net Current Assets", None, None, None, net_current, net_current / 100],
+            ["GRAND TOTAL", None, None, None, 10000, 100]]
+    sheet = parse_workbook(_xlsx_bytes({"IDF314": rows}))[0]
+    assert ("Net Current Assets" in [h.instrument_name for h in sheet.holdings]) is kept
