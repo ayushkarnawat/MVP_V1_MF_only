@@ -20,6 +20,8 @@ gold-rate-daily 90
 gold-rate-daily-retry 90
 journal-nightly 90
 market-cap-half-yearly 90
+mira-world 90
+mira-world-night 90
 monthly-reminders 30
 nav-daily 90
 nav-daily-retry-1 90
