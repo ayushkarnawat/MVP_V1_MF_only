@@ -9,6 +9,8 @@
 .mira-app .mira-toast button { border: 0; background: none; padding: 0; color: #22C55E; font: 700 15px var(--mira-b); cursor: pointer; }
 [data-theme="dark"] .mira-app .mira-toast button { color: #15803D; }
 .mira-app .mira-stage button { cursor: pointer; }
+/* The approved pictures were made without the app's own button reset. :where keeps this weaker than every class. */
+:where(.mira-wb1, .mira-ws) button { font: 400 13.3333px Arial, sans-serif; }
 .mira-app .mira-ws { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1100px, calc(100vw - 48px)); height: min(704px, calc(100dvh - 48px)); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .mira-app .mira-wl, .mira-app .mira-wr { overflow: auto; }
 @media (min-width: 1280px) { html.mira-open [data-mira-page] { padding-right: 464px; } }
