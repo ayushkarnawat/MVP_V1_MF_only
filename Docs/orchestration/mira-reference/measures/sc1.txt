@@ -1,0 +1,35 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Only you can see these"  1009 83 398 36  14/400  rgb(107,107,107)  0px
+div.mira-hi  "Saved chats"  1009 143 398 32  27/600  rgb(17,17,17)  0px
+div.mira-acard  (box)  1009 193 398 171  14/400  rgb(17,17,17)  16px
+span  "Save my chats"  1032 214 136 40  14/400  rgb(17,17,17)  0px
+small  "Off unless you turn it on"  1032 235 136 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg.mira-on  (box)  1344 223 40 23  14/400  rgb(17,17,17)  99px
+div.mira-rw  (box)  1032 263 352 40  14/400  rgb(17,17,17)  0px
+span  "Keep them for"  1032 273 90 21  14/400  rgb(17,17,17)  0px
+button.mira-pl  "30 days"  1032 303 77 36  13.5/600  rgb(17,17,17)  99px
+button.mira-pl.mira-s  "90 days"  1117 303 78 36  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "1 year"  1203 303 64 36  13.5/600  rgb(17,17,17)  99px
+div.mira-acard  (box)  1009 382 398 244  14/400  rgb(17,17,17)  16px
+h5  "December"  1032 403 352 18  14/600  rgb(17,17,17)  0px
+div.mira-rw  (box)  1032 429 352 59  14/400  rgb(17,17,17)  0px
+span  "Why did my total change?"  1032 439 190 40  14/400  rgb(17,17,17)  0px
+small  "24 December, kept until 24 March"  1032 460 190 19  12.5/400  rgb(107,107,107)  0px
+button.mira-pl  "Delete"  1314 441 70 36  13.5/600  rgb(17,17,17)  99px
+div.mira-rw  (box)  1032 488 352 59  14/400  rgb(17,17,17)  0px
+span  "Tax if I sell Beacon Large Cap"  1032 498 187 40  14/400  rgb(17,17,17)  0px
+small  "19 December, kept until 19 March"  1032 519 187 19  12.5/400  rgb(107,107,107)  0px
+button.mira-pl  "Delete"  1314 500 70 36  13.5/600  rgb(17,17,17)  99px
+div.mira-rw  (box)  1032 547 352 59  14/400  rgb(17,17,17)  0px
+span  "How much do my funds overlap?"  1032 557 206 40  14/400  rgb(17,17,17)  0px
+small  "12 December, kept until 12 March"  1032 578 206 19  12.5/400  rgb(107,107,107)  0px
+button.mira-pl  "Delete"  1314 559 70 36  13.5/600  rgb(17,17,17)  99px
+span.mira-chk  "Turning this off deletes all saved chats."  1009 644 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "Delete all chats"  1009 672 131 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

@@ -1,0 +1,29 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-hi  "Before we start, Rohan"  1009 107 398 32  27/600  rgb(17,17,17)  0px
+p  "Mira answers questions about your money, using wha"  1009 157 398 68  15/400  rgb(75,75,75)  0px
+div.mira-acard  (box)  1009 241 398 244  14/400  rgb(17,17,17)  16px
+h5  "Mira may read"  1032 262 352 18  14/600  rgb(17,17,17)  0px
+div.mira-rw  (box)  1032 288 352 59  14/400  rgb(17,17,17)  0px
+span  "Your portfolio"  1032 298 254 40  14/400  rgb(17,17,17)  0px
+small  "And the family members you can already see"  1032 319 254 19  12.5/400  rgb(107,107,107)  0px
+span.mira-q  "Needed"  1337 308 47 20  13/400  rgb(107,107,107)  0px
+div.mira-rw  (box)  1032 347 352 59  14/400  rgb(17,17,17)  0px
+span  "Your Journal notes"  1032 357 135 40  14/400  rgb(17,17,17)  0px
+small  "Quoted, never changed"  1032 378 135 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg  (box)  1344 365 40 23  14/400  rgb(17,17,17)  99px
+div.mira-rw  (box)  1032 405 352 59  14/400  rgb(17,17,17)  0px
+span  "Your Vault documents"  1032 415 140 40  14/400  rgb(17,17,17)  0px
+small  "Read only to answer you"  1032 436 140 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg  (box)  1344 424 40 23  14/400  rgb(17,17,17)  99px
+span.mira-chk  "Nothing is saved until you say yes."  1009 503 398 20  13/400  rgb(107,107,107)  0px
+span.mira-chk  "Mira never buys, sells or moves money."  1009 531 398 20  13/400  rgb(107,107,107)  0px
+span.mira-chk  "You can stop at any time in Data & Privacy."  1009 558 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "Agree and start"  1009 598 131 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Not now"  1148 598 83 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Read the full notice"  1240 598 157 40  14.5/400  rgb(17,17,17)  99px
+p.mira-sm  "Voice and pictures are asked for separately, the f"  1009 653 398 41  13.5/400  rgb(107,107,107)  0px
