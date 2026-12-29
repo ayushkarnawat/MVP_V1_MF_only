@@ -1330,3 +1330,7 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Training the checker:** Claude's questions are used. This is the owner's decision, not an answer from Anthropic. They keep the label `claude`, so they can be left out with one flag, and scores are always shown by source.
 - **Mira, reviews and staging:** after everything is built, two Opus reviews of the whole build, with fixes after each. Then the owner is told. The staging guide and the prompt for the manager are written only on the owner's word. Replaces one Opus review per wave.
 - **Sharing files from Android to Mira:** needs a very small service worker. It handles only shared files and stores no page.
+- **Mira, new words:** the owner approved the 84 lines in `Docs/orchestration/mira-new-words.md`, and has told the manager about correcting the exam.
+- **1,000 lives, where its data comes from:** the first build showed the invented family of the pictures in the app. The contract now has `GET /mira/lives/setup` and `POST /mira/goals/read`, so every goal, name, amount and sentence comes from the server. Rule for all runs: names and amounts from a picture stay in fixtures.
+- **Mira in dark mode:** in the approved dark pictures the bold words of some sentences are black on black. In the app they are light. Light mode is exactly as approved.
+- **Worker reports:** the first line is the title (run, tasks, worker, folder, branch, result), so the owner can paste a report without typing which one it is.

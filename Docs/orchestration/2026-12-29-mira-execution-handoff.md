@@ -76,7 +76,8 @@ Both workers had been started twice in the same folder, and the two chats damage
 | 1a, task A1 | Merged. 21 tables, migrations 0105 to 0110, consents, flags, `mira_explainer` and `mira_receipt` allowed. The Postgres tests (`test_mira_migrations_up_and_down_postgres`, `test_account_deletion_leaves_no_mira_row`) have not run: no Postgres on this laptop. They belong in the staging guide |
 | 1a, tasks A2 and A3 | With Codex again: packet `mira-packets/1a2.md`, same folder. A2's failing tests lie there uncommitted. The required `covers: str` is in the packet |
 | 1f | Merged, `m1` to `m9` exact, Hindi replies of `m4`, `j4`, `n5` in Hindi script |
-| Wave 2 screens (2f to 2i) | Packets cut, folders `ag-mira-1` to `ag-mira-4` |
+| Wave 2 screens 2f, 2g, 2h (F3, F4, F5) | Merged after three reviews. The live part of the 1,000 lives view was written again by Claude: it takes everything from the server. New in the contract: `GET /lives/setup`, `POST /goals/read`, `Do` of the kind `draft`, reaction `undo`. Note `3b.md` tells Codex |
+| Wave 2 screen 2i (F6, F10) | Pictures exact, but not connected in the app. Back to Antigravity 4 with `mira-packets/2i2.md`. First correction round. Joined state: `batch/mira-fe4` |
 | Wave 2 back end (2a to 2e) and T4 | Wait for A2 and A3. Notes `2a.md` to `2e.md` are ready; read them once against what A2 and A3 built, then cut |
 
 **Left over from 1f, for a later run**
