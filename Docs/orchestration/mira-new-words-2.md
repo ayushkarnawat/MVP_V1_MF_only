@@ -1,6 +1,6 @@
 # Mira: new words to read, second list
 
-Written by Claude on 29 December 2026. These came with the pop-up, the 1,000 lives view, the wide sheets and "circle to ask". The first list is approved and not repeated.
+Written by Claude on 29 December 2026. **Approved by the owner, 29 December 2026.** These came with the pop-up, the 1,000 lives view, the wide sheets and "circle to ask". The first list is approved and not repeated.
 
 Most of the English is from the approved screens. The Hindi is new. To change one, send its number and your wording.
 

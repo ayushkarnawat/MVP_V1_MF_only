@@ -1,6 +1,8 @@
 # Mira: new words to read, third list
 
-Written by Claude on 29 December 2026. These came with the first answers and the "Show the working" sheet. The first list is approved and not repeated.
+**Approved by the owner on 29 December 2026.**
+
+Written by Claude on 29 December 2026. These came with the first answers and the "Show the working" sheet. The first list is not repeated.
 
 To change one, send its number and your wording. Words in { } are filled in by the app.
 

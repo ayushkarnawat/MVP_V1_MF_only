@@ -77,16 +77,26 @@ Both workers had been started twice in the same folder, and the two chats damage
 | 1a, tasks A2 and A3 | Merged after one Sonnet review. Claude fixed its findings and Codex's three open points: `portfolio.total_value` (Home's own function, moved to `home/context.py`), `mira_receipt` in the Vault, the setting `mira.packs_off` |
 | 1f | Merged, `m1` to `m9` exact, Hindi replies of `m4`, `j4`, `n5` in Hindi script |
 | Wave 2 screens 2f, 2g, 2h (F3, F4, F5) | Merged after three reviews. The live part of the 1,000 lives view was written again by Claude: it takes everything from the server. New in the contract: `GET /lives/setup`, `POST /goals/read`, `Do` of the kind `draft`, reaction `undo`. Note `3b.md` tells Codex |
-| Wave 2 screen 2i (F6, F10) | Pictures exact, but not connected in the app. Back to Antigravity 4 with `mira-packets/2i2.md`. First correction round. Joined state: `batch/mira-fe4` |
+| Wave 2 screen 2i (F6, F10) | Merged with 2i2 |
 | Wave 2 back end (2a to 2e) | Packets cut, folders a to e brought up to date, prompts given to the owner. Workers list missing words; Claude writes them in `templates/working.py` at each merge |
-| Wave 2, T4 | Free to start, in its own chat |
+| Wave 2, T4 | Drafted: 700 questions and 300 empty rows for real people, in `C:\Users\Dell\mira-exam\`. The owner and the manager correct it. Not locked. Do not run its `build.py` again: it overwrites the marks. Skills reach 15 questions only together with the "should I" questions. No skill answers "everything together" (funds, gold, property), and crypto is marked "outside" for the two readers to check |
+| Wave 3 screens 3f (F7, F8), 3g (F9), 3h (F11) and 2i2 | Joined and merged (Mira is off by its flag). Screens exact but for the few in "Known differences". Claude finished circle and pointer (2i2). The other three go back once: `3f2.md`, `3g2.md`, `3h2.md` (first correction round). **Until they are back, jobs, pictures, voice and the Promise Book are not fully connected** |
+| Wave 3 screen 3i (F12) | Packet cut, Antigravity 4 |
 
 **Left over from 1f, for a later run**
 1. Done: "Save as PDF" waits for the report job and gives the file. Not yet tried with a real server.
 2. The phone app is one page without addresses. Mira's "Open …" buttons and the link to Data & privacy do nothing there yet, so permission cannot be given on a phone until F12's consent view.
 3. `TurnIn.sliders` is new in the contract: A7 must read it.
-4. Of the twelve card names, three are on pages. F10 adds the rest.
+4. Done: all twelve card names are on their pages.
 5. `types.ts` holds only names that `schemas.py` has too (a back-end test compares them). At each screen merge, move names the server does not have to `uiTypes.ts` or the feature's own API file.
+
+**Known differences, screens (29 December)**
+- `live-circle-*`: one percentage stands 8 px too far left. `j6`: two amounts are 4 px narrower. `n6`: small text in the drawn phone, which is only in the picture. `live-lang-*`: a browser's own select box, only in the picture; the app uses the menu of `j12`.
+- `gallery-check.sh` with three browsers can measure before the fonts are there (all widths a few pixels less). Run such a screen again before believing it.
+
+**At the next merges**
+- 2e (C7): the button "Add a payment" must be sent as `{ kind: "focus" }`.
+- Notes `3d.md` and `3e.md` hold what the finished screens expect from C3, C5, C6 and C8.
 
 **Prepared for later (29 December, evening)**
 - Codex folders `unifolio-mira-b` to `-e` exist, exam hidden, tested in Codex's own sandbox with the network off and on. Before their prompts go out: fetch, merge `leapswitch-redesign`, cut the packet.
