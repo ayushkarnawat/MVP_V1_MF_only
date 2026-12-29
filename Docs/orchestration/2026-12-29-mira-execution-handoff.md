@@ -100,6 +100,8 @@ Both workers had been started twice in the same folder, and the two chats damage
 - `live-circle-*`: one percentage stands 8 px too far left. `j6`: two amounts are 4 px narrower. `n6`: small text in the drawn phone, which is only in the picture. `live-lang-*`: a browser's own select box, only in the picture; the app uses the menu of `j12`.
 - `gallery-check.sh` with three browsers can measure before the fonts are there (all widths a few pixels less). Run such a screen again before believing it.
 
+**Before staging:** `backend/tests/api/test_fund_page_golden.py` runs longer than 45 seconds on this laptop, with and without Mira (30 December). Find out why, or run it with a long limit.
+
 **At the next merges**
 - 2e (C7): the button "Add a payment" must be sent as `{ kind: "focus" }`.
 - Notes `3d.md` and `3e.md` hold what the finished screens expect from C3, C5, C6 and C8.
