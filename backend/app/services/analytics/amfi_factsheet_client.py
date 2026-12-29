@@ -500,6 +500,9 @@ async def _static_link_candidates(client: httpx.AsyncClient, landing_url: str, l
                 short = re.search(r"Factsheet\s*-\s*([A-Za-z]+)\s+(\d{2})\.pdf", named, re.I)
                 if short and short.group(1)[:3].lower() in _MONTHS:
                     when = (2000 + int(short.group(2)), _MONTHS[short.group(1)[:3].lower()])
+            if host == "www.quantumamc.com" and _link_date(text)[0]:
+                # File names are random ids whose digits read as years (…71182061a1); the link text names the month.
+                when = _link_date(text)
             if host == "www.oldbridgemf.com":
                 short = re.search(r"(?:^|_)(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)_(\d{2})(?:_|\.pdf)", named, re.I)
                 if short:
