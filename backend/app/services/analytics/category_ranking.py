@@ -38,7 +38,7 @@ from app.services.analytics.scheme_universe import (
 from app.services.dashboard.aggregate import get_member_statuses
 from app.services.dashboard.holdings import compute_holdings
 from app.services.dashboard.household_members import list_household_members
-from app.services.dashboard.nav import warm_nav_history
+from app.services.dashboard.nav import _fresh_scheme_ids, history_deep_scheme_ids, warm_nav_history
 
 # Same "at least 5" bar FR-5a's Scorer uses (PRD-04 FR-5a) — reused here
 # for consistency, but never excludes a fund from ranking/comparison, only
@@ -118,7 +118,11 @@ async def _compute_category_returns_detailed(
     3Y eligibility floor and blended figures. The opt-in view also retains
     shorter histories; r3/blended may then be None. Both use one NAV pass."""
     warm_start = time.perf_counter()
-    await warm_nav_history(db, universe)
+    # Fetch here only for funds with nothing to compare: not priced lately and at
+    # most one price stored. The 06:00 job keeps peers' prices; fetching every
+    # stale one live hung rebuilds for minutes (29 Dec, 30 s per hung request).
+    ids = [scheme.id for scheme in universe]
+    await warm_nav_history(db, universe, fresh_ids=_fresh_scheme_ids(db, ids) | history_deep_scheme_ids(db, ids, min_depth=2))
     warm_elapsed = time.perf_counter() - warm_start
 
     start_1y = years_ago(today, 1)

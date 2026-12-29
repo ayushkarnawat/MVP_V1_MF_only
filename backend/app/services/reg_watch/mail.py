@@ -80,7 +80,7 @@ def _deliver(db: Session, message: tuple[str, str]) -> None:
     if failed is not None:
         if not sent:
             raise failed
-        # One bad address must not send the others the same mail every two hours.
+        # One bad address must not send the others the same mail again on every run.
         record_degraded('rule-radar', 'recipient_failed', '')
 
 

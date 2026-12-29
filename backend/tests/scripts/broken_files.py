@@ -138,18 +138,13 @@ def _renamed(row, old, new):
     return row
 
 
-def _ter(name, rows=None, months=None, status=200, envelope=True):
+def _ter(name, rows=None, months=None, status=200, excel=True):
     def run(db, mp):
         from app.services.analytics import amfi_ter_client as client
         from scripts.jobs import refresh_ter_daily as job
-
-        class Store:
-            def load(self, month): return {}
-            def save(self, *args): pass
-            def incomplete_days(self, month, incomplete): return 1 if incomplete else 0
+        from tests.services.analytics.ter_workbook import ter_workbook
 
         async def no_sleep(_): pass
-        mp.setattr(client, "TerPageStore", Store)
         mp.setattr(client, "_sleep", no_sleep)
         scheme = _scheme(db)
         scheme.ter_scheme_code, scheme.ter_link_source = "S1", "exact_name"
@@ -158,11 +153,27 @@ def _ter(name, rows=None, months=None, status=200, envelope=True):
 
         def handler(request):
             if "Month" in request.url.params:
-                data = [BASE] if rows is None else rows
-                return _json({"data": data, "meta": {"pageCount": 1}} if envelope else {"rows": data})
+                if not excel:
+                    return _json({"data": []})
+                # A renamed column is a renamed title in the workbook's first line.
+                sent = [BASE] if rows is None else rows
+                titles = [client._COLUMNS.get(key, key) for key in sent[0]]
+                day = lambda v: datetime.fromisoformat(v[:10]) if v[:4].isdigit() else v
+                values = [[day(v) if k == "TER_Date" else v for k, v in row.items()] for row in sent]
+                return httpx.Response(200, content=_book(titles, values))
             return _json([{"MonthNumber": "12-2026"}] if months is None else months, status)
         return _run(db, mp, job, lambda: job.main([]), handler)
     return Case("ter-daily", name, run)
+
+
+def _book(titles, lines):
+    import openpyxl
+    book = openpyxl.Workbook()
+    for line in (titles, *lines):
+        book.active.append(line)
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
 
 
 def _directory(name, broken=""):
@@ -273,7 +284,7 @@ CASES: list[Case] = [
     _ter("empty month list", months=[]),
     _ter("month list answers 500", status=500),
     _ter("month label renamed", months=[{"Month": "12-2026"}]),
-    _ter("envelope renamed", envelope=False),
+    _ter("download is not an Excel file", excel=False),
     _directory("IRDAI table heading reworded", "heading"),
     _directory("AMFI form field renamed", "field"),
     _directory("AMFI answers with an empty page", "empty"),

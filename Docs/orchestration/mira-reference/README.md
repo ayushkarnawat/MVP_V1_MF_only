@@ -12,6 +12,8 @@ Made by program from the approved plan page (`../2026-12-26-mira-ai-plan-v2.html
 | `behaviour/*.js` | The working demos from the plan page: how things move and answer |
 | `check_look.py` | Compares a screen in the running app with `measures/`. "0 differences" means it is right |
 
-Checked on 29 December 2026: the CSS and markup rebuild 58 of 61 screens exactly. The other three are not faults: `m1` is today's own top bar, and `live-open-why` and `live-open-what-to-do` were captured scrolled down.
+Checked on 29 December 2026: the CSS and markup rebuild 63 of 66 screens exactly. The other three are not faults: `m1` is today's own top bar, and `live-open-why` and `live-open-what-to-do` were captured scrolled down.
 
-Not drawn in the plan: first-time consent, the Activity list, an open voice chat, saved chats. Task T2 adds them here.
+Drawn afterwards by Claude (task T2), because the plan page did not have them: `co1` first-time consent, `act1` the Activity list, `vc1` an open voice chat, `sc1` saved chats, `ci1` the button that starts circling on a chart. Same CSS, no new class. Their pictures show Mira's part only, without the app behind it.
+
+`gallery-check.sh <screen> …` checks screens of a lane in one go.

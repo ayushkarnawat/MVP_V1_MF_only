@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 async def main_async(db: Session, month: str | None = None) -> TerRefreshResult:
-    # Daily at 09:00 IST, fetching sequentially and resuming stored pages.
+    # Daily at 09:00 IST, one download for the month.
     # --month MM-YYYY processes that month instead (the deploy rebuilds last
     # month first, whose feed is complete; 8 Oct).
     result = await refresh_ter(db, month=month)
@@ -43,9 +43,6 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO)
     with SessionLocal() as db:
         result = asyncio.run(main_async(db, month=args.month))
-    if result.pages_failed > 0:
-        print(f"ALERT ter-daily: {result.pages_failed} of {result.pages_total} pages failed", file=sys.stderr)
-        return 1
     if not result.success:
         print(f"ALERT ter-daily: {result.reason or 'no expense ratios saved'}", file=sys.stderr)
         return 1
