@@ -1343,4 +1343,9 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Mira, change in value:** Home's "new money" also counts a switch that left one fund before the period and arrived inside it. Mira shows that as its own line, "switches still on the way", and gifts, bonus units and price differences as "other", so that the lines always add up to the total change. Home itself is unchanged.
 - **Mira, taking permission back:** it works even when Mira is switched off. It deletes what the approved text names: chats, their working, memories, briefings and unfinished jobs. Watches, goals, suggestions and records of finished jobs stay, unused.
 - **Mira, switching off one group of answers:** a setting, `mira.packs_off`, not one flag per group.
-
+- **Mira, word list 4** is approved by the owner (29 December 2026).
+- **Mira, saved promises** can be deleted, not changed (owner). A second yes is asked first.
+- **Mira, permission texts** come from the server, letter for letter the published version, and the yes is recorded for the version that was on the screen. Voice and pictures are asked for the first time they are used.
+- **Mira, saved chats and remembered facts** are settings of the person (`saved_chats_days`, `remember_facts`). Chats are not saved unless switched on.
+- **Mira, on the phone:** the settings open inside Mira, because the phone app has no Data & Privacy page. "Open" buttons go to the four screens the phone has; for any other page Mira says that it is on the website.
+- **Mira exam:** the yellow rows may use real people's questions from public sets with a licence for business use (owner). Used questions never go into training. The green and blue columns stay the votes of the owner and the manager: answers copied from the internet would not test Mira.

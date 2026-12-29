@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../../lib/apiClient";
 import * as miraApi from "../miraApi";
 import { MonthView } from "../sheets/MonthView";
 import { OrderCheck } from "../sheets/OrderCheck";
@@ -33,11 +34,23 @@ describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
     expect(lines.map(line => line.text)).toEqual([expect.not.stringMatching(/[0-9०-९]/), "₹4,82,300"]);
   });
 
-  it("card and PAN digits are masked before sending", () => {
-    const masked = maskSensitiveDigits("PAN ABCDE1234F Card 4111 2222 3333 4444 Acct 123456789012");
+  it("card and PAN digits are masked before sending, while dates, folios, phones and amounts stay", () => {
+    const masked = maskSensitiveDigits(
+      "PAN ABCDE1234F Card 4111 2222 3333 4445 Acct 123456789012 Date 12 05 2023 14 06 2024 Folio 987654321098 Phone 9876543210 Amt ₹1,42,000",
+    );
     expect(masked).not.toContain("ABCDE1234F");
     expect(masked).not.toContain("4111");
     expect(masked).not.toContain("123456789012");
+    expect(masked).toContain("12 05 2023 14 06 2024");
+    expect(masked).toContain("987654321098");
+    expect(masked).toContain("9876543210");
+    expect(masked).toContain("₹1,42,000");
+
+    const prevLineMasked = extractLines([
+      { text: "Account number", score: 0.9, poly: [] },
+      { text: "123456789012", score: 0.9, poly: [] },
+    ]);
+    expect(prevLineMasked[1].text).not.toContain("123456789012");
   });
 
   it("accepts and normalizes Hindi digits", () => {
@@ -166,5 +179,55 @@ describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(await screen.findByText("No payments in this month.")).toBeInTheDocument();
+  });
+
+  it("restores old fields and shows server sentence after a failed order check, and Escape closes only the open field", async () => {
+    vi.spyOn(miraApi, "orderCheck").mockRejectedValue(
+      new ApiError(500, { code: "error", message: "Could not check order right now." }),
+    );
+    const onClose = vi.fn();
+
+    render(
+      <OrderCheck
+        liveVariant
+        sheet={{
+          sheet: "order",
+          id: "ord-err",
+          title: "Before you press",
+          subtitle: "Order screen from another app, read on this device",
+          fields: [
+            { key: "action", label: "Action", value: "Redeem", kind: "text", unsure: false },
+            { key: "fund", label: "Fund", value: "Alpha Flexi Cap", kind: "text", unsure: false },
+          ],
+          left: [],
+          right: [{ type: "figure", value: "You would receive about ₹1,98,867", tone: "plain", plain: "₹1,98,867" }],
+        }}
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Alpha Flexi Cap" }));
+    const input = screen.getByLabelText("Fund");
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Fund")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Alpha Flexi Cap" }));
+    const input2 = screen.getByLabelText("Fund");
+    fireEvent.change(input2, { target: { value: "Bad Fund" } });
+    fireEvent.submit(input2.closest("form")!);
+
+    expect(await screen.findByText("Could not check order right now.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Alpha Flexi Cap" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bad Fund" })).toBeNull();
+  });
+
+  it("numbers glued to a word, American Express and grouped account numbers are masked too", () => {
+    expect(maskSensitiveDigits("PANABCDE1234F")).toBe("PAN••••••••••");
+    expect(maskSensitiveDigits("CardNo4111111111111111")).not.toMatch(/\d/);
+    expect(maskSensitiveDigits("3782 822463 10005")).not.toMatch(/\d/);
+    expect(maskSensitiveDigits("A/cNo123456789012")).not.toMatch(/\d/);
+    expect(maskSensitiveDigits("A/c 1234 5678 9012")).not.toMatch(/\d/);
+    expect(maskSensitiveDigits("A/c statement 01-12-2026 5,000")).toBe("A/c statement 01-12-2026 5,000");
   });
 });

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { BoldText } from "./BoldText";
-import { AnswerBlocks } from "./AnswerBlocks";
+import { AnswerBlocks, type AnswerBlocksProps } from "./AnswerBlocks";
 import type { Again } from "./blocks/Chart";
 import { NextRow } from "./blocks/NextRow";
 import type { Block, Do, Turn } from "./types";
@@ -11,7 +11,11 @@ export interface TalkProps {
   busy?: boolean;
   onAgain?: (again: Again) => void;
   onAction?: (d: Do, label?: string) => void;
+  jobs?: AnswerJobs;
 }
+
+/** What a job card inside an answer needs to follow its job. */
+export type AnswerJobs = Pick<AnswerBlocksProps, "jobs" | "readOnDeviceJobs" | "onJobUpdate" | "onJobDone" | "onJobUndone">;
 
 function TalkText({ text }: { text: string }) {
   const parts = text.split(/(<q>[^<]+<\/q>)/g);
@@ -39,6 +43,7 @@ export function Talk({
   busy,
   onAgain,
   onAction,
+  jobs,
 }: TalkProps) {
   const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   // An answer comes only after the server has checked its words; if they failed, it has figures and no words.
@@ -50,7 +55,7 @@ export function Talk({
   }, [showWords]);
 
   const data = (block: Block, key: number) => (
-    <AnswerBlocks key={key} bare blocks={[block]} staticMode={staticMode} busy={busy} onAgain={onAgain} onAction={onAction} />
+    <AnswerBlocks key={key} bare blocks={[block]} staticMode={staticMode} busy={busy} onAgain={onAgain} onAction={onAction} {...jobs} />
   );
 
   const hasStructuredList = turns.some(t => t.blocks.some(b => b.type === "rows" || (b.type === "next" && b.style === "foot")));

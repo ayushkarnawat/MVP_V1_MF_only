@@ -3,6 +3,7 @@ import { MIRA_COPY } from "../copy";
 import type { Lang } from "../types";
 
 export const MAX_MIRA_FILES = 20;
+export const MAX_MIRA_FILE_BYTES = 20 * 1024 * 1024;
 
 export interface DropAnywhereProps {
   enabled: boolean;
@@ -60,6 +61,10 @@ export function DropAnywhere({
         onError?.(copy.maxFilesError);
         return;
       }
+      if (files.some(f => f.size > MAX_MIRA_FILE_BYTES)) {
+        onError?.(copy.maxFileSizeError);
+        return;
+      }
       onFiles(files);
     };
 
@@ -71,7 +76,7 @@ export function DropAnywhere({
       window.removeEventListener("dragleave", onDragLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [enabled, copy.maxFilesError, onFiles, onError]);
+  }, [enabled, copy.maxFilesError, copy.maxFileSizeError, onFiles, onError]);
 
   if (!enabled || !dragging) return null;
 

@@ -27,7 +27,7 @@ export interface ContentPageProps {
 
 type DialogAction = "publish" | "approve" | "test-send" | null;
 
-const SEGMENT_KINDS: ContentKind[] = ["consent", "tutorial", "email_template"];
+const SEGMENT_KINDS: ContentKind[] = ["consent", "tutorial", "email_template", "mira_explainer"];
 
 export function ContentPage({ initialData, me }: ContentPageProps) {
   const [kind, setKind] = useState<ContentKind>("consent");

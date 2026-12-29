@@ -7,6 +7,8 @@ export interface FieldsCardProps {
   language?: Lang;
   staticMode?: boolean;
   busy?: boolean;
+  editingKey?: string | null;
+  onEditingKeyChange?: (key: string | null) => void;
   onChange?: (key: string, value: string) => void;
 }
 
@@ -15,11 +17,21 @@ export function FieldsCard({
   language = "en",
   staticMode = false,
   busy = false,
+  editingKey: controlledEditingKey,
+  onEditingKeyChange,
   onChange,
 }: FieldsCardProps) {
   const copy = MIRA_COPY[language];
-  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [internalEditingKey, setInternalEditingKey] = useState<string | null>(null);
+  const editingKey = controlledEditingKey !== undefined ? controlledEditingKey : internalEditingKey;
+  const setEditingKey = (next: string | null) => {
+    if (controlledEditingKey === undefined) setInternalEditingKey(next);
+    onEditingKeyChange?.(next);
+  };
   const [draft, setDraft] = useState("");
+
+  const displayValue = (f: Field) =>
+    f.options?.find(opt => opt.key === f.value)?.label ?? f.value ?? "";
 
   if (staticMode) {
     return (
@@ -27,7 +39,7 @@ export function FieldsCard({
         {fields.map(f => (
           <div key={f.key} className={f.unsure ? "mira-w" : undefined}>
             <small>{f.label}</small>
-            <b>{f.value ?? ""}</b>
+            <b>{displayValue(f)}</b>
           </div>
         ))}
       </div>
@@ -37,7 +49,12 @@ export function FieldsCard({
   const startEdit = (f: Field) => {
     if (busy) return;
     setEditingKey(f.key);
-    setDraft(f.value ?? "");
+    if (f.options && f.options.length > 0) {
+      const matched = f.options.find(opt => opt.key === f.value || opt.label === f.value);
+      setDraft(matched?.key ?? "");
+    } else {
+      setDraft(f.value ?? "");
+    }
   };
 
   const commit = (key: string, value: string) => {
@@ -62,10 +79,10 @@ export function FieldsCard({
                   onBlur={() => setEditingKey(null)}
                 >
                   <option value="" disabled>
-                    {f.value ?? ""}
+                    {displayValue(f)}
                   </option>
                   {f.options.map(opt => (
-                    <option key={opt.key} value={opt.label}>
+                    <option key={opt.key} value={opt.key}>
                       {opt.label}
                     </option>
                   ))}
@@ -106,7 +123,7 @@ export function FieldsCard({
             className={f.unsure ? "mira-w" : undefined}
             role="button"
             tabIndex={0}
-            aria-label={`${f.label}: ${f.value ?? ""}`}
+            aria-label={`${f.label}: ${displayValue(f)}`}
             onClick={() => startEdit(f)}
             onKeyDown={e => {
               if (e.key === "Enter" || e.key === " ") {
@@ -116,7 +133,7 @@ export function FieldsCard({
             }}
           >
             <small>{f.label}</small>
-            <b>{f.value ?? ""}</b>
+            <b>{displayValue(f)}</b>
           </div>
         );
       })}

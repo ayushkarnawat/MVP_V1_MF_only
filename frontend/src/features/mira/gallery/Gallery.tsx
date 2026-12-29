@@ -160,6 +160,162 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
       </div>
     );
   }
+  if (item.settingsShot) {
+    const s = item.settingsShot;
+    return (
+      <div className="mira-shot" id="mira-m10" data-theme={theme}>
+        <div className="mira-stage">
+          <div className="mira-acard mira-nw" style={{ left: 500, top: 277, width: 916, height: 432 }}>
+            <h4>Mira</h4>
+            <p>What Mira may read and remember. Mira runs on Unifolio’s own server.</p>
+            <div className="mira-two">
+              <div>
+                <h5>Mira may read</h5>
+                <div className="mira-rw">
+                  <span>
+                    Your portfolio
+                    <small>{s.portfolioAgreed}</small>
+                  </span>
+                  <span className="mira-tg mira-on"></span>
+                </div>
+                <div className="mira-rw">
+                  <span>
+                    Your Journal notes
+                    <small>Quoted, never changed</small>
+                  </span>
+                  <span className="mira-tg mira-on"></span>
+                </div>
+                <div className="mira-rw">
+                  <span>
+                    Your Vault documents
+                    <small>Off until you turn it on</small>
+                  </span>
+                  <span className="mira-tg"></span>
+                </div>
+                <div className="mira-rw">
+                  <span>
+                    {s.adults}
+                    <small>Adults you can already see</small>
+                  </span>
+                  <span className="mira-tg mira-on"></span>
+                </div>
+                <div className="mira-rw">
+                  <span>
+                    Children
+                    <small>Not available yet</small>
+                  </span>
+                  <span className="mira-q">Blocked</span>
+                </div>
+              </div>
+              <div>
+                <h5>Mira may remember</h5>
+                <div className="mira-rw">
+                  <span>
+                    Save my chats
+                    <small>Off unless you turn it on</small>
+                  </span>
+                  <span className="mira-tg"></span>
+                </div>
+                <div className="mira-rw">
+                  <span>
+                    Remember facts I confirm
+                    <small>Mira asks before saving one</small>
+                  </span>
+                  <span className="mira-tg mira-on"></span>
+                </div>
+                {s.memories.map(m => (
+                  <div key={m} className="mira-rw">
+                    <span>{m}</span>
+                    <span className="mira-q">{"Edit\u00a0 ·\u00a0 Delete"}</span>
+                  </div>
+                ))}
+                <div className="mira-foot" style={{ marginTop: 16 }}>
+                  <button className="mira-pl" type="button" tabIndex={-1}>Delete everything Mira remembers</button>
+                  <button className="mira-pl" type="button" tabIndex={-1}>Stop using Mira</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (item.adminShot) {
+    const a = item.adminShot;
+    return (
+      <div className="mira-shot" id="mira-m11" data-theme={theme}>
+        <div className="mira-stage">
+          <svg style={{ position: "absolute", left: 23, top: 556, width: 17, height: 17 }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="8"></circle>
+          </svg>
+          <div className="mira-adm mira-nw">
+            <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+              <div style={{ flex: 1 }}>
+                <h3>Mira</h3>
+                <p style={{ margin: "2px 0 0", color: "var(--mira-ts)", maxWidth: "none" }}>{a.dateNote}</p>
+              </div>
+              {a.switches.map(sw => (
+                <span key={sw.label} className="mira-sw">
+                  {`${sw.label} `}
+                  <span className={sw.on ? "mira-tg mira-on" : "mira-tg"}></span>
+                </span>
+              ))}
+            </div>
+            <div className="mira-tiles">
+              {a.tiles.map(t => (
+                <div key={t.label} className="mira-acard">
+                  <p>{t.label}</p>
+                  <b>{t.value}</b>
+                </div>
+              ))}
+            </div>
+            <div className="mira-cols">
+              <div className="mira-acard">
+                <h4>What people asked about</h4>
+                <p style={{ marginBottom: 10 }}>Counts by skill. No question text is stored here.</p>
+                {a.topics.map(t => (
+                  <div key={t.label} className="mira-sk">
+                    <span>{t.label}</span>
+                    <span className="mira-t">
+                      <i style={{ width: `${t.pct}%` }}></i>
+                    </span>
+                    <span>{t.count}</span>
+                    <span style={{ color: "var(--mira-ts)", fontSize: 12.5 }}>{t.note}</span>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <div className="mira-acard" style={{ marginBottom: 14 }}>
+                  <h4>Needs attention</h4>
+                  {a.needs.map(n => (
+                    <div key={n.title} className="mira-rw">
+                      <span>
+                        {n.title}
+                        <small>{n.detail}</small>
+                      </span>
+                      <span className={n.warn ? "mira-wrp" : "mira-q"}>{n.badge}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mira-acard">
+                  <h4>Health</h4>
+                  {a.health.map(h => (
+                    <div key={h.label} className="mira-rw">
+                      <span>
+                        {h.label}
+                        {h.sub && <small>{h.sub}</small>}
+                      </span>
+                      <span className={h.ok ? "mira-okp" : "mira-q"}>{h.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
   const isLiveOpen = item.name.startsWith("live-open-");
   const isPopupOnly = Boolean(item.popup) && !isLiveOpen;
   const bare = item.turns.length === 0 && !item.briefing && !item.sheet;

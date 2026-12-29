@@ -116,3 +116,53 @@ def test_sheet_registry_and_member_access(db_session, monkeypatch):
         load_sheet(db_session, user, 'drawer', member_id=str(uuid4()))
     with pytest.raises(MiraError, match='not_found'):
         load_sheet(db_session, user, 'order')
+
+
+def test_consent_text_is_the_published_one_in_the_language_asked(db_session):
+    from app.services.mira.status import consent_texts
+    publish(db_session, keys=('mira',))
+    row = db_session.scalar(select(ContentVersion).where(ContentVersion.key == 'mira'))
+    row.body = {'text': 'Title\nFirst line\nSecond line', 'text_hi': 'शीर्षक\nपहली लाइन'}
+    db_session.flush()
+    en, = consent_texts(db_session, 'en')
+    assert (en.key, en.version, en.title, en.body) == ('mira', '1', 'Title', 'First line\nSecond line')
+    assert consent_texts(db_session, 'hi')[0].title == 'शीर्षक'
+
+
+def test_yes_to_an_old_version_of_the_text_is_refused(db_session):
+    user = make_user(db_session)
+    publish(db_session, keys=('mira',))
+    publish(db_session, keys=('mira',), version=2)
+    with pytest.raises(MiraError, match='changed'):
+        set_consent(db_session, user, 'mira', True, EVIDENCE, '1')
+    assert set_consent(db_session, user, 'mira', True, EVIDENCE, '2').consent['mira']
+
+
+def test_voice_is_offered_until_the_person_says_yes(db_session, monkeypatch):
+    from app.services.mira import status
+    monkeypatch.setattr(status, 'flag_enabled', lambda *a, **k: True)
+    user = make_user(db_session)
+    publish(db_session)
+    assert load_status(db_session, user).offer == []           # first the main permission
+    assert set_consent(db_session, user, 'mira', True, EVIDENCE).offer == ['mira_voice', 'mira_pictures']
+    after = set_consent(db_session, user, 'mira_voice', True, EVIDENCE)
+    assert after.voice and after.offer == ['mira_pictures']
+
+
+def test_turning_saved_chats_off_deletes_them_and_nothing_else(db_session):
+    user = make_user(db_session)
+    assert load_status(db_session, user).saved_chats_days is None
+    assert set_preferences(db_session, user, saved_chats_days=90).saved_chats_days == 90
+    db_session.add_all([MiraThread(user_id=user.id), MiraMemory(user_id=user.id, kind='name', text_encrypted='x')])
+    db_session.flush()
+    assert set_preferences(db_session, user, language='hi').saved_chats_days == 90
+    assert db_session.scalar(select(MiraThread)) is not None
+    assert set_preferences(db_session, user, saved_chats_days=0).saved_chats_days is None
+    assert db_session.scalar(select(MiraThread)) is None
+    assert db_session.scalar(select(MiraMemory)) is not None
+
+
+def test_remember_facts_can_be_turned_off(db_session):
+    user = make_user(db_session)
+    assert load_status(db_session, user).remember_facts is True
+    assert set_preferences(db_session, user, remember_facts=False).remember_facts is False

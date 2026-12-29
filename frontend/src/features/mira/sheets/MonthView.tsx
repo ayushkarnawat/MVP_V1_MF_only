@@ -5,7 +5,7 @@ import { MIRA_COPY } from "../copy";
 import { CloseIcon, MiraRingSvg } from "../Icons";
 import { FieldsCard } from "../jobs/FieldsCard";
 import { addOutgoing, getOutgoings } from "../miraApi";
-import type { Do, Field, Lang, Point, WideSheet } from "../types";
+import type { Do, Field, Lang, Point, Row, WideSheet } from "../types";
 
 export interface MonthViewProps {
   sheet: WideSheet;
@@ -16,14 +16,32 @@ export interface MonthViewProps {
   onClose: () => void;
 }
 
-const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+function currentIndiaMonth(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const year = parts.find(p => p.type === "year")?.value ?? "2026";
+  const month = parts.find(p => p.type === "month")?.value ?? "01";
+  return `${year}-${month}`;
+}
 
 function shiftMonth(ym: string, delta: number): string {
+  const fallback = currentIndiaMonth();
+  const [fbY, fbM] = fallback.split("-");
   const [yStr, mStr] = ym.split("-");
-  const y = Number(yStr) || 2027;
-  const m = (Number(mStr) || 1) - 1 + delta;
+  const y = Number(yStr) || Number(fbY);
+  const m = (Number(mStr) || Number(fbM)) - 1 + delta;
   const d = new Date(Date.UTC(y, m, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function matchesDay(row: Row, day: string): boolean {
+  if (row.actions?.some(a => a.label === day || (a.do.kind === "sheet" && a.do.id === day))) {
+    return true;
+  }
+  return new RegExp(`^${day}(?:\\D|$)`).test(row.label.trim());
 }
 
 export function MonthView({
@@ -36,14 +54,16 @@ export function MonthView({
 }: MonthViewProps) {
   const copy = MIRA_COPY[language];
   const [sheet, setSheet] = useState<WideSheet>(initialSheet);
-  const [month, setMonth] = useState(initialSheet.id || "2027-01");
+  const [month, setMonth] = useState(initialSheet.id || currentIndiaMonth());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [addingPayment, setAddingPayment] = useState(false);
-  const [newFields, setNewFields] = useState<Field[]>([
-    { key: "title", label: "What", value: "", kind: "text", unsure: false },
-    { key: "amount", label: "Amount", value: "", kind: "money", unsure: false },
-    { key: "day", label: "Day of month", value: "", kind: "text", unsure: false },
-  ]);
+  const [editingFieldKey, setEditingFieldKey] = useState<string | null>(null);
+  const [paymentDraft, setPaymentDraft] = useState({ title: "", amount: "", day: "" });
+  const newFields: Field[] = [
+    { key: "title", label: copy.monthWhat, value: paymentDraft.title, kind: "text", unsure: false },
+    { key: "amount", label: copy.monthAmount, value: paymentDraft.amount, kind: "money", unsure: false },
+    { key: "day", label: copy.monthDayOfMonth, value: paymentDraft.day, kind: "text", unsure: false },
+  ];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -97,6 +117,7 @@ export function MonthView({
       const updated = await addOutgoing(payload);
       setSheet(updated);
       setAddingPayment(false);
+      setPaymentDraft({ title: "", amount: "", day: "" });
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -110,7 +131,7 @@ export function MonthView({
 
   const allRows = rightRows && rightRows.type === "rows" ? rightRows.rows : [];
   const filteredRows = selectedDay
-    ? allRows.filter(r => r.label.startsWith(`${selectedDay} `) || r.label.includes(` ${selectedDay} `))
+    ? allRows.filter(r => matchesDay(r, selectedDay))
     : allRows;
 
   const inner = (
@@ -170,7 +191,7 @@ export function MonthView({
           </>
         )}
         <div className="mira-calx">
-          {WEEKDAYS.map((d, i) => (
+          {copy.monthWeekdays.map((d, i) => (
             <b key={i}>{d}</b>
           ))}
           {Array.from({ length: leadingBlanks }).map((_, i) => (
@@ -244,8 +265,10 @@ export function MonthView({
               fields={newFields}
               language={language}
               busy={busy}
+              editingKey={editingFieldKey}
+              onEditingKeyChange={setEditingFieldKey}
               onChange={(key, val) =>
-                setNewFields(prev => prev.map(f => (f.key === key ? { ...f, value: val } : f)))
+                setPaymentDraft(prev => ({ ...prev, [key]: val }))
               }
             />
             <div className="mira-foot">
@@ -278,7 +301,7 @@ export function MonthView({
                 tabIndex={staticMode ? -1 : undefined}
                 onClick={() => {
                   if (staticMode) return;
-                  if (item.label.toLowerCase().includes("add a payment")) {
+                  if (item.do.kind === "focus") {
                     setAddingPayment(true);
                   } else if (item.do.kind === "sheet" && item.do.sheet === "month" && item.do.id) {
                     void loadMonth(item.do.id);
@@ -311,7 +334,17 @@ export function MonthView({
             <Dialog.Overlay asChild>
               <div className="mira-dim" />
             </Dialog.Overlay>
-            <Dialog.Content asChild>{inner}</Dialog.Content>
+            <Dialog.Content
+              asChild
+              onEscapeKeyDown={e => {
+                if (editingFieldKey !== null) {
+                  e.preventDefault();
+                  setEditingFieldKey(null);
+                }
+              }}
+            >
+              {inner}
+            </Dialog.Content>
           </div>
         </div>
       </Dialog.Portal>

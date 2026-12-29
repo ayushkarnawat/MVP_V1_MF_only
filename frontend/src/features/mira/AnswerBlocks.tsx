@@ -7,7 +7,8 @@ import { Rows } from "./blocks/Rows";
 import { Sentence } from "./blocks/Sentence";
 import { isMemoryRow, KnowsAboutYou, type SendReact } from "./KnowsAboutYou";
 import { JobCard } from "./jobs/JobCard";
-import type { Block, Do, Lang } from "./types";
+import { CheckTable } from "./pictures/CheckTable";
+import type { Block, Do, Job, Lang } from "./types";
 
 export interface AnswerBlocksProps {
   blocks: Block[];
@@ -19,6 +20,13 @@ export interface AnswerBlocksProps {
   language?: Lang;
   onReact?: SendReact;
   onChangeMemory?: (id: string, text: string) => Promise<boolean>;
+  jobs?: Record<string, Job>;
+  readOnDeviceJobs?: Record<string, boolean>;
+  onJobUpdate?: (job: Job) => void;
+  onJobDone?: (job: Job) => void;
+  onJobUndone?: (job: Job) => void;
+  onConfirmTableCell?: (blockIndex: number, rowIndex: number, newValue: string) => void;
+  isActionDisabled?: (d: Do) => boolean;
 }
 
 /** A sentence under a list of figures stands a little apart (12 or 14 px in the approved screens, so 13). */
@@ -35,6 +43,13 @@ export function AnswerBlocks({
   language,
   onReact,
   onChangeMemory,
+  jobs,
+  readOnDeviceJobs,
+  onJobUpdate,
+  onJobDone,
+  onJobUndone,
+  onConfirmTableCell,
+  isActionDisabled,
 }: AnswerBlocksProps) {
   const items = blocks.map((block, index) => {
     const prev = blocks[index - 1];
@@ -70,6 +85,17 @@ export function AnswerBlocks({
       case "rows":
         if (onReact && onChangeMemory && block.style === "cards" && block.rows.some(isMemoryRow)) {
           return <KnowsAboutYou key={index} rows={block.rows} language={language} onReact={onReact} onChange={onChangeMemory} />;
+        }
+        if (block.style === "table" && onConfirmTableCell && !staticMode) {
+          return (
+            <CheckTable
+              key={index}
+              head={block.head}
+              rows={block.rows}
+              language={language}
+              onConfirmCell={(rowIndex, newValue) => onConfirmTableCell(index, rowIndex, newValue)}
+            />
+          );
         }
         return (
           <Rows
@@ -120,16 +146,22 @@ export function AnswerBlocks({
             onAction={onAction}
           />
         );
-      case "action":
+      case "action": {
+        const liveJob = jobs?.[block.job.id] ?? block.job;
         return (
           <JobCard
             key={index}
-            job={block.job}
+            job={liveJob}
             language={language}
             staticMode={staticMode}
+            readOnDevice={Boolean(readOnDeviceJobs?.[liveJob.id])}
+            onUpdate={onJobUpdate}
+            onDone={onJobDone}
+            onUndone={onJobUndone}
             onAction={onAction}
           />
         );
+      }
       case "next":
         return (
           <NextRow
@@ -139,6 +171,7 @@ export function AnswerBlocks({
             items={block.items}
             staticMode={staticMode}
             onAction={onAction}
+            isActionDisabled={isActionDisabled}
           />
         );
       default:

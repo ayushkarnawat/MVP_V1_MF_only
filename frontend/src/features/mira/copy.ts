@@ -19,7 +19,6 @@ export const MIRA_COPY: Record<Lang, {
   stopAriaLabel: string;
   quickModeNotice: string;
   notEnabledToast: string;
-  consentNeededText: string;
   consentNeededLink: string;
   streamFailedText: string;
   tryAgain: string;
@@ -156,6 +155,11 @@ export const MIRA_COPY: Record<Lang, {
   promiseAddFileBtn: string;
   promiseSayItBtn: string;
   promiseDraftTitle: string;
+  promiseDraftSubject: string;
+  promiseDraftTold: string;
+  promiseDraftFound: string;
+  promiseDraftFoundPage: string;
+  promiseDraftClosing: string;
   languageLabel: string;
   languageEnglish: string;
   languageHindi: string;
@@ -172,6 +176,85 @@ export const MIRA_COPY: Record<Lang, {
   endVoiceChat: string;
   voiceChatInputPlaceholder: string;
   voiceFailed: string;
+  maxFileSizeError: string;
+  binPortfolio: string;
+  binVault: string;
+  binGoldProperty: string;
+  binOneQuestion: string;
+  binLeftOut: string;
+  papersSavedInPlaces: string;
+  jobExpiredText: string;
+  orderCheckAboutToDo: string;
+  orderCheckDefaultHeading: string;
+  monthWhat: string;
+  monthAmount: string;
+  monthDayOfMonth: string;
+  monthWeekdays: readonly string[];
+  pageHome: string;
+  pageOverview: string;
+  pageTax: string;
+  pageWhatIf: string;
+  pageOverlap: string;
+  pageVault: string;
+  pagePlanning: string;
+  consentGreeting: string;
+  consentIntro: string;
+  miraMayRead: string;
+  yourPortfolio: string;
+  consentPortfolioSub: string;
+  consentNeededBadge: string;
+  yourJournal: string;
+  consentJournalSub: string;
+  yourVault: string;
+  consentVaultSub: string;
+  consentChk1: string;
+  consentChk2: string;
+  consentChk3: string;
+  consentAgree: string;
+  consentNotNow: string;
+  consentReadNotice: string;
+  consentVoicePicNote: string;
+  consentAgreeOne: string;
+  yesDelete: string;
+  deleteSure: string;
+  readingFiles: string;
+  phoneOnlyWebsite: string;
+  promiseDayLeft: string;
+  promiseLastDay: string;
+  promiseDeleteSure: string;
+  settingsIntro: string;
+  settingsPortfolioAgreed: string;
+  settingsPortfolioAgreedPlain: string;
+  settingsPortfolioNotAgreed: string;
+  settingsJournalSub: string;
+  settingsVaultSub: string;
+  settingsAdultsSub: string;
+  settingsChildrenLabel: string;
+  settingsChildrenSub: string;
+  settingsBlocked: string;
+  miraMayRemember: string;
+  saveMyChats: string;
+  saveMyChatsSub: string;
+  rememberFacts: string;
+  rememberFactsSub: string;
+  memoryEdit: string;
+  memoryDelete: string;
+  deleteEverything: string;
+  stopUsingMira: string;
+  stopConfirmTitle: string;
+  stopConfirmBody: string;
+  stopConfirmButton: string;
+  deleteAllConfirmTitle: string;
+  deleteAllConfirmBody: string;
+  savedChatsTitle: string;
+  keepThemFor: string;
+  days30: string;
+  days90: string;
+  year1: string;
+  savedChatsOffNote: string;
+  deleteAllChats: string;
+  noSavedChats: string;
+  remindersTitle: string;
 }> = {
   en: {
     name: "Mira",
@@ -192,7 +275,6 @@ export const MIRA_COPY: Record<Lang, {
     stopAriaLabel: "Stop",
     quickModeNotice: "**Mira is in quick mode.** Answers are the same, but please keep questions simple for a few minutes.",
     notEnabledToast: "Mira is coming soon. Your portfolio assistant will be here to help.",
-    consentNeededText: "I need your permission to read this. You can give it in Data & Privacy.",
     consentNeededLink: "Open Data & privacy",
     streamFailedText: "I couldn't finish that. Please try again.",
     tryAgain: "Try again",
@@ -330,7 +412,7 @@ export const MIRA_COPY: Record<Lang, {
     promisePaperPageLabel: "What the policy says, page {page}",
     promisePaperLabel: "What the papers say",
     promiseDaysLeft: "{n} days left",
-    promiseReturnNote: "to return this policy, if the 30-day rule applies to it. Ends {date}.",
+    promiseReturnNote: "Ends {date}.",
     promiseDraftBtn: "Draft a message to the insurer",
     promiseOpenPageBtn: "Open page {page}",
     promiseDropTitle: "Is someone selling you something now?",
@@ -339,6 +421,11 @@ export const MIRA_COPY: Record<Lang, {
     promiseAddFileBtn: "Add a photo or PDF",
     promiseSayItBtn: "Say it",
     promiseDraftTitle: "Message to the insurer",
+    promiseDraftSubject: "Subject: Clarification on {about}",
+    promiseDraftTold: "I was told: “{promised}”.",
+    promiseDraftFound: "The document states: “{found}”.",
+    promiseDraftFoundPage: "The document (page {page}) states: “{found}”.",
+    promiseDraftClosing: "Please clarify in writing which terms apply.",
     languageLabel: "Language",
     languageEnglish: "English",
     languageHindi: "हिन्दी",
@@ -355,6 +442,85 @@ export const MIRA_COPY: Record<Lang, {
     endVoiceChat: "End voice chat",
     voiceChatInputPlaceholder: "Or type here",
     voiceFailed: "I could not hear that clearly. Please try again or type.",
+    maxFileSizeError: "A file can be at most 20 MB.",
+    binPortfolio: "Portfolio",
+    binVault: "Vault",
+    binGoldProperty: "Gold and property",
+    binOneQuestion: "One question",
+    binLeftOut: "Left out",
+    papersSavedInPlaces: "{n} papers saved in their places.",
+    jobExpiredText: "This preview expired. Please add the files again.",
+    orderCheckAboutToDo: "What you are about to do",
+    orderCheckDefaultHeading: "Order",
+    monthWhat: "What",
+    monthAmount: "Amount",
+    monthDayOfMonth: "Day of month",
+    monthWeekdays: ["M", "T", "W", "T", "F", "S", "S"],
+    pageHome: "Home",
+    pageOverview: "Overview",
+    pageTax: "Tax & Gains",
+    pageWhatIf: "What-If",
+    pageOverlap: "Overlap",
+    pageVault: "Vault",
+    pagePlanning: "Planning",
+    consentGreeting: "Before we start, {name}",
+    consentIntro: "Mira answers questions about your money, using what is already in Unifolio. It runs on Unifolio’s own server. Nothing goes to another AI company.",
+    miraMayRead: "Mira may read",
+    yourPortfolio: "Your portfolio",
+    consentPortfolioSub: "And the family members you can already see",
+    consentNeededBadge: "Needed",
+    yourJournal: "Your Journal notes",
+    consentJournalSub: "Quoted, never changed",
+    yourVault: "Your Vault documents",
+    consentVaultSub: "Read only to answer you",
+    consentChk1: "Mira changes nothing without your yes.",
+    consentChk2: "Mira never buys, sells or moves money.",
+    consentChk3: "You can stop at any time in Data & Privacy.",
+    consentAgree: "Agree and start",
+    consentNotNow: "Not now",
+    consentReadNotice: "Read the full notice",
+    consentVoicePicNote: "Voice and pictures are asked for separately, the first time you use them.",
+    consentAgreeOne: "Agree",
+    yesDelete: "Yes, delete",
+    deleteSure: "Delete this?",
+    readingFiles: "Reading your files…",
+    phoneOnlyWebsite: "This page is on the Unifolio website. The phone app does not have it yet.",
+    promiseDayLeft: "1 day left",
+    promiseLastDay: "Today is the last day",
+    promiseDeleteSure: "Delete this promise?",
+    settingsIntro: "What Mira may read and remember. Mira runs on Unifolio’s own server.",
+    settingsPortfolioAgreed: "Agreed {date}",
+    settingsPortfolioAgreedPlain: "Agreed",
+    settingsPortfolioNotAgreed: "Off until you turn it on",
+    settingsJournalSub: "Quoted, never changed",
+    settingsVaultSub: "Off until you turn it on",
+    settingsAdultsSub: "Adults you can already see",
+    settingsChildrenLabel: "Children",
+    settingsChildrenSub: "Not available yet",
+    settingsBlocked: "Blocked",
+    miraMayRemember: "Mira may remember",
+    saveMyChats: "Save my chats",
+    saveMyChatsSub: "Off unless you turn it on",
+    rememberFacts: "Remember facts I confirm",
+    rememberFactsSub: "Mira asks before saving one",
+    memoryEdit: "Edit",
+    memoryDelete: "Delete",
+    deleteEverything: "Delete everything Mira remembers",
+    stopUsingMira: "Stop using Mira",
+    stopConfirmTitle: "Stop using Mira?",
+    stopConfirmBody: "This deletes your chats, memories, briefings and unfinished jobs. Anything you already said yes to stays in your account, with its record.",
+    stopConfirmButton: "Stop and delete",
+    deleteAllConfirmTitle: "Delete everything Mira remembers?",
+    deleteAllConfirmBody: "This deletes all your chats and the facts Mira remembers. Reminders stay.",
+    savedChatsTitle: "Saved chats",
+    keepThemFor: "Keep them for",
+    days30: "30 days",
+    days90: "90 days",
+    year1: "1 year",
+    savedChatsOffNote: "Turning this off deletes all saved chats.",
+    deleteAllChats: "Delete all chats",
+    noSavedChats: "No saved chats.",
+    remindersTitle: "Watches and reminders",
   },
   hi: {
     name: "Mira",
@@ -375,7 +541,6 @@ export const MIRA_COPY: Record<Lang, {
     stopAriaLabel: "रोकिए",
     quickModeNotice: "**अभी छोटे जवाब मिलेंगे।** आँकड़े वही हैं। कुछ मिनट तक सवाल आसान रखिए।",
     notEnabledToast: "Mira जल्द आ रही है। आपकी पोर्टफोलियो सहायक यहीं मिलेगी।",
-    consentNeededText: "इसे पढ़ने के लिए मुझे आपकी अनुमति चाहिए। आप इसे डेटा और प्राइवेसी में दे सकते हैं।",
     consentNeededLink: "डेटा और प्राइवेसी खोलिए",
     streamFailedText: "यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",
     tryAgain: "फिर कोशिश कीजिए",
@@ -509,7 +674,7 @@ export const MIRA_COPY: Record<Lang, {
     promisePaperPageLabel: "पॉलिसी क्या कहती है, पेज {page}",
     promisePaperLabel: "काग़ज़ क्या कहते हैं",
     promiseDaysLeft: "{n} दिन बाकी",
-    promiseReturnNote: "इस पॉलिसी को वापस करने के लिए, यदि 30-दिन का नियम लागू होता है। {date} को समाप्त।",
+    promiseReturnNote: "{date} को समाप्त।",
     promiseDraftBtn: "बीमा कंपनी के लिए संदेश लिखिए",
     promiseOpenPageBtn: "पेज {page} खोलिए",
     promiseDropTitle: "क्या अभी कोई आपको कुछ बेच रहा है?",
@@ -518,6 +683,11 @@ export const MIRA_COPY: Record<Lang, {
     promiseAddFileBtn: "फ़ोटो या PDF जोड़िए",
     promiseSayItBtn: "बोलकर बताइए",
     promiseDraftTitle: "बीमा कंपनी को संदेश",
+    promiseDraftSubject: "विषय: {about} के बारे में स्पष्टीकरण",
+    promiseDraftTold: "मुझसे कहा गया था: “{promised}”।",
+    promiseDraftFound: "काग़ज़ में लिखा है: “{found}”।",
+    promiseDraftFoundPage: "काग़ज़ (पेज {page}) में लिखा है: “{found}”।",
+    promiseDraftClosing: "कृपया लिखकर बताइए कि कौन सी शर्तें लागू होती हैं।",
     languageLabel: "भाषा",
     languageEnglish: "English",
     languageHindi: "हिन्दी",
@@ -530,10 +700,89 @@ export const MIRA_COPY: Record<Lang, {
     stopSpeaking: "बोलना रोकिए",
     voiceChatBanner: "आवाज़ चालू है। Mira बोलकर जवाब देगी।",
     voiceChatListening: "सुन रही हूँ। तैयार हों तो अगला सवाल पूछिए।",
-    voiceChatDeletedNote: "लिखने के बाद आवाज़ मिटा दी गई।",
+    voiceChatDeletedNote: "आपकी आवाज़ लिखते ही मिटा दी जाती है।",
     endVoiceChat: "आवाज़ वाली बातचीत बंद कीजिए",
     voiceChatInputPlaceholder: "या यहाँ लिखिए",
     voiceFailed: "मैं साफ़ नहीं सुन पाई। कृपया फिर कोशिश कीजिए या लिखिए।",
+    maxFileSizeError: "एक फ़ाइल 20 MB तक की हो सकती है।",
+    binPortfolio: "पोर्टफ़ोलियो",
+    binVault: "वॉल्ट",
+    binGoldProperty: "सोना और संपत्ति",
+    binOneQuestion: "एक सवाल",
+    binLeftOut: "छोड़ा गया",
+    papersSavedInPlaces: "{n} काग़ज़ अपनी जगह सेव हो गए।",
+    jobExpiredText: "यह प्रीव्यू समाप्त हो गया। कृपया फ़ाइलें फिर से जोड़िए।",
+    orderCheckAboutToDo: "आप यह करने जा रहे हैं",
+    orderCheckDefaultHeading: "ऑर्डर",
+    monthWhat: "क्या",
+    monthAmount: "रक़म",
+    monthDayOfMonth: "महीने की तारीख़",
+    monthWeekdays: ["सो", "मं", "बु", "गु", "शु", "श", "र"],
+    pageHome: "होम",
+    pageOverview: "ओवरव्यू",
+    pageTax: "टैक्स और मुनाफ़ा",
+    pageWhatIf: "क्या हो अगर",
+    pageOverlap: "ओवरलैप",
+    pageVault: "वॉल्ट",
+    pagePlanning: "प्लानिंग",
+    consentGreeting: "शुरू करने से पहले, {name}",
+    consentIntro: "Mira आपके पैसों से जुड़े सवालों के जवाब देती है, Unifolio में मौजूद जानकारी के आधार पर। यह Unifolio के अपने सर्वर पर चलती है। किसी दूसरी AI कंपनी को कुछ नहीं जाता।",
+    miraMayRead: "Mira क्या पढ़ सकती है",
+    yourPortfolio: "आपका पोर्टफोलियो",
+    consentPortfolioSub: "और परिवार के वे सदस्य जिन्हें आप पहले से देख सकते हैं",
+    consentNeededBadge: "ज़रूरी",
+    yourJournal: "आपके जर्नल नोट्स",
+    consentJournalSub: "सिर्फ़ आपके शब्द दिखाए जाते हैं, बदले नहीं जाते",
+    yourVault: "आपके वॉल्ट दस्तावेज़",
+    consentVaultSub: "केवल जवाब देने के लिए पढ़े जाते हैं",
+    consentChk1: "Mira आपकी हाँ के बिना कुछ नहीं बदलती।",
+    consentChk2: "Mira कभी कुछ ख़रीदती या बेचती नहीं, और पैसे नहीं भेजती।",
+    consentChk3: "आप इसे डेटा और प्राइवेसी में कभी भी बंद कर सकते हैं।",
+    consentAgree: "सहमत हूँ, शुरू कीजिए",
+    consentNotNow: "अभी नहीं",
+    consentReadNotice: "पूरा नोटिस पढ़िए",
+    consentVoicePicNote: "आवाज़ और तस्वीरों की अनुमति पहली बार इस्तेमाल करने पर अलग से माँगी जाती है।",
+    consentAgreeOne: "सहमत हूँ",
+    yesDelete: "हाँ, हटाइए",
+    deleteSure: "क्या इसे हटाना है?",
+    readingFiles: "आपकी फ़ाइलें पढ़ रही हूँ…",
+    phoneOnlyWebsite: "यह पेज Unifolio की वेबसाइट पर है। फ़ोन ऐप में यह अभी नहीं है।",
+    promiseDayLeft: "1 दिन बाकी",
+    promiseLastDay: "आज आख़िरी दिन है",
+    promiseDeleteSure: "क्या यह वादा हटाना है?",
+    settingsIntro: "Mira क्या पढ़ और याद रख सकती है। Mira Unifolio के अपने सर्वर पर चलती है।",
+    settingsPortfolioAgreed: "सहमति {date}",
+    settingsPortfolioAgreedPlain: "सहमति दी गई",
+    settingsPortfolioNotAgreed: "चालू करने तक बंद",
+    settingsJournalSub: "सिर्फ़ आपके शब्द दिखाए जाते हैं, बदले नहीं जाते",
+    settingsVaultSub: "चालू करने तक बंद",
+    settingsAdultsSub: "वयस्क जिन्हें आप पहले से देख सकते हैं",
+    settingsChildrenLabel: "बच्चे",
+    settingsChildrenSub: "अभी उपलब्ध नहीं",
+    settingsBlocked: "बंद",
+    miraMayRemember: "Mira क्या याद रख सकती है",
+    saveMyChats: "मेरी बातचीत सेव कीजिए",
+    saveMyChatsSub: "चालू करने तक बंद",
+    rememberFacts: "जिन बातों पर मैं हाँ कहूँ, उन्हें याद रखिए",
+    rememberFactsSub: "सेव करने से पहले Mira पूछती है",
+    memoryEdit: "बदलिए",
+    memoryDelete: "हटाइए",
+    deleteEverything: "Mira जो कुछ याद रखती है, सब हटाइए",
+    stopUsingMira: "Mira बंद कीजिए",
+    stopConfirmTitle: "क्या Mira को बंद करना है?",
+    stopConfirmBody: "इससे आपकी चैट, याद रखी बातें, सूचनाएँ और अधूरे काम मिट जाते हैं। जिन पर आप हाँ कह चुके हैं, वे अपने रिकॉर्ड के साथ आपके खाते में रहते हैं।",
+    stopConfirmButton: "बंद कीजिए और हटाइए",
+    deleteAllConfirmTitle: "क्या वह सब हटाना है जो Mira याद रखती है?",
+    deleteAllConfirmBody: "इससे आपकी सारी बातचीत और Mira की याद रखी बातें हट जाती हैं। रिमाइंडर बने रहते हैं।",
+    savedChatsTitle: "सेव बातचीत",
+    keepThemFor: "इतने दिन रखिए",
+    days30: "30 दिन",
+    days90: "90 दिन",
+    year1: "1 साल",
+    savedChatsOffNote: "इसे बंद करने पर सेव की हुई सारी बातचीत हट जाती है।",
+    deleteAllChats: "सारी बातचीत हटाइए",
+    noSavedChats: "कोई सेव बातचीत नहीं है।",
+    remindersTitle: "वॉच और रिमाइंडर",
   },
 };
 

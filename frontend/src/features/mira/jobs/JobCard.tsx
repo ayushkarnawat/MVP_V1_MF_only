@@ -1,17 +1,17 @@
-import { useRef, useState } from "react";
-import { ApiError } from "../../../lib/apiClient";
+import { useState } from "react";
 import { AnswerBlocks } from "../AnswerBlocks";
 import { Rows } from "../blocks/Rows";
 import { MIRA_COPY } from "../copy";
-import { cancelJob, confirmJob, getJob, patchJob, undoJob } from "../jobsApi";
 import type { Do, Job, Lang } from "../types";
 import { FieldsCard } from "./FieldsCard";
 import { SafePassword } from "./SafePassword";
+import { useJobActions } from "./useJobActions";
 
 export interface JobCardProps {
   job: Job;
   language?: Lang;
   staticMode?: boolean;
+  readOnDevice?: boolean;
   confirmLabel?: string;
   onUpdate?: (job: Job) => void;
   onDone?: (job: Job) => void;
@@ -23,6 +23,7 @@ export function JobCard({
   job,
   language = "en",
   staticMode = false,
+  readOnDevice = false,
   confirmLabel,
   onUpdate,
   onDone,
@@ -30,167 +31,34 @@ export function JobCard({
   onAction,
 }: JobCardProps) {
   const copy = MIRA_COPY[language];
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-  const confirmingRef = useRef(false);
-  const connectionLostRef = useRef(false);
+  const [confirmedCells, setConfirmedCells] = useState<Record<string, string>>({});
+  const {
+    busy,
+    error,
+    passwordError,
+    canConfirm,
+    handleFieldChange,
+    handleChoice,
+    handlePasswordSubmit,
+    handleConfirm,
+    handleUndo,
+    handleCancel,
+  } = useJobActions({ job, language, onUpdate, onDone, onUndone });
 
-  const hasMissing =
-    Boolean(job.needs) || job.fields.some(f => f.unsure || f.value === null);
-  const canConfirm = job.status === "ready" && !hasMissing && !busy;
-
-  const handleFieldChange = async (key: string, value: string) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await patchJob(job.id, { fields: { [key]: value } });
-      onUpdate?.(updated);
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? (err.payload as { message?: string } | null)?.message
-          : undefined;
-      setError(msg ?? copy.streamFailedText);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleChoice = async (optionKey: string) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await patchJob(
-        job.id,
-        job.needs?.kind === "person"
-          ? { person: optionKey, paper_id: job.needs.paper_id }
-          : { fields: { [job.needs?.kind ?? "choice"]: optionKey } },
-      );
-      onUpdate?.(updated);
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? (err.payload as { message?: string } | null)?.message
-          : undefined;
-      setError(msg ?? copy.streamFailedText);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handlePasswordSubmit = async (password: string) => {
-    if (busy) return;
-    setBusy(true);
-    setPasswordError(null);
-    setError(null);
-    try {
-      const updated = await patchJob(job.id, { password });
-      onUpdate?.(updated);
-      if (updated.needs?.kind === "password") {
-        setPasswordError(updated.needs.text);
-      }
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? (err.payload as { message?: string } | null)?.message
-          : undefined;
-      setPasswordError(msg ?? copy.streamFailedText);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleConfirm = async () => {
-    if (!canConfirm || confirmingRef.current) return;
-    confirmingRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      if (connectionLostRef.current) {
-        const latest = await getJob(job.id);
-        connectionLostRef.current = false;
-        if (latest.status === "done") {
-          onUpdate?.(latest);
-          onDone?.(latest);
-          return;
-        }
-        if (latest.status !== "ready") {
-          onUpdate?.(latest);
-          return;
-        }
-      }
-      const updated = await confirmJob(job.id);
-      onUpdate?.(updated);
-      if (updated.status === "done") {
-        onDone?.(updated);
-      }
-    } catch (err) {
-      if (err instanceof ApiError) {
-        const payload = err.payload as { code?: string; message?: string } | null;
-        if (payload?.code === "changed") {
-          try {
-            const refreshed = await getJob(job.id);
-            onUpdate?.(refreshed);
-          } catch {
-            // keep existing preview if refresh fails
-          }
-          setError(copy.changedPreviewNotice);
-        } else {
-          setError(payload?.message ?? copy.streamFailedText);
-        }
-      } else {
-        connectionLostRef.current = true;
-        setError(copy.streamFailedText);
-      }
-    } finally {
-      confirmingRef.current = false;
-      setBusy(false);
-    }
-  };
-
-  const handleUndo = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await undoJob(job.id);
-      onUpdate?.(updated);
-      onUndone?.(updated);
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? (err.payload as { message?: string } | null)?.message
-          : undefined;
-      setError(msg ?? copy.streamFailedText);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCancel = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await cancelJob(job.id);
-      onUpdate?.(updated);
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? (err.payload as { message?: string } | null)?.message
-          : undefined;
-      setError(msg ?? copy.streamFailedText);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const hasUnclearCell =
+    job.kind === "holdings" &&
+    job.blocks.some(
+      (b, bIdx) =>
+        b.type === "rows" &&
+        b.style === "table" &&
+        b.rows.some((r, rIdx) => r.warn && confirmedCells[`${bIdx}:${rIdx}`] === undefined),
+    );
+  const canConfirmNow = canConfirm && !hasUnclearCell;
 
   return (
     <>
       <div className="mira-aa">
+        {readOnDevice && <p className="mira-sm">{copy.readOnDevice}</p>}
         {job.steps.length > 0 && (
           <Rows style="steps" rows={job.steps} staticMode={staticMode} />
         )}
@@ -210,9 +78,20 @@ export function JobCard({
             staticMode={staticMode}
             busy={busy}
             language={language}
+            onConfirmTableCell={
+              job.kind === "holdings"
+                ? (bIdx, rIdx, newValue) => {
+                    const block = job.blocks[bIdx];
+                    const fieldKey = block?.type === "rows" ? block.rows[rIdx]?.field : undefined;
+                    const mark = () => setConfirmedCells(prev => ({ ...prev, [`${bIdx}:${rIdx}`]: newValue }));
+                    if (!fieldKey) mark();
+                    else void handleFieldChange(fieldKey, newValue).then(kept => { if (kept) mark(); });
+                  }
+                : undefined
+            }
             onAction={d => {
               if (d.kind === "job" && d.act === "confirm") {
-                void handleConfirm();
+                void handleConfirm(hasUnclearCell);
               } else if (d.kind === "job" && d.act === "undo") {
                 void handleUndo();
               } else if (d.kind === "job" && d.act === "cancel") {
@@ -247,14 +126,14 @@ export function JobCard({
             {error}
           </div>
         )}
-        {!staticMode && job.status !== "done" && job.status !== "undone" && (
+        {!staticMode && job.status !== "done" && job.status !== "undone" && job.status !== "failed" && job.status !== "expired" && (
           <div className="mira-foot">
             <button
               type="button"
               className="mira-pl mira-s"
-              disabled={!canConfirm}
+              disabled={!canConfirmNow}
               aria-busy={busy}
-              onClick={() => void handleConfirm()}
+              onClick={() => void handleConfirm(hasUnclearCell)}
             >
               {busy ? copy.loading : (confirmLabel ?? copy.yesSave)}
             </button>

@@ -321,3 +321,8 @@ Built test-first, review gates run, all additive for old clients (a response wit
 - **Jobs that read outside files** (fund size, expense ratios, SGB notices, contacts, fund categories) end with an error when a file has no usable data; expense ratios keep the saved ones when a run would clear more than half. Every job in the catalogue must have a broken-file test or a reason (`tests/scripts/broken_files.py`).
 - **Arrived today:** `services/intake/arrivals.py`, job `amc-arrivals-daily` (09:20, days 1 to 25); both AMC jobs record `arrived`.
 - **Imports:** stamp duty rate by date from the settings, not fixed in code; the category "Life Cycle" is recognised.
+
+## Mira (being built, off by its flag, 29 Dec 2026)
+
+- **Permission:** `services/mira/status.py`. `GET /mira/consent-texts` gives the published texts in the user's language (body `text`, Hindi `text_hi`, first line = title). `PUT /mira/consent` takes the `version` that was shown and refuses an old one. `offer` in the status lists voice or pictures that are switched on and published but not agreed.
+- **Preferences:** `saved_chats_days` (0 switches off and deletes the chats) and `remember_facts`.

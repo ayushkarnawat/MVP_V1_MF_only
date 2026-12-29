@@ -161,7 +161,9 @@ export interface TurnIn { text: string; thread_id?: string; chips?: Chip[]; page
 export interface MiraStatus {
   enabled: boolean; mode: "full" | "quick"; language: Lang; consent: Record<ConsentKey, string | null>;   // date agreed, or null
   suggestions: boolean; voice: boolean; pictures: boolean; questions_left: number; popup: boolean; name: string;
+  saved_chats_days: number | null; remember_facts: boolean; offer: ConsentKey[];   // offer: voice or pictures, switched on and published but not yet agreed
 }
+export interface ConsentText { key: ConsentKey; version: string; title: string; body: string }
 export type ConsentKey = "mira" | "mira_journal" | "mira_vault" | "mira_voice" | "mira_pictures" | "mira_training";
 export interface Receipt { id: string; title: string; formula: string; inputs: Row[]; figures: Row[]; data_dates: Row[]; left_out: string[]; rule_version: string; newer_data: boolean }
 export interface Briefing { id: string; since: string; sentence: string; rows: Row[]; items: Next[]; footer: string }
@@ -207,8 +209,9 @@ export interface GoalDraft {
 | Route (all under `/mira`, signed in) | Body | Reply | Task |
 |---|---|---|---|
 | `GET /status` | | `MiraStatus` | A2 |
-| `PUT /preferences` | `{language?, popup?}` | `MiraStatus` | A2 |
-| `PUT /consent` | `{key: ConsentKey, given: boolean}` | `MiraStatus` | A2 |
+| `PUT /preferences` | `{language?, popup?, saved_chats_days?: 0\|30\|90\|365, remember_facts?}`. 0 switches saving off and deletes the chats | `MiraStatus` | done |
+| `GET /consent-texts` | | `ConsentText[]`, the published texts in the user's language | done |
+| `PUT /consent` | `{key: ConsentKey, given: boolean, version?}`. `version` is the text that was on the screen; an old one is refused | `MiraStatus` | done |
 | `POST /turns` | `TurnIn` | With `Accept: text/event-stream`: `step {text}` lines, then `turn {Turn}` or `failed {code, message}`. Otherwise plain `Turn` | A7 |
 | `GET /receipts/{id}`, `POST /receipts/{id}/pdf` | | `Receipt`; report job | A2 |
 | `POST /turns/{id}/feedback` | `{helpful, reason?}` | 204 | A7 |

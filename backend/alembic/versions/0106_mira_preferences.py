@@ -28,6 +28,8 @@ def upgrade() -> None:
         sa.Column('language', sa.String(8), nullable=False, server_default='en'),
         sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('show_popup', sa.Boolean(), nullable=False, server_default=sa.true()),
+        sa.Column('saved_chats_days', sa.Integer(), nullable=True),
+        sa.Column('remember_facts', sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
     op.create_table("mira_library_sections",

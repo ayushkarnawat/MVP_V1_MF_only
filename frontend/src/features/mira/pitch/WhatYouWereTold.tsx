@@ -10,18 +10,30 @@ export interface WhatYouWereToldProps {
   text: string;
   claims: PitchClaim[];
   attribution?: string | null;
+  onEdit?: () => void;
 }
 
 /**
  * Cuts pitch text at claim [start, end) offsets and renders plain text + <mark><sup>n</sup></mark>.
  * Overlapping or out-of-range claims are clamped so text is never duplicated, dropped, or treated as HTML.
  */
-export function WhatYouWereTold({ text, claims, attribution }: WhatYouWereToldProps) {
+export function WhatYouWereTold({ text, claims, attribution, onEdit }: WhatYouWereToldProps) {
   const paragraphs = text.split("\n");
   let offset = 0;
 
   return (
-    <div className="mira-wa">
+    <div
+      className="mira-wa"
+      tabIndex={onEdit ? 0 : undefined}
+      role={onEdit ? "button" : undefined}
+      onClick={onEdit}
+      onKeyDown={onEdit ? e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onEdit();
+        }
+      } : undefined}
+    >
       {paragraphs.map((para, pIdx) => {
         const pStart = offset;
         const pEnd = pStart + para.length;

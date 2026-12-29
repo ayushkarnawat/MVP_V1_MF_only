@@ -86,6 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearSearchState();
     clearCompareTray();
     invalidateApiCache();
+    // Files shared to Mira from the phone's share menu and not taken yet.
+    if (typeof window !== "undefined" && "caches" in window) void window.caches.delete("mira-share").catch(() => {});
     // Desktop only; the mobile app keeps its own behaviour (same test App.tsx uses to detect a mobile route).
     if (typeof window !== "undefined" && !window.location.pathname.startsWith("/mobile") && !window.location.hash.startsWith("#/mobile")) {
       window.history.replaceState(null, "", "/");

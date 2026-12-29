@@ -13,7 +13,9 @@ export interface HeardProps {
   bars?: number[];
   staticMode?: boolean;
   pending?: boolean;
+  paused?: boolean;
   onSubmit?: (text: string) => void;
+  onCancel?: () => void;
 }
 
 export function Heard({
@@ -23,25 +25,28 @@ export function Heard({
   bars = DEFAULT_WAVE_HEIGHTS,
   staticMode = false,
   pending = false,
+  paused = false,
   onSubmit,
+  onCancel,
 }: HeardProps) {
   const copy = MIRA_COPY[language];
   const [draft, setDraft] = useState(text);
   const [editing, setEditing] = useState(false);
+  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     setDraft(text);
   }, [text]);
 
   useEffect(() => {
-    if (staticMode || !pending || editing) return;
+    if (staticMode || !pending || editing || focused || paused) return;
     const timer = setTimeout(() => {
       if (draft.trim()) {
         onSubmit?.(draft.trim());
       }
     }, 1500);
     return () => clearTimeout(timer);
-  }, [staticMode, pending, editing, draft, onSubmit]);
+  }, [staticMode, pending, editing, focused, paused, draft, onSubmit]);
 
   if (staticMode || !pending) {
     return (
@@ -67,7 +72,16 @@ export function Heard({
   const words = draft.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="mira-heard">
+    <div
+      className="mira-heard"
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={e => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setFocused(false);
+          setEditing(false);
+        }
+      }}
+    >
       <div className="mira-wv">
         {bars.map((h, i) => (
           <i key={i} style={{ height: `${h}px` }} />
@@ -108,6 +122,13 @@ export function Heard({
           <span key={i}>{c.label}</span>
         ))}
       </div>
+      {onCancel && (
+        <div className="mira-lgb">
+          <button type="button" className="mira-pl" onClick={onCancel}>
+            {copy.cancel}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

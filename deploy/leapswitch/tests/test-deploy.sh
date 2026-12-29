@@ -28,7 +28,7 @@ echo "docker $*" >>"$LOG"
 case "$*" in
 	"compose run --rm -T backend python -") cat >"$LOG.registry-stdin"; exit "${FAKE_REGISTRY_RC:-0}" ;;
 	"compose run --rm -T backend python scripts/send_job_failure_alert.py"*) cat >"$LOG.stdin"; exit "${FAKE_MAIL_RC:-0}" ;;
-	"compose run --rm -T backend python scripts/jobs/"*) printf '%s\n' "${FAKE_JOB_OUT:-}"; exit "${FAKE_JOB_RC:-0}" ;;
+	"compose run --rm -T backend timeout --kill-after=60 "*"m python scripts/jobs/"*) printf '%s\n' "${FAKE_JOB_OUT:-}"; exit "${FAKE_JOB_RC:-0}" ;;
 	"image inspect -f {{.Id}} leapswitch-backend:previous") echo "${FAKE_PREVIOUS_IMAGE:-sha256:previmage}"; exit 0 ;;
 	"image inspect -f"*)
 		[ -n "${FAKE_NO_IMAGE:-}" ] && exit 1
@@ -251,7 +251,6 @@ FAKE_JOB_OUT="NOTIFICATION_ALERT failed=1" FAKE_MAIL_RC=1 job mailfail
 # 10b. routine per-item lines do not email; the job-level lines of the same families still do
 for line in \
 	"WARNING:app.services.analytics.stock_fundamentals_client:STOCK_FUNDAMENTALS_ALERT pb_unavailable isin=INE000000000" \
-	"WARNING:x:STOCK_FUNDAMENTALS_ALERT bse_file_unusable reason=HTTPError" \
 	"WARNING:x:PORTFOLIO_DISCLOSURE_ALERT amc=ICICI Prudential Mutual Fund reason=manual_upload_pending detail=waiting=3" \
 	"WARNING:x:PORTFOLIO_DISCLOSURE_ALERT kind=market_cap period=2026-06 reason=unverified_period" \
 	"SOURCE_CHECK_ALERT source=amfi reason=moved" \
@@ -262,6 +261,7 @@ for line in \
 done
 for line in \
 	"WARNING:x:STOCK_FUNDAMENTALS_ALERT stock_refresh_incomplete" \
+	"WARNING:x:STOCK_FUNDAMENTALS_ALERT bse_file_unusable reason=HTTPError" \
 	"ERROR:x:STOCK_FUNDAMENTALS_ALERT index_refresh_failed" \
 	"WARNING:x:PORTFOLIO_DISCLOSURE_ALERT amc=ALL reason=manual_upload_pending detail=HDFC=2" \
 	"WARNING:x:PORTFOLIO_DISCLOSURE_ALERT amc=ALL reason=monthly_zero_batch_summary detail=a" \

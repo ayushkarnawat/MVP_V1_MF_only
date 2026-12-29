@@ -26,7 +26,7 @@ const STATUS_WITH_POPUP: MiraStatus = {
   suggestions: false,
   voice: false,
   pictures: false,
-  questions_left: 60,
+  questions_left: 60, saved_chats_days: null, remember_facts: true, offer: [],
   popup: true,
   name: "Rohan",
 };

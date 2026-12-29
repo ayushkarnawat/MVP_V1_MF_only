@@ -46,7 +46,10 @@ export interface TurnIn { text: string; thread_id?: string; chips?: Chip[]; page
 export interface MiraStatus {
   enabled: boolean; mode: "full" | "quick"; language: Lang; consent: Record<ConsentKey, string | null>;
   suggestions: boolean; voice: boolean; pictures: boolean; questions_left: number; popup: boolean; name: string;
+  saved_chats_days: 30 | 90 | 365 | null; remember_facts: boolean; offer: ConsentKey[];   // offer: switched on, still needs a yes
 }
+/** The published text of one permission, word for word. Its version goes back with the yes. */
+export interface ConsentText { key: ConsentKey; version: string; title: string; body: string }
 export type ConsentKey = "mira" | "mira_journal" | "mira_vault" | "mira_voice" | "mira_pictures" | "mira_training";
 export interface Receipt { id: string; title: string; formula: string; inputs: Row[]; figures: Row[]; data_dates: Row[]; left_out: string[]; rule_version: string; newer_data: boolean }
 export interface Briefing { id: string; since: string; sentence: string; rows: Row[]; items: Next[]; footer: string }

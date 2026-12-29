@@ -37,8 +37,19 @@
   .mira-app .mira-ws { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; display: flex; flex-direction: column; overflow: auto; transform: none; }
   .mira-app .mira-wl, .mira-app .mira-wr { width: auto; overflow: visible; padding: 16px; }
   .mira-app .mira-wb1 { left: 12px; right: 12px; width: auto; }
+  /* The panel has no margin here: the button moves with the field below it. */
+  .mira-app .mira-micb { right: 21px; bottom: calc(14px + env(safe-area-inset-bottom)); }
 }
 /* 1,000 lives without room beside it: the panel goes under the dots. */
 .mira-app.mira-under .mira-mp { position: static; width: auto; margin-top: 12px; border: 1px solid var(--mira-ln); border-radius: 16px; box-shadow: none; padding-bottom: 0; }
 .mira-app.mira-under .mira-body { overflow: visible; }
 @media (prefers-reduced-motion: reduce) { .mira-app *, .mira-app *::before { animation: none !important; transition: none !important; } }
+/* A later rule of mira.css takes the two columns away from every .mira-two; the settings card needs them. */
+@media (min-width: 768px) { .mira-app .mira-acard .mira-two { display: grid; } }
+.mira-app .mira-consent + .mira-consent { margin-top: 14px; }
+.mira-app .mira-consent p { margin: 6px 0 0; }
+.mira-app .mira-sure { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The buttons between the answers and the field. */
+.mira-app .mira-mp > .mira-lgb { margin-top: 0; padding: 8px 20px 10px; }
+/* The chosen one: mira.css takes its green away inside a card, which left dark words on a dark page. */
+.mira-app .mira-acard button.mira-pl.mira-s { background: var(--mira-ac); }

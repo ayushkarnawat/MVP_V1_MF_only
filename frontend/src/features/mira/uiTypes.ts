@@ -108,6 +108,19 @@ export interface GalleryCase {
     badge: string;
   };
   orderLive?: boolean;
+  settingsShot?: {
+    adults: string;
+    portfolioAgreed: string;
+    memories: string[];
+  };
+  adminShot?: {
+    dateNote: string;
+    switches: { label: string; on: boolean }[];
+    tiles: { label: string; value: string }[];
+    topics: { label: string; pct: number; count: string; note: string }[];
+    needs: { title: string; detail: string; badge: string; warn?: boolean }[];
+    health: { label: string; sub?: string; value: string; ok?: boolean }[];
+  };
 }
 
 export interface CircleChartRegistration {
@@ -138,8 +151,17 @@ export interface UseMiraValue {
   fromBriefing?: (d: Do) => void;
   /** The phone app says when its first page is on screen. */
   showHome?: (on: boolean) => void;
+  /** The phone app says how to open an address. Its function returns false for a page the phone does not have. */
+  onPhoneOpen?: (open: ((href: string) => boolean) | null) => void;
   circleRange?: { chart: string; series: string; fromIndex: number; toIndex: number } | null;
   setCircleRange?: (range: { chart: string; series: string; fromIndex: number; toIndex: number } | null) => void;
   registerCircleChart?: (reg: CircleChartRegistration | null) => void;
   setLanguage?: (language: Lang) => Promise<void>;
+  off?: boolean;
+  promisesVersion?: number;
+  /** The first question to the server failed, and not because Mira is off. */
+  statusFailed?: boolean;
+  retryStatus?: () => void;
+  /** Data & Privacy hands over what the server answered. */
+  takeStatus?: (next: MiraStatus) => void;
 }

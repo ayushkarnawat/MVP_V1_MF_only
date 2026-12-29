@@ -1,9 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/apiClient";
+import { paths } from "@/shell/nav/paths";
 import { MIRA_COPY } from "./copy";
 import { DraftCard } from "./DraftCard";
-import { getSheet } from "./miraApi";
-import type { Do, Job, Lang, Sheet, WideSheet } from "./types";
+import { getReceipt, getSheet, saveReceiptPdf } from "./miraApi";
+import { savePromiseOnce } from "./promises/savePromiseOnce";
+import { ReceiptSheet } from "./ReceiptSheet";
+import type { Do, Job, Lang, Receipt, Sheet, WideSheet } from "./types";
 import { WideSheetView } from "./WideSheet";
 
 const LazyDrawer = lazy(() => import("./jobs/Drawer").then(m => ({ default: m.Drawer })));
@@ -17,29 +20,106 @@ export interface SheetHostProps {
   sheet: Sheet;
   id?: string;
   job?: Job;
+  readOnDevice?: boolean;
   memberId: string | null;
   language?: Lang;
   onJobUpdate?: (job: Job) => void;
   onJobDone?: (job: Job) => void;
+  onJobUndone?: (job: Job) => void;
+  onSelectJob?: (job: Job) => void;
   onDo: (d: Do) => void;
   onClose: () => void;
+  onShowToast?: (text: string) => void;
+  onPromiseSaved?: () => void;
 }
 
 /** A sheet that loads itself is chosen here by its name. All the others share one request below. */
 export function SheetHost(props: SheetHostProps) {
-  const { sheet, id, job, memberId, language = "en", onJobUpdate, onJobDone, onDo, onClose } = props;
+  const { sheet, id, job, readOnDevice = false, memberId, language = "en", onJobUpdate, onJobDone, onJobUndone, onSelectJob, onDo, onClose, onPromiseSaved } = props;
   const copy = MIRA_COPY[language];
+  const [receiptState, setReceiptState] = useState<{
+    id: string;
+    data: Receipt | null;
+    loading: boolean;
+    error: string | null;
+    savingPdf: boolean;
+  } | null>(null);
+
+  const [draftOver, setDraftOver] = useState<{ title: string; text: string } | null>(null);
+
+  const handleSheetDo = (d: Do) => {
+    switch (d.kind) {
+      case "draft":
+        setDraftOver(d);
+        return;
+      case "receipt":
+        setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
+        void getReceipt(d.id)
+          .then(data => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, data, loading: false } : prev)))
+          .catch(() => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, loading: false, error: copy.receiptFailed } : prev)));
+        return;
+      case "ask":
+      case "open":
+      case "job":
+      case "react":
+      case "sheet":
+      case "focus":
+        onDo(d);
+        return;
+      default: {
+        const _exhaustive: never = d;
+        return _exhaustive;
+      }
+    }
+  };
+
+  const draftOverlay = draftOver ? (
+    <WideSheetView
+      sheet={{ sheet, id: "draft", title: draftOver.title, subtitle: "", left: [], right: [] }}
+      language={language}
+      onClose={() => setDraftOver(null)}
+    >
+      <DraftCard title={draftOver.title} text={draftOver.text} language={language} onClose={() => setDraftOver(null)} />
+    </WideSheetView>
+  ) : null;
+
+  const receiptOverlay = receiptState ? (
+    <ReceiptSheet
+      receipt={receiptState.data}
+      loading={receiptState.loading}
+      error={receiptState.error}
+      language={language}
+      savingPdf={receiptState.savingPdf}
+      onSavePdf={rid => {
+        setReceiptState(prev => (prev && prev.id === rid ? { ...prev, savingPdf: true } : prev));
+        void saveReceiptPdf(rid)
+          .then(file => {
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(file);
+            link.download = "mira-working.pdf";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+          })
+          .catch(() => setReceiptState(prev => (prev && prev.id === rid ? { ...prev, error: copy.receiptFailed } : prev)))
+          .finally(() => setReceiptState(prev => (prev && prev.id === rid ? { ...prev, savingPdf: false } : prev)));
+      }}
+      onClose={() => setReceiptState(null)}
+    />
+  ) : draftOverlay;
+
   if (sheet === "pitch") {
     return (
       <Suspense fallback={null}>
-        <LazyPitchCheck id={id} memberId={memberId} language={language} onDo={onDo} onClose={onClose} />
+        <LazyPitchCheck id={id} memberId={memberId} language={language} onDo={handleSheetDo} onClose={onClose} onPromiseSaved={onPromiseSaved} />
+        {receiptOverlay}
       </Suspense>
     );
   }
   if (sheet === "drawer" && job) {
     return (
       <Suspense fallback={null}>
-        <LazyDrawer job={job} language={language} onUpdate={onJobUpdate} onDone={onJobDone} onClose={onClose} />
+        <LazyDrawer job={job} language={language} readOnDevice={readOnDevice} onUpdate={onJobUpdate} onDone={onJobDone} onUndone={onJobUndone} onClose={onClose} />
+        {receiptOverlay}
       </Suspense>
     );
   }
@@ -51,12 +131,26 @@ export function SheetHost(props: SheetHostProps) {
         onClose={onClose}
       >
         <Suspense fallback={null}>
-          <LazyActivity language={language} onOpenJob={j => { onJobUpdate?.(j); onClose(); }} />
+          <LazyActivity
+            language={language}
+            onOpenJob={j => {
+              onJobUpdate?.(j);
+              onSelectJob?.(j);
+              onClose();
+            }}
+            onUndone={onJobUndone}
+          />
         </Suspense>
+        {receiptOverlay}
       </WideSheetView>
     );
   }
-  return <LoadedSheet {...props} />;
+  return (
+    <>
+      <LoadedSheet key={`${sheet}:${id ?? ""}`} {...props} onDo={handleSheetDo} />
+      {receiptOverlay}
+    </>
+  );
 }
 
 function LoadedSheet({
@@ -66,12 +160,15 @@ function LoadedSheet({
   language = "en",
   onDo,
   onClose,
+  onShowToast,
+  onPromiseSaved,
 }: SheetHostProps) {
   const copy = MIRA_COPY[language];
   const [data, setData] = useState<WideSheet | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ title: string; text: string } | null>(null);
+  const [localToast, setLocalToast] = useState<string | null>(null);
   const [part, setPart] = useState(id);
   const failedText = useRef(copy.receiptFailed);
   failedText.current = copy.receiptFailed;
@@ -124,10 +221,29 @@ function LoadedSheet({
       onClose={onClose}
       onDo={d => {
         if (d.kind === "draft") setDraft(d);
+        else if (d.kind === "sheet" && d.sheet === "promises") {
+          if (d.id) {
+            void savePromiseOnce(d.id)
+              .then(() => {
+                onPromiseSaved?.();
+                if (onShowToast) onShowToast(copy.pitchSavedToast);
+                else setLocalToast(copy.pitchSavedToast);
+              })
+              .catch(err => {
+                const said = err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined;
+                const msg = said ?? copy.streamFailedText;
+                if (onShowToast) onShowToast(msg);
+                else setError(msg);
+              });
+          } else {
+            onDo({ kind: "open", href: paths.mutualFunds.vaultPromises() });
+          }
+        }
         else if (d.kind === "sheet" && d.sheet === sheet) setPart(d.id);   // "Show all 14": the same sheet with more in it
         else onDo(d);
       }}
     >
+      {localToast && <div className="mira-sm" role="status">{localToast}</div>}
       {draft && <DraftCard title={draft.title} text={draft.text} language={language} onClose={() => setDraft(null)} />}
     </WideSheetView>
   );

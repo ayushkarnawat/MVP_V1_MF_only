@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { LivesView, useMira, useScope } from "@/shell";
+import { paths } from "@/shell/nav/paths";
 import { useAuth } from "../features/auth/AuthContext";
 import { MobileAppShell } from "./shell/MobileAppShell";
 import type { MobileTab } from "./shell/MobileBottomNav";
@@ -19,12 +20,28 @@ export function MobileRoot() {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [importTargetMemberId, setImportTargetMemberId] = useState<string | undefined>(undefined);
 
-  const { showHome, activeSheet, closeSheet, status: miraStatus } = useMira();
+  const { showHome, onPhoneOpen, activeSheet, closeSheet, status: miraStatus } = useMira();
   const { viewMode, memberId, selectedMember, scopeKey } = useScope();
   const showLives = activeSheet === "lives";
   useEffect(() => { if (showLives) { setIsDetailOpen(false); setActiveTab("dashboard"); } }, [showLives]);
   const homeShown = !loading && activeTab === "dashboard" && !isDetailOpen;
   useEffect(() => showHome?.(homeShown), [homeShown, showHome]);
+
+  // Mira's "Open" buttons carry the website's addresses. These four have a screen here.
+  useEffect(() => {
+    onPhoneOpen?.(href => {
+      const path = href.split(/[?#]/)[0];
+      const tab: MobileTab | undefined = path === paths.home() ? "dashboard"
+        : path === paths.mutualFunds.analytics() ? "analytics"
+          : path === paths.scenarios() ? "scenarios"
+            : path === paths.import() ? "import" : undefined;
+      if (!tab) return false;
+      setIsDetailOpen(false);
+      setActiveTab(tab);
+      return true;
+    });
+    return () => onPhoneOpen?.(null);
+  }, [onPhoneOpen]);
 
   const headerAction = (
     <div className="flex items-center gap-1">

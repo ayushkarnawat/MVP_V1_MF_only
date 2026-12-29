@@ -81,13 +81,13 @@ Both workers had been started twice in the same folder, and the two chats damage
 | Wave 2 back end (2a to 2e) | Packets cut, folders a to e brought up to date, prompts given to the owner. Workers list missing words; Claude writes them in `templates/working.py` at each merge |
 | 2c (B1, B2, B4) | B1 merged, with six faults fixed by Claude. B2 and the rest of B4 are run 2c2 (`2c2.md`, both open points decided). It starts when a Codex place is free |
 | **Codex places** | **At most three Codex chats at a time (owner, 29 December).** Give the next prompt only when fewer than three run, and bring that folder up to date first |
-| Wave 2, T4 | Drafted: 700 questions and 300 empty rows for real people, in `C:\Users\Dell\mira-exam\`. The owner and the manager correct it. Not locked. Do not run its `build.py` again: it overwrites the marks. Skills reach 15 questions only together with the "should I" questions. No skill answers "everything together" (funds, gold, property), and crypto is marked "outside" for the two readers to check |
-| Wave 3 screens 3f (F7, F8), 3g (F9), 3h (F11) and 2i2 | Joined and merged (Mira is off by its flag). Screens exact but for the few in "Known differences". Claude finished circle and pointer (2i2). The other three go back once: `3f2.md`, `3g2.md`, `3h2.md` (first correction round). **Until they are back, jobs, pictures, voice and the Promise Book are not fully connected** |
-| Wave 3 screen 3i (F12) | Packet cut, Antigravity 4 |
+| Wave 2, T4 | Drafted: 700 questions and 300 rows for real people, in `C:\Users\Dell\mira-exam\`. 91 of the 300 are filled from public sets (list `work\used-in-exam.txt`, never train on them); 209 are empty. 58 of the 91 come from a set scraped from Reddit and Quora: ask the lawyer. The owner and the manager correct it. Not locked. Do not run its `build.py` again: it overwrites the marks. Skills reach 15 questions only together with the "should I" questions. No skill answers "everything together" (funds, gold, property), and crypto is marked "outside" for the two readers to check |
+| Wave 3 screens 3f (F7, F8), 3g (F9), 3h (F11) and 2i2 | Joined and merged (Mira is off by its flag). Screens exact but for the few in "Known differences". Claude finished circle and pointer (2i2). 3f2, 3g2 and 3h2 came back and are merged after one review each; Claude made the last repairs |
+| Wave 3 screen 3i (F12) | Merged after one review, repaired by Claude. **All twelve front-end packets (F1 to F12) are built. Antigravity has no packet left** |
 
 **Left over from 1f, for a later run**
 1. Done: "Save as PDF" waits for the report job and gives the file. Not yet tried with a real server.
-2. The phone app is one page without addresses. Mira's "Open …" buttons and the link to Data & privacy do nothing there yet, so permission cannot be given on a phone until F12's consent view.
+2. Done: on the phone, permission and Mira's settings open inside Mira, and "Open …" goes to the four screens the phone has.
 3. `TurnIn.sliders` is new in the contract: A7 must read it.
 4. Done: all twelve card names are on their pages.
 5. `types.ts` holds only names that `schemas.py` has too (a back-end test compares them). At each screen merge, move names the server does not have to `uiTypes.ts` or the feature's own API file.
