@@ -352,6 +352,49 @@ def _quantum_heading(page: str) -> str:
     return found.group(1).strip() if found else ""
 
 
+# November 2026: most scheme pages draw names, dates or the whole manager block as outlines, so
+# the text layer loses them ("• Mr." with no name). Read the "Fund Manager wise Performance" pages
+# instead, which print every scheme's managers and since dates as text. Flexi Cap (under a year
+# old) is not listed there and is not read.
+_QUANTUM_SINCE = re.compile(
+    rf"(?:Mr|Ms|Mrs)\. ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z.]+)+) is managing the scheme since ({_DATE})\.")
+_QUANTUM_COUNT = re.compile(r"(?:Mr|Ms|Mrs)\. ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z.]+)+) manages \d+")
+# The "ti", "fi" and "ft" ligatures extract as a space on these pages. Exact fragments only.
+_QUANTUM_LIGATURES = (("Diversi ed", "Diversified"), ("Ac ve", "Active"), ("Mul Asset", "Multi Asset"),
+                      ("Alloca on", "Allocation"), ("Ni y", "Nifty"))
+
+
+def quantum_performance(page: str) -> list[SchemePage]:
+    """One block per scheme: title, one "is managing the scheme since" line each, "Period",
+    returns, then a footnote counting every manager's schemes. A block whose two manager
+    lists differ is skipped, so a name missing from the text never leaves a partial list."""
+    lines = [line.strip() for line in page.splitlines() if line.strip()]
+    result = []
+    for i in range(1, len(lines)):
+        if not _QUANTUM_SINCE.fullmatch(lines[i]) or _QUANTUM_SINCE.fullmatch(lines[i - 1]):
+            continue
+        managers, j = [], i
+        while j < len(lines) and (found := _QUANTUM_SINCE.fullmatch(lines[j])):
+            managers.append({"name": found.group(1), "role": None, "since_raw": found.group(2)})
+            j += 1
+        heading = lines[i - 1]
+        footnote = " ".join(lines[j:]).partition("Quantum Mutual Fund.")
+        if (not heading.startswith("Quantum ") or j == len(lines) or lines[j] != "Period" or not footnote[1]
+                or "is managing the scheme" in footnote[0]
+                or set(_QUANTUM_COUNT.findall(footnote[0])) != {m["name"] for m in managers}):
+            continue
+        for broken, printed in _QUANTUM_LIGATURES:
+            heading = heading.replace(broken, printed)
+        result.append(SchemePage(heading, managers))
+    return result
+
+
+def quantum_pages(page: str) -> SchemePage | list[SchemePage] | None:
+    if "Fund Manager wise Performance" in page:
+        return quantum_performance(page)
+    return _reader(quantum_managers, _quantum_heading)(page)
+
+
 def quant_managers(page: str) -> list[dict] | None:
     block = re.search(r"Fund Manager Details(.*?)Minimum Investment", page, re.S)
     if not block:
@@ -1632,7 +1675,7 @@ LAYOUTS: dict[str, Callable[..., SchemePage | list[SchemePage] | None]] = {
     "zerodha": _reader(zerodha_managers, lambda p: _brand_line_heading(p, "Zerodha ")),
     "unifi": _first_reading(_reader(unifi_managers, _unifi_heading), _reader(unifi_nov2026, _unifi_nov2026_heading)),
     "shriram": _reader(bullets_slash, lambda p: _brand_line_heading(p, "Shriram ")),
-    "quantum": _reader(quantum_managers, _quantum_heading),
+    "quantum": quantum_pages,
     "quant": _reader(quant_managers, lambda p: _brand_line_heading(p, "quant ")),
     "ppfas": _reader(ppfas_managers, lambda p: _brand_line_heading(p, "Parag Parikh ")),
     "nj": _reader(nj_managers, lambda p: _brand_line_heading(p, "NJ ")),
