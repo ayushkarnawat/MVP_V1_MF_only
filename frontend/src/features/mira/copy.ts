@@ -41,6 +41,10 @@ export const MIRA_COPY: Record<Lang, {
   undo: string;
   loading: string;
   receiptFailed: string;
+  circleToAsk: string;
+  circleOutside: string;
+  circleWhichLine: string;
+  pointerMissingCard: string;
 }> = {
   en: {
     name: "Mira",
@@ -93,6 +97,10 @@ export const MIRA_COPY: Record<Lang, {
     undo: "Undo",
     loading: "Loading…",
     receiptFailed: "I couldn't finish that. Please try again.",
+    circleToAsk: "Circle to ask",
+    circleOutside: "That circle was outside the lines. Try circling a line, or use the sliders.",
+    circleWhichLine: "Two lines are close here. Which one did you mean?",
+    pointerMissingCard: "I could not find that section on this page. Look in the main cards or tabs above.",
   },
   hi: {
     name: "Mira",
@@ -141,6 +149,10 @@ export const MIRA_COPY: Record<Lang, {
     undo: "वापस लीजिए",
     loading: "खुल रहा है…",
     receiptFailed: "यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",
+    circleToAsk: "घेरा बनाकर पूछिए",
+    circleOutside: "यह घेरा लाइनों से बाहर था। किसी लाइन पर घेरा बनाइए, या स्लाइडर चलाइए।",
+    circleWhichLine: "यहाँ दो लाइनें पास हैं। आप किसके बारे में पूछ रहे हैं?",
+    pointerMissingCard: "यह हिस्सा अभी इस पेज पर नहीं दिखा। ऊपर दिए कार्ड या टैब में देखिए।",
   },
 };
 

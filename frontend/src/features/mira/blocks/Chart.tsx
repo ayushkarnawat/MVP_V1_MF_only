@@ -112,7 +112,17 @@ export function Chart({
       {chart === "split" && <Split points={points} plain={plain} />}
       {chart === "lots" && <Lots points={points} plain={plain} />}
       {chart === "compare" && <Compare points={points} plain={plain} />}
-      {(chart === "line" || chart === "month") && <Line points={points} plain={plain} />}
+      {chart === "line" && points.length === 2 && points[0].y === "range" ? (
+        <div className="mira-rg">
+          <span>{points[0].x}</span>
+          <i>
+            <u />
+          </i>
+          <span>{points[1].x}</span>
+        </div>
+      ) : (
+        (chart === "line" || chart === "month") && <Line points={points} plain={plain} />
+      )}
       {chart === "sure" && <Sure points={points} plain={plain} />}
     </>
   );

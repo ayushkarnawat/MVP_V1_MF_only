@@ -369,6 +369,7 @@ export function ReturnsTable({ schemeId, scope, fundName, mode, current }: Retur
 
   return (
     <section
+      data-mira-card="fund-returns"
       aria-labelledby="returns-title"
       className="rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-elevated)] p-4 space-y-4"
     >

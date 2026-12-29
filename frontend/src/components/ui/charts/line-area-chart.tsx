@@ -1,7 +1,7 @@
 // frontend/src/components/ui/charts/line-area-chart.tsx
 import { ParentSize } from "@visx/responsive";
 import { area as d3Area, curveMonotoneX, line as d3Line } from "d3-shape";
-import { useId, useState, type PointerEvent } from "react";
+import { useId, useState, type PointerEvent, type ReactNode } from "react";
 import { indexFromClientX } from "@/lib/chartPointer";
 import { niceTicks, useMorph } from "./use-morph";
 
@@ -40,6 +40,13 @@ export interface LineAreaChartProps {
   ariaLabel: string;
   height?: number;
   width?: number;
+  overlay?: (g: {
+    series: LineSeries[];
+    toX: (index: number) => number;
+    toY: (value: number) => number;
+    width: number;
+    height: number;
+  }) => ReactNode;
 }
 
 interface ResolvedBenchmarkPoint {
@@ -285,6 +292,7 @@ function LineAreaChartSvg({
   ariaLabel,
   width,
   height,
+  overlay,
 }: LineAreaChartProps & { width: number; height: number }) {
   const uid = useId();
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -732,6 +740,13 @@ function LineAreaChartSvg({
           })}
         </div>
       )}
+      {overlay?.({
+        series: visibleSeries,
+        toX: i => x(i, pointCount),
+        toY: y,
+        width,
+        height,
+      })}
     </div>
   );
 }

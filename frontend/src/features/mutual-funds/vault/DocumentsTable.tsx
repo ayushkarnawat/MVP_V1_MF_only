@@ -261,7 +261,7 @@ export function DocumentsTable({ documents, filters, onFiltersChange, onView, on
             const memberName = capitalizeName(doc.member_label);
             const hasRowActions = Boolean(onView || onDownload || onMove || onDelete || (doc.kind === "report" && renderReportActions));
             return (
-              <tr key={doc.id} data-testid="mf-vault-doc-row">
+              <tr key={doc.id} data-testid="mf-vault-doc-row" data-mira-card="vault-row">
                 {onDelete && <td><input type="checkbox" data-testid="mf-vault-select" aria-label={doc.title} checked={selected.includes(doc.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids, doc.id] : ids.filter(id => id !== doc.id))} /></td>}
                 <td>
                   <span className={kindChipClass(doc.kind)}>{kindLabel(doc.kind)}</span>

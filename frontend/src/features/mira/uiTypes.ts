@@ -18,6 +18,9 @@ export interface GalleryCase {
   placeholder?: string;
   highlightBox?: [number, number, number, number];
   fills?: { box: [number, number]; text: string }[];
+  lasso?: { d: string; dashed?: boolean };
+  pointer?: { left: number; top: number; d?: string };
+  tip?: { left: number; top: number; text: string };
 }
 
 export interface UseMiraValue {

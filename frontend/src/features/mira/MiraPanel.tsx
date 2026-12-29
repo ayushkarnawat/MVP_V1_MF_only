@@ -6,7 +6,7 @@ import { Composer } from "./Composer";
 import { ContextChips } from "./ContextChips";
 import { MIRA_COPY } from "./copy";
 import { Feedback } from "./Feedback";
-import { Highlight } from "./Highlight";
+import { Pointer } from "./pointer/Pointer";
 import { getReceipt, saveReceiptPdf } from "./miraApi";
 import { PanelHeader } from "./PanelHeader";
 import { ReceiptSheet } from "./ReceiptSheet";
@@ -137,7 +137,7 @@ export function MiraPanel({
   const content = (
     <div className="mira-shot mira-app">
       <div className="mira-stage">
-        <Highlight card={highlight} />
+        <Pointer card={highlight} />
         <aside className="mira-mp mira-nw" aria-label={copy.panelAriaLabel}>
           <PanelHeader
             language={language}

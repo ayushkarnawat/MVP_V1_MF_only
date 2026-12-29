@@ -4,6 +4,7 @@ import { useState, type PointerEvent } from "react";
 import { indexFromClientX } from "../../lib/chartPointer";
 import { formatCompactRupees, formatDate } from "../../lib/format";
 import { niceTicks } from "../../components/ui/charts/use-morph";
+import { CircleLayer } from "@/shell";
 import { realEstateDashboardCopy as copy } from "./realEstateDashboardCopy";
 import type { GrowthData } from "./RealEstateDashboardPage.props";
 
@@ -268,6 +269,31 @@ function GrowthSvg({ data, showGross, showNet, width }: GrowthSvgProps) {
           </div>
         </div>
       )}
+      <CircleLayer
+        chart="property_growth"
+        series={[
+          ...(showGross
+            ? [{ key: "gross", name: copy.legendGross, color: "var(--pos)", values: grossValues }]
+            : []),
+          ...(showNet
+            ? [
+                {
+                  key: "net",
+                  name: copy.legendNet,
+                  color: "var(--c3)",
+                  values: points.map(p => (p.net_value !== null ? Number(p.net_value) : null)),
+                },
+              ]
+            : []),
+        ]}
+        dates={points.map(p => p.date)}
+        toX={i => x(i, pointCount)}
+        toY={y}
+        width={width}
+        height={CHART_HEIGHT}
+        top={marginTop}
+        bottom={marginBottom}
+      />
     </div>
   );
 }
