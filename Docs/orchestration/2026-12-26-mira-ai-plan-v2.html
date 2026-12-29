@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mira AI Plan</title>
-<meta name="claude:search" content="Mira AI assistant plan for Unifolio, version 19: hand Mira a statement or a pile of papers, Pitch Check, Promise Book, circle to ask, voice and pictures, competitors, research, plan limits, build plan and decisions">
+<meta name="claude:search" content="Mira AI assistant plan for Unifolio, version 20: hand Mira a statement or a pile of papers, Pitch Check, Promise Book, circle to ask, voice and pictures, competitors, research, plan limits, build plan and decisions">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
 <style>
@@ -603,7 +603,7 @@ main{max-width:none}.chap>section:not(.gal),.chap>.more,.chap>header{max-width:9
 <div class="chl" data-c="research"><a class="c" href="#research">What the research says</a><div class="sub"><a href="#practical">What happened in the real world</a><a href="#companies">What companies learned</a><a href="#norun">What nobody has shown yet</a></div></div>
 <div class="chl" data-c="how"><a class="c" href="#how">How it works</a><div class="sub"><a href="#private">Where your data goes</a><a href="#brains">How powerful can Mira be?</a><a href="#voice">Voice</a><a href="#pictures">Pictures</a><a href="#vtest">Voice and pictures: the test</a><a href="#lang">Language menu: English and Hindi</a><a href="#circletest">Circle to ask: the test</a><a href="#fits">Does it fit our software?</a><a href="#deep">The detail for builders</a></div></div>
 <div class="chl" data-c="plans"><a class="c" href="#plans">Cost and the AI model</a><div class="sub"><a href="#accuracy">Can a free model reach 90 to 95%?</a><a href="#cost">What it costs us</a><a href="#hosts">LeapSwitch and AWS costs</a><a href="#aitabs">How we build, train and improve it</a><a href="#oldtabs">Background</a></div></div>
-<div class="chl" data-c="build"><a class="c" href="#build">Build plan</a><div class="sub"><a href="#release">What is in this release</a><a href="#changes">What changes in the app</a><a href="#gates">Making sure it is right</a><a href="#road">The whole road</a></div></div>
+<div class="chl" data-c="build"><a class="c" href="#build">Build plan</a><div class="sub"><a href="#release">What is in this release</a><a href="#builders-who">Who builds what</a><a href="#changes">What changes in the app</a><a href="#gates">Making sure it is right</a><a href="#road">The whole road</a></div></div>
 <div class="chl" data-c="decide"><a class="c" href="#decide">Decisions</a><div class="sub"><a href="#decisions">Already answered</a><a href="#sheet">Answer sheet</a></div></div>
 <div class="chl" data-c="more"><a class="c" href="#more">Appendix</a><div class="sub"><a href="#manager">Prompt for the manager's laptop</a><a href="#record">For the record</a><a href="#sources">Sources</a></div></div>
 </div></div></details></nav>
@@ -611,7 +611,7 @@ main{max-width:none}.chap>section:not(.gal),.chap>.more,.chap>header{max-width:9
 <div class="chap" id="start" data-t="Start here">
 <header class="top0"><h1>Mira AI plan</h1>
 <p class="lede">Mira watches the world and your family’s money at the same time, and tells you when the two meet. You can talk to it like a person, hand it your papers, and ask it to check what people are trying to sell you. It runs on Unifolio’s own computers, with no AI fee.</p>
-<p class="when">Version 19, 29 December 2026. Still a plan: no app code, database or server was changed. Read this page first. Everything else is there when you need it.</p></header>
+<p class="when">Version 20, 29 December 2026. Still a plan: no app code, database or server was changed. Read this page first. Everything else is there when you need it.</p></header>
 <section id="newest2">
 <h2>New: accurate, and now fast</h2>
 <div class="five">
@@ -656,7 +656,8 @@ main{max-width:none}.chap>section:not(.gal),.chap>.more,.chap>header{max-width:9
 </section>
 <section id="changed3">
 <h2>What changed since the last version</h2>
-<ul><li><b>The second speed test is done,</b> and the speed problem is mostly solved on today's server. <a href="#servertest">Results</a>.</li>
+<ul><li><b>Who builds what is decided:</b> Codex, Antigravity and Claude each have their part. <a href="#builders-who">The table</a>.</li>
+<li><b>The second speed test is done,</b> and the speed problem is mostly solved on today's server. <a href="#servertest">Results</a>.</li>
 <li><b>Accuracy held.</b> The faster version got 289 of 300 right on the server, against 286 before. <a href="#accuracy">Accuracy</a>.</li>
 <li><b>Nobody has to type practice questions.</b> They come from public question sets, a free open model and Claude. <a href="#pretrain">The rules</a>.</li>
 <li><b>The bigger server can wait longer:</b> until about 300 people a day, not 200. <a href="#hosts">Costs</a>.</li>
@@ -1963,6 +1964,20 @@ main{max-width:none}.chap>section:not(.gal),.chap>.more,.chap>header{max-width:9
   <li><b>On staging:</b> two weeks of staff use, and the lawyer's review of the working version. Then real customers, when there is a production site.</li>
 </ol>
 <div class="note a"><b>The cost of one big release.</b><p>54 packages is a lot to test at once. If it runs long, packages 27, 34 and 42 can drop out without breaking the rest. The thinking layer, Pitch Check, Circle to ask and the statement hand-over should not.</p></div>
+</section><section id="builders-who"><h2>Who builds what</h2>
+<p class="lead">Claude plans the work and writes the prompts. You pass the prompts and reports between Claude, Codex and Antigravity, as in earlier builds.</p>
+<div class="scroll"><table class="slim"><tr><th>Work</th><th>Who</th></tr><tr><td>Database, APIs, all money calculations, and connecting Gemma and the checker to the app</td><td data-l="Who"><b>Codex</b></td></tr>
+<tr><td>Repeatable scripts for training, testing and swapping in a new checker</td><td data-l="Who"><b>Codex</b></td></tr>
+<tr><td>Choosing and cleaning the practice questions, running the training, studying the mistakes</td><td data-l="Who"><b>Claude Opus 5.6, high</b></td></tr>
+<tr><td>Gemma's instructions and the safety rules</td><td data-l="Who"><b>Claude Opus 5.6, high</b></td></tr>
+<tr><td>Mira's panel, pop-up, cards and other screens</td><td data-l="Who"><b>Antigravity</b></td></tr>
+<tr><td>Handoffs, routine reviews and commits</td><td data-l="Who"><b>Claude</b>, with Sonnet for the routine reviews</td></tr>
+<tr><td>Final review of each big batch</td><td data-l="Who"><b>Claude Opus 5.6</b></td></tr>
+<tr><td>Staging, and tests with the real Gemma</td><td data-l="Who"><b>Your manager's Claude</b>, using a guide</td></tr></table></div>
+<h3>Three rules</h3>
+<ol><li><b>The test questions stay out of training.</b> Codex does not see them either. Otherwise a good score could just mean Mira has seen the answers.</li>
+<li><b>Claude does not mark its own work.</b> You and one reviewer correct the final test set and approve the launch (<a href="#d-O10">O10</a>).</li>
+<li><b>Codex and Antigravity do not write practice questions.</b> Their makers may limit training on their output, and we have not checked. We use only the <a href="#pretrain">sources already in this plan</a>.</li></ol>
 </section><section id='changes'><h2>What changes in the app</h2><details class="more"><summary>Front end<span>Where Mira opens, new parts, behaviour</span></summary><div class="in"><section id="frontend">
 <h2>Front end</h2>
 <p class="lead">One new feature folder. The "coming soon" popup is replaced everywhere it appears. No new framework.</p>
@@ -2706,7 +2721,7 @@ function card(d){
 var KEY="mira-plan-v2",out=document.getElementById("out"),st=document.getElementById("cstate");
 function pick(id){var c=document.querySelector('input[name="r-'+id+'"]:checked');return c?+c.value:-1}
 function build(save){
-  var L=["Mira AI plan, 29 Dec 2026, version 19: answers",""],K={};
+  var L=["Mira AI plan, 29 Dec 2026, version 20: answers",""],K={};
   D.forEach(function(d){var p=pick(d.id),n=document.getElementById("n-"+d.id).value.trim();K[d.id]=[p,n];
     L.push(d.id+". "+d.t);L.push("  "+(p<0?"No pick":"ABCD"[p]+". "+d.o[p][0]));if(n)L.push("  Note: "+n)});
   if(window.miraIdeas)L=L.concat([""],window.miraIdeas());out.value=L.join("\n");
