@@ -128,6 +128,34 @@ export const MIRA_COPY: Record<Lang, {
   confirmCell: string;
   addPicture: string;
   editFieldSave: string;
+  pitchTitle: string;
+  pitchSubtitle: string;
+  pitchToldHeading: string;
+  pitchTextareaAria: string;
+  pitchCheckButton: string;
+  pitchSavePromise: string;
+  pitchSavedToast: string;
+  promiseBookTitle: string;
+  promiseBookSubtitle: string;
+  promiseCount: string;
+  promiseOne: string;
+  promiseEmpty: string;
+  promiseDiffers: string;
+  promiseMatches: string;
+  promiseWaiting: string;
+  promiseToldLabel: string;
+  promisePaperPageLabel: string;
+  promisePaperLabel: string;
+  promiseDaysLeft: string;
+  promiseReturnNote: string;
+  promiseDraftBtn: string;
+  promiseOpenPageBtn: string;
+  promiseDropTitle: string;
+  promiseDropSub: string;
+  promisePasteBtn: string;
+  promiseAddFileBtn: string;
+  promiseSayItBtn: string;
+  promiseDraftTitle: string;
 }> = {
   en: {
     name: "Mira",
@@ -267,6 +295,34 @@ export const MIRA_COPY: Record<Lang, {
     confirmCell: "Confirm",
     addPicture: "Add a picture",
     editFieldSave: "Save",
+    pitchTitle: "Pitch Check",
+    pitchSubtitle: "Facts and questions, not a verdict",
+    pitchToldHeading: "What you were told",
+    pitchTextareaAria: "The pitch",
+    pitchCheckButton: "Check this pitch",
+    pitchSavePromise: "Save to Promise Book",
+    pitchSavedToast: "Saved to Promise Book.",
+    promiseBookTitle: "Promise Book",
+    promiseBookSubtitle: "What your family was told, and what the papers say.",
+    promiseCount: "{n} promises",
+    promiseOne: "1 promise",
+    promiseEmpty: "No promises saved yet.",
+    promiseDiffers: "Differs",
+    promiseMatches: "Matches",
+    promiseWaiting: "Not bought",
+    promiseToldLabel: "What you were told",
+    promisePaperPageLabel: "What the policy says, page {page}",
+    promisePaperLabel: "What the papers say",
+    promiseDaysLeft: "{n} days left",
+    promiseReturnNote: "to return this policy, if the 30-day rule applies to it. Ends {date}.",
+    promiseDraftBtn: "Draft a message to the insurer",
+    promiseOpenPageBtn: "Open page {page}",
+    promiseDropTitle: "Is someone selling you something now?",
+    promiseDropSub: "Paste the message, add a photo or PDF, or say what they told you.",
+    promisePasteBtn: "Paste a message",
+    promiseAddFileBtn: "Add a photo or PDF",
+    promiseSayItBtn: "Say it",
+    promiseDraftTitle: "Message to the insurer",
   },
   hi: {
     name: "Mira",
@@ -402,6 +458,34 @@ export const MIRA_COPY: Record<Lang, {
     confirmCell: "पक्का कीजिए",
     addPicture: "तस्वीर डालिए",
     editFieldSave: "सेव कीजिए",
+    pitchTitle: "पिच जाँच",
+    pitchSubtitle: "तथ्य और सवाल, कोई फ़ैसला नहीं",
+    pitchToldHeading: "आपसे क्या कहा गया",
+    pitchTextareaAria: "पिच",
+    pitchCheckButton: "इस पिच को जाँचिए",
+    pitchSavePromise: "वादा पुस्तिका में सहेजिए",
+    pitchSavedToast: "वादा पुस्तिका में सहेज दिया गया।",
+    promiseBookTitle: "वादा पुस्तिका",
+    promiseBookSubtitle: "आपके परिवार से क्या कहा गया, और काग़ज़ क्या कहते हैं।",
+    promiseCount: "{n} वादे",
+    promiseOne: "1 वादा",
+    promiseEmpty: "अभी कोई वादा सहेजा नहीं गया है।",
+    promiseDiffers: "अंतर है",
+    promiseMatches: "मेल खाता है",
+    promiseWaiting: "ख़रीदा नहीं गया",
+    promiseToldLabel: "आपसे क्या कहा गया",
+    promisePaperPageLabel: "पॉलिसी क्या कहती है, पेज {page}",
+    promisePaperLabel: "काग़ज़ क्या कहते हैं",
+    promiseDaysLeft: "{n} दिन बाकी",
+    promiseReturnNote: "इस पॉलिसी को वापस करने के लिए, यदि 30-दिन का नियम लागू होता है। {date} को समाप्त।",
+    promiseDraftBtn: "बीमा कंपनी के लिए संदेश लिखिए",
+    promiseOpenPageBtn: "पेज {page} खोलिए",
+    promiseDropTitle: "क्या अभी कोई आपको कुछ बेच रहा है?",
+    promiseDropSub: "संदेश पेस्ट कीजिए, फ़ोटो या PDF जोड़िए, या बताइए कि उन्होंने क्या कहा।",
+    promisePasteBtn: "संदेश पेस्ट कीजिए",
+    promiseAddFileBtn: "फ़ोटो या PDF जोड़िए",
+    promiseSayItBtn: "बोलकर बताइए",
+    promiseDraftTitle: "बीमा कंपनी को संदेश",
   },
 };
 

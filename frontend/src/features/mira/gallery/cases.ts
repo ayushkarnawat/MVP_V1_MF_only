@@ -49,6 +49,10 @@ import { liveCheckSell } from "../fixtures/live-check-sell";
 import { liveCheckBuy } from "../fixtures/live-check-buy";
 import { liveCheckSip } from "../fixtures/live-check-sip";
 import { liveCheckPayment } from "../fixtures/live-check-payment";
+import { n1 } from "../fixtures/n1";
+import { n2 } from "../fixtures/n2";
+import { n3 } from "../fixtures/n3";
+import { livePitchResult } from "../fixtures/livePitchResult";
 import type { GalleryCase } from "../uiTypes";
 
 export const GALLERY_CASES: GalleryCase[] = [
@@ -103,6 +107,10 @@ export const GALLERY_CASES: GalleryCase[] = [
   liveCheckBuy,
   liveCheckSip,
   liveCheckPayment,
+  n1,
+  n2,
+  n3,
+  livePitchResult,
 ];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {

@@ -1,5 +1,7 @@
 // Types only the screens need. types.ts is the contract with the server: a back-end test compares its names.
 import type { PointsIn } from "./miraApi";
+import type { PitchStaticData } from "./pitch/PitchCheck";
+import type { PromiseBookStaticData } from "./promises/PromiseBook";
 import type { Do, Row, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
 
 export type Mark = { kind: "lit" | "pointer" | "circle" | "fill"; box: [number, number, number, number]; label?: string };
@@ -55,6 +57,9 @@ export interface GalleryCase {
   sheet?: WideSheet;
   job?: Job;
   lives?: LivesCaseData;
+  pitch?: PitchStaticData;
+  promises?: PromiseBookStaticData;
+  brochure?: { title: string; headline: string; sub: string; note: string };
   marks?: Mark[];
   toast?: ToastItem;
   greetingName?: string;

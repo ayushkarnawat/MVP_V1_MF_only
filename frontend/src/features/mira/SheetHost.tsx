@@ -11,6 +11,7 @@ const LazyOrderCheck = lazy(() => import("./sheets/OrderCheck").then(m => ({ def
 const LazyMonthView = lazy(() => import("./sheets/MonthView").then(m => ({ default: m.MonthView })));
 const LazyCompareApps = lazy(() => import("./sheets/CompareApps").then(m => ({ default: m.CompareApps })));
 const LazyActivity = lazy(() => import("./jobs/Activity").then(m => ({ default: m.Activity })));
+const LazyPitchCheck = lazy(() => import("./pitch/PitchCheck").then(m => ({ default: m.PitchCheck })));
 
 export interface SheetHostProps {
   sheet: Sheet;
@@ -36,6 +37,13 @@ export function SheetHost({
   onDo,
   onClose,
 }: SheetHostProps) {
+  if (sheet === "pitch") {
+    return (
+      <Suspense fallback={null}>
+        <LazyPitchCheck id={id} memberId={memberId} language={language} onDo={onDo} onClose={onClose} />
+      </Suspense>
+    );
+  }
   const copy = MIRA_COPY[language];
   const [data, setData] = useState<WideSheet | null>(null);
   const [busy, setBusy] = useState(true);

@@ -314,3 +314,80 @@ export async function deleteOutgoing(
   });
   return (await res.json()) as WideSheet;
 }
+
+export interface MiraPromise {
+  id: string;
+  about: string;
+  person: string | null;
+  promised: string;
+  found: string | null;
+  status: "differs" | "matches" | "waiting";
+  return_by: string | null;
+  document: { id: string; name: string; page: number } | null;
+}
+
+export async function checkPitch(
+  body: { text: string; source: string; sliders?: Record<string, string> },
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch("/mira/pitches", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export async function updatePitch(
+  id: string,
+  body: { text?: string; source?: string; sliders?: Record<string, string> },
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch(`/mira/pitches/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export async function listPromises(signal?: AbortSignal): Promise<MiraPromise[]> {
+  const res = await miraFetch("/mira/promises", { signal });
+  return (await res.json()) as MiraPromise[];
+}
+
+export async function savePromise(
+  body: Partial<MiraPromise> & { pitch_id?: string },
+  signal?: AbortSignal,
+): Promise<MiraPromise> {
+  const res = await miraFetch("/mira/promises", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as MiraPromise;
+}
+
+export async function updatePromise(
+  id: string,
+  body: Partial<MiraPromise>,
+  signal?: AbortSignal,
+): Promise<MiraPromise> {
+  const res = await miraFetch(`/mira/promises/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as MiraPromise;
+}
+
+export async function deletePromise(id: string, signal?: AbortSignal): Promise<void> {
+  await miraFetch(`/mira/promises/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    signal,
+  });
+}
