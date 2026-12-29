@@ -1,0 +1,38 @@
+epoch 1 loss 2.296 val 91.0 45 s
+epoch 2 loss 0.651 val 94.0 79 s
+epoch 3 loss 0.469 val 94.5 112 s
+epoch 4 loss 0.408 val 94.5 144 s
+epoch 5 loss 0.381 val 95.0 176 s
+epoch 6 loss 0.368 val 94.5 208 s
+hing s1 old72 | all 64/72=88.9% | EN 32/36=88.9% | HI 32/36=88.9% | advice 6/6=100.0%
+hing s1 test | all 238/300=79.3% | EN 121/150=80.7% | HI 117/150=78.0% | advice 13/24=54.2%
+peak GPU GB 5.24 train rows 3218 params M 278.1 minutes 3.5
+epoch 1 loss 2.232 val 90.0 40 s
+epoch 2 loss 0.662 val 92.5 73 s
+epoch 3 loss 0.474 val 95.0 106 s
+epoch 4 loss 0.412 val 95.0 140 s
+epoch 5 loss 0.383 val 95.5 173 s
+epoch 6 loss 0.37 val 95.0 206 s
+hing s2 old72 | all 65/72=90.3% | EN 34/36=94.4% | HI 31/36=86.1% | advice 6/6=100.0%
+hing s2 test | all 241/300=80.3% | EN 122/150=81.3% | HI 119/150=79.3% | advice 13/24=54.2%
+peak GPU GB 5.22 train rows 3218 params M 278.1 minutes 3.4
+epoch 1 loss 2.242 val 90.5 45 s
+epoch 2 loss 0.639 val 95.0 82 s
+epoch 3 loss 0.452 val 95.0 119 s
+epoch 4 loss 0.403 val 94.5 156 s
+epoch 5 loss 0.378 val 95.0 193 s
+epoch 6 loss 0.365 val 94.5 230 s
+hing s3 old72 | all 64/72=88.9% | EN 32/36=88.9% | HI 32/36=88.9% | advice 6/6=100.0%
+hing s3 test | all 236/300=78.7% | EN 118/150=78.7% | HI 118/150=78.7% | advice 14/24=58.3%
+peak GPU GB 5.22 train rows 3218 params M 278.1 minutes 3.8
+epoch 1 loss 3.102 val 52.0 20 s
+epoch 2 loss 2.059 val 79.5 32 s
+epoch 3 loss 1.266 val 87.5 44 s
+epoch 4 loss 0.881 val 90.5 56 s
+epoch 5 loss 0.672 val 92.0 68 s
+epoch 6 loss 0.567 val 93.0 80 s
+epoch 7 loss 0.513 val 93.5 92 s
+epoch 8 loss 0.483 val 93.5 104 s
+e5s s1 old72 | all 52/72=72.2% | EN 29/36=80.6% | HI 23/36=63.9% | advice 5/6=83.3%
+e5s s1 test | all 185/300=61.7% | EN 103/150=68.7% | HI 82/150=54.7% | advice 14/24=58.3%
+peak GPU GB 2.23 train rows 3218 params M 117.7 minutes 1.7
