@@ -20,7 +20,7 @@ div.mira-rw  (box)  1032 405 352 59  14/400  rgb(17,17,17)  0px
 span  "Your Vault documents"  1032 415 140 40  14/400  rgb(17,17,17)  0px
 small  "Read only to answer you"  1032 436 140 19  12.5/400  rgb(107,107,107)  0px
 span.mira-tg  (box)  1344 424 40 23  14/400  rgb(17,17,17)  99px
-span.mira-chk  "Nothing is saved until you say yes."  1009 503 398 20  13/400  rgb(107,107,107)  0px
+span.mira-chk  "Mira changes nothing without your yes."  1009 503 398 20  13/400  rgb(107,107,107)  0px
 span.mira-chk  "Mira never buys, sells or moves money."  1009 531 398 20  13/400  rgb(107,107,107)  0px
 span.mira-chk  "You can stop at any time in Data & Privacy."  1009 558 398 20  13/400  rgb(107,107,107)  0px
 button.mira-pl.mira-s  "Agree and start"  1009 598 131 40  14.5/400  rgb(17,17,17)  99px

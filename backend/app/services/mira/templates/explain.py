@@ -1,0 +1,32 @@
+"""Explain and the detective. Read common.py first. Every "hi" text: needs a Hindi speaker."""
+
+TEXTS = {
+    "explain.term.own_case": {"en": ("In your case: {figure}.",), "hi": ("आपके मामले में: {figure}।",)},
+    "explain.term.none": {"en": ("I don't have an approved explanation yet.",), "hi": ("इसकी मंज़ूर की हुई जानकारी अभी मेरे पास नहीं है।",)},
+    "explain.how_calculated": {"en": ("This is how {figure} is worked out:",), "hi": ("{figure} का हिसाब ऐसे लगता है:",)},
+    "explain.how_calculated.differs": {"en": ("The two figures differ because of {reason}.",), "hi": ("दोनों आँकड़े {reason} की वजह से अलग हैं।",)},
+    "reason.dates": {"en": ("different dates",), "hi": ("अलग तारीख़ों",)},
+    "reason.folios": {"en": ("folios that one of them leaves out",), "hi": ("एक में छूटे हुए फ़ोलियो",)},
+    "reason.flows": {"en": ("payments that one of them does not count",), "hi": ("एक में न गिने गए लेन-देन",)},
+    "explain.app_help": {"en": ("You can do that here:",), "hi": ("यह आप यहाँ कर सकते हैं:",)},
+    # Screen k2.
+    "explain.why_moved.noticed": {"en": ("{fund} moved {change} while your other funds moved {others}. That is unusual.",), "hi": ("{fund} में {change} का बदलाव आया, जबकि आपके बाकी फंड में {others} का। यह आम बात नहीं है।",)},
+    "explain.why_moved.together": {"en": ("{fund} moved {change}, much like your other funds.",), "hi": ("{fund} में {change} का बदलाव आया, लगभग आपके बाकी फंड जितना।",)},
+    "guess.fund": {"en": ("a problem in the fund",), "hi": ("फंड की अपनी दिक्कत",)},
+    "guess.market": {"en": ("the whole market moved",), "hi": ("पूरा बाज़ार हिला",)},
+    "guess.sector": {"en": ("{sector} shares",), "hi": ("{sector} के शेयर",)},
+    "guess.money": {"en": ("new money or a sale",), "hi": ("नया पैसा या बिक्री",)},
+    "guess.fund.no": {"en": ("No. Similar funds moved {similar}.",), "hi": ("नहीं। ऐसे ही दूसरे फंड में {similar} का बदलाव आया।",)},
+    "guess.fund.yes": {"en": ("Likely. Similar funds moved only {similar}.",), "hi": ("संभव है। ऐसे ही दूसरे फंड में सिर्फ़ {similar} का बदलाव आया।",)},
+    "guess.market.no": {"en": ("No. The broad market moved {market}.",), "hi": ("नहीं। पूरे बाज़ार में {market} का बदलाव आया।",)},
+    "guess.market.yes": {"en": ("Likely. The broad market moved {market}.",), "hi": ("संभव है। पूरे बाज़ार में {market} का बदलाव आया।",)},
+    "guess.sector.yes": {"en": ("Likely. {sector} shares moved {moved}, and {reports} news reports give the same reason.",), "hi": ("संभव है। {sector} के शेयरों में {moved} का बदलाव आया, और {reports} ख़बरें यही वजह बताती हैं।",)},
+    "guess.sector.no": {"en": ("No. {sector} shares moved {moved}.",), "hi": ("नहीं। {sector} के शेयरों में {moved} का बदलाव आया।",)},
+    "guess.open": {"en": ("Still open: {point}",), "hi": ("अभी साफ़ नहीं: {point}",)},
+    "open.few_similar": {"en": ("There are fewer than five similar funds to compare with.",), "hi": ("तुलना के लिए ऐसे पाँच फंड भी नहीं हैं।",)},
+    "open.not_in_prices": {"en": ("This is not in Indian prices yet.",), "hi": ("यह अभी भारतीय दामों में नहीं आया है।",)},
+    "sure.fairly": {"en": ("Fairly sure",), "hi": ("काफ़ी हद तक पक्का",)},
+    "sure.partly": {"en": ("Not very sure",), "hi": ("बहुत पक्का नहीं",)},
+    "sure.none": {"en": ("I cannot tell why this happened.",), "hi": ("ऐसा क्यों हुआ, यह मैं नहीं बता सकती।",)},
+    "guess.was_wrong": {"en": ("On {date} I gave {old} as the reason. The later prices do not support that.",), "hi": ("{date} को मैंने वजह {old} बताई थी। बाद के दाम इससे मेल नहीं खाते।",)},
+}
