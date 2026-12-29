@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-HEAD_REVISION = "0104"
+HEAD_REVISION = "0110"
 
 
 def test_pipeline_intakes_0102_upgrade_downgrade(monkeypatch):
@@ -2609,5 +2609,78 @@ def test_x1_scheme_search_columns_sqlite_roundtrip(x1_search_columns_migration):
                     migration.downgrade()
                     assert {c["name"] for c in inspect(connection).get_columns("schemes")} == {"id", "name"}
                     assert connection.execute(text("SELECT name FROM schemes")).scalar_one() == "Preserved"
+    finally:
+        engine.dispose()
+
+
+def _mira_columns_match(url):
+    """The six Mira migrations build what the models describe: columns, optional or not, and indexes."""
+    from sqlalchemy import create_engine, inspect
+    from app.db.base import Base
+    import app.models  # noqa: F401
+    engine = create_engine(url)
+    try:
+        found = inspect(engine)
+        tables = [t for t in Base.metadata.sorted_tables if t.name.startswith("mira_") or t.name == "user_reminders"]
+        assert len(tables) == 21
+        for table in tables:
+            assert {c["name"]: c["nullable"] for c in found.get_columns(table.name)} == {c.name: c.nullable for c in table.columns}, table.name
+            assert {i.name for i in table.indexes if i.name != "ix_mira_library_fts"} <= {i["name"] for i in found.get_indexes(table.name)}, table.name
+            assert {(tuple(k["constrained_columns"]), k["referred_table"], (k["options"].get("ondelete") or "").upper()) for k in found.get_foreign_keys(table.name)} == {
+                ((k.parent.name,), k.column.table.name, (k.ondelete or "").upper()) for k in table.foreign_keys}, table.name
+    finally:
+        engine.dispose()
+
+
+def _mira_round_trip(url):
+    for direction, revision in (("upgrade", "0104"), ("upgrade", "0110"), ("downgrade", "0104"), ("upgrade", "0110")):
+        done = _alembic(direction, revision)
+        assert done.returncode == 0, done.stderr[-2000:]
+    _mira_columns_match(url)
+
+
+def test_mira_migrations_up_and_down(tmp_path, monkeypatch):
+    url = f"sqlite:///{tmp_path / 'mira.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    _mira_round_trip(url)
+
+
+@pytest.mark.postgres
+def test_mira_migrations_up_and_down_postgres(monkeypatch):
+    import os
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL unset")
+    monkeypatch.setenv("DATABASE_URL", url)
+    _mira_round_trip(url)
+
+
+@pytest.mark.postgres
+def test_account_deletion_leaves_no_mira_row(monkeypatch):
+    import os
+    from datetime import datetime, timezone
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from app.models.user import User
+    from app.services.admin.user_data import prepare_erasure, remaining_account_rows
+    from tests.services.mira.test_tables import seed_owned
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL unset")
+    monkeypatch.setenv("DATABASE_URL", url)
+    assert _alembic("upgrade", "0110").returncode == 0
+    engine = create_engine(url)
+    try:
+        with Session(engine) as db:
+            user = User(phone_number="+919000000099", created_at=datetime.now(timezone.utc))
+            db.add(user)
+            db.flush()
+            seed_owned(db, user)
+            user_id = user.id
+            prepare_erasure(db, user_id)
+            db.delete(user)
+            db.flush()
+            assert not remaining_account_rows(db, user_id)
+            db.rollback()
     finally:
         engine.dispose()

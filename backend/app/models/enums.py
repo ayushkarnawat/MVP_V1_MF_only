@@ -184,6 +184,12 @@ class ConsentDocumentType(str, enum.Enum):
     VAULT_FORWARDING = "vault_forwarding"
     EXPLORE_PORTFOLIO_FIT = "explore_portfolio_fit"
     ASSET_TRACKING = "asset_tracking"
+    MIRA = "mira"
+    MIRA_JOURNAL = "mira_journal"
+    MIRA_VAULT = "mira_vault"
+    MIRA_VOICE = "mira_voice"
+    MIRA_PICTURES = "mira_pictures"
+    MIRA_TRAINING = "mira_training"
 
 
 class ConsentAction(str, enum.Enum):
@@ -193,6 +199,12 @@ class ConsentAction(str, enum.Enum):
 
 class ConsentPurpose(str, enum.Enum):
     ASSET_TRACKING = "asset_tracking"
+    MIRA = "mira"
+    MIRA_JOURNAL = "mira_journal"
+    MIRA_VAULT = "mira_vault"
+    MIRA_VOICE = "mira_voice"
+    MIRA_PICTURES = "mira_pictures"
+    MIRA_TRAINING = "mira_training"
     SERVICE_AGREEMENT = "service_agreement"
     ACCOUNT_AND_AUTHENTICATION = "account_and_authentication"
     PORTFOLIO_TRACKING_ANALYTICS = "portfolio_tracking_analytics"

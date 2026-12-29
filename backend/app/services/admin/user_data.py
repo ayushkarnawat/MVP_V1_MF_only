@@ -18,6 +18,7 @@ from app.models.admin_modules import AdminNote, EmailEvent, PrivacyRequest
 from app.models.analytics import AnalyticsRecomputeStatus, AnalyticsSection
 from app.models.auth import AuthIdentity, ContactChangeEvent, HeadChangeRequest, OtpRequest, PendingIdentityVerification, Session as UserSession
 from app.models.consent import ConsentRecord
+from app.models.mira import (MiraThread, MiraTurn, MiraReceipt, MiraFeedback, MiraUsageDaily, MiraPreference, MiraMemory, MiraWatch, UserReminder, MiraBriefing, MiraGoalProfile, MiraSuggestion, MiraInvestigation, MiraPitch, MiraPromise, MiraJob, MiraJobStep, MiraOutgoing)
 from app.models.contacts import Contact
 from app.models.folio import Folio
 from app.models.folio_fact import FolioFact, FolioFactHistory
@@ -49,6 +50,25 @@ class UserTable:
 # Children precede their parents. The registry also drives cleanup before the
 # existing cascade, which remains responsible for retained CAS file deletion.
 USER_DATA = (
+    UserTable(MiraOutgoing, "user_id", True),
+    UserTable(MiraJobStep, "job_id", True),
+    UserTable(MiraJob, "user_id", True),
+    UserTable(MiraPromise, "user_id", True),
+    UserTable(MiraPitch, "user_id", True),
+    UserTable(MiraInvestigation, "briefing_id", True),
+    UserTable(MiraSuggestion, "user_id", True),
+    UserTable(MiraGoalProfile, "user_id", True),
+    UserTable(MiraBriefing, "user_id", True),
+    UserTable(UserReminder, "user_id", True),
+    UserTable(MiraWatch, "user_id", True),
+    UserTable(MiraMemory, "user_id", True),
+    UserTable(MiraPreference, "user_id", True),
+    UserTable(MiraUsageDaily, "user_id", True),
+    UserTable(MiraFeedback, "turn_id", True),
+    UserTable(MiraReceipt, "user_id", True),
+    UserTable(MiraTurn, "user_id", True),
+    UserTable(MiraThread, "user_id", True),
+
     UserTable(AssetReminderState, "asset_id", True),
     UserTable(LiabilityBalance, "liability_id", True),
     UserTable(AssetOwner, "asset_id", True),
@@ -102,6 +122,26 @@ EXCLUDED: dict[str, str] = {
 }
 
 _FIELDS = {
+
+    "mira_threads":"id user_id member_scope page_context slots saved created_at last_turn_at expires_at",
+    "mira_turns":"id thread_id user_id language route_step skill_keys blocks outcome model_version duration_ms created_at",
+    "mira_receipts":"id turn_id user_id skill_key skill_version inputs figures data_dates missing rule_version",
+    "mira_feedback":"id turn_id helpful reason_code created_at",
+    "mira_usage_daily":"user_id day questions model_questions model_ms",
+    "mira_preferences":"user_id language last_seen_at show_popup updated_at",
+    "mira_memories":"id user_id kind source_turn_id confirmed_at",
+    "mira_watches":"id user_id member_id skill_key inputs condition active last_checked_at last_fired_at",
+    "user_reminders":"id user_id member_id title link next_on repeat channels active",
+    "mira_briefings":"id user_id since until facts_json model shown_at reaction",
+    "mira_goal_profiles":"id user_id member_id goal name amount target_date movable included comfort emergency_months updated_at",
+    "mira_suggestions":"id user_id kind scheme_id amount reasons_json risks_json rule_version score_as_of reaction later_result_json created_at",
+    "mira_investigations":"id briefing_id recipe guesses_json checks_json open_points later_result",
+    "mira_pitches":"id user_id member_id source_kind claims checks rule_version created_at",
+    "mira_promises":"id pitch_id user_id member_id claim_key promised told_on vault_document_id found status return_by",
+    "mira_jobs":"id user_id member_id kind status source created_at confirmed_at expires_at",
+    "mira_job_steps":"id job_id step_no action target_kind target_id done_at undone_at",
+    "mira_outgoings":"id user_id member_id label frequency next_date source document_id ended_on",
+
     "asset_reminder_state":"id user_id asset_id kind value_date created_at",
     "assets":"id user_id asset_class subtype name status acquired_on acquired_on_precision cost_basis_kind entry_precision source created_at updated_at",
     "asset_owners":"id asset_id household_member_id external_label share_pct",
@@ -185,7 +225,9 @@ def _scope(db: Session, account_id: uuid.UUID) -> dict[str, object]:
     imports = select(Import.id).where(Import.household_member_id.in_(members))
     deliveries = select(NotificationDelivery.id).where(NotificationDelivery.account_id == account_id)
     notes = select(JournalNote.id).where(JournalNote.user_id == account_id)
-    return {"owner_user_id":account_id, "note_id":notes, "id":account_id, "user_id":account_id, "account_id":account_id, "matched_user_id":account_id,
+    return {"turn_id":select(MiraTurn.id).where(MiraTurn.user_id == account_id),
+            "briefing_id":select(MiraBriefing.id).where(MiraBriefing.user_id == account_id),
+            "job_id":select(MiraJob.id).where(MiraJob.user_id == account_id), "owner_user_id":account_id, "note_id":notes, "id":account_id, "user_id":account_id, "account_id":account_id, "matched_user_id":account_id,
             "household_member_id":members, "member_id":members, "folio_id":folios,
             "import_id":imports, "delivery_id":deliveries, "asset_id":assets, "liability_id":liabilities}
 
@@ -232,7 +274,7 @@ def prepare_erasure(db: Session, account_id: uuid.UUID) -> None:
     for entry in USER_DATA:
         if entry.model is Contact:
             contacts_privacy.delete_for_user(db, account_id)
-        elif entry.model in cleanup:
+        elif entry.model in cleanup or entry.model.__module__ == "app.models.mira":
             db.query(entry.model).filter(_condition(db, entry, account_id)).delete(synchronize_session=False)
 
 

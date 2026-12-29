@@ -21,6 +21,7 @@ from app.models import (  # noqa: F401
     member_coverage,
     member_history,
     mfc_hit,
+    mira,
     news,
     notifications,
     page_speed,

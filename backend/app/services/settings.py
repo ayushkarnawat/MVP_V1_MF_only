@@ -64,7 +64,7 @@ KNOWN_SETTING_KEYS: dict[str, tuple[Any, str]] = {
     "reminders.sgb_maturity_days": (60, "days"),
     "reminders.loan_balance_months": (6, "months"),
 }
-KNOWN_FLAG_KEYS: tuple[str, ...] = ("mfcentral", "vault_forwarding", "scenario_hypotheticals", "gold", "real_estate", "assets.minors_enabled")
+KNOWN_FLAG_KEYS: tuple[str, ...] = ("mfcentral", "vault_forwarding", "scenario_hypotheticals", "gold", "real_estate", "assets.minors_enabled", "mira", "mira_model", "mira_checker", "mira_suggestions", "mira_voice", "mira_pictures")
 
 
 def clear_settings_cache() -> None:

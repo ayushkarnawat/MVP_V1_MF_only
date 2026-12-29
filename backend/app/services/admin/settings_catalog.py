@@ -83,7 +83,10 @@ def flags(db: Session, actor: AdminUser) -> list[FlagRow]:
             "scenario_hypotheticals": "Scenario hypotheticals", "tutorial_links": "Tutorial links",
             "monthly_reminder_email": "Monthly reminder email", "news": "News", "nse_symbol_fill": "NSE symbol fill",
             "gold": "Gold", "real_estate": "Real estate",
-                "assets.minors_enabled": "Minors' assets"}[key],
+                "assets.minors_enabled": "Minors' assets", "mira": "Mira",
+                "mira_model": "Mira: language model", "mira_checker": "Mira: checker",
+                "mira_suggestions": "Mira: suggestions", "mira_voice": "Mira: voice",
+                "mira_pictures": "Mira: pictures"}[key],
             note="Only the current environment can be changed here.", cells=cells,
             last_change=approved[0].at if approved else None))
     return result
