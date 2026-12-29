@@ -1,0 +1,56 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.api.mira.status import consented_user
+from app.db.session import get_db
+from app.main import app
+from app.models.mira import MiraOutgoing
+from app.models.user import User
+
+
+@pytest.fixture
+def signed_in(db_session):
+    user = User(phone_number='+919000000041', created_at=datetime.now(timezone.utc))
+    db_session.add(user)
+    db_session.flush()
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[consented_user] = lambda: user
+    try:
+        yield TestClient(app), user
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_outgoings_get_and_sheet_have_the_same_contract(signed_in):
+    client, _ = signed_in
+    result = client.get('/mira/outgoings?month=2027-01')
+    assert result.status_code == 200
+    assert result.json()['sheet'] == 'month'
+    assert result.json() == client.get('/mira/sheets/month?month=2027-01').json()
+
+
+def test_outgoings_rejects_foreign_member(signed_in):
+    client, _ = signed_in
+    response = client.get(f'/mira/outgoings?month=2027-01&member_id={uuid4()}')
+    assert response.status_code == 404 and response.json()['code'] == 'not_found'
+
+
+def test_outgoing_post_requires_yes_and_has_no_user_input(signed_in, db_session):
+    client, _ = signed_in
+    body = {'label': 'Invented premium', 'amount': '500', 'frequency': 'annual', 'next_date': '2027-01-15'}
+    assert client.post('/mira/outgoings', json=body).status_code == 422
+    assert db_session.scalar(select(MiraOutgoing)) is None
+    assert client.post('/mira/outgoings', json={**body, 'confirmed': True, 'user_id': str(uuid4())}).status_code == 422
+    response = client.post('/mira/outgoings?month=2028-01', json={**body, 'confirmed': True})
+    assert response.status_code == 200 and response.json()['sheet'] == 'month'
+    assert db_session.scalar(select(MiraOutgoing)).amount_encrypted != '500'
+
+
+def test_outgoing_delete_unknown_is_not_found(signed_in):
+    client, _ = signed_in
+    response = client.delete(f'/mira/outgoings?id={uuid4()}')
+    assert response.status_code == 404 and response.json()['code'] == 'not_found'

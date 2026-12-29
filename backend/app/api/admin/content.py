@@ -13,7 +13,7 @@ from app.services.admin import content
 
 router = APIRouter(prefix="/admin/api/content", tags=["admin-content"])
 
-Kind = Literal["consent", "tutorial", "email_template", "registrar_steps"]
+Kind = Literal["consent", "tutorial", "email_template", "registrar_steps", "mira_explainer"]
 
 # Human names for the Consent texts table. Unknown keys fall back to the key itself.
 DISPLAY_NAMES = {
