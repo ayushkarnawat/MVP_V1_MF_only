@@ -375,7 +375,7 @@ def quantum_performance(page: str) -> list[SchemePage]:
             continue
         managers, j = [], i
         while j < len(lines) and (found := _QUANTUM_SINCE.fullmatch(lines[j])):
-            managers.append({"name": found.group(1), "role": None, "since_raw": found.group(2)})
+            managers.append({"name": found.group(1), "role": None, "role_not_printed": True, "since_raw": found.group(2)})
             j += 1
         heading = lines[i - 1]
         footnote = " ".join(lines[j:]).partition("Quantum Mutual Fund.")

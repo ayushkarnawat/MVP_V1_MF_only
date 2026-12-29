@@ -241,14 +241,21 @@ def upsert_scheme_fund_managers(
         since_raw = manager.get("since_raw")
         since = _parse_managing_since(since_raw) if since_raw else None
         row = existing.get(name)
+        role = manager.get("role")
+        if role is None and manager.get("role_not_printed"):
+            # Quantum's readable pages carry no role: keep the one last stored for this person.
+            role = db.query(SchemeFundManager.role).filter(
+                SchemeFundManager.scheme_id == scheme.id, SchemeFundManager.manager_name == name,
+                SchemeFundManager.role.isnot(None),
+            ).order_by(SchemeFundManager.reference_period.desc()).limit(1).scalar()
         if row is None:
             db.add(SchemeFundManager(
-                id=uuid.uuid4(), scheme_id=scheme.id, manager_name=name, role=manager.get("role"),
+                id=uuid.uuid4(), scheme_id=scheme.id, manager_name=name, role=role,
                 sequence_order=order, managing_since_raw=since_raw, managing_since=since,
                 reference_period=reference_period, match_method=match_method, match_confidence=match_confidence,
             ))
         else:
-            row.role = manager.get("role")
+            row.role = role
             row.sequence_order = order
             row.managing_since_raw = since_raw
             row.managing_since = since
