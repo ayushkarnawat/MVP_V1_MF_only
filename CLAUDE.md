@@ -60,15 +60,15 @@ instead. See `docs/agents/domain.md`.
 
 ## Session State
 
-*(Pointer only. Updated 2026-12-18. Do not append session narrative here: it drifts. Current status lives in
+*(Pointer only. Updated 2026-12-29. Do not append session narrative here: it drifts. Current status lives in
 `session.md` (overwritten each session). Permanent history: `log.md` (append-only), `decisions.md`
 (product and technical decisions), `backend.md` and `database.md` (backend and schema changes),
 `Docs/orchestration/` (dated plans, handoffs, deploy guides and records) and `DEFERRED_FEATURES.md`.
 Older dated paragraphs that used to be here (Sept to Dec 2026) are in the git history of this file and in `log.md`.)*
 
-**Where things stand (18 Dec 2026):** the web app is feature complete for the current scope and deployed to the one
-staging environment (LeapSwitch VM, `ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag `qa-fixes-rc2`
-(`36a7d8f1`, Alembic 0099). QA round 3 is under way. Since 21 Dec 2026 `leapswitch-redesign` is the one working line
+**Where things stand (29 Dec 2026):** the web app is feature complete for the current scope and deployed to the one
+staging environment (LeapSwitch VM, `ls-redesign.unifolio.in`, admin at `admin.unifolio.in`) at tag `lt-sips-rr-rc1`
+(`27b3e3a5`, Alembic 0104). QA round 4 is under way. Since 21 Dec 2026 `leapswitch-redesign` is the one working line
 (branch rule in `AGENTS.md`). Details: `session.md`.
 
 **⚠ PRIORITY 1 — status not confirmed since the 10 Nov 2026 06:00 IST run date passed (outcome of that `fund-managers-monthly` run is not recorded in this checkout; ask the owner before calling it open or closed):** fund-manager factsheet access gaps. 10 fund houses (689 live funds) need a monthly hand import and 5 (33 funds) have no factsheet; no alert exists for a skipped month; AWS-blocking of the 40 "automatic" ones is only partly answered (the 28 Oct run from the LeapSwitch VM processed 34 of 40; HDFC 403 and JM 406 still blocked); HDFC's passive file is untested; the long-term fix (ask AMCs / license vendor data) is undecided. **When asked what's left, start here:** `DEFERRED_FEATURES.md`'s top section (to-do list in order) and `Docs/orchestration/subproject1-execution/a04-factsheet-access-gaps.html`.
