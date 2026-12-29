@@ -1319,3 +1319,9 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - Before staging: an Opus review of the whole Rule Radar build, fixes, a second Opus review of the fixes. Both done on 26 Dec. The guide is written when the owner asks for it.
 - **Kept as planned after the review:** an upload whose layout we do not recognise raises an alert, even if it was a wrong file.
 - **Life Cycle** is an eighth group in Explore. **Matching words:** "RTA", "SIP" and "SWP" count only at the start of a word, so 70 of the 200 past circulars match.
+
+## 2026-12-29: Mira, before wave 2 (owner)
+
+- **Five new screens approved** (`co1`, `act1`, `vc1`, `sc1`, `ci1`), as in `Docs/orchestration/mira-reference/pictures/new-five-light.jpg`. F6, F7, F11 and F12 may use them.
+- **Hindi typed in English letters:** Mira understands it and replies in Hindi script. There is no third language. The replies shown in `m4`, `j4` and `n5` are rewritten in Hindi script; the layout stays.
+- **Exam:** the second person who corrects it is the manager.
