@@ -11,4 +11,7 @@ TEXTS = {
     "costs.exit_load_today.none": {"en": ("No exit load on {amount} from {fund} today.",), "hi": ("आज {fund} से {amount} निकालने पर कोई एग्ज़िट लोड नहीं है।",)},
     "costs.exit_load_today.unknown": {"en": ("I don't have the exit load of {fund}, so I can't say it is zero.",), "hi": ("मेरे पास {fund} का एग्ज़िट लोड नहीं है, इसलिए इसे शून्य नहीं कह सकती।",)},
     "costs.missing": {"en": ("No cost figure for these years: {years}.",), "hi": ("इन सालों के ख़र्च का आँकड़ा नहीं है: {years}।",)},
+    "costs.exit_load_today.too_much": {"en": ("That is more than the {value} held in {fund}.",), "hi": ("{fund} में {value} ही हैं। यह रकम उससे ज़्यादा है।",)},
+    "costs.exit_load_today.locked": {"en": ("{fund} is still locked in for this amount.",), "hi": ("इतनी रकम के लिए {fund} अभी लॉक है।",)},
+    "costs.exit_load_today.pick_person": {"en": ("Exit load depends on the person. Whose units do you mean?",), "hi": ("एग्ज़िट लोड हर व्यक्ति के लिए अलग होता है। आप किनकी यूनिट के बारे में पूछ रहे हैं?",)},
 }

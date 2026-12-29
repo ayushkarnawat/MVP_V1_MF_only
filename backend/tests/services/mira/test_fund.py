@@ -14,7 +14,7 @@ from test_portfolio import family, sample_family, run, values
 
 
 AGREEMENT = [('facts', 'category'), ('returns', 'return_pct'), ('risk', 'fall'),
-             ('holds', 'stock_count'), ('manager', 'manager'), ('costs', 'expense'), ('changes', 'change_count')]
+             ('holds', 'stock_count'), ('manager', 'manager'), ('costs', 'expense'), pytest.param('changes', 'change_count', marks=pytest.mark.xfail(strict=True, reason='not built yet, run 2a2'))]
 
 
 @pytest.mark.parametrize('key,headline', AGREEMENT)

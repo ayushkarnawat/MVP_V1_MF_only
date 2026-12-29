@@ -75,4 +75,6 @@ TEXTS = {
     "memory.saved": {"en": ("I'll remember that. You can change it in Data & Privacy.",), "hi": ("याद रखूँगी। आप इसे डेटा और प्राइवेसी में बदल सकते हैं।",)},
     "watch.saved": {"en": ("I'll tell you when this happens: {condition}.",), "hi": ("ऐसा होने पर बताऊँगी: {condition}।",)},
     "watch.fired": {"en": ("You asked me to watch this: {condition}. It is now {value}.",), "hi": ("आपने इस पर नज़र रखने को कहा था: {condition}। अब यह {value} है।",)},
+    "missing.title": {"en": ("Not here yet",), "hi": ("यह अभी यहाँ नहीं है",)},
+    "guard.pressure": {"en": ("This sounds like someone is pushing you. You don’t have to decide now. Don’t share an OTP, a PIN or a password. If money has already gone, call 1930, the cyber crime helpline, right away.",), "hi": ("लगता है कोई आप पर दबाव डाल रहा है। आपको अभी कुछ तय करने की ज़रूरत नहीं है। OTP, PIN या पासवर्ड किसी को मत बताइए। अगर पैसे जा चुके हैं, तो तुरंत साइबर क्राइम हेल्पलाइन 1930 पर फ़ोन कीजिए।",)},
 }

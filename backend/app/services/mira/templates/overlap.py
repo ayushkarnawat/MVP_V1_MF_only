@@ -11,4 +11,9 @@ TEXTS = {
     "overlap.note": {"en": ("Overlap only shows shared stocks. It does not say which fund is better.",), "hi": ("समानता सिर्फ़ एक जैसे शेयर दिखाती है। यह नहीं बताती कि कौन सा फंड बेहतर है।",)},
     "overlap.source": {"en": ("From holdings files of {date}.",), "hi": ("{date} की होल्डिंग फ़ाइलों से।",)},
     "overlap.missing": {"en": ("I could read {share} of the holdings. The rest is not counted.",), "hi": ("मैं {share} होल्डिंग पढ़ सकी। बाकी इसमें नहीं गिनी गई।",)},
+    "overlap.one_fund": {"en": ("{fund} shares **{share}** of its holdings with the rest of {who:s} funds.",), "hi": ("{fund} की **{share}** होल्डिंग {who:ke} बाकी फंड जैसी है।",)},
+    "overlap.no_file": {"en": ("{fund} has no holdings file I can read, so I can’t compare it.",), "hi": ("{fund} की होल्डिंग की कोई फ़ाइल नहीं है जिसे मैं पढ़ सकूँ, इसलिए तुलना नहीं कर सकती।",)},
+    "overlap.not_held": {"en": ("{fund} is not among {who:s} funds.",), "hi": ("{fund}, {who:ke} फंड में नहीं है।",)},
+    "overlap.only_one": {"en": ("There is only one fund here, so there is nothing to compare.",), "hi": ("यहाँ एक ही फंड है, इसलिए तुलना के लिए कुछ नहीं है।",)},
+    "overlap.not_found": {"en": ("I couldn’t find {name} in the holdings files.",), "hi": ("होल्डिंग की फ़ाइलों में {name} नहीं मिला।",)},
 }
