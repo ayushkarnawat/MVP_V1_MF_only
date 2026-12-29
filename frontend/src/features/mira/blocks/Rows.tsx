@@ -6,12 +6,14 @@ export function Rows({
   rows,
   staticMode = false,
   onAction,
+  cardMarginTop,
 }: {
   style: RowStyle;
   head?: string[];
   rows: Row[];
   staticMode?: boolean;
   onAction?: (d: Do) => void;
+  cardMarginTop?: number;
 }) {
   switch (style) {
     case "facts":
@@ -166,7 +168,7 @@ export function Rows({
       return (
         <>
           {rows.map((r, i) => (
-            <div key={i} className="mira-sg">
+            <div key={i} className="mira-sg" style={cardMarginTop !== undefined ? { marginTop: cardMarginTop } : undefined}>
               <b>{r.label}</b>
               {r.sub && <p>{r.sub}</p>}
               {r.actions && r.actions.length > 0 && (

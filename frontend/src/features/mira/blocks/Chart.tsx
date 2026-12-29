@@ -1,5 +1,6 @@
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { Point, Slider } from "../types";
+import { TwoLines } from "../charts/TwoLines";
 import { Compare } from "./charts/Compare";
 import { Line } from "./charts/Line";
 import { Lots } from "./charts/Lots";
@@ -112,7 +113,11 @@ export function Chart({
       {chart === "split" && <Split points={points} plain={plain} />}
       {chart === "lots" && <Lots points={points} plain={plain} />}
       {chart === "compare" && <Compare points={points} plain={plain} />}
-      {(chart === "line" || chart === "month") && <Line points={points} plain={plain} />}
+      {chart === "line" && points.some(p => p.y2 !== undefined) ? (
+        <TwoLines points={points} plain={plain} />
+      ) : (
+        (chart === "line" || chart === "month") && <Line points={points} plain={plain} />
+      )}
       {chart === "sure" && <Sure points={points} plain={plain} />}
     </>
   );
