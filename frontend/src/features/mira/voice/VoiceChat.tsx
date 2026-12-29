@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerBlocks } from "../AnswerBlocks";
 import { MIRA_COPY } from "../copy";
 import { StepsLine } from "../StepsLine";
+import type { AnswerJobs } from "../Talk";
 import type { Do, Lang, Turn } from "../types";
 import { DEFAULT_WAVE_HEIGHTS } from "./Heard";
 import { speakAnswer, stopSpeaking } from "./speak";
@@ -20,6 +21,7 @@ export interface VoiceChatProps {
   onRetry?: () => void;
   onEnd: () => void;
   onAsk?: (text: string) => void;
+  jobs?: AnswerJobs;
 }
 
 export function VoiceChat({
@@ -35,6 +37,7 @@ export function VoiceChat({
   onAction,
   onRetry,
   onEnd,
+  jobs,
 }: VoiceChatProps) {
   const copy = MIRA_COPY[language];
   const [speaking, setSpeaking] = useState(false);
@@ -95,6 +98,7 @@ export function VoiceChat({
               blocks={turn.blocks}
               language={language}
               onAction={onAction}
+              {...jobs}
             />
             {speaking && index === turns.length - 1 && (
               <div className="mira-foot">
@@ -124,7 +128,7 @@ export function VoiceChat({
           </div>
         )}
         {reading && !pendingQuestion && <StepsLine steps={[copy.loading]} />}
-        {voiceError && <div className="mira-miss">{voiceError}</div>}
+        {voiceError && <div className="mira-miss" role="alert">{voiceError}</div>}
         <div className="mira-heard">
           <div className="mira-wv">
             {DEFAULT_WAVE_HEIGHTS.map((h, i) => (

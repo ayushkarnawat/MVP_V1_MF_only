@@ -138,18 +138,18 @@ describe("Packet F9: PitchCheck, Claims, WhatYouWereTold", () => {
       marks: [{ start: 0, end: 10, number: 1 }],
     };
 
-    const { container } = render(<PitchCheck initialSheet={sheet} onClose={vi.fn()} />);
+    render(<PitchCheck initialSheet={sheet} onClose={vi.fn()} />);
     expect(screen.getByText("Pasted today.")).toBeInTheDocument();
     expect(screen.getByText("Second sentence.")).toBeInTheDocument();
     expect(screen.getByText("Missing cover")).toBeInTheDocument();
     expect(screen.getByText("Cover amount is not mentioned.")).toBeInTheDocument();
-    const mark = container.querySelector("mark");
+    const mark = document.querySelector("mark");
     expect(mark).toHaveTextContent("Guaranteed1");
 
-    fireEvent.click(container.querySelector(".mira-wa")!);
+    fireEvent.click(document.querySelector(".mira-wa")!);
     const box = screen.getByRole("textbox", { name: MIRA_COPY.en.pitchTextareaAria });
     fireEvent.change(box, { target: { value: "Changed text" } });
-    expect(container.querySelector("mark")).toBeNull();
+    expect(document.querySelector("mark")).toBeNull();
   });
 
   it("waits for a running check when a slider moves", async () => {
@@ -293,5 +293,34 @@ describe("Packet F9: PitchCheck, Claims, WhatYouWereTold", () => {
     await waitFor(() => {
       expect(onShowToast).toHaveBeenCalledWith(MIRA_COPY.en.pitchSavedToast);
     });
+  });
+
+  it("only the slider that moved goes to the new pitch, the others keep the new pitch's own amounts", async () => {
+    vi.useFakeTimers();
+    const slider = (key: string, label: string, value: string) => ({ key, label, min: "0", max: "500000", step: "1", value, shown: value });
+    const old: WideSheet = {
+      sheet: "pitch", id: "pitch-old", title: "Pitch Check", subtitle: "", right: [],
+      left: [{ type: "sentence", text: "Pay 1 lakh", plain: "Pay 1 lakh" }],
+      sliders: [slider("pay", "You pay", "100000"), slider("rate", "Rate", "6")],
+    };
+    const fresh: WideSheet = { ...old, id: "pitch-new", sliders: [slider("pay", "You pay", "50000"), slider("rate", "Rate", "6")] };
+    let resolveCheck!: (v: WideSheet) => void;
+    let lateReply!: (v: WideSheet) => void;
+    vi.spyOn(miraApi, "checkPitch").mockReturnValue(new Promise(res => { resolveCheck = res; }));
+    const updateSpy = vi.spyOn(miraApi, "updatePitch")
+      .mockReturnValueOnce(new Promise(res => { lateReply = res; }))
+      .mockResolvedValue(fresh);
+    render(<PitchCheck initialSheet={old} onClose={vi.fn()} />);
+
+    fireEvent.change(screen.getByRole("slider", { name: /Rate/ }), { target: { value: "7" } });
+    act(() => { vi.advanceTimersByTime(300); });
+    fireEvent.click(screen.getByRole("button", { name: MIRA_COPY.en.pitchCheckButton }));
+    fireEvent.change(screen.getByRole("slider", { name: /Rate/ }), { target: { value: "8" } });
+    act(() => { vi.advanceTimersByTime(300); });
+    await act(async () => { resolveCheck(fresh); await Promise.resolve(); });
+    await act(async () => { lateReply(old); await Promise.resolve(); });   // the old pitch answers last
+
+    expect(updateSpy).toHaveBeenLastCalledWith("pitch-new", { sliders: { pay: "50000", rate: "8" } }, expect.any(AbortSignal));
+    expect(screen.getByRole("slider", { name: /You pay/ })).toHaveValue("50000");
   });
 });

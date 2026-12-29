@@ -5,7 +5,8 @@ import { AnswerBlocks } from "../AnswerBlocks";
 import { MIRA_COPY } from "../copy";
 import { DraftCard } from "../DraftCard";
 import { CloseIcon, MiraRingSvg } from "../Icons";
-import { checkPitch, getSheet, savePromise, updatePitch } from "../miraApi";
+import { checkPitch, getSheet, updatePitch } from "../miraApi";
+import { savePromiseOnce } from "../promises/savePromiseOnce";
 import type { Block, Do, Lang, Row, Slider, WideSheet } from "../types";
 import { useSliders } from "../useSliders";
 import { Claims } from "./Claims";
@@ -54,9 +55,10 @@ function sliderPct(s: Slider, raw: string): number {
   return max > min ? ((at - min) / (max - min)) * 100 : 0;
 }
 
+/** The first sentence on the left is the checked text, letter for letter. What follows is a note about it. */
 function extractLeftText(sheet: WideSheet): string {
-  const leftTextBlock = sheet.left.find(b => b.type === "sentence") as Extract<Block, { type: "sentence" }> | undefined;
-  return leftTextBlock?.text ?? "";
+  const first = sheet.left.find(b => b.type === "sentence");
+  return first?.type === "sentence" ? first.text : "";
 }
 
 export function PitchCheck({
@@ -76,7 +78,7 @@ export function PitchCheck({
   const [checking, setChecking] = useState(!staticMode && !initialSheet && !staticData);
   const [sliding, setSliding] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -105,6 +107,12 @@ export function PitchCheck({
     if (editing) textareaRef.current?.focus();
   }, [editing]);
 
+  /** Only what the person moved is kept while another check runs; the rest comes from the new pitch. */
+  const movedOnly = (values: Record<string, string>) =>
+    Object.fromEntries(Object.entries(values).filter(([key, value]) => sheetRef.current?.sliders?.find(s => s.key === key)?.value !== value));
+  const over = (found: WideSheet, moved: Record<string, string>) =>
+    Object.fromEntries((found.sliders ?? []).map(s => [s.key, moved[s.key] ?? s.value]));
+
   const sendSliderUpdate = (targetId: string, values: Record<string, string>) => {
     if (staticMode) return;
     sliderAbortRef.current?.abort();
@@ -129,7 +137,6 @@ export function PitchCheck({
   useEffect(() => {
     if (staticMode || initialSheet || staticData) return;
     userEditedRef.current = false;
-    setSaved(false);
     setEditing(false);
     checkAbortRef.current?.abort();
     const controller = new AbortController();
@@ -149,7 +156,7 @@ export function PitchCheck({
         const pending = pendingSliderRef.current;
         if (pending) {
           pendingSliderRef.current = null;
-          sendSliderUpdate(found.id, pending);
+          sendSliderUpdate(found.id, over(found, pending));
         }
       })
       .catch(err => {
@@ -167,7 +174,7 @@ export function PitchCheck({
   const handleSliderSend = (values: Record<string, string>) => {
     if (staticMode) return;
     if (checkingRef.current) {
-      pendingSliderRef.current = values;
+      pendingSliderRef.current = { ...pendingSliderRef.current, ...movedOnly(values) };
       return;
     }
     const currentId = sheetRef.current?.id ?? id;
@@ -181,6 +188,8 @@ export function PitchCheck({
   const handleCheck = () => {
     if (checking || staticMode || !pitchText.trim()) return;
     userEditedRef.current = false;
+    sliderAbortRef.current?.abort();   // a late reply for the old pitch must not come back over the new one
+    setSliding(false);
     checkAbortRef.current?.abort();
     const controller = new AbortController();
     checkAbortRef.current = controller;
@@ -191,7 +200,6 @@ export function PitchCheck({
       .then(updated => {
         if (controller.signal.aborted) return;
         setSheet(updated);
-        setSaved(false);
         setToast(null);
         setEditing(false);
         setChecking(false);
@@ -199,7 +207,7 @@ export function PitchCheck({
         const pending = pendingSliderRef.current;
         if (pending) {
           pendingSliderRef.current = null;
-          sendSliderUpdate(updated.id, pending);
+          sendSliderUpdate(updated.id, over(updated, pending));
         }
       })
       .catch(err => {
@@ -218,15 +226,16 @@ export function PitchCheck({
     : "";
   const leftRest = sheet ? sheet.left.filter((_, i) => i !== leftSentenceIdx) : [];
 
+  const saved = savedId !== null && savedId === sheet?.id;
   const handleSavePromise = (explicitId?: string) => {
     const pitchId = explicitId ?? sheet?.id;
     if (saving || saved || staticMode || !pitchId) return;
     setSaving(true);
     setError(null);
-    savePromise({ pitch_id: pitchId, promised: checkedText })
+    savePromiseOnce(pitchId, checkedText)
       .then(() => {
         setSaving(false);
-        setSaved(true);
+        setSavedId(pitchId);
         setToast(copy.pitchSavedToast);
         onPromiseSaved?.();
       })

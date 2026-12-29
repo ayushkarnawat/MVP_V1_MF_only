@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/apiClient";
 import { MIRA_COPY } from "../copy";
+import { dayOf } from "../day";
 import { deleteAllThreads, deleteThread, listThreads, type Thread } from "../miraApi";
+import { SureButton } from "../SureButton";
 import type { Lang } from "../types";
 
 export interface SavedChatsProps {
@@ -9,8 +11,8 @@ export interface SavedChatsProps {
   enabled: boolean;
   retentionDays: 30 | 90 | 365;
   busy?: boolean;
-  onToggle: (next: boolean) => Promise<void>;
-  onChangeRetention: (days: 30 | 90 | 365) => Promise<void>;
+  onToggle: (next: boolean) => void;
+  onChangeRetention: (days: 30 | 90 | 365) => void;
   onError: (msg: string) => void;
   onSaved: (msg: string) => void;
 }
@@ -103,7 +105,7 @@ export function SavedChats({
           className={`mira-tg${enabled ? " mira-on" : ""}`}
           style={{ border: 0, padding: 0 }}
           disabled={busy || actionBusy}
-          onClick={() => void onToggle(!enabled)}
+          onClick={() => onToggle(!enabled)}
         />
       </div>
       {enabled && (
@@ -118,7 +120,7 @@ export function SavedChats({
                 type="button"
                 className={`mira-pl${retentionDays === opt.days ? " mira-s" : ""}`}
                 disabled={busy || actionBusy}
-                onClick={() => void onChangeRetention(opt.days)}
+                onClick={() => onChangeRetention(opt.days)}
               >
                 {opt.label}
               </button>
@@ -131,30 +133,16 @@ export function SavedChats({
               <div key={thread.id} className="mira-rw">
                 <span>
                   {thread.title}
-                  <small>{thread.last_turn_at}</small>
+                  <small>{dayOf(thread.last_turn_at, language)}</small>
                 </span>
-                <button
-                  type="button"
-                  className="mira-pl"
-                  disabled={busy || actionBusy}
-                  onClick={() => void handleDeleteOne(thread.id)}
-                >
-                  {copy.memoryDelete}
-                </button>
+                <SureButton label={copy.memoryDelete} question={copy.deleteSure} language={language} disabled={busy || actionBusy} onSure={() => void handleDeleteOne(thread.id)} />
               </div>
             ))
           )}
           <div className="mira-foot" style={{ marginTop: 8 }}>
             <span className="mira-chk">{copy.savedChatsOffNote}</span>
             {threads.length > 0 && (
-              <button
-                type="button"
-                className="mira-pl"
-                disabled={busy || actionBusy}
-                onClick={() => void handleDeleteAll()}
-              >
-                {copy.deleteAllChats}
-              </button>
+              <SureButton label={copy.deleteAllChats} question={copy.deleteSure} language={language} disabled={busy || actionBusy} onSure={() => void handleDeleteAll()} />
             )}
           </div>
         </>

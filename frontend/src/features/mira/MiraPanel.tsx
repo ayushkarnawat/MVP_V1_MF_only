@@ -7,16 +7,18 @@ import { DraftCard } from "./DraftCard";
 import type { SendReact } from "./KnowsAboutYou";
 import type { Again } from "./blocks/Chart";
 import { Composer } from "./Composer";
+import { ConsentAsk, saidOr } from "./ConsentAsk";
 import { ConsentView } from "./ConsentView";
 import { ContextChips } from "./ContextChips";
 import { MIRA_COPY } from "./copy";
 import { Feedback } from "./Feedback";
 import { canMiraGo, findGoTarget } from "./pointer/path";
 import { Pointer } from "./pointer/Pointer";
-import { getReceipt, postVoice, savePromise, saveReceiptPdf, type PointsIn } from "./miraApi";
+import { getReceipt, postVoice, saveReceiptPdf, type PointsIn } from "./miraApi";
 import { LanguageMenu } from "./LanguageMenu";
 import { JobCard } from "./jobs/JobCard";
 import { PanelHeader } from "./PanelHeader";
+import { savePromiseOnce } from "./promises/savePromiseOnce";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { StartView } from "./StartView";
 import { StepsLine } from "./StepsLine";
@@ -25,7 +27,7 @@ import { Heard } from "./voice/Heard";
 import { speakAnswer, stopSpeaking } from "./voice/speak";
 import { TalkButton } from "./voice/TalkButton";
 import { VoiceChat } from "./voice/VoiceChat";
-import type { Briefing, Chip, Do, Job, Lang, MiraStatus, Receipt, Turn, Sheet } from "./types";
+import type { Briefing, Chip, ConsentKey, Do, Job, Lang, MiraStatus, Receipt, Turn, Sheet } from "./types";
 
 /** The same question once more, for another person or another slider value. The new answer takes the old one's place. */
 export interface AskAgain extends Again {
@@ -64,7 +66,6 @@ export interface MiraPanelProps {
   onChangeMemory: (id: string, text: string) => Promise<boolean>;
   onNavigate?: (href: string, card?: string) => void;
   onOpenSheet?: (sheet: Sheet, id?: string) => void;
-  onOpenPrivacy?: () => void;
   onConsentAgreed?: (status: MiraStatus) => void;
   onChangeLanguage?: (language: Lang) => void;
   languageBusy?: boolean;
@@ -80,6 +81,11 @@ export interface MiraPanelProps {
   pendingPictureAsk?: { count: number; busy: boolean } | null;
   onConfirmSendPictures?: () => void;
   onCancelSendPictures?: () => void;
+  takingFiles?: boolean;
+  consentAsk?: ConsentKey | null;
+  onConsentAsk?: (key: ConsentKey) => void;
+  /** null: the person said not now. */
+  onConsentAskDone?: (status: MiraStatus | null) => void;
   focusSignal?: number;
   onPromiseSaved?: () => void;
   pathname?: string;
@@ -123,7 +129,6 @@ export function MiraPanel({
   onChangeMemory,
   onNavigate,
   onOpenSheet,
-  onOpenPrivacy,
   onConsentAgreed,
   onChangeLanguage,
   languageBusy = false,
@@ -139,6 +144,10 @@ export function MiraPanel({
   pendingPictureAsk = null,
   onConfirmSendPictures,
   onCancelSendPictures,
+  takingFiles = false,
+  consentAsk = null,
+  onConsentAsk,
+  onConsentAskDone,
   focusSignal = 0,
   onPromiseSaved,
   pathname,
@@ -172,7 +181,7 @@ export function MiraPanel({
   const [goNotice, setGoNotice] = useState<string | null>(null);
   const [circleDraft, setCircleDraft] = useState<{ turnId: string; from: number; to: number } | null>(null);
   const circleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const savingPromiseRef = useRef<string | null>(null);
+  const belowRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => () => {
     if (circleTimerRef.current) clearTimeout(circleTimerRef.current);
@@ -282,6 +291,10 @@ export function MiraPanel({
 
   const ask = (text: string, again?: AskAgain) => {
     setHeardDraft(null);
+    // A newer question wins over a voice that is still being read.
+    voiceAbortRef.current?.abort();
+    voiceAbortRef.current = null;
+    setReadingVoice(false);
     onAsk(text, again);
   };
 
@@ -313,9 +326,7 @@ export function MiraPanel({
       case "sheet":
         if (d.sheet === "promises") {
           if (d.id) {
-            if (savingPromiseRef.current === d.id) return;
-            savingPromiseRef.current = d.id;
-            void savePromise({ pitch_id: d.id })
+            void savePromiseOnce(d.id)
               .then(() => {
                 onPromiseSaved?.();
                 onShowToast?.(copy.pitchSavedToast);
@@ -323,9 +334,6 @@ export function MiraPanel({
               .catch(err => {
                 const said = err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined;
                 onShowToast?.(said ?? copy.streamFailedText);
-              })
-              .finally(() => {
-                if (savingPromiseRef.current === d.id) savingPromiseRef.current = null;
               });
           } else {
             onNavigate?.(paths.mutualFunds.vaultPromises());
@@ -390,6 +398,17 @@ export function MiraPanel({
     }, 300);
   };
 
+  // Stable, or the talk button would take a new function for a reason to stop recording.
+  const handleRecordingChange = useCallback((recording: boolean) => {
+    setIsRecording(recording);
+    if (!recording) return;
+    setHeardDraft(null);      // speaking again replaces what was heard before
+    setMicDenied(false);
+    setVoiceError(null);
+    stopSpeaking();           // Mira's own voice must not end up in the recording
+    setSpeakingTurnId(null);
+  }, []);
+
   const handleRecorded = (blob: Blob) => {
     setMicDenied(false);
     setVoiceError(null);
@@ -412,9 +431,9 @@ export function MiraPanel({
         setReadingVoice(false);
         if (err instanceof DOMException && err.name === "AbortError") return;
         if (voiceChatOpen) {
-          setVoiceError(copy.voiceFailed);
+          setVoiceError(saidOr(err, copy.voiceFailed));
         } else {
-          onShowToast?.(copy.voiceFailed);
+          onShowToast?.(saidOr(err, copy.voiceFailed));
         }
       });
   };
@@ -427,13 +446,17 @@ export function MiraPanel({
     }
     const text = turn.blocks.map(b => b.plain).join(" ");
     if (!text.trim()) return;
+    setSpeakingTurnId(turn.id);   // at once, so a second tap stops it and does not ask again
     void speakAnswer({
       text,
       turnId: turn.id,
       language: turn.language ?? language,
       onStart: () => setSpeakingTurnId(turn.id),
       onEnd: () => setSpeakingTurnId(prev => (prev === turn.id ? null : prev)),
-      onError: () => setSpeakingTurnId(prev => (prev === turn.id ? null : prev)),
+      onError: () => {
+        setSpeakingTurnId(prev => (prev === turn.id ? null : prev));
+        onShowToast?.(copy.streamFailedText);
+      },
     });
   };
 
@@ -442,11 +465,20 @@ export function MiraPanel({
     typeof navigator !== "undefined" &&
     Boolean(navigator.mediaDevices?.getUserMedia);
   const voiceEnabled = Boolean(status?.voice) && canRecord;
+  const voiceOffered = !voiceEnabled && canRecord && !consentNeeded && Boolean(status?.offer?.includes("mira_voice"));
+  const micShown = voiceEnabled || voiceOffered;
+
+  // What is asked or heard stands under the answers, so bring it into view.
+  const below = Boolean(heardDraft || micDenied || consentAsk || takingFiles || pendingPictureAsk);
+  useEffect(() => {
+    if (below) belowRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [below]);
+  const answerJobs = { jobs, readOnDeviceJobs, onJobUpdate, onJobDone, onJobUndone };
   const placeholder = voiceChatOpen
     ? copy.voiceChatInputPlaceholder
     : turns.length > 0
       ? copy.followUpPlaceholder
-      : voiceEnabled
+      : micShown
         ? copy.talkPlaceholder
         : copy.askPlaceholder;
 
@@ -458,8 +490,9 @@ export function MiraPanel({
           <PanelHeader
             language={language}
             testVersion={latestTurn?.test_version ?? false}
-            voiceEnabled={voiceEnabled}
+            voiceEnabled={micShown}
             onVoice={() => {
+              if (voiceOffered) { onConsentAsk?.("mira_voice"); return; }
               if (!voiceEnabled) return;
               if (voiceChatOpen) {
                 endVoice();
@@ -489,7 +522,8 @@ export function MiraPanel({
               steps={steps}
               pendingQuestion={pendingQuestion}
               streamError={streamError}
-              voiceError={voiceError}
+              voiceError={micDenied ? copy.micDeniedText : voiceError}
+              jobs={answerJobs}
               onAction={d => handleAction(d)}
               onRetry={onRetry}
               onEnd={endVoice}
@@ -513,28 +547,6 @@ export function MiraPanel({
                   {liveAnnouncement}
                 </div>
                 {scopeNotice && <p className="mira-sm">{scopeNotice}</p>}
-                {micDenied && (
-                  <div className="mira-miss">
-                    <p>{copy.micDeniedText}</p>
-                  </div>
-                )}
-                {heardDraft && (
-                  <div className="mira-turn">
-                    <Heard
-                      text={heardDraft.text}
-                      chips={heardDraft.chips}
-                      language={language}
-                      pending
-                      paused={draft.length > 0}
-                      onCancel={() => setHeardDraft(null)}
-                      onSubmit={finalText => {
-                        const voiceChips = heardDraft.chips;
-                        setHeardDraft(null);
-                        onAsk(finalText, { source: "voice", chips: voiceChips });
-                      }}
-                    />
-                  </div>
-                )}
                 {consentNeeded ? (
               <ConsentView
                 language={language}
@@ -578,7 +590,7 @@ export function MiraPanel({
                           <p className="mira-sm">{copy.bothRightNoted}</p>
                         </>
                       ) : turn.route === "model" ? (
-                        <Talk turns={[turn]} busy={busy} onAgain={again} onAction={act} />
+                        <Talk turns={[turn]} busy={busy} onAgain={again} onAction={act} jobs={answerJobs} />
                       ) : (
                         <>
                           <div className="mira-qq">{turn.question}</div>
@@ -711,6 +723,40 @@ export function MiraPanel({
                 )}
               </>
             )}
+                <div ref={belowRef}>
+                  {micDenied && (
+                    <div className="mira-miss">
+                      <p>{copy.micDeniedText}</p>
+                    </div>
+                  )}
+                  {heardDraft && (
+                    <div className="mira-turn">
+                      <Heard
+                        text={heardDraft.text}
+                        chips={heardDraft.chips}
+                        language={language}
+                        pending
+                        paused={draft.length > 0}
+                        onCancel={() => setHeardDraft(null)}
+                        onSubmit={finalText => {
+                          const voiceChips = heardDraft.chips;
+                          setHeardDraft(null);
+                          onAsk(finalText, { source: "voice", chips: voiceChips });
+                        }}
+                      />
+                    </div>
+                  )}
+                  {takingFiles && <StepsLine steps={[copy.readingFiles]} />}
+                  {consentAsk && !consentNeeded && (
+                    <ConsentAsk
+                      key={consentAsk}
+                      consentKey={consentAsk}
+                      language={language}
+                      onAgreed={next => onConsentAskDone?.(next)}
+                      onDecline={() => onConsentAskDone?.(null)}
+                    />
+                  )}
+                </div>
           </div>
             </>
           )}
@@ -732,6 +778,7 @@ export function MiraPanel({
               <button
                 type="button"
                 className="mira-pl"
+                disabled={takingFiles}
                 onClick={() => fileInputRef.current?.click()}
               >
                 {copy.addPicture}
@@ -750,12 +797,13 @@ export function MiraPanel({
             onStop={onStop}
           />
         </aside>
-        {voiceEnabled && draft.length === 0 && (
+        {micShown && draft.length === 0 && (
           <TalkButton
             language={language}
-            disabled={streaming || readingVoice}
+            disabled={!isRecording && (streaming || readingVoice)}
+            onAskFirst={voiceOffered ? () => onConsentAsk?.("mira_voice") : undefined}
             cancelRef={talkCancelRef}
-            onRecordingChange={setIsRecording}
+            onRecordingChange={handleRecordingChange}
             onRecorded={handleRecorded}
             onDenied={() => {
               setMicDenied(true);

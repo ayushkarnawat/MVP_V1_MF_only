@@ -221,4 +221,13 @@ describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
     expect(screen.getByRole("button", { name: "Alpha Flexi Cap" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Bad Fund" })).toBeNull();
   });
+
+  it("numbers glued to a word, American Express and grouped account numbers are masked too", () => {
+    expect(maskSensitiveDigits("PANABCDE1234F")).toBe("PAN••••••••••");
+    expect(maskSensitiveDigits("CardNo4111111111111111")).not.toMatch(/\d/);
+    expect(maskSensitiveDigits("3782 822463 10005")).not.toMatch(/\d/);
+    expect(maskSensitiveDigits("A/cNo123456789012")).not.toMatch(/\d/);
+    expect(maskSensitiveDigits("A/c 1234 5678 9012")).not.toMatch(/\d/);
+    expect(maskSensitiveDigits("A/c statement 01-12-2026 5,000")).toBe("A/c statement 01-12-2026 5,000");
+  });
 });

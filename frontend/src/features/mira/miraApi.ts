@@ -1,7 +1,7 @@
 import { API_BASE_URL, ApiError } from "../../lib/apiClient";
 import { downloadReportFile, getReportJob } from "../../lib/reports/reportsApi";
 import { getToken } from "../auth/session";
-import type { Briefing, Chip, ConsentKey, Lang, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
+import type { Briefing, Chip, ConsentKey, ConsentText, Lang, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
 
 export const STREAM_TIMEOUT_MS = 20_000;
 
@@ -392,7 +392,8 @@ export async function deletePromise(id: string, signal?: AbortSignal): Promise<v
   });
 }
 
-export async function setPreferences(body: { language?: Lang; popup?: boolean }): Promise<MiraStatus> {
+/** saved_chats_days 0 turns saving off and deletes the saved chats. */
+export async function setPreferences(body: { language?: Lang; popup?: boolean; saved_chats_days?: 0 | 30 | 90 | 365; remember_facts?: boolean }): Promise<MiraStatus> {
   const res = await miraFetch("/mira/preferences", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -447,15 +448,21 @@ export interface Watch {
   last_fired_at: string | null;
 }
 
+export async function getConsentTexts(signal?: AbortSignal): Promise<ConsentText[]> {
+  const res = await miraFetch("/mira/consent-texts", { signal });
+  return (await res.json()) as ConsentText[];
+}
+
 export async function putConsent(
   key: ConsentKey,
   given: boolean,
+  version?: string,
   signal?: AbortSignal,
 ): Promise<MiraStatus> {
   const res = await miraFetch("/mira/consent", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key, given }),
+    body: JSON.stringify({ key, given, ...(version ? { version } : {}) }),
     signal,
   });
   return (await res.json()) as MiraStatus;

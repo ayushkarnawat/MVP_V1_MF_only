@@ -3,7 +3,8 @@ import { ApiError } from "@/lib/apiClient";
 import { paths } from "@/shell/nav/paths";
 import { MIRA_COPY } from "./copy";
 import { DraftCard } from "./DraftCard";
-import { getReceipt, getSheet, savePromise, saveReceiptPdf } from "./miraApi";
+import { getReceipt, getSheet, saveReceiptPdf } from "./miraApi";
+import { savePromiseOnce } from "./promises/savePromiseOnce";
 import { ReceiptSheet } from "./ReceiptSheet";
 import type { Do, Job, Lang, Receipt, Sheet, WideSheet } from "./types";
 import { WideSheetView } from "./WideSheet";
@@ -44,8 +45,13 @@ export function SheetHost(props: SheetHostProps) {
     savingPdf: boolean;
   } | null>(null);
 
+  const [draftOver, setDraftOver] = useState<{ title: string; text: string } | null>(null);
+
   const handleSheetDo = (d: Do) => {
     switch (d.kind) {
+      case "draft":
+        setDraftOver(d);
+        return;
       case "receipt":
         setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
         void getReceipt(d.id)
@@ -57,7 +63,6 @@ export function SheetHost(props: SheetHostProps) {
       case "job":
       case "react":
       case "sheet":
-      case "draft":
       case "focus":
         onDo(d);
         return;
@@ -67,6 +72,16 @@ export function SheetHost(props: SheetHostProps) {
       }
     }
   };
+
+  const draftOverlay = draftOver ? (
+    <WideSheetView
+      sheet={{ sheet, id: "draft", title: draftOver.title, subtitle: "", left: [], right: [] }}
+      language={language}
+      onClose={() => setDraftOver(null)}
+    >
+      <DraftCard title={draftOver.title} text={draftOver.text} language={language} onClose={() => setDraftOver(null)} />
+    </WideSheetView>
+  ) : null;
 
   const receiptOverlay = receiptState ? (
     <ReceiptSheet
@@ -90,7 +105,7 @@ export function SheetHost(props: SheetHostProps) {
       }}
       onClose={() => setReceiptState(null)}
     />
-  ) : null;
+  ) : draftOverlay;
 
   if (sheet === "pitch") {
     return (
@@ -155,7 +170,6 @@ function LoadedSheet({
   const [draft, setDraft] = useState<{ title: string; text: string } | null>(null);
   const [localToast, setLocalToast] = useState<string | null>(null);
   const [part, setPart] = useState(id);
-  const savingPromiseRef = useRef<string | null>(null);
   const failedText = useRef(copy.receiptFailed);
   failedText.current = copy.receiptFailed;
 
@@ -209,9 +223,7 @@ function LoadedSheet({
         if (d.kind === "draft") setDraft(d);
         else if (d.kind === "sheet" && d.sheet === "promises") {
           if (d.id) {
-            if (savingPromiseRef.current === d.id) return;
-            savingPromiseRef.current = d.id;
-            void savePromise({ pitch_id: d.id })
+            void savePromiseOnce(d.id)
               .then(() => {
                 onPromiseSaved?.();
                 if (onShowToast) onShowToast(copy.pitchSavedToast);
@@ -222,9 +234,6 @@ function LoadedSheet({
                 const msg = said ?? copy.streamFailedText;
                 if (onShowToast) onShowToast(msg);
                 else setError(msg);
-              })
-              .finally(() => {
-                if (savingPromiseRef.current === d.id) savingPromiseRef.current = null;
               });
           } else {
             onDo({ kind: "open", href: paths.mutualFunds.vaultPromises() });

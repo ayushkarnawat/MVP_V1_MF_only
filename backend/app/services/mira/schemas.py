@@ -232,6 +232,17 @@ class MiraStatus(Strict):
     questions_left: Annotated[int, PField(ge=0, le=60)]
     popup: bool
     name: str
+    saved_chats_days: Literal[30, 90, 365] | None   # None: chats are not saved
+    remember_facts: bool
+    offer: list[ConsentKey]                         # parts that are switched on and still need this person's yes
+
+
+class ConsentText(Strict):
+    """The published text of one permission, word for word. `version` goes back with the yes."""
+    key: ConsentKey
+    version: str
+    title: str
+    body: str
 
 
 class Receipt(Strict):

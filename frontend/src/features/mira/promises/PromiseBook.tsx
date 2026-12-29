@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ApiError } from "@/lib/apiClient";
+import { getVaultDocumentFile } from "@/features/mutual-funds/vault/vaultApi";
 import NotFoundPage from "@/shell/layout/NotFoundPage";
 import { paths } from "@/shell/nav/paths";
 import { MIRA_COPY } from "../copy";
 import { DraftCard } from "../DraftCard";
-import { listPromises, type MiraPromise } from "../miraApi";
+import { saidOr } from "../ConsentAsk";
+import { deletePromise, listPromises, type MiraPromise } from "../miraApi";
 import { useMira } from "../MiraProvider";
+import { SureButton } from "../SureButton";
 import type { Lang } from "../types";
+import { forgetSavedPromises } from "./savePromiseOnce";
 
 export interface PromiseBookStaticData {
   listTitle: string;
@@ -71,7 +75,7 @@ function buildDraftText(p: MiraPromise, copy: (typeof MIRA_COPY)["en"]): string 
 }
 
 export function PromiseBook({ staticData, staticMode = false, language: propLang }: PromiseBookProps) {
-  const { status, off, openMira, activeSheet, promisesVersion } = useMira();
+  const { status, off, openMira, activeSheet, promisesVersion, statusFailed, retryStatus } = useMira();
   const navigate = useNavigate();
   const lang: Lang = propLang ?? status?.language ?? "en";
   const copy = MIRA_COPY[lang];
@@ -82,6 +86,8 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
   const [error, setError] = useState<string | null>(null);
   const [draftOpen, setDraftOpen] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const prevSheetRef = useRef(activeSheet);
   const failedTextRef = useRef(copy.streamFailedText);
   failedTextRef.current = copy.streamFailedText;
@@ -101,7 +107,8 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
       return;
     }
     if (!status) {
-      setLoading(true);
+      setLoading(!statusFailed);
+      setError(statusFailed ? failedTextRef.current : null);
       return;
     }
     const controller = new AbortController();
@@ -121,7 +128,7 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
         setLoading(false);
       });
     return () => controller.abort();
-  }, [staticMode, staticData, status?.enabled, off, reloadCount, promisesVersion]);
+  }, [staticMode, staticData, status?.enabled, off, reloadCount, promisesVersion, statusFailed]);
 
   if (!staticMode && (off || (status && !status.enabled))) {
     return <NotFoundPage />;
@@ -137,6 +144,37 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
     return { cls: "mira-q", label: copy.promiseWaiting };
   };
 
+  const remove = async (id: string) => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deletePromise(id);
+      forgetSavedPromises();
+      setDraftOpen(false);
+      setSelectedId(null);
+      setPromises(prev => prev.filter(p => p.id !== id));
+    } catch (err) {
+      setDeleteError(saidOr(err, copy.streamFailedText));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // The tab is opened before the file is fetched, or the browser would block it. A paper that needs a password or an owner opens in the Vault.
+  const openPage = async (paper: { id: string; page: number }) => {
+    const tab = window.open("", "_blank");
+    try {
+      const url = URL.createObjectURL(await getVaultDocumentFile(paper.id));
+      if (!tab) throw new Error("blocked");
+      tab.location.href = `${url}#page=${paper.page}`;
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      tab?.close();
+      void navigate(paths.mutualFunds.vault());
+    }
+  };
+
   const days = selected?.return_by ? daysUntil(selected.return_by) : null;
 
   const content = (
@@ -148,7 +186,7 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
         <>
           <div className="mira-miss" role="alert" style={{ marginTop: 16 }}>{error}</div>
           <div className="mira-lgb">
-            <button type="button" className="mira-pl mira-s" onClick={() => setReloadCount(c => c + 1)}>
+            <button type="button" className="mira-pl mira-s" onClick={() => { if (status) setReloadCount(c => c + 1); else retryStatus?.(); }}>
               {copy.tryAgain}
             </button>
           </div>
@@ -172,7 +210,7 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
                     className={isSel ? "mira-rw mira-sel" : "mira-rw"}
                     role={staticMode ? undefined : "button"}
                     tabIndex={staticMode ? undefined : 0}
-                    onClick={staticMode ? undefined : () => { setSelectedId(p.id); setDraftOpen(false); }}
+                    onClick={staticMode ? undefined : () => { setSelectedId(p.id); setDraftOpen(false); setDeleteError(null); }}
                     onKeyDown={staticMode ? undefined : e => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
@@ -217,7 +255,7 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
                 </div>
               ) : selected.return_by && days !== null ? (
                 <div className="mira-clock">
-                  <b>{copy.promiseDaysLeft.replace("{n}", String(days))}</b>
+                  <b>{days === 0 ? copy.promiseLastDay : days === 1 ? copy.promiseDayLeft : copy.promiseDaysLeft.replace("{n}", String(days))}</b>
                   <span>{copy.promiseReturnNote.replace("{date}", formatDate(selected.return_by, lang))}</span>
                 </div>
               ) : null}
@@ -235,12 +273,23 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
                     className="mira-pl"
                     type="button"
                     tabIndex={staticMode ? -1 : undefined}
-                    onClick={staticMode ? undefined : () => void navigate(paths.mutualFunds.vault())}
+                    onClick={staticMode ? undefined : () => { if (selected.document) void openPage(selected.document); }}
                   >
-                    {staticMode ? copy.promiseOpenPageBtn.replace("{page}", String(selected.document.page)) : copy.promiseOpenVaultBtn}
+                    {copy.promiseOpenPageBtn.replace("{page}", String(selected.document.page))}
                   </button>
                 )}
+                {!staticMode && (
+                  <SureButton
+                    key={selected.id}
+                    label={copy.memoryDelete}
+                    question={copy.promiseDeleteSure}
+                    language={lang}
+                    disabled={deleting}
+                    onSure={() => void remove(selected.id)}
+                  />
+                )}
               </div>
+              {deleteError && <div className="mira-miss" role="alert">{deleteError}</div>}
               {!staticMode && draftOpen && (
                 <DraftCard
                   title={copy.promiseDraftTitle}

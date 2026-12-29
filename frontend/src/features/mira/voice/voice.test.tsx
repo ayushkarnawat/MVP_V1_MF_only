@@ -42,7 +42,7 @@ const VOICE_OFF_STATUS: MiraStatus = {
   suggestions: false,
   voice: false,
   pictures: false,
-  questions_left: 60,
+  questions_left: 60, saved_chats_days: null, remember_facts: true, offer: [],
   popup: false,
   name: "Rohan",
 };
@@ -533,5 +533,46 @@ describe("Packet F11: voice", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Stop speaking" }));
     expect(cancelMock).toHaveBeenCalled();
+  });
+
+  it("the first press asks for the permission with the published text and records nothing", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue({ ...VOICE_OFF_STATUS, offer: ["mira_voice"] });
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    vi.spyOn(miraApi, "getConsentTexts").mockResolvedValue([
+      { key: "mira_voice", version: "2", title: "Mira may listen when you press the button", body: "Up to 30 seconds at a time." },
+    ]);
+    const putConsent = vi.spyOn(miraApi, "putConsent").mockResolvedValue(VOICE_ON_STATUS);
+    function Opener() {
+      const { openMira } = useMira();
+      return <button type="button" onClick={() => openMira()}>Open</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={["/home"]}>
+        <ScopeContext.Provider value={{ viewMode: "aggregate", memberId: null, members: [], selectedMember: undefined, scopeKey: "aggregate", setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn() }}>
+          <MiraProvider><Opener /></MiraProvider>
+        </ScopeContext.Provider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(miraApi.getMiraStatus).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Hold to talk" }));
+    expect(await screen.findByText("Up to 30 seconds at a time.")).toBeInTheDocument();
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Agree" }));
+    await waitFor(() => expect(putConsent).toHaveBeenCalledWith("mira_voice", true, "2"));
+    await waitFor(() => expect(screen.queryByText("Up to 30 seconds at a time.")).toBeNull());
+  });
+
+  it("a touch the phone takes away stops the microphone and sends nothing", async () => {
+    const stopTrack = vi.fn();
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: stopTrack }] }) } });
+    const onRecorded = vi.fn();
+    render(<TalkButton language="en" onRecorded={onRecorded} />);
+    const button = screen.getByRole("button", { name: "Hold to talk" });
+    await act(async () => { fireEvent.pointerDown(button); });
+    await act(async () => { fireEvent.pointerCancel(button); });
+    expect(stopTrack).toHaveBeenCalled();
+    expect(onRecorded).not.toHaveBeenCalled();
+    expect(button).toHaveAttribute("aria-pressed", "false");
   });
 });

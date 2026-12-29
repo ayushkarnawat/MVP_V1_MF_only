@@ -42,3 +42,8 @@
 .mira-app.mira-under .mira-mp { position: static; width: auto; margin-top: 12px; border: 1px solid var(--mira-ln); border-radius: 16px; box-shadow: none; padding-bottom: 0; }
 .mira-app.mira-under .mira-body { overflow: visible; }
 @media (prefers-reduced-motion: reduce) { .mira-app *, .mira-app *::before { animation: none !important; transition: none !important; } }
+/* A later rule of mira.css takes the two columns away from every .mira-two; the settings card needs them. */
+@media (min-width: 768px) { .mira-app .mira-acard .mira-two { display: grid; } }
+.mira-app .mira-consent + .mira-consent { margin-top: 14px; }
+.mira-app .mira-consent p { margin: 6px 0 0; }
+.mira-app .mira-sure { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }

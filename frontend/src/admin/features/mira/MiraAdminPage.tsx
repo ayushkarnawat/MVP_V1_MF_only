@@ -44,7 +44,7 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
   const [questionsPerDay, setQuestionsPerDay] = useState<number>(initialData?.limits.questions_a_day ?? 60);
   const [characters, setCharacters] = useState<number>(initialData?.limits.characters ?? 500);
   const [selectedTesters, setSelectedTesters] = useState<string[]>(
-    () => initialData?.testers.map(t => t.id) ?? [],
+    () => initialData?.testers.filter(t => t.on).map(t => t.id) ?? [],
   );
 
   const dialogTitleId = useId();
@@ -62,7 +62,7 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
         setData(res);
         setQuestionsPerDay(res.limits.questions_a_day);
         setCharacters(res.limits.characters);
-        setSelectedTesters(res.testers.map(t => t.id));
+        setSelectedTesters(res.testers.filter(t => t.on).map(t => t.id));
         setLoading(false);
       })
       .catch(err => {

@@ -20,10 +20,11 @@ import { MIRA_COPY } from "./copy";
 import type { SendReact } from "./KnowsAboutYou";
 import { askMira, getBriefing, getMiraStatus, postPoints, sendReaction, changeMemory, setPreferences, type PointsIn } from "./miraApi";
 import { cancelJob, confirmJob, createJob, getJob, listJobs, undoJob } from "./jobsApi";
+import type { OcrLine } from "./pictures/readWorker";
 import { DropAnywhere, MAX_MIRA_FILE_BYTES, MAX_MIRA_FILES } from "./jobs/DropAnywhere";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
-import type { Briefing, Chip, Do, Job, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
+import type { Briefing, Chip, ConsentKey, Do, Job, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
 import type { CircleChartRegistration, ToastItem, UseMiraValue } from "./uiTypes";
 
 const LazyMiraPanel = lazy(() =>
@@ -123,6 +124,11 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [focusSignal, setFocusSignal] = useState(0);
   const [languageBusy, setLanguageBusy] = useState(false);
   const [promisesVersion, setPromisesVersion] = useState(0);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [takingFiles, setTakingFiles] = useState(false);
+  const takingRef = useRef(false);
+  /** A permission asked for at its first use. `then` goes on with what the person was doing. */
+  const [consentAsk, setConsentAsk] = useState<{ key: ConsentKey; then?: () => void; dropped?: () => void } | null>(null);
 
   const activeJob = activeJobId ? (jobs[activeJobId] ?? null) : null;
   const updateJob = useCallback((job: Job) => {
@@ -138,6 +144,15 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     | { kind: "points"; body: PointsIn; dates?: string[]; replaceTurnId?: string }
     | null
   >(null);
+  // The last question that got an answer, with the page and person it was asked for. A new language asks it again.
+  const lastDoneRef = useRef<
+    | { kind: "ask"; text: string; page: PageContext; again: AskAgain; turnId: string }
+    | { kind: "points"; body: PointsIn; dates?: string[]; turnId: string }
+    | null
+  >(null);
+  const busyJobsRef = useRef(new Set<string>());
+  const turnsRef = useRef(turns);
+  turnsRef.current = turns;
   const lastCircleRef = useRef(lastCircle);
   lastCircleRef.current = lastCircle;
   const circleRegRef = useRef<CircleChartRegistration | null>(null);
@@ -152,10 +167,12 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       if (signal?.aborted) return null;
       setStatus(found);
       setNotEnabled(!found.enabled);
+      setStatusFailed(false);
       setConsentNeeded(!found.consent?.mira);
       return found.enabled ? found : "off";
     } catch (err) {
-      if (!(err instanceof ApiError && err.status === 404)) return null;
+      if (signal?.aborted) return null;
+      if (!(err instanceof ApiError && err.status === 404)) { setStatusFailed(true); return null; }
       setNotEnabled(true);
       return "off";
     }
@@ -237,6 +254,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     if (prevScopeRef.current === scopeKey) return;
     prevScopeRef.current = scopeKey;
     pendingLanguageRef.current = null;
+    lastAskRef.current = null;
+    lastDoneRef.current = null;
     abortRef.current?.abort();
     abortRef.current = null;
     const hadConversation = turns.length > 0 || streaming || pendingQuestion !== null;
@@ -294,12 +313,15 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         doneJob.toast,
         doneJob.can_undo
           ? () => {
+              if (busyJobsRef.current.has(doneJob.id)) return;
+              busyJobsRef.current.add(doneJob.id);
               void undoJob(doneJob.id)
                 .then(undone => {
                   updateJob(undone);
                   showToast(undone.toast ?? copy.undone);
                 })
-                .catch(err => showToast(failedWords(err)));
+                .catch(err => showToast(failedWords(err)))
+                .finally(() => busyJobsRef.current.delete(doneJob.id));
             }
           : undefined,
         10_000,
@@ -313,6 +335,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [updateJob, showToast, copy.undone]);
 
   const handleJobAction = useCallback((id: string, act: "confirm" | "undo" | "cancel") => {
+    if (busyJobsRef.current.has(id)) return;   // a second tap while the first is on its way
+    busyJobsRef.current.add(id);
     const req = act === "confirm" ? confirmJob(id) : act === "undo" ? undoJob(id) : cancelJob(id);
     void req
       .then(updated => {
@@ -320,7 +344,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         if (act === "confirm" && updated.status === "done") handleJobDone(updated);
         else if (act === "undo") handleJobUndone(updated);
       })
-      .catch(err => showToast(failedWords(err)));
+      .catch(err => showToast(failedWords(err)))
+      .finally(() => busyJobsRef.current.delete(id));
   }, [updateJob, handleJobDone, handleJobUndone, showToast, failedWords]);
 
   const isPictureFile = (file: File) =>
@@ -338,8 +363,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     onSuccess?.();
   }, [updateJob]);
 
-  const takeFiles = useCallback(async (files: File[], onSuccess?: () => void) => {
-    if (files.length === 0) return;
+  /** `finished` is called when the files are with the server or the person said no: a shared file is then forgotten. */
+  const takeFiles = useCallback(async (files: File[], finished?: () => void, picturesOn = Boolean(status?.pictures)) => {
+    if (files.length === 0 || takingRef.current) return;
     if (files.length > MAX_MIRA_FILES) {
       showToast(copy.maxFilesError);
       return;
@@ -349,38 +375,45 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       return;
     }
     const pictures = files.filter(isPictureFile);
-    const nonPictures = files.filter(f => !isPictureFile(f));
-    if (pictures.length === 0) {
-      try {
-        const job = await createJob({ files });
-        finishJobCreated(job, files.length, false, onSuccess);
-      } catch (err) {
-        showToast(failedWords(err));
+    const others = files.filter(f => !isPictureFile(f));
+    if (pictures.length > 0 && !picturesOn) {
+      setIsOpen(true);
+      if (status?.offer?.includes("mira_pictures")) {
+        setConsentAsk({ key: "mira_pictures", then: () => void takeFilesRef.current(files, finished, true), dropped: finished });
+      } else {
+        setPendingPictureAsk({ files, busy: false, onSuccess: finished });
       }
       return;
     }
-    if (!status?.pictures) {
-      setPendingPictureAsk({ files, busy: false, onSuccess });
-      setIsOpen(true);
-      return;
-    }
+    takingRef.current = true;
+    setTakingFiles(true);
     try {
-      const { readPictureOnDevice } = await import("./pictures/readWorker");
-      const allLines = [];
-      for (const pic of pictures) {
-        const lines = await readPictureOnDevice(pic);
-        allLines.push(...lines);
+      let rows: (OcrLine & { picture: number })[] | undefined;
+      if (pictures.length > 0) {
+        try {
+          const { readPictureOnDevice } = await import("./pictures/readWorker");
+          rows = [];
+          for (const [picture, file] of pictures.entries()) {
+            for (const line of await readPictureOnDevice(file)) rows.push({ ...line, picture });
+          }
+        } catch {
+          // Only the reading failed. The picture itself goes to the server only after a yes.
+          setPendingPictureAsk({ files, busy: false, onSuccess: finished });
+          setIsOpen(true);
+          return;
+        }
       }
-      const job = await createJob({
-        ...(nonPictures.length > 0 ? { files: nonPictures } : {}),
-        rows: allLines,
-      });
-      finishJobCreated(job, files.length, true, onSuccess);
-    } catch {
-      setPendingPictureAsk({ files, busy: false, onSuccess });
-      setIsOpen(true);
+      const job = await createJob({ ...(others.length > 0 ? { files: others } : {}), ...(rows ? { rows } : {}) });
+      finishJobCreated(job, files.length, rows !== undefined && others.length === 0, finished);
+    } catch (err) {
+      showToast(failedWords(err));
+    } finally {
+      takingRef.current = false;
+      setTakingFiles(false);
     }
-  }, [copy.maxFilesError, copy.maxFileSizeError, failedWords, finishJobCreated, showToast, status?.pictures]);
+  }, [copy.maxFilesError, copy.maxFileSizeError, failedWords, finishJobCreated, showToast, status?.pictures, status?.offer]);
+  const takeFilesRef = useRef(takeFiles);
+  takeFilesRef.current = takeFiles;
 
   const handleConfirmSendPictures = useCallback(async () => {
     if (!pendingPictureAsk || pendingPictureAsk.busy) return;
@@ -391,10 +424,20 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       setPendingPictureAsk(null);
       finishJobCreated(job, files.length, false, onSuccess);
     } catch (err) {
-      setPendingPictureAsk(null);
+      setPendingPictureAsk(prev => (prev ? { ...prev, busy: false } : null));
       showToast(failedWords(err));
     }
   }, [pendingPictureAsk, finishJobCreated, showToast, failedWords]);
+
+  // No to the picture is not a no to the PDF beside it.
+  const handleCancelSendPictures = useCallback(() => {
+    if (!pendingPictureAsk) return;
+    const { files, onSuccess } = pendingPictureAsk;
+    setPendingPictureAsk(null);
+    const others = files.filter(f => !isPictureFile(f));
+    if (others.length > 0) void takeFiles(others, onSuccess);
+    else onSuccess?.();
+  }, [pendingPictureAsk, takeFiles]);
 
   useEffect(() => {
     if (!status?.enabled || consentNeeded || typeof window === "undefined" || !("caches" in window)) return;
@@ -408,7 +451,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     }
 
     let cancelled = false;
-    void window.caches.open("mira-share").then(async cache => {
+    const take = async () => {
+      const cache = await window.caches.open("mira-share");
       const keys = await cache.keys();
       if (cancelled || keys.length === 0) return;
       const files: File[] = [];
@@ -420,14 +464,16 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           files.push(new File([blob], decodeURIComponent(rawName), { type: blob.type }));
         }
       }
-      if (files.length > 0) {
-        void takeFiles(files, () => {
-          void window.caches.open("mira-share").then(c => Promise.all(keys.map(req => c.delete(req))));
-        });
-      }
-    }).catch(() => {});
+      if (cancelled || files.length === 0) return;
+      await takeFilesRef.current(files, () => {
+        void window.caches.open("mira-share").then(c => Promise.all(keys.map(req => c.delete(req))));
+      });
+    };
+    // With two tabs open only one of them takes the shared files.
+    const locks = navigator.locks as LockManager | undefined;
+    void (locks ? locks.request("mira-share", { ifAvailable: true }, lock => (lock ? take() : undefined)) : take()).catch(() => {});
     return () => { cancelled = true; };
-  }, [status?.enabled, consentNeeded, isOpen, takeFiles]);
+  }, [status?.enabled, consentNeeded, isOpen]);
 
   // Poll reading jobs every 2s while shown, Mira is open, page is visible, and < 5 minutes elapsed.
   const [pageHidden, setPageHidden] = useState(
@@ -441,8 +487,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, []);
 
   const pollStartRef = useRef<Record<string, number>>({});
+  // A text, so that the timers start again only when the set of jobs changes, not with every reply.
   const shownReadingIds = useMemo(() => {
-    if (!isOpen || pageHidden) return [];
+    if (!isOpen || pageHidden) return "";
     const ids = new Set<string>();
     if (activeJob && activeJob.status === "reading") ids.add(activeJob.id);
     for (const t of turns) {
@@ -453,16 +500,19 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         }
       }
     }
-    return Array.from(ids);
+    return Array.from(ids).sort().join(",");
   }, [isOpen, pageHidden, activeJob, turns, jobs]);
 
   useEffect(() => {
-    if (shownReadingIds.length === 0) return;
+    const readingIds = shownReadingIds ? shownReadingIds.split(",") : [];
+    // Out of "reading" (a password question, say) and back again: five new minutes.
+    for (const id of Object.keys(pollStartRef.current)) if (!readingIds.includes(id)) delete pollStartRef.current[id];
+    if (readingIds.length === 0) return;
     let cancelled = false;
     const controllers: AbortController[] = [];
     const timers: ReturnType<typeof setTimeout>[] = [];
 
-    for (const id of shownReadingIds) {
+    for (const id of readingIds) {
       pollStartRef.current[id] ??= Date.now();
       const pollOnce = () => {
         if (cancelled) return;
@@ -552,6 +602,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         .then(turn => {
           if (controller.signal.aborted) return;
           setTurns(prev => (again?.replace ? prev.map(old => (old.id === again.replace ? turn : old)) : [...prev, turn]));
+          lastDoneRef.current = { kind: "ask", text, page, again: { ...again, chips: again?.chips ?? currentChips }, turnId: turn.id };
           setThreadId(turn.thread_id);
           setStreaming(false);
           setPendingQuestion(null);
@@ -599,6 +650,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         .then(turn => {
           if (controller.signal.aborted) return;
           setTurns(prev => (replaceTurnId ? prev.map(old => (old.id === replaceTurnId ? turn : old)) : [...prev, turn]));
+          lastDoneRef.current = { kind: "points", body: resolvedBody, dates, turnId: turn.id };
           setThreadId(turn.thread_id);
           setStreaming(false);
           setPendingQuestion(null);
@@ -685,6 +737,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
 
   const handleNewChat = useCallback(() => {
     pendingLanguageRef.current = null;
+    lastAskRef.current = null;
+    lastDoneRef.current = null;
     abortRef.current?.abort();
     setTurns([]);
     setThreadId(undefined);
@@ -811,19 +865,10 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       try {
         const updated = await setPreferences({ language: nextLang });
         setStatus(updated);
-        if (lastAskRef.current === askAtStart && askAtStart) {
-          if (askAtStart.kind === "points") {
-            const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
-            const replaceId = askAtStart.replaceTurnId ?? lastTurn?.id;
-            runPoints(askAtStart.body, askAtStart.dates, replaceId);
-          } else {
-            const [qText, pagePatch, prevAgain] = askAtStart.args;
-            const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
-            const replaceId = prevAgain?.replace ?? lastTurn?.id;
-            if (replaceId) {
-              runAsk(qText, pagePatch, { ...prevAgain, replace: replaceId, language: nextLang });
-            }
-          }
+        const done = lastDoneRef.current;
+        if (lastAskRef.current === askAtStart && done && turnsRef.current.some(t => t.id === done.turnId)) {
+          if (done.kind === "points") runPoints(done.body, done.dates, done.turnId);
+          else runAsk(done.text, done.page, { ...done.again, replace: done.turnId, language: nextLang });
         }
       } catch (err) {
         setStatus(prevStatus);
@@ -832,7 +877,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         setLanguageBusy(false);
       }
     },
-    [status, languageBusy, turns, runAsk, runPoints, showToast, failedWords],
+    [status, languageBusy, runAsk, runPoints, showToast, failedWords],
   );
 
   useEffect(() => {
@@ -842,6 +887,20 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       void handleChangeLanguage(next);
     }
   }, [streaming, handleChangeLanguage]);
+
+  /** Data & Privacy changed a permission or a setting. Stopped: nothing of the talk stays on the screen. */
+  const takeStatus = useCallback((next: MiraStatus) => {
+    setStatus(next);
+    setConsentNeeded(!next.consent?.mira);
+    if (!next.consent?.mira) {
+      handleNewChat();
+      setBriefing(null);
+      setJobs({});
+      setConsentAsk(null);
+      setPendingPictureAsk(null);
+    }
+  }, [handleNewChat]);
+  const retryStatus = useCallback(() => { setStatusFailed(false); void loadStatus(); }, [loadStatus]);
 
   const value = useMemo<UseMiraValue>(
     () => ({
@@ -860,8 +919,11 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       setLanguage: handleChangeLanguage,
       off: notEnabled,
       promisesVersion,
+      statusFailed,
+      retryStatus,
+      takeStatus,
     }),
-    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage, notEnabled, promisesVersion],
+    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage, notEnabled, promisesVersion, statusFailed, retryStatus, takeStatus],
   );
 
   const popupPortal =
@@ -896,7 +958,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     <MiraContext.Provider value={value}>
       {children}
       <DropAnywhere
-        enabled={isOpen}
+        enabled={isOpen && Boolean(status?.enabled) && !consentNeeded}
         language={status?.language ?? "en"}
         onFiles={files => void takeFiles(files)}
         onError={msg => showToast(msg)}
@@ -933,6 +995,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             onAsk={(text, again) => runAsk(text, undefined, again)}
             onStop={() => {
               abortRef.current?.abort();
+              lastAskRef.current = null;
               setStreaming(false);
               setPendingQuestion(null);
             }}
@@ -946,10 +1009,6 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             onChangeMemory={handleChangeMemory}
             onNavigate={goTo}
             onOpenSheet={openSheet}
-            onOpenPrivacy={() => {
-              close();
-              void navigate("/profile/data-privacy");
-            }}
             onConsentAgreed={next => {
               setStatus(next);
               setConsentNeeded(!next.consent?.mira);
@@ -967,7 +1026,16 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             onFiles={files => void takeFiles(files)}
             pendingPictureAsk={pendingPictureAsk ? { count: pendingPictureAsk.files.length, busy: pendingPictureAsk.busy } : null}
             onConfirmSendPictures={() => void handleConfirmSendPictures()}
-            onCancelSendPictures={() => setPendingPictureAsk(null)}
+            onCancelSendPictures={handleCancelSendPictures}
+            takingFiles={takingFiles}
+            consentAsk={consentAsk?.key ?? null}
+            onConsentAsk={key => setConsentAsk({ key })}
+            onConsentAskDone={next => {
+              const asked = consentAsk;
+              setConsentAsk(null);
+              if (next) { setStatus(next); asked?.then?.(); }
+              else asked?.dropped?.();
+            }}
             focusSignal={focusSignal}
             onPromiseSaved={() => setPromisesVersion(v => v + 1)}
             pathname={location.pathname}
@@ -1016,7 +1084,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
                   return;
                 case "receipt":
                 case "draft":
-                  return;
+                  return;   // the sheet itself shows both
                 default: {
                   const _exhaustive: never = d;
                   return _exhaustive;

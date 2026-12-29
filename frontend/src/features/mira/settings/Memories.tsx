@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ApiError } from "@/lib/apiClient";
 import { MIRA_COPY } from "../copy";
 import { changeMemory, deleteMemory, type Memory } from "../miraApi";
+import { SureButton } from "../SureButton";
 import type { Lang } from "../types";
 
 export interface MemoriesProps {
@@ -105,15 +106,7 @@ export function Memories({
                   {copy.memoryEdit}
                 </button>
                 {" \u00a0·\u00a0 "}
-                <button
-                  type="button"
-                  className="mira-pl"
-                  style={{ border: 0, padding: 0 }}
-                  disabled={busyId !== null}
-                  onClick={() => void handleDelete(memory.id)}
-                >
-                  {copy.memoryDelete}
-                </button>
+                <SureButton plain label={copy.memoryDelete} question={copy.deleteSure} language={language} disabled={busyId !== null} onSure={() => void handleDelete(memory.id)} />
               </span>
             </>
           )}

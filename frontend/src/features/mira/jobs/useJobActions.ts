@@ -35,15 +35,18 @@ export function useJobActions({
       ? (err.payload as { message?: string } | null)?.message
       : undefined) ?? copy.streamFailedText;
 
-  const handleFieldChange = async (key: string, value: string) => {
-    if (busy) return;
+  /** true only when the server has the new value. */
+  const handleFieldChange = async (key: string, value: string): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     setError(null);
     try {
       const updated = await patchJob(job.id, { fields: { [key]: value } });
       onUpdate?.(updated);
+      return true;
     } catch (err) {
       setError(errMsg(err));
+      return false;
     } finally {
       setBusy(false);
     }

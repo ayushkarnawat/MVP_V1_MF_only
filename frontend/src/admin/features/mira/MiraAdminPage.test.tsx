@@ -33,8 +33,8 @@ const OVERVIEW: MiraAdminOverview = {
   ],
   limits: { questions_a_day: 60, characters: 500 },
   testers: [
-    { id: "acc-1", label: "Tester One" },
-    { id: "acc-2", label: "Tester Two" },
+    { id: "acc-1", label: "Tester One", on: true },
+    { id: "acc-2", label: "Tester Two", on: false },
   ],
 };
 

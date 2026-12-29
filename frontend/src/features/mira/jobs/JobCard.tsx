@@ -81,10 +81,11 @@ export function JobCard({
             onConfirmTableCell={
               job.kind === "holdings"
                 ? (bIdx, rIdx, newValue) => {
-                    setConfirmedCells(prev => ({ ...prev, [`${bIdx}:${rIdx}`]: newValue }));
                     const block = job.blocks[bIdx];
                     const fieldKey = block?.type === "rows" ? block.rows[rIdx]?.field : undefined;
-                    if (fieldKey) void handleFieldChange(fieldKey, newValue);
+                    const mark = () => setConfirmedCells(prev => ({ ...prev, [`${bIdx}:${rIdx}`]: newValue }));
+                    if (!fieldKey) mark();
+                    else void handleFieldChange(fieldKey, newValue).then(kept => { if (kept) mark(); });
                   }
                 : undefined
             }

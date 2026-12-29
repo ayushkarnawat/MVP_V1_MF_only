@@ -25,7 +25,7 @@ const ENABLED_STATUS: MiraStatus = {
   suggestions: false,
   voice: false,
   pictures: false,
-  questions_left: 60,
+  questions_left: 60, saved_chats_days: null, remember_facts: true, offer: [],
   popup: false,
   name: "Rohan",
 };
@@ -436,6 +436,7 @@ describe("Packet F6: CircleLayer and pickRange", () => {
 
     const { unmount } = renderWithMira(<Probe />, { viewMode: "aggregate", memberId: null });
     fireEvent.click(await screen.findByRole("button", { name: "Trigger Circle" }));
+    await waitFor(() => expect(postSpy).toHaveBeenCalled());
     expect(postSpy).toHaveBeenLastCalledWith(
       {
         chart: "fund_growth",

@@ -39,7 +39,7 @@ const BASE_STATUS: MiraStatus = {
   suggestions: false,
   voice: false,
   pictures: false,
-  questions_left: 60,
+  questions_left: 60, saved_chats_days: null, remember_facts: true, offer: [],
   popup: false,
   name: "Rohan",
 };
@@ -191,7 +191,7 @@ describe("Packet F11: LanguageMenu and copy.ts", () => {
     vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
     const askSpy = vi.spyOn(miraApi, "askMira")
       .mockResolvedValueOnce(CHART_TURN)
-      .mockResolvedValueOnce(CHART_TURN)
+      .mockResolvedValueOnce({ ...CHART_TURN, id: "t-chart-2" })
       .mockResolvedValueOnce({ ...CHART_TURN, id: "t-chart-hi", language: "hi" });
     vi.spyOn(miraApi, "setPreferences").mockResolvedValue({ ...BASE_STATUS, language: "hi" });
 
@@ -214,6 +214,8 @@ describe("Packet F11: LanguageMenu and copy.ts", () => {
       }),
       expect.any(Object),
     );
+    // It took the place of the answer on the screen, which had already been replaced once.
+    await waitFor(() => expect(screen.getAllByText("How is our money split?")).toHaveLength(1));
   });
 
   it("Escape with the menu open leaves Mira open", async () => {
@@ -232,5 +234,22 @@ describe("Packet F11: LanguageMenu and copy.ts", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("complementary", { name: "Mira panel" })).toBeInTheDocument();
+  });
+
+  it("after New chat the old question is not asked again in the new language", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(BASE_STATUS);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    const askSpy = vi.spyOn(miraApi, "askMira").mockResolvedValue(EN_TURN);
+    const save = vi.spyOn(miraApi, "setPreferences").mockResolvedValue({ ...BASE_STATUS, language: "hi" });
+    renderWithProvider();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(askSpy).toHaveBeenCalledTimes(1));
+    await screen.findByText(/Your total is up/, { selector: "p" });
+    fireEvent.click(screen.getByRole("button", { name: MIRA_COPY.en.newChatAriaLabel }));
+    fireEvent.click(screen.getByRole("button", { name: /English/i }));
+    fireEvent.click(screen.getByText("हिन्दी"));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    await screen.findByRole("button", { name: /हिन्दी/ });
+    expect(askSpy).toHaveBeenCalledTimes(1);
   });
 });

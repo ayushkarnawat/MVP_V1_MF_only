@@ -157,4 +157,9 @@ export interface UseMiraValue {
   setLanguage?: (language: Lang) => Promise<void>;
   off?: boolean;
   promisesVersion?: number;
+  /** The first question to the server failed, and not because Mira is off. */
+  statusFailed?: boolean;
+  retryStatus?: () => void;
+  /** Data & Privacy hands over what the server answered. */
+  takeStatus?: (next: MiraStatus) => void;
 }

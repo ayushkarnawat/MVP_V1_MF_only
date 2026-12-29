@@ -32,7 +32,7 @@ const ENABLED_STATUS: MiraStatus = {
   suggestions: false,
   voice: false,
   pictures: false,
-  questions_left: 60,
+  questions_left: 60, saved_chats_days: null, remember_facts: true, offer: [],
   popup: false,
   name: "Rohan",
 };
@@ -240,5 +240,41 @@ describe("Packet F9: PromiseBook", () => {
     expect(draftGroup).toHaveTextContent("मुझसे कहा गया था: “No limit on room rent”।");
     expect(draftGroup).toHaveTextContent("काग़ज़ (पेज 14) में लिखा है: “₹5,000 a day”।");
     expect(draftGroup).toHaveTextContent(MIRA_COPY.hi.promiseDraftClosing);
+  });
+
+  const show = () => render(
+    <MemoryRouter>
+      <ScopeContext.Provider value={SCOPE}><MiraProvider><PromiseBook /></MiraProvider></ScopeContext.Provider>
+    </MemoryRouter>,
+  );
+
+  it("deletes a promise after a second yes, and keeps it when the server refuses", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(ENABLED_STATUS);
+    vi.spyOn(miraApi, "listPromises").mockResolvedValue(PROMISES);
+    const remove = vi.spyOn(miraApi, "deletePromise")
+      .mockRejectedValueOnce(new ApiError(500, { code: "failed", message: "Not deleted." }))
+      .mockResolvedValue();
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(remove).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    expect(await screen.findByText("Not deleted.")).toBeInTheDocument();
+    expect(screen.getByText("2 promises")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    expect(await screen.findByText("1 promise")).toBeInTheDocument();
+    expect(remove).toHaveBeenLastCalledWith("p1");
+  });
+
+  it("a failed status shows Try again instead of loading for ever", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockRejectedValueOnce(new Error("offline")).mockResolvedValue(ENABLED_STATUS);
+    vi.spyOn(miraApi, "listPromises").mockResolvedValue(PROMISES);
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: MIRA_COPY.en.tryAgain }));
+    expect(await screen.findByText("2 promises")).toBeInTheDocument();
   });
 });

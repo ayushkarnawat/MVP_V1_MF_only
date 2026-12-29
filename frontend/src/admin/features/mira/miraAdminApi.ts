@@ -38,6 +38,7 @@ export interface MiraAdminLimits {
 export interface MiraAdminTester {
   id: string;
   label: string;
+  on: boolean;
 }
 
 export interface MiraAdminOverview {

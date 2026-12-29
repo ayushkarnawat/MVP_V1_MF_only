@@ -12,6 +12,8 @@ export interface TalkButtonProps {
   onRecordingChange?: (recording: boolean) => void;
   onRecorded?: (blob: Blob) => void;
   onDenied?: () => void;
+  /** The permission for voice is still missing: a press asks for it and records nothing. */
+  onAskFirst?: () => void;
   onError?: () => void;
 }
 
@@ -23,6 +25,7 @@ export function TalkButton({
   onRecordingChange,
   onRecorded,
   onDenied,
+  onAskFirst,
   onError,
 }: TalkButtonProps) {
   const copy = MIRA_COPY[language];
@@ -59,6 +62,14 @@ export function TalkButton({
       <span className="mira-micb">
         <MicIcon />
       </span>
+    );
+  }
+
+  if (onAskFirst) {
+    return (
+      <button type="button" className="mira-micb" disabled={disabled} aria-label={copy.talkAriaLabel} onClick={onAskFirst}>
+        <MicIcon />
+      </button>
     );
   }
 
@@ -135,6 +146,12 @@ export function TalkButton({
             finish();
           }
         }
+      }}
+      onPointerCancel={() => {
+        // The phone took the touch for a scroll or a menu. Nothing is recorded and nothing is sent.
+        holdModeRef.current = false;
+        pressStartRef.current = null;
+        cancel();
       }}
       onClick={() => {
         if (skipNextClickRef.current) {

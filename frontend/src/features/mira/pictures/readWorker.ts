@@ -53,19 +53,31 @@ function passesLuhn(digits: string): boolean {
 }
 
 const ACCOUNT_KEYWORD_RE = /(?:account|acct|a\/c|खाता)/i;
+/** After one of these the number is no longer the account number that was named earlier on the line. */
+const OTHER_LABEL_RE = /folio|phone|mobile|फ़ोलियो|फोलियो|फ़ोन|फोन|मोबाइल/i;
+
+function followsAccountWord(before: string, prevHasKeyword: boolean): boolean {
+  const parts = before.split(new RegExp(ACCOUNT_KEYWORD_RE.source, "i"));
+  if (parts.length === 1 && !prevHasKeyword) return false;
+  return !OTHER_LABEL_RE.test(parts[parts.length - 1]);
+}
 
 function maskLine(line: string, prevLine?: string): string {
   // 1. PAN always
   let out = line.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "••••••••••");
+  // The reader often drops the space before a number, so "PANABCDE1234F" counts too.
+  out = out.replace(/[A-Z]{5}\d{4}[A-Z]/g, "••••••••••");
   // 2. Four groups of four digits always, even if Luhn fails (OCR can misread one digit)
-  out = out.replace(/\b\d{4}(?:[ -]\d{4}){3}\b/g, "•••• •••• ••••");
+  out = out.replace(/(?<!\d)\d{4}(?:[ -]\d{4}){3}(?!\d)/g, "•••• •••• ••••");
+  // American Express: 4, 6 and 5 digits
+  out = out.replace(/(?<!\d)3[47]\d{2}[ -]\d{6}[ -]\d{5}(?!\d)/g, "•••• •••• ••••");
   // 3. 13 to 19 digits without gaps only if they pass Luhn
-  out = out.replace(/\b\d{13,19}\b/g, match => (passesLuhn(match) ? "•••• •••• ••••" : match));
+  out = out.replace(/(?<!\d)\d{13,19}(?!\d)/g, match => (passesLuhn(match) ? "•••• •••• ••••" : match));
   // 4. Account number (9-18 digits) only if words before it on the same line, or the line just before, say account, A/c, खाता
   const prevHasKeyword = Boolean(prevLine && ACCOUNT_KEYWORD_RE.test(prevLine));
-  out = out.replace(/\b\d{9,18}\b/g, (match, offset: number) => {
-    const before = out.slice(0, offset);
-    if (ACCOUNT_KEYWORD_RE.test(before) || prevHasKeyword) {
+  out = out.replace(/(?<!\d)(?:\d{9,18}|\d{3,6}(?:[ -]\d{3,6}){2,4})(?!\d)/g, (match, offset: number, whole: string) => {
+    const before = whole.slice(0, offset);
+    if (followsAccountWord(before, prevHasKeyword)) {
       return "••••••••••";
     }
     return match;

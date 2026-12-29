@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { ApiError } from "@/lib/apiClient";
+import { ConsentWords, saidOr, useConsentTexts } from "./ConsentAsk";
 import { MIRA_COPY } from "./copy";
 import { putConsent } from "./miraApi";
-import type { Lang, MiraStatus } from "./types";
+import type { ConsentKey, Lang, MiraStatus } from "./types";
 
 export interface ConsentViewProps {
   language?: Lang;
@@ -12,13 +12,7 @@ export interface ConsentViewProps {
   onShowToast?: (text: string) => void;
 }
 
-function errorMessage(err: unknown, fallback: string): string {
-  if (err instanceof ApiError) {
-    const msg = (err.payload as { message?: string } | null)?.message;
-    if (msg) return msg;
-  }
-  return fallback;
-}
+const ASKED_HERE: ConsentKey[] = ["mira", "mira_journal", "mira_vault"];
 
 export function ConsentView({
   language = "en",
@@ -33,26 +27,31 @@ export function ConsentView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showNotice, setShowNotice] = useState(false);
+  // The yes is stored with the published text, so there is nothing to agree to before that text is here.
+  const { texts, failed, reload } = useConsentTexts(language);
+  const version = (key: ConsentKey) => texts?.find(t => t.key === key)?.version;
+  const noText = failed || (texts !== null && !version("mira"));
 
   const handleAgree = async () => {
-    if (busy) return;
+    if (busy || !version("mira")) return;
     setBusy(true);
     setError(null);
     let latest: MiraStatus;
     try {
-      latest = await putConsent("mira", true);
+      latest = await putConsent("mira", true, version("mira"));
     } catch (err) {
-      setError(errorMessage(err, copy.streamFailedText));
+      setError(saidOr(err, copy.streamFailedText));
       setBusy(false);
+      reload();   // a newer text may have been published while this one was read
       return;
     }
 
     if (journal) {
       try {
-        latest = await putConsent("mira_journal", true);
+        latest = await putConsent("mira_journal", true, version("mira_journal"));
       } catch (err) {
         setJournal(false);
-        const msg = errorMessage(err, copy.streamFailedText);
+        const msg = saidOr(err, copy.streamFailedText);
         setError(msg);
         onShowToast?.(msg);
       }
@@ -60,10 +59,10 @@ export function ConsentView({
 
     if (vault) {
       try {
-        latest = await putConsent("mira_vault", true);
+        latest = await putConsent("mira_vault", true, version("mira_vault"));
       } catch (err) {
         setVault(false);
-        const msg = errorMessage(err, copy.streamFailedText);
+        const msg = saidOr(err, copy.streamFailedText);
         setError(msg);
         onShowToast?.(msg);
       }
@@ -128,7 +127,7 @@ export function ConsentView({
         <button
           className="mira-pl mira-s"
           type="button"
-          disabled={busy}
+          disabled={busy || !version("mira")}
           onClick={() => void handleAgree()}
         >
           {copy.consentAgree}
@@ -151,9 +150,16 @@ export function ConsentView({
         </button>
       </div>
       {showNotice && (
-        <p className="mira-sm" style={{ marginTop: 12 }}>
-          {copy.consentFullNoticeText}
-        </p>
+        <div style={{ marginTop: 12 }}>
+          {ASKED_HERE.map(key => texts?.find(t => t.key === key)).map(text => text && <ConsentWords key={text.key} text={text} />)}
+          {!texts && !failed && <p className="mira-sm">{copy.loading}</p>}
+        </div>
+      )}
+      {noText && (
+        <div className="mira-miss" role="alert" style={{ marginTop: 12 }}>
+          {copy.streamFailedText}{" "}
+          <button type="button" className="mira-pl" onClick={reload}>{copy.tryAgain}</button>
+        </div>
       )}
       {error && (
         <div className="mira-miss" role="alert" style={{ marginTop: 12 }}>
