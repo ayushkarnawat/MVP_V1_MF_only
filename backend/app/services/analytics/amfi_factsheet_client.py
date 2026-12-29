@@ -1032,8 +1032,13 @@ async def _json_api_candidates(client, entry: ResolverEntry) -> list[str]:
         # Several page chunks can load; the action may be in any of them, next to other
         # server references (arguments hold no parentheses, so the match can't span two).
         action = None
-        for script in (url for url in scripts if "statutory-disclosure/" in url and "/page-" in url):
-            code = await client.get(urllib.parse.urljoin(str(resp.url), html.unescape(script)))
+        # The route's own chunk first; since Dec 2026 the build gives chunks bare hashed
+        # names, so fall back to the rest of the page's own scripts.
+        for script in sorted(scripts, key=lambda url: not ("statutory-disclosure/" in url and "/page-" in url)):
+            source = urllib.parse.urljoin(str(resp.url), html.unescape(script))
+            if "/_next/" not in source or urllib.parse.urlparse(source).hostname != resp.url.host:
+                continue
+            code = await client.get(source)
             code.raise_for_status()
             action = re.search(r'createServerReference\)\("([^"\s]+)"[^;()]+?"getDisclosureL3Data"', code.text)
             if action is not None:
@@ -1049,12 +1054,14 @@ async def _json_api_candidates(client, entry: ResolverEntry) -> list[str]:
             result.raise_for_status()
             payload = next((json.loads(line.split(":", 1)[1]) for line in result.text.splitlines()
                             if re.match(r'^[0-9a-f]+:\{"data":', line)), {})
-            links = [doc["file"]["url"] for doc in payload.get("data", [])
-                     if re.match(r"Jio\s*BlackRock Mutual Fund\b", doc.get("title", ""), re.I)
+            # The November 2026 title dropped "Mutual Fund", and one month's filter can
+            # return two months' files: order them by the month named in the title.
+            found = [(_link_date(doc["title"]), doc["file"]["url"]) for doc in payload.get("data", [])
+                     if re.match(r"Jio\s*BlackRock\s+(?:Mutual Fund|Factsheet)\b", doc.get("title", ""), re.I)
                      and doc.get("file", {}).get("ext") == ".pdf"
                      and isinstance(doc["file"].get("url"), str)]
-            if links:
-                return list(dict.fromkeys(links))
+            if found:
+                return list(dict.fromkeys(url for _, url in sorted(found, key=lambda pair: pair[0], reverse=True)))
             month = (month - timedelta(days=1)).replace(day=1)
         return []
     if entry.directory_name == "Choice AMC Private Limited":
@@ -1101,12 +1108,27 @@ async def _json_api_candidates(client, entry: ResolverEntry) -> list[str]:
     if entry.directory_name == "Sundaram Asset Management Company Ltd":
         # Public DownloadArchive request; its legacy script escapes '=' and '%',
         # but leaves the slash literal. The response is a quoted URL, not JSON.
-        month = date.today().replace(day=1) - timedelta(days=1)
-        resp = await client.post(entry.endpoint_url, content=f"cat=1\r\nmnth={month:%m/%Y}",
-                                 headers={"Content-Type": "text/plain"})
-        resp.raise_for_status()
-        found = re.fullmatch(r"['\"](https://www\.sundarammutual\.com/uploaddir/consolidated_factsheet/[^'\"\s]+\.pdf)['\"]", resp.text.strip())
-        return [found.group(1)] if found else []
+        # The .ashx name carries a build hash that changes when the site is redeployed
+        # (seen Dec 2026), so read it from the page and keep the registry's as a fallback.
+        url = entry.endpoint_url
+        if entry.landing_url:
+            page = await client.get(entry.landing_url)
+            page.raise_for_status()
+            script = re.search(r"Modules_Forms_Downloads_Fundwise_Factsheet,App_Web_\w+\.ashx", page.text)
+            if script:
+                url = re.sub(r"Modules_Forms_Downloads_Fundwise_Factsheet,App_Web_\w+\.ashx", script.group(), url)
+        # The site files a factsheet under the month it is published, not the month of
+        # its data. Before this month's is up, last month's is the newest.
+        this_month = date.today().replace(day=1)
+        links = []
+        for month in (this_month, this_month - timedelta(days=1)):
+            resp = await client.post(url, content=f"cat=1\r\nmnth={month:%m/%Y}",
+                                     headers={"Content-Type": "text/plain"})
+            resp.raise_for_status()
+            found = re.fullmatch(r"['\"](https://www\.sundarammutual\.com/uploaddir/consolidated_factsheet/[^'\"\s]+\.pdf)['\"]", resp.text.strip())
+            if found:
+                links.append(found.group(1))
+        return links
     if entry.directory_name == "DSP Asset Managers Private Limited":
         # Public downloads.json request made by the AMC's download centre.
         resp = await client.get(entry.endpoint_url)

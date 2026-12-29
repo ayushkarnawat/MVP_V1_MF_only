@@ -51,23 +51,36 @@ def test_sundaram_printed_headings_match_verified_navall_legacy_names(heading, n
     assert other is None or other[1] != MATCH_METHOD_EXACT
 
 
-@pytest.mark.parametrize("today,month", [(date(2026, 10, 10), "09/2026"), (date(2027, 1, 10), "12/2026")])
-def test_sundaram_archive_uses_literal_month_and_verified_response(monkeypatch, today, month):
+@pytest.mark.parametrize("today,asked", [
+    (date(2026, 12, 29), ["12/2026", "11/2026"]),
+    (date(2027, 1, 10), ["01/2027", "12/2026"]),
+])
+def test_sundaram_archive_asks_publication_month_on_the_pages_current_script(monkeypatch, today, asked):
     from app.services.analytics import amfi_factsheet_client as fc
     from app.services.analytics.fund_manager_resolvers import ResolverEntry, ResolverKind
     class Today(date):
         @classmethod
         def today(cls): return today
     monkeypatch.setattr(fc, "date", Today)
-    entry = ResolverEntry(ResolverKind.JSON_API, "Sundaram Asset Management Company Ltd", endpoint_url="https://www.sundarammutual.com/ajax/verified.ashx?_method=DownloadArchive&_session=no")
+    base = "https://www.sundarammutual.com/ajax/Modules_Forms_Downloads_Fundwise_Factsheet,App_Web_"
+    entry = ResolverEntry(ResolverKind.JSON_API, "Sundaram Asset Management Company Ltd",
+                          landing_url="https://www.sundarammutual.com/fundwise-factsheet",
+                          endpoint_url=base + "old.ashx?_method=DownloadArchive&_session=no")
+    link = "https://www.sundarammutual.com/uploaddir/consolidated_factsheet/Consolidated_Factsheet_{}.pdf"
+    seen = []
     def handle(request):
-        assert request.method == "POST"
-        assert request.content == f"cat=1\r\nmnth={month}".encode()
-        return httpx.Response(200, text="'https://www.sundarammutual.com/uploaddir/consolidated_factsheet/Consolidated_Factsheet_9_2026_280926_125349.pdf'")
+        if request.method == "GET":
+            return httpx.Response(200, text='<script src="/ajax/Modules_Forms_Downloads_Fundwise_Factsheet,App_Web_new.ashx"></script>')
+        assert "App_Web_new.ashx?_method=DownloadArchive" in str(request.url)
+        month = request.content.decode().split("mnth=")[1]
+        seen.append(month)
+        # This month's file is not up yet in the January case.
+        return httpx.Response(200, text="'Not Available'" if month == "01/2027" else f"'{link.format(month.replace('/', '_'))}'")
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
             return await fc._json_api_candidates(client, entry)
-    assert asyncio.run(run()) == ["https://www.sundarammutual.com/uploaddir/consolidated_factsheet/Consolidated_Factsheet_9_2026_280926_125349.pdf"]
+    assert asyncio.run(run()) == [link.format(m.replace("/", "_")) for m in asked if m != "01/2027"]
+    assert seen == asked
 
 
 def test_zerodha_two_digit_filename_years_sort_current_before_old_december():
@@ -1242,3 +1255,22 @@ def test_refresh_debt_metrics_keep_reporting_period_and_footer(db_session, monke
     assert result.amcs_processed == 1 and result.amcs_failed == 0
     row = db_session.query(SchemeReportedValuation).one()
     assert (row.value, row.reference_period, row.method) == (Decimal('6.42'), date(2026, 9, 30), 'file_footer')
+
+
+def test_jio_reads_hashed_chunks_and_takes_the_newest_factsheet_title():
+    from app.services.analytics import amfi_factsheet_client as fc
+    from app.services.analytics.fund_manager_resolvers import AMC_RESOLVERS
+    rows = [{"title": title, "file": {"ext": ".pdf", "url": f"https://cdn.test/{name}.pdf"}} for title, name in (
+        ("JioBlackRock Scheme wise Risk Factors", "risk"),
+        ("JioBlackRock Mutual Fund Factsheet - October 2026", "oct"),
+        ("JioBlackRock Factsheet November 2026", "nov"))]
+    def handle(request):
+        if request.url.path.endswith(".js"):
+            return httpx.Response(200, text='createServerReference)("abc123",a.callServer,void 0,a.findSourceMapURL,"getDisclosureL3Data")')
+        if request.method == "GET":
+            return httpx.Response(200, text='<script src="/_next/static/chunks/1uy2r3.js"></script>')
+        return httpx.Response(200, text="1:" + json.dumps({"data": rows}, separators=(",", ":")))
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            return await fc._json_api_candidates(client, AMC_RESOLVERS["Jio BlackRock Mutual Fund"])
+    assert asyncio.run(run()) == ["https://cdn.test/nov.pdf", "https://cdn.test/oct.pdf"]
