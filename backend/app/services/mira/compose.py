@@ -1,0 +1,92 @@
+"""Render service figures and approved sentences. No calculation or model prose here."""
+from collections import defaultdict
+from string import Formatter
+
+from app.services.admin.degraded import record_degraded
+from app.services.mira.money_text import show
+from app.services.mira.schemas import Block, FigureBlock, MissingBlock, SentenceBlock
+from app.services.mira.skills.base import Figure, SkillResult
+from app.services.mira.templates import say, sentences
+from app.services.mira.templates.working import TEXTS as LABELS
+from app.services.mira.understand import Understood
+
+
+def result_sentence_keys(key: str) -> tuple[str, ...]:
+    texts = sentences()
+    if key in texts:
+        return (key,)
+    return tuple(k for k in texts if k.startswith(key + '.') and k.rsplit('.', 1)[-1] in
+                 ('up', 'down', 'flat', 'ahead', 'behind', 'noticed', 'together', 'none', 'own_case'))
+
+
+def all_figures(result: SkillResult) -> tuple[Figure, ...]:
+    return (*result.figures, *(figure for rows in result.rows.values() for row in rows for figure in row.values()))
+
+
+def result_sentences(result: SkillResult, language: str, turn_id: str = '') -> list[str]:
+    grouped = defaultdict(list)
+    for figure in result.figures:
+        grouped[(figure.owner, figure.period)].append(figure)
+    texts = sentences()
+    rendered = []
+    for (owner, period), figures in grouped.items():
+        raw = {f.key: f for f in figures}
+        slots = {f.key: show(f.value, f.unit, language) for f in figures}
+        slots.update(who=owner, period=period or '')
+        key = result.formula
+        if key == 'portfolio.change_explained' and 'total_change' in raw:
+            change = raw['total_change']
+            key += '.up' if change.value > 0 else '.down' if change.value < 0 else '.flat'
+            slots['change'] = show(abs(change.value), change.unit, language)
+        if key == 'portfolio.returns' and 'lifetime_xirr' in slots:
+            slots['xirr'] = slots['lifetime_xirr']
+        if key not in texts:
+            continue
+        required = {name for _, name, _, _ in Formatter().parse(texts[key][language][0]) if name}
+        if required <= slots.keys():
+            rendered.append(say(key, language, turn_id=turn_id, **slots))
+    return rendered
+
+
+def _sentence(text: str) -> SentenceBlock:
+    return SentenceBlock(type='sentence', text=text, plain=text.replace('**', ''))
+
+
+def compose(ctx, understood: Understood, results: list[SkillResult]) -> list[Block]:
+    language = understood.language
+    turn_id = getattr(ctx, 'turn_id', '')
+    if understood.ask:
+        return [_sentence(understood.ask.text)]
+    if understood.distress:
+        return [_sentence(say('guard.distress', language))]
+    if understood.out_of_domain:
+        return [_sentence(say('guard.out_of_domain', language))]
+    blocks: list[Block] = []
+    if understood.wants_advice:
+        blocks.append(_sentence(say('guard.no_advice', language)))
+        if results:
+            blocks.append(_sentence(say('guard.facts_follow', language)))
+    for result in results:
+        rendered = result_sentences(result, language, turn_id)
+        blocks.extend(_sentence(text) for text in rendered)
+        figures = all_figures(result)
+        if figures and not rendered:
+            record_degraded('mira', 'sentence_missing', 'compose', 'Approved sentence unavailable')
+            text = say('talk.fallback', language)
+            blocks.append(_sentence(text))
+        for figure in figures:
+            label = LABELS.get('figure.' + figure.key)
+            if label is None:
+                record_degraded('mira', 'figure_label_missing', 'compose', 'Approved figure label unavailable')
+                text = say('error.figure_check', language)
+                blocks.append(MissingBlock(type='missing', plain=text, title=say('ask.which', language), text=text))
+                continue
+            value = show(figure.value, figure.unit, language)
+            caption = label[language][0] + '\n' + figure.owner + (' · ' + figure.period if figure.period else '')
+            blocks.append(FigureBlock(type='figure', value=value, tone='plain', caption=caption,
+                                      plain=caption + ': ' + value))
+        for text in result.missing:
+            blocks.append(MissingBlock(type='missing', plain=text, title=say('ask.which', language), text=text))
+        if not figures and not result.missing:
+            blocks.append(_sentence(say('state.empty', language)))
+    return blocks

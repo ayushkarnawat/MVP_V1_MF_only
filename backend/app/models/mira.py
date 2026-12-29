@@ -92,6 +92,7 @@ class MiraPreference(Base):
     show_popup: Mapped[bool] = mapped_column(Boolean, default=True)
     saved_chats_days: Mapped[int | None] = mapped_column(Integer)  # None: not saved, gone after 24 hours
     remember_facts: Mapped[bool] = mapped_column(Boolean, default=True)  # each fact still needs its own yes
+    busy_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # one question at a time, see limits.py
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
 

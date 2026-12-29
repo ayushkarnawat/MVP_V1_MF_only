@@ -1,0 +1,70 @@
+"""Read-only cost estimates from Analytics and the existing FIFO sale selector."""
+import asyncio
+from decimal import Decimal
+from uuid import UUID
+
+from pydantic import Field
+
+from app.models.reference import Scheme
+from app.services.analytics.ter import _weighted_ter_for_holdings
+from app.services.dashboard.schemas import not_counted_funds
+from app.services.mira.errors import MiraError
+from app.services.mira.registry import skill
+from app.services.mira.skills.portfolio import PackIn, examples, figure, pack_scope, packed
+from app.services.mira.skills.shared import line, missing_lines, stored_holdings
+from app.services.mira.templates.costs import TEXTS
+from app.services.tax.rules import NoTaxRule
+from app.services.tax.whatif_exit_load import exit_load_for
+from app.services.tax.whatif_lots import SellInput, WhatIfInputError, select_lots
+
+
+class ExitIn(PackIn):
+    fund: UUID
+    amount: Decimal = Field(gt=0, allow_inf_nan=False)
+
+
+@skill(key='costs.expense', pack='costs', version=1, inputs=PackIn, consent='mira', card='mf-overview-glance',
+       examples=examples('my yearly fund costs', 'Mere funds ka salana kharch'),
+       covers='Shows Analytics weighted TER and annual rupee costs; exit charges belong to costs.exit_load_today.')
+def expense(ctx, q):
+    scope = pack_scope(ctx, q)
+    holdings = stored_holdings(ctx, scope)
+    page = asyncio.run(_weighted_ter_for_holdings(ctx.db,
+        [row for row in holdings if row.current_value is not None and (q.fund is None or row.scheme_id == str(q.fund))]))
+    missing = missing_lines(ctx, scope, not_counted_funds(holdings))
+    if page.uncovered_schemes:
+        missing += (line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),)
+    if page.cost_1y is None or page.weighted_ter is None:
+        return packed(ctx, scope, 'costs.expense', missing=missing + (line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),))
+    return packed(ctx, scope, 'costs.expense',
+        (figure(scope, 'annual_cost', Decimal(page.cost_1y)), figure(scope, 'expense', Decimal(page.weighted_ter), 'pct')),
+        missing=missing, dates={'reference': page.reference_period} if page.reference_period else {})
+
+
+@skill(key='costs.exit_load_today', pack='costs', version=1, inputs=ExitIn, consent='mira', card='mf-tax-working',
+       examples=examples('exit load on a sale today', 'Aaj bechne ka exit load'),
+       covers='Uses the dated exit rule and FIFO selector for a chosen adult and amount; tax is tax.sale_what_if.')
+def exit_load_today(ctx, q):
+    scope = pack_scope(ctx, q)
+    scheme = ctx.db.get(Scheme, q.fund)
+    if scheme is None:
+        raise MiraError('not_found', ctx.language)
+    rule = exit_load_for(ctx.db, scheme.id, ctx.today)
+    if rule is None:
+        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.exit_load_today.unknown', fund=scheme.name),))
+    if rule == 'none':
+        holdings = [row for row in stored_holdings(ctx, scope) if row.scheme_id == str(scheme.id)]
+        if not holdings or any(row.current_value is None for row in holdings) or q.amount > sum((Decimal(row.current_value) for row in holdings), Decimal('0')):
+            return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),))
+        return packed(ctx, scope, 'costs.exit_load_today', (figure(scope, 'exit_load', Decimal('0')),))
+    if scope.member_id is None:
+        raise MiraError('not_found', ctx.language)
+    try:
+        page = select_lots(ctx.db, member_id=scope.member_id, sell=SellInput(scheme.id, None, 'amount', q.amount),
+                           sale_date=ctx.today)
+    except (NoTaxRule, WhatIfInputError):
+        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),))
+    if page.blocked or not page.lots or any(lot.load is None for lot in page.lots):
+        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),))
+    return packed(ctx, scope, 'costs.exit_load_today',
+        (figure(scope, 'exit_load', sum((lot.load for lot in page.lots), Decimal('0'))),), missing=missing_lines(ctx, scope))

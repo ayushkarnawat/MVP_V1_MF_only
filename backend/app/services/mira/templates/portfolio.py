@@ -40,4 +40,7 @@ TEXTS = {
     "portfolio.returns.one_purchase": {"en": ("One purchase only, so this is the yearly rate of a single investment.",), "hi": ("सिर्फ़ एक बार निवेश हुआ है, इसलिए यह एक ही निवेश की सालाना दर है।",)},
     "portfolio.returns.opening": {"en": ("Part of this money was there before the first statement, so its real buying date is not known.",), "hi": ("इसमें से कुछ पैसा पहले स्टेटमेंट से पहले का है, इसलिए उसकी असली खरीद की तारीख़ पता नहीं है।",)},
     "portfolio.missing": {"en": ("Folio {folio} is counted only up to {date}. A newer statement will fill the gap.",), "hi": ("फ़ोलियो {folio} का हिसाब सिर्फ़ {date} तक का है। नया स्टेटमेंट यह कमी पूरी कर देगा।",)},
+    "portfolio.benchmark_gap.period_ahead": {"en": ("{who:S} money did better than {benchmark} by **{gap}** over {period}.",), "hi": ("{period} में {who:ka} पैसा {benchmark} से **{gap}** आगे रहा।",)},
+    "portfolio.benchmark_gap.period_behind": {"en": ("{who:S} money did less well than {benchmark}, by **{gap}** over {period}.",), "hi": ("{period} में {who:ka} पैसा {benchmark} से **{gap}** पीछे रहा।",)},
+    "portfolio.money_in_out.month": {"en": ("In {period}, **{put_in}** went in and **{taken_out}** came out.",), "hi": ("{period} में **{put_in}** लगाए और **{taken_out}** निकाले।",)},
 }

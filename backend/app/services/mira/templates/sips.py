@@ -17,4 +17,9 @@ TEXTS = {
     "sips.payouts": {"en": ("{who:S} funds paid out **{total}** in {period}.",), "hi": ("{period} में {who:ke} फंड से **{total}** की अदायगी हुई।",)},
     "sips.payouts.none": {"en": ("No payouts in {period}.",), "hi": ("{period} में कोई अदायगी नहीं हुई।",)},
     "sips.missing": {"en": ("The statement ends on {date}. Anything after that is not here yet.",), "hi": ("स्टेटमेंट {date} तक का है। उसके बाद का अभी यहाँ नहीं है।",)},
+    "sips.missed.not_covered": {"en": ("The statement ends on {date}, so I can’t say yet whether every SIP payment in {period} arrived.",), "hi": ("स्टेटमेंट {date} तक का है, इसलिए अभी नहीं कह सकती कि {period} की हर SIP क़िस्त पहुँची या नहीं।",)},
+    "sips.missed.so_far": {"en": ("**{count}** SIP payments did not arrive so far.",), "hi": ("अब तक **{count}** SIP क़िस्तें नहीं पहुँचीं।",)},
+    "sips.history.plain": {"en": ("**{installments}** payments into {fund} so far, {invested} in all.",), "hi": ("{fund} में अब तक **{installments}** क़िस्तें, कुल {invested}।",)},
+    "sips.history.all": {"en": ("**{installments}** SIP payments so far, {invested} in all.",), "hi": ("अब तक **{installments}** SIP क़िस्तें, कुल {invested}।",)},
+    "sips.payouts.so_far": {"en": ("{who:S} funds have paid out **{total}** so far.",), "hi": ("{who:ke} फंड से अब तक **{total}** मिले हैं।",)},
 }

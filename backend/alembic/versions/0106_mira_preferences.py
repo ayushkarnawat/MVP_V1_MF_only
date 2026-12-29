@@ -30,6 +30,7 @@ def upgrade() -> None:
         sa.Column('show_popup', sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column('saved_chats_days', sa.Integer(), nullable=True),
         sa.Column('remember_facts', sa.Boolean(), nullable=False, server_default=sa.true()),
+        sa.Column('busy_until', sa.DateTime(timezone=True), nullable=True),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
     op.create_table("mira_library_sections",
