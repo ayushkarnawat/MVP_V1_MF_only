@@ -19,6 +19,7 @@ P = re.compile(r"^(.*?)  (-?\d+) (-?\d+) (\d+) (\d+)  (.*)$")
 def diff(got, want):
     out = [] if len(got) == len(want) else [f"parts: {len(got)}, approved {len(want)}"]
     for x, y in zip(got, want):
+        if x == y: continue
         a, c = P.match(x), P.match(y)
         if not a or not c or a[1] != c[1] or a[6] != c[6] or any(abs(int(a[i]) - int(c[i])) > 1 for i in (2, 3, 4, 5)):
             out.append(f"approved {y}\n     got {x}")

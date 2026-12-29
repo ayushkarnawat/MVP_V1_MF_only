@@ -7,7 +7,7 @@ export const m4: GalleryCase = {
     { kind: "page", key: "overview", label: "Overview" },
     { kind: "person", key: "family", label: "the whole family" },
   ],
-  placeholder: "Aage poochiye",
+  placeholder: "आगे पूछिए",
   turns: [
     {
       id: "t-m4",
@@ -21,33 +21,33 @@ export const m4: GalleryCase = {
       blocks: [
         {
           type: "sentence",
-          text: "Yeh faisla aapka hai. Unifolio investment salah nahi de sakta. Is SIP ke facts yeh hain:",
-          plain: "Yeh faisla aapka hai. Unifolio investment salah nahi de sakta. Is SIP ke facts yeh hain:",
+          text: "यह फ़ैसला आपका है। Unifolio निवेश की सलाह नहीं दे सकता। इस SIP के तथ्य ये हैं:",
+          plain: "यह फ़ैसला आपका है। Unifolio निवेश की सलाह नहीं दे सकता। इस SIP के तथ्य ये हैं:",
         },
         {
           type: "rows",
           style: "facts",
-          plain: "Har mahine ₹10,000, Ab tak 31 kist, Total lagaya ₹3,10,000, Aaj ki value ₹3,64,200",
+          plain: "हर महीने ₹10,000, अब तक 31 किस्तें, कुल लगाया ₹3,10,000, आज की कीमत ₹3,64,200",
           rows: [
-            { label: "Har mahine", value: "₹10,000" },
-            { label: "Ab tak", value: "31 kist" },
-            { label: "Total lagaya", value: "₹3,10,000" },
-            { label: "Aaj ki value", value: "₹3,64,200" },
+            { label: "हर महीने", value: "₹10,000" },
+            { label: "अब तक", value: "31 किस्तें" },
+            { label: "कुल लगाया", value: "₹3,10,000" },
+            { label: "आज की कीमत", value: "₹3,64,200" },
           ],
         },
         {
           type: "sentence",
-          text: "Is dauraan sabse badi giravat **14.2%** thi.",
-          plain: "Is dauraan sabse badi giravat 14.2% thi.",
+          text: "इस दौरान सबसे बड़ी गिरावट **14.2%** थी।",
+          plain: "इस दौरान सबसे बड़ी गिरावट 14.2% थी।",
         },
         {
           type: "next",
           style: "foot",
-          check: "Sab figures check kiye gaye. Prices 24 Dec ke.",
-          plain: "Working dikhao. SIP ki history kholo.",
+          check: "सभी आँकड़े जाँचे गए। 24 दिसंबर के दाम।",
+          plain: "हिसाब दिखाइए. SIP का इतिहास खोलिए.",
           items: [
-            { label: "Working dikhao", do: { kind: "receipt", id: "r-m4" } },
-            { label: "SIP ki history kholo", do: { kind: "open", href: "/portfolio/mutual-funds" } },
+            { label: "हिसाब दिखाइए", do: { kind: "receipt", id: "r-m4" } },
+            { label: "SIP का इतिहास खोलिए", do: { kind: "open", href: "/portfolio/mutual-funds" } },
           ],
         },
       ],

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellRoutes } from "../../../shell/ShellRoot";
 import { buildRegistry, withAssetFlags } from "../../../shell/registry/buildRegistry";

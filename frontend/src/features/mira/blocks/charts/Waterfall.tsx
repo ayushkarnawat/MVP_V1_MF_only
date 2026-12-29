@@ -1,78 +1,38 @@
+import { Fragment } from "react";
 import type { Point } from "../../types";
 
+const BASE = 142;    // the line the first and last bar stand on
+const LOWEST = 26;   // height of a bar at the lowest total
+const ROOM = 92;     // height between the lowest and the highest total
+
+/** First and last point are totals, the ones between are changes. Heights are for drawing only; figures come as text. */
 export function Waterfall({ points, plain }: { points: Point[]; plain: string }) {
-  if (points.length === 0) return null;
-  const nums = points.map(p => Number(p.y) || 0);
-  const baseY = 142;
-  const topY = 24;
-  const usableH = baseY - topY;
-
-  // Compute waterfall cumulative heights for drawing only.
-  const first = nums[0] ?? 0;
-  const last = nums[nums.length - 1] ?? first;
-  const totalSpan = Math.max(Math.abs(last), Math.abs(first), 1);
-  // Scale so the baseline bar is visible and the final bar reaches topY when positive.
-  const minBar = 26;
-  const scale = (usableH - minBar) / Math.max(Math.abs(last - first), 1);
-
-  let running = 0;
-  const rects = points.map((p, i) => {
-    const val = nums[i];
-    const x = 8 + i * 100;
-    const cx = x + 42;
-    let y = baseY - minBar;
-    let height = minBar;
-    let fill = "var(--mira-ln2)";
-
-    if (i === 0) {
-      height = minBar;
-      y = baseY - height;
-      running = val;
-      fill = "var(--mira-ln2)";
-    } else if (i === points.length - 1) {
-      height = Math.min(usableH, minBar + Math.abs(val - first) * scale);
-      y = baseY - height;
-      fill = "var(--mira-tx)";
-    } else {
-      const prevTop = baseY - (minBar + Math.max(0, running - first) * scale);
-      const deltaH = Math.max(8, Math.abs(val) * scale);
-      if (val >= 0) {
-        height = deltaH;
-        y = prevTop - deltaH;
-        running += val;
-        fill = i === 1 ? "var(--mira-gold)" : "var(--mira-ac)";
-      } else {
-        height = deltaH;
-        y = prevTop;
-        running += val;
-        fill = "var(--mira-ng)";
-      }
-    }
-    void totalSpan;
-    return {
-      x,
-      cx,
-      y: Math.round(y),
-      height: Math.round(height),
-      fill,
-      label: p.x,
-      amount: p.amount ?? p.y,
-    };
-  });
+  const amounts = points.map(p => Number(p.y) || 0);
+  const last = points.length - 1;
+  // The total after each step.
+  const totals: number[] = [];
+  amounts.forEach((amount, i) => totals.push(i === 0 || i === last ? amount : totals[i - 1] + amount));
+  const low = Math.min(...totals);
+  const scale = ROOM / (Math.max(...totals) - low || 1);
+  const top = (total: number) => BASE - LOWEST - (total - low) * scale;
 
   return (
     <svg className="mira-wf" viewBox="0 0 400 172" role="img" aria-label={plain}>
-      {rects.map((r, i) => (
-        <g key={i}>
-          <rect x={r.x} width="84" rx="6" y={r.y} height={r.height} fill={r.fill}></rect>
-          <text className="mira-v" textAnchor="middle" x={r.cx} y={r.y - 7}>
-            {r.amount}
-          </text>
-          <text textAnchor="middle" x={r.cx} y="164">
-            {r.label}
-          </text>
-        </g>
-      ))}
+      {points.map((p, i) => {
+        const whole = i === 0 || i === last;
+        const y = Math.round(whole ? top(totals[i]) : Math.min(top(totals[i - 1]), top(totals[i])));
+        const height = whole ? BASE - y : Math.max(2, Math.round(Math.abs(amounts[i]) * scale));
+        const fill = i === 0 ? "var(--mira-ln2)" : i === last ? "var(--mira-tx)"
+          : amounts[i] < 0 ? "var(--mira-ng)" : i === 1 ? "var(--mira-gold)" : "var(--mira-ac)";
+        const middle = 50 + i * 100;
+        return (
+          <Fragment key={i}>
+            <rect x={middle - 42} width="84" rx="6" y={y} height={height} fill={fill}></rect>
+            <text className="mira-v" textAnchor="middle" x={middle} y={y - 7}>{p.amount ?? p.y}</text>
+            <text textAnchor="middle" x={middle} y="164">{p.x}</text>
+          </Fragment>
+        );
+      })}
     </svg>
   );
 }

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { Point, Slider } from "../types";
 import { Compare } from "./charts/Compare";
 import { Line } from "./charts/Line";
@@ -73,7 +73,7 @@ export function Chart({
           const curN = Number(val) || minN;
           const pct = maxN > minN ? Math.round(((curN - minN) / (maxN - minN)) * 100) : 0;
           return (
-            <div key={s.key}>
+            <Fragment key={s.key}>
               <div className="mira-amt">
                 <span>{s.label}</span>
                 <b>{s.shown}</b>
@@ -89,7 +89,7 @@ export function Chart({
                 style={{ "--mira-f": `${pct}%`, "--f": `${pct}%` } as CSSProperties}
                 onChange={e => handleSliderInput(s, e.target.value)}
               />
-            </div>
+            </Fragment>
           );
         })}
       {chart === "waterfall" && <Waterfall points={points} plain={plain} />}

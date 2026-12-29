@@ -38,7 +38,7 @@ export function TopBar() {
   };
   return <header className="flex flex-wrap items-center gap-3 border-b border-[var(--shell-divider)] bg-[var(--shell-card)] px-6 py-5 font-body text-[var(--shell-text)]">
     {!isOpen && (
-      <button type="button" aria-label="Ask Mira" onClick={() => openMira()} className={MIRA_PILL}>
+      <button type="button" data-mira-door="" aria-label="Ask Mira" onClick={() => openMira()} className={MIRA_PILL}>
         <span data-testid="mira-spark" aria-hidden="true" className="text-[var(--shell-accent)]">✦</span>
         <span className="font-semibold">Ask Mira</span>
         <span className="truncate text-[var(--shell-text-secondary)]">Ask anything about your funds…</span>

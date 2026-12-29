@@ -15,6 +15,10 @@ export interface AnswerBlocksProps {
   onSliderChange?: (key: string, value: string) => void;
 }
 
+/** A sentence under a list of figures stands a little apart (12 or 14 px in the approved screens, so 13). */
+const afterRows = (before?: Block) =>
+  before?.type === "rows" && (before.style === "facts" || before.style === "lines" || before.style === "bars");
+
 export function AnswerBlocks({
   blocks,
   staticMode = false,
@@ -27,7 +31,7 @@ export function AnswerBlocks({
       {blocks.map((block, index) => {
         switch (block.type) {
           case "sentence":
-            return <Sentence key={index} text={block.text} small={block.small} />;
+            return <Sentence key={index} text={block.text} small={block.small} apart={afterRows(blocks[index - 1])} />;
           case "figure":
             return (
               <Figure

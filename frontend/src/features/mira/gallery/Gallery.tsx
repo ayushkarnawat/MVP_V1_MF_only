@@ -4,99 +4,76 @@ import { ContextChips } from "../ContextChips";
 import { PanelHeader } from "../PanelHeader";
 import { StartView } from "../StartView";
 import { Toast } from "../Toast";
-import type { Mark } from "../types";
-import { GALLERY_CASES } from "./cases";
+import type { GalleryCase, Mark } from "../types";
+import { getGalleryCase } from "./cases";
 import "../mira.css";
+import "../mira-app.css";
 
-function renderMark(mark: Mark, index: number) {
-  const [left, top, width, height] = mark.box;
-  if (mark.kind === "lit") {
-    return (
-      <div
-        key={index}
-        className="mira-lit"
-        style={{ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` }}
-      />
-    );
-  }
-  if (mark.kind === "fill") {
-    return (
-      <span
-        key={index}
-        className="mira-fill mira-on mira-nw"
-        style={{ left: `${left}px`, top: `${top}px` }}
-      >
-        {mark.label}
-      </span>
-    );
-  }
-  return null;
-}
+const nothing = () => {};
 
-export function Gallery() {
-  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-  const caseName = params?.get("case") ?? "m2";
-  const theme = params?.get("theme");
-  const active = GALLERY_CASES.find((c) => c.name === caseName) ?? GALLERY_CASES[0];
-  const isLive = active.name.startsWith("live-");
+const place = ([left, top, width, height]: Mark["box"]) => ({ left, top, width, height });
 
+/** One approved screen, drawn with the real components. The look check compares it with the picture. */
+export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: string }) {
+  const bare = item.turns.length === 0 && !item.briefing;
   return (
     <div
-      className={`mira-shot${isLive ? " mira-live" : ""}`}
-      id={`mira-${active.name}`}
-      data-theme={theme === "dark" ? "dark" : undefined}
+      className={item.name.startsWith("live-") ? "mira-shot mira-live" : "mira-shot"}
+      id={`mira-${item.name}`}
+      data-theme={theme}
     >
       <div className="mira-stage">
-        {active.name === "m1" ? (
-          <div
-            className="mira-bar mira-cg"
-            style={{ left: "248px", top: "20px", width: "475px", height: "44px" }}
-          />
+        {item.highlightBox && <div className="mira-lit" style={place(item.highlightBox)} />}
+        {item.fills?.map(fill => (
+          <span key={fill.text} className="mira-fill mira-on mira-nw" style={{ left: fill.box[0], top: fill.box[1] }}>
+            {fill.text}
+          </span>
+        ))}
+        {bare ? (
+          item.marks?.map(mark => (
+            <div key={mark.box.join()} className="mira-bar mira-cg" style={place(mark.box)} />
+          ))
         ) : (
-          <>
-            {active.marks?.map((m, i) => renderMark(m, i))}
-            <aside className="mira-mp mira-nw" aria-label="Mira panel">
-              <PanelHeader />
-              <ContextChips chips={active.chips} />
-              <div className="mira-body">
-                {active.turns.length === 0 ? (
-                  <StartView
-                    name="Rohan"
-                    briefing={active.briefing}
-                    suggestions={[
-                      "Why did my total change this month?",
-                      "How is our money split?",
-                      "Which fund moved the most today?",
-                    ]}
-                    onAsk={() => {}}
-                  />
-                ) : (
-                  active.turns.map((turn) => (
-                    <div key={turn.id} className="mira-turn">
-                      <div className="mira-qq">{turn.question}</div>
-                      <AnswerBlocks blocks={turn.blocks} />
-                    </div>
-                  ))
-                )}
-              </div>
-              <Composer
-                lang={active.turns[0]?.language ?? "en"}
-                hasTurns={active.turns.length > 0}
-                onSend={() => {}}
-              />
-            </aside>
-            {active.toast && (
-              <Toast
-                text={active.toast.text}
-                undoLabel={active.toast.undoLabel}
-                onUndo={active.toast.onUndo}
-              />
-            )}
-          </>
+          <aside className="mira-mp mira-nw" aria-label="Mira panel">
+            <PanelHeader staticMode />
+            <ContextChips chips={item.chips} staticMode />
+            <div className="mira-body">
+              {item.turns.length === 0 ? (
+                <StartView
+                  staticMode
+                  userName={item.greetingName}
+                  briefing={item.briefing}
+                  suggestions={item.suggestions}
+                  onAsk={nothing}
+                />
+              ) : (
+                item.turns.map(turn => (
+                  <div key={turn.id} className="mira-turn">
+                    <div className="mira-qq">{turn.question}</div>
+                    <AnswerBlocks blocks={turn.blocks} staticMode />
+                  </div>
+                ))
+              )}
+            </div>
+            <Composer
+              staticMode
+              value=""
+              placeholder={item.placeholder}
+              onChange={nothing}
+              onSend={nothing}
+            />
+          </aside>
         )}
+        {item.toast && <Toast toast={item.toast} />}
       </div>
     </div>
   );
 }
 
-export default Gallery;
+/** /__mira?case=m3&theme=dark, in a development build only. */
+export function Gallery() {
+  const params = new URLSearchParams(window.location.search);
+  const item = getGalleryCase(params.get("case") ?? "m2");
+  if (!item) return <p>No such screen.</p>;
+  return <GalleryCaseView item={item} theme={params.get("theme") ?? undefined} />;
+}

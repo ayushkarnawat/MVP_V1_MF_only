@@ -30,7 +30,7 @@ export function StartView({
       <div className="mira-hi">{greeting}</div>
       {briefing && (
         <div className="mira-wk">
-          <h5>Your week, {briefing.since}</h5>
+          <h5>{`${copy.weekTitle}, ${briefing.since}`}</h5>
           {briefing.rows.map((row, index) => (
             <button
               key={index}

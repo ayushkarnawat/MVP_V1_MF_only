@@ -17,9 +17,11 @@ import { useScope } from "../../shell/scope/ScopeContext";
 import { MIRA_COPY } from "./copy";
 import { askMira, getBriefing, getMiraStatus } from "./miraApi";
 import { Toast } from "./Toast";
+import type { AskAgain } from "./MiraPanel";
 import type {
   Briefing,
   Chip,
+  MiraStatus,
   PageContext,
   Sheet,
   ToastItem,
@@ -61,6 +63,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const [status, setStatus] = useState<UseMiraValue["status"]>(null);
+  const copy = MIRA_COPY[status?.language ?? "en"];
   const [notEnabled, setNotEnabled] = useState(false);
   const [consentNeeded, setConsentNeeded] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -77,26 +80,34 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const [activeHighlight, setActiveHighlight] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const lastAskRef = useRef<[string, Partial<PageContext>?, AskAgain?] | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const prevScopeRef = useRef<string>(scopeKey);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const loadStatus = useCallback(async (signal?: AbortSignal): Promise<MiraStatus | "off" | null> => {
+    try {
+      const found = await getMiraStatus(signal);
+      if (signal?.aborted) return null;
+      setStatus(found);
+      setNotEnabled(!found.enabled);
+      setConsentNeeded(!found.consent?.mira);
+      return found.enabled ? found : "off";
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 404)) return null;
+      setNotEnabled(true);
+      return "off";
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-    getMiraStatus(controller.signal)
-      .then(s => {
-        setStatus(s);
-        setNotEnabled(!s.enabled);
-        setConsentNeeded(s.consent?.mira === null);
-      })
-      .catch(err => {
-        if (err instanceof ApiError && err.status === 404) {
-          setStatus(null);
-          setNotEnabled(true);
-        }
-      });
+    void loadStatus(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [loadStatus]);
+
+  // Another page: the page Mira was opened with no longer counts.
+  useEffect(() => setOverridePage(null), [location.pathname]);
 
   useEffect(() => {
     if (!isOpen || !status?.enabled || consentNeeded) return;
@@ -119,7 +130,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
     };
   }, [isOpen]);
 
-  const whoLabel = viewMode === "member" && selectedMember ? selectedMember.name : "the whole family";
+  const whoLabel = viewMode === "member" && selectedMember ? selectedMember.name : copy.wholeFamily;
 
   useEffect(() => {
     if (prevScopeRef.current === scopeKey) return;
@@ -135,9 +146,9 @@ export function MiraProvider({ children }: { children: ReactNode }) {
     setStreamError(null);
     setActiveHighlight(null);
     if (hadConversation) {
-      setScopeNotice(MIRA_COPY.en.scopeResetNotice.replace("{who}", whoLabel));
+      setScopeNotice(copy.scopeResetNotice.replace("{who}", whoLabel));
     }
-  }, [scopeKey, whoLabel, turns.length, streaming, pendingQuestion]);
+  }, [scopeKey, whoLabel, turns.length, streaming, pendingQuestion, copy]);
 
   const showToast = useCallback((text: string, onUndo?: () => void) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -159,21 +170,24 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   }, [overridePage, location.pathname, viewMode, memberId, whoLabel]);
 
   const runAsk = useCallback(
-    (text: string, pagePatch?: Partial<PageContext>, overrides?: { memberKey?: string }) => {
+    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain) => {
+      lastAskRef.current = [text, pagePatch, again];
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
       setStreaming(true);
       setSteps([]);
-      setPendingQuestion(text);
+      // With a replacement the old figures stay until the new ones come.
+      setPendingQuestion(again ? null : text);
       setStreamError(null);
       setScopeNotice(null);
       setActiveHighlight(null);
 
       const page: PageContext = {
         route: pagePatch?.route ?? overridePage?.route ?? location.pathname,
-        member_id: overrides?.memberKey ?? pagePatch?.member_id ?? memberId,
+        member_id: again?.memberKey ? (again.memberKey === "family" ? null : again.memberKey)
+          : (pagePatch?.member_id ?? (viewMode === "member" ? memberId : null)),
         scheme_id: pagePatch?.scheme_id ?? overridePage?.scheme_id,
         card: pagePatch?.card ?? overridePage?.card,
         period: pagePatch?.period ?? overridePage?.period,
@@ -186,7 +200,8 @@ export function MiraProvider({ children }: { children: ReactNode }) {
           chips: currentChips,
           page,
           language: status?.language ?? "en",
-          source: "typed",
+          source: again ? "button" : "typed",
+          ...(again?.sliders ? { sliders: again.sliders } : {}),
         },
         {
           signal: controller.signal,
@@ -197,7 +212,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
       )
         .then(turn => {
           if (controller.signal.aborted) return;
-          setTurns(prev => [...prev, turn]);
+          setTurns(prev => (again ? prev.map(old => (old.id === again.replace ? turn : old)) : [...prev, turn]));
           setThreadId(turn.thread_id);
           setStreaming(false);
           setPendingQuestion(null);
@@ -212,37 +227,50 @@ export function MiraProvider({ children }: { children: ReactNode }) {
             setPendingQuestion(null);
             return;
           }
-          setStreamError(err instanceof Error ? err.message : MIRA_COPY.en.streamFailedText);
+          setPendingQuestion(text);
+          setStreamError(copy.streamFailedText);
         });
     },
-    [overridePage, location.pathname, memberId, threadId, currentChips, status?.language],
+    [overridePage, location.pathname, viewMode, memberId, threadId, currentChips, status?.language, copy],
   );
 
   const openMira = useCallback(
     (o?: { ask?: string; page?: Partial<PageContext>; sheet?: Sheet; id?: string }) => {
-      if (notEnabled || status === null || !status.enabled) {
-        showToast(MIRA_COPY.en.notEnabledToast);
-        return;
-      }
-      if (typeof document !== "undefined") {
+      const open = () => {
         triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      }
-      setOverridePage(o?.page ?? null);
-      setIsOpen(true);
-      if (o?.ask) {
-        runAsk(o.ask, o.page);
-      }
+        setOverridePage(o?.page ?? null);
+        setIsOpen(true);
+        if (o?.ask) runAsk(o.ask, o.page);
+      };
+      if (notEnabled) showToast(copy.notEnabledToast);
+      else if (status) open();
+      // Still loading, or the first try failed: ask once more before saying anything.
+      else void loadStatus().then(found => {
+        if (found === "off") showToast(copy.notEnabledToast);
+        else if (found) open();
+        else showToast(copy.streamFailedText);
+      });
     },
-    [notEnabled, status, showToast, runAsk],
+    [notEnabled, status, showToast, runAsk, loadStatus, copy],
   );
 
   const close = useCallback(() => {
     abortRef.current?.abort();
     setIsOpen(false);
     setStreaming(false);
+    setPendingQuestion(null);
     setActiveHighlight(null);
-    triggerRef.current?.focus?.();
   }, []);
+
+  // Back to the button that opened Mira. The top bar's own button was away while Mira was open, so find the new one.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) {
+      const from = triggerRef.current;
+      (from?.isConnected && from !== document.body ? from : document.querySelector<HTMLElement>("[data-mira-door]"))?.focus();
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen]);
 
   const handleNewChat = useCallback(() => {
     abortRef.current?.abort();
@@ -264,7 +292,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const toastPortal = toast
     ? createPortal(
         <div className="mira-shot mira-app">
-          <Toast toast={toast} />
+          <Toast toast={toast} language={status?.language} />
         </div>,
         document.body,
       )
@@ -291,14 +319,14 @@ export function MiraProvider({ children }: { children: ReactNode }) {
             highlight={activeHighlight}
             onClose={close}
             onNewChat={handleNewChat}
-            onAsk={(text, overrides) => runAsk(text, undefined, overrides)}
+            onAsk={(text, again) => runAsk(text, undefined, again)}
             onStop={() => {
               abortRef.current?.abort();
               setStreaming(false);
               setPendingQuestion(null);
             }}
             onRetry={() => {
-              if (pendingQuestion) runAsk(pendingQuestion);
+              if (lastAskRef.current) runAsk(...lastAskRef.current);
             }}
             onNavigate={(href, card) => {
               void navigate(href);

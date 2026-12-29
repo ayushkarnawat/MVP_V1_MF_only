@@ -141,8 +141,7 @@ describe("Packet F1: MiraPanel and doors", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Mira panel" })).toBeNull());
-    const restoredBtn = screen.getByRole("button", { name: /Ask Mira/ });
-    expect(restoredBtn).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ask Mira/ })).toHaveFocus();
   });
 
   it("opens from all five doors with their page and card", async () => {
@@ -214,10 +213,10 @@ describe("Packet F1: MiraPanel and doors", () => {
       finish(SAMPLE_TURN);
     });
 
-    expect(await screen.findByText("Market added ₹51,000.")).toBeInTheDocument();
-    const liveRegions = document.querySelectorAll('[aria-live="polite"]');
-    expect(liveRegions.length).toBeGreaterThanOrEqual(1);
-    expect(Array.from(liveRegions).some(el => el.textContent === "Market added ₹51,000.")).toBe(true);
+    expect(await screen.findByText("Market added ₹51,000.", { selector: "p" })).toBeInTheDocument();
+    // Once on the page, once for screen readers, in one live region only.
+    expect(screen.getAllByText("Market added ₹51,000.")).toHaveLength(2);
+    expect([...document.querySelectorAll('[aria-live="polite"]')].filter(el => el.textContent === "Market added ₹51,000.")).toHaveLength(1);
   });
 
   // [RF]
@@ -234,7 +233,7 @@ describe("Packet F1: MiraPanel and doors", () => {
     fireEvent.change(input, { target: { value: "Why?" } });
     fireEvent.submit(input.closest("form")!);
 
-    expect(await screen.findByText("Mira could not finish that answer.")).toBeInTheDocument();
+    expect(await screen.findByText("I couldn't finish that. Please try again.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
@@ -269,8 +268,54 @@ describe("Packet F1: MiraPanel and doors", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByText("Mira could not finish that answer.")).toBeInTheDocument();
+    expect(screen.getByText("I couldn't finish that. Please try again.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("another person or slider value takes the place of the old answer", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(ENABLED_STATUS);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    const chart = (total: string, id: string): Turn => ({ ...SAMPLE_TURN, id, blocks: [
+      { type: "sentence", text: total, plain: total },
+      { type: "chart", chart: "lots", plain: "Lots", points: [{ x: "2023", y: "10", label: "2023" }],
+        tabs: [{ key: "family", label: "Family", on: true }, { key: "m2", label: "Meera", on: false }],
+        sliders: [{ key: "amount", label: "Amount", min: "0", max: "100", step: "1", value: "50", shown: "₹50" }] },
+    ] });
+    let finish!: (t: Turn) => void;
+    const ask = vi.spyOn(miraApi, "askMira").mockResolvedValueOnce(chart("Old figure", "t-1"))
+      .mockImplementation(() => new Promise<Turn>(resolve => { finish = resolve; }));
+
+    render(<TestHarness />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ask Mira/ }));
+    const input = await screen.findByLabelText("Ask Mira");
+    fireEvent.change(input, { target: { value: "Why?" } });
+    fireEvent.submit(input.closest("form")!);
+    await screen.findByText("Old figure");
+
+    fireEvent.click(screen.getByRole("button", { name: "Meera" }));
+    expect(ask.mock.calls[1][0].page.member_id).toBe("m2");
+    expect(screen.getByText("Old figure")).toBeInTheDocument();
+    await act(async () => finish(chart("New figure", "t-2")));
+    expect(screen.getByText("New figure")).toBeInTheDocument();
+    expect(screen.queryByText("Old figure")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Family" }));
+    expect(ask.mock.calls[2][0].page.member_id).toBeNull();
+    fireEvent.change(screen.getByRole("slider", { name: "Amount" }), { target: { value: "70" } });
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(4));
+    expect(ask.mock.calls[3][0]).toMatchObject({ text: "Why did my total change?", sliders: { amount: "70" }, source: "button" });
+    expect(ask.mock.calls[2][1].signal.aborted).toBe(true);
+  });
+
+  it("a click before Mira's state is known asks again, and never says coming soon by mistake", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockRejectedValue(new ApiError(500, "down"));
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    render(<TestHarness />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ask Mira/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent("I couldn't finish that. Please try again.");
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(ENABLED_STATUS);
+    fireEvent.click(screen.getByRole("button", { name: /Ask Mira/ }));
+    expect(await screen.findByRole("complementary", { name: "Mira panel" })).toBeInTheDocument();
   });
 
   // [RF]
@@ -295,7 +340,7 @@ describe("Packet F1: MiraPanel and doors", () => {
 
     rerender(<TestHarness viewMode="member" memberId="m1" />);
     expect(aborted).toBe(true);
-    expect(await screen.findByText(/Started a new conversation for Rohan\./)).toBeInTheDocument();
+    expect(await screen.findByText("Now looking at Rohan. This is a new conversation.")).toBeInTheDocument();
   });
 
   it("not_enabled keeps today's words", async () => {
@@ -341,7 +386,7 @@ describe("Packet F1: MiraPanel and doors", () => {
         if (entry.isDirectory()) walk(full);
         else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.includes("MiraComingSoonDialog")) {
           const text = fs.readFileSync(full, "utf8");
-          if (text.includes("MiraComingSoonDialog")) hits.push(full);
+          if (full !== __filename && text.includes("MiraComingSoonDialog")) hits.push(full);
         }
       }
     };

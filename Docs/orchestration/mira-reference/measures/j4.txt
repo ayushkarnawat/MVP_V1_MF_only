@@ -7,29 +7,29 @@ button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
 div.mira-look  "Looking at Home for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
 button  "the whole family"  1140 83 109 26  14/600  rgb(17,17,17)  0px
 div.mira-qq  "Kal Mummy ke liye 10 gram gold coin liya, 1.42 lak"  1009 142 398 52  20/600  rgb(17,17,17)  0px
-p  "Maine yeh samjha. Galat ho toh tap karke badlein."  1009 206 398 23  15/400  rgb(75,75,75)  0px
+p  "मैंने यह समझा। ग़लत हो तो टैप करके बदलिए।"  1009 206 398 23  15/400  rgb(75,75,75)  0px
 div  (box)  1009 241 195 62  14.5/400  rgb(75,75,75)  13px
-small  "Kiske liye"  1022 251 169 19  12.5/400  rgb(107,107,107)  0px
+small  "किसके लिए"  1022 251 169 19  12.5/400  rgb(107,107,107)  0px
 b  "Meera"  1022 270 51 22  17/600  rgb(17,17,17)  0px
 div  (box)  1213 241 195 62  14.5/400  rgb(75,75,75)  13px
-small  "Kya"  1226 251 169 19  12.5/400  rgb(107,107,107)  0px
-b  "Gold coin"  1226 270 78 22  17/600  rgb(17,17,17)  0px
+small  "क्या"  1226 251 169 19  12.5/400  rgb(107,107,107)  0px
+b  "सोने का सिक्का"  1226 270 109 22  17/600  rgb(17,17,17)  0px
 div  (box)  1009 311 195 62  14.5/400  rgb(75,75,75)  13px
-small  "Wazan"  1022 321 169 19  12.5/400  rgb(107,107,107)  0px
+small  "वज़न"  1022 321 169 19  12.5/400  rgb(107,107,107)  0px
 b  "10 g"  1022 340 32 22  17/600  rgb(17,17,17)  0px
 div.mira-w  (box)  1213 311 195 62  14.5/400  rgb(75,75,75)  13px
-small  "Shuddhata"  1226 321 169 19  12.5/400  rgb(138,82,0)  0px
+small  "शुद्धता"  1226 321 169 19  12.5/400  rgb(138,82,0)  0px
 b  "24k?"  1226 340 39 22  17/600  rgb(138,82,0)  0px
 div  (box)  1009 382 195 62  14.5/400  rgb(75,75,75)  13px
-small  "Kab"  1022 392 169 19  12.5/400  rgb(107,107,107)  0px
-b  "27 Dec 2026"  1022 411 101 22  17/600  rgb(17,17,17)  0px
+small  "कब"  1022 392 169 19  12.5/400  rgb(107,107,107)  0px
+b  "27 दिसंबर 2026"  1022 411 119 22  17/600  rgb(17,17,17)  0px
 div  (box)  1213 382 195 62  14.5/400  rgb(75,75,75)  13px
-small  "Daam"  1226 392 169 19  12.5/400  rgb(107,107,107)  0px
+small  "दाम"  1226 392 169 19  12.5/400  rgb(107,107,107)  0px
 b  "₹1,42,000"  1226 411 80 22  17/600  rgb(17,17,17)  0px
-div.mira-miss  "Aapne shuddhata nahi batayi. 24k rakhun?"  1009 455 398 78  14.5/400  rgb(138,82,0)  18px
-b  "Ek cheez confirm karein"  1027 471 362 22  17/600  rgb(138,82,0)  0px
-button.mira-pl.mira-s  "Haan, add karein"  1009 547 138 40  14.5/400  rgb(17,17,17)  99px
-button.mira-pl  "22k hai"  1155 547 75 40  14.5/400  rgb(17,17,17)  99px
-button.mira-pl  "Bill ki photo dein"  1238 547 135 40  14.5/400  rgb(17,17,17)  99px
+div.mira-miss  "आपने शुद्धता नहीं बताई। 24k रखूँ?"  1009 455 398 79  14.5/400  rgb(138,82,0)  18px
+b  "एक बात पक्की कीजिए"  1027 471 362 23  17/600  rgb(138,82,0)  0px
+button.mira-pl.mira-s  "हाँ, जोड़िए"  1009 548 84 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "22k है"  1101 548 63 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "बिल की फ़ोटो दीजिए"  1173 548 141 40  14.5/400  rgb(17,17,17)  99px
 div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
 button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

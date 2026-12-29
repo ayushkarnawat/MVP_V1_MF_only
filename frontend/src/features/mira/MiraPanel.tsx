@@ -13,6 +13,9 @@ import { StartView } from "./StartView";
 import { StepsLine } from "./StepsLine";
 import type { Briefing, Chip, Do, Lang, MiraStatus, Receipt, Turn } from "./types";
 
+/** The same question once more, for another person or another slider value. The new answer takes the old one's place. */
+export interface AskAgain { replace: string; memberKey?: string; sliders?: Record<string, string> }
+
 export interface MiraPanelProps {
   status: MiraStatus | null;
   language?: Lang;
@@ -28,11 +31,19 @@ export interface MiraPanelProps {
   highlight: string | null;
   onClose: () => void;
   onNewChat: () => void;
-  onAsk: (text: string, overrides?: { memberKey?: string }) => void;
+  onAsk: (text: string, again?: AskAgain) => void;
   onStop: () => void;
   onRetry: () => void;
   onNavigate?: (href: string, card?: string) => void;
   onOpenPrivacy?: () => void;
+}
+
+function download(file: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 export function MiraPanel({
@@ -78,6 +89,12 @@ export function MiraPanel({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, receiptState]);
 
+  // The box is ready to type in. On a phone this would open the keyboard over the answer, so not there.
+  useEffect(() => {
+    if (window.matchMedia?.("(max-width: 767px)").matches) return;
+    inputRef.current?.focus();
+  }, []);
+
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const liveAnnouncement = latestTurn ? latestTurn.blocks.map(b => b.plain).join(" ") : "";
 
@@ -92,13 +109,17 @@ export function MiraPanel({
       setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
       void getReceipt(d.id)
         .then(data => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, data, loading: false } : prev)))
-        .catch(() => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, loading: false, error: "Could not load receipt." } : prev)));
+        .catch(() => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, loading: false, error: copy.receiptFailed } : prev)));
     }
   };
 
   const handleSavePdf = (id: string) => {
     setReceiptState(prev => (prev && prev.id === id ? { ...prev, savingPdf: true } : prev));
     void saveReceiptPdf(id)
+      .then(file => {
+        if (file instanceof Blob) download(file, "mira-working.pdf");
+      })
+      .catch(() => setReceiptState(prev => (prev && prev.id === id ? { ...prev, error: copy.receiptFailed } : prev)))
       .finally(() => setReceiptState(prev => (prev && prev.id === id ? { ...prev, savingPdf: false } : prev)));
   };
 
@@ -118,7 +139,7 @@ export function MiraPanel({
             onNewChat={onNewChat}
             onClose={onClose}
           />
-          <ContextChips chips={chips} />
+          <ContextChips chips={chips} language={language} />
           <div className="mira-body">
             <div aria-live="polite" className="mira-vh">
               {liveAnnouncement}
@@ -142,16 +163,17 @@ export function MiraPanel({
               />
             ) : (
               <>
-                {turns.map(turn => (
-                  <div key={turn.id} className="mira-turn">
+                {turns.map((turn, index) => (
+                  // By place, not by id: an answer that replaces another keeps its slider and its focus.
+                  <div key={index} className="mira-turn">
                     <div className="mira-qq">{turn.question}</div>
                     <AnswerBlocks
                       blocks={turn.blocks}
                       onAction={handleAction}
-                      onTabChange={key => onAsk(turn.question, { memberKey: key })}
-                      onSliderChange={(_key, value) => onAsk(`${turn.question} (${value})`)}
+                      onTabChange={key => onAsk(turn.question, { replace: turn.id, memberKey: key })}
+                      onSliderChange={(key, value) => onAsk(turn.question, { replace: turn.id, sliders: { [key]: value } })}
                     />
-                    <Feedback turnId={turn.id} language={language} />
+                    <Feedback key={turn.id} turnId={turn.id} language={language} />
                   </div>
                 ))}
                 {(streaming || streamError) && pendingQuestion && (

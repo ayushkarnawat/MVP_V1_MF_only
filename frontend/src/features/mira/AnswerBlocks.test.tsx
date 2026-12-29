@@ -161,6 +161,13 @@ describe("Packet F2: AnswerBlocks and ReceiptSheet", () => {
     expect(screen.getByText("Hello <b>world</b>")).toBeInTheDocument();
   });
 
+  it("a month where the market fell more than you added stays inside the chart", () => {
+    render(<Chart chart="waterfall" plain="Fell" points={[{ x: "30 Nov", y: "4671900" }, { x: "New money", y: "33000" }, { x: "Market", y: "-80000" }, { x: "Today", y: "4624900" }]} />);
+    const bars = [...screen.getByRole("img").querySelectorAll("rect")].map(r => [Number(r.getAttribute("y")), Number(r.getAttribute("height"))]);
+    for (const [y, height] of bars) { expect(y).toBeGreaterThanOrEqual(24); expect(y + height).toBeLessThanOrEqual(142); }
+    expect(bars[3][1]).toBeLessThan(bars[0][1]);
+  });
+
   it("every chart has its plain text", () => {
     const charts: Block[] = [
       { type: "chart", chart: "waterfall", plain: "Waterfall plain", points: [{ x: "A", y: "10" }, { x: "B", y: "20" }] },

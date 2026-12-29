@@ -143,7 +143,7 @@ export interface MutualFundsFrameProps {
 export function MutualFundsFrame({ tab, children, utility, actions: pageActions }: MutualFundsFrameProps) {
   const { openMira: openMiraPanel } = useMira();
   const openMira = useCallback(
-    () => openMiraPanel({ page: { route: "/portfolio/mutual-funds", card: "mf-overview-glance" } }),
+    () => openMiraPanel({ page: { card: "mf-overview-glance" } }),
     [openMiraPanel],
   );
   const scrollRoot = useRef<HTMLElement | null>(null);

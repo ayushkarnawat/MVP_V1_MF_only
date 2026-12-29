@@ -57,6 +57,7 @@ export function MobileHeader({
         {!isOpen && (
           <button
             type="button"
+            data-mira-door=""
             aria-label="Ask Mira"
             onClick={() => openMira()}
             className="h-9 px-2.5 rounded-xl flex items-center gap-1 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-bg)] active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"

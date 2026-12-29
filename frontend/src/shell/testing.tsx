@@ -4,7 +4,6 @@ import { render } from "@testing-library/react";
 import { MemoryRouter, parsePath } from "react-router";
 import { ShellRoutes } from "./ShellRoot";
 import { ScopeContext, ImportContext } from "./scope/ScopeContext";
-import { MiraProvider } from "../features/mira";
 import type { ImportValue, ScopeValue } from "./scope/scopeTypes";
 import type { ShellRoute } from "./registry/types";
 import { buildRegistry } from "./registry/buildRegistry";
@@ -22,7 +21,7 @@ export function TestScopeProvider({ children, scope = {}, openImport = () => {} 
     setAggregate: scope.setAggregate ?? (() => { setMemberId(null); setViewMode("aggregate"); }),
     refreshMembers: scope.refreshMembers ?? (() => {}),
   };
-  return <ScopeContext.Provider value={value}><ImportContext.Provider value={{ openImport }}><MiraProvider>{children}</MiraProvider></ImportContext.Provider></ScopeContext.Provider>;
+  return <ScopeContext.Provider value={value}><ImportContext.Provider value={{ openImport }}>{children}</ImportContext.Provider></ScopeContext.Provider>;
 }
 
 export interface RenderInShellOptions { path?: string; state?: unknown; scope?: Partial<ScopeValue>; routes?: ShellRoute[]; openImport?: ImportValue["openImport"] }

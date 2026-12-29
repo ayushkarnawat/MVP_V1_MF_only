@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fixture } from "../fixtures";
 import type { InsightsResponse } from "../types";
 import type { FundSection } from "../useFundSection";
 import { SmartInsightsCards } from "./SmartInsightsCards";
-import { MemoryRouter } from "react-router";
+import { renderInShell } from "@/shell/testing";
 import { MiraProvider } from "@/shell";
 import { ApiError } from "@/lib/apiClient";
 
@@ -21,7 +21,7 @@ const section = (over: Partial<FundSection<InsightsResponse>> = {}): FundSection
   status: "ready", data: fixture<InsightsResponse>("insights_full"), reason: null, error: null, retry: vi.fn(), ...over,
 });
 const mount = (s: FundSection<InsightsResponse> = section()) =>
-  render(<MemoryRouter><MiraProvider><SmartInsightsCards insights={s} /></MiraProvider></MemoryRouter>);
+  renderInShell(<MiraProvider><SmartInsightsCards insights={s} /></MiraProvider>);
 const cards = () => screen.getAllByTestId(/^smart-card-\d+$/);
 
 describe("SmartInsightsCards", () => {

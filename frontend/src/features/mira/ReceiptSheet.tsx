@@ -92,7 +92,7 @@ export function ReceiptSheet({
           </button>
         </header>
         <div className="mira-wl">
-          {loading && <p className="mira-sm">Loading...</p>}
+          {loading && <p className="mira-sm">{copy.loading}</p>}
           {error && <div className="mira-miss">{error}</div>}
           {receipt && (
             <>
