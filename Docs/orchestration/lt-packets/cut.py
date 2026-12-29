@@ -44,13 +44,14 @@ def main() -> None:
     front = a.ids[0].startswith("F")
     part = MIRA[a.ids[0][0]] if a.plan == "mira" else "frontend-packets" if front else "backend"
     lines = (PLANS / f"{PREFIX[a.plan]}-{part}-plan.md").read_text(encoding="utf8").splitlines()
-    tasks = [section(lines, f"## Packet {i}:" if front else f"### Task {i}:") for i in a.ids]
+    plans = {i: (PLANS / f"{PREFIX['mira']}-{MIRA[i[0]]}-plan.md").read_text(encoding="utf8").splitlines() if a.plan == "mira" else lines for i in a.ids}
+    tasks = [section(plans[i], f"## Packet {i}:" if front else f"### Task {i}:") for i in a.ids]
     worker = "Antigravity (front end only)" if front else "Codex (back end only)"
     parts = [f"# Packet {' + '.join(a.ids)}\n\n**Worker:** {worker}. **Folder:** `{a.lane}`. **Branch:** `{a.branch}`.\n"
              "Everything you need is in this file. Commits, reviews and steps marked (Claude) are not yours.\n"]
     if a.note:
         parts.append("## Notes for this run (they win over the task text)\n\n" + Path(a.note).read_text(encoding="utf8").strip() + "\n")
-    parts.append(section(lines, "## Global Constraints"))
+    parts += dict.fromkeys(section(x, "## Global Constraints") for x in plans.values())
     pictures = []
     if a.plan == "mira":
         master = (PLANS / f"{PREFIX['mira']}-master-plan.md").read_text(encoding="utf8").splitlines()

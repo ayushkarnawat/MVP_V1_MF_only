@@ -48,7 +48,7 @@
 
 - **All 21 tables come in one task (A1)**, still as migrations 0105 to 0110. The artifact spread them over phases; with lanes side by side that would clash.
 - **Model and checker switches are feature flags** (`mira_model`, `mira_checker`), not environment variables, so Admin can turn them off within a minute. Only the addresses are environment variables.
-- **Circle, jobs, pitch and thinking run side by side** with the skill packs once A1 to A3 are merged. The artifact puts packages 46 to 49 first; they are first in their own lane.
+- **Circle, jobs, pitch and thinking run side by side** with the skill packs once A1 to A3 are merged. The artifact puts packages 46 to 49 first; here they start in wave 2 beside the others, because nine lanes run at once.
 - **`weekly_note` is the pop-up** (`mira_briefings`), as the artifact's table list says. `GET /mira/briefing` replaces `GET /mira/weekly-note`.
 - **`WeeklyNoteCard` and `MemorySettings`** keep their looks (`phone-screens-4`, `phone-screens-5`); the card on Home shows the last briefing.
 - **Five small screens were never drawn:** first-time consent, the Activity list, an open voice chat, saved chats, and the button that starts circling on a chart. T2 draws them in the approved style, and the owner says yes before F6, F7, F11 and F12 use them.
@@ -67,30 +67,44 @@
 
 ## Runs
 
-Lane folders are fresh clones. Codex: `C:\Users\Dell\lanes\unifolio-mira-a`, `-b`, `-c`, branches `batch/mira-a`, `-b`, `-c`. Antigravity: `C:\Users\Dell\ag-mira`, branch `batch/mira-fe`. Claude merges each finished run to `leapswitch-redesign`.
+Up to **nine worker lanes at once: five Codex, four Antigravity** (the owner's rule). Lane folders are fresh clones. Codex: `C:\Users\Dell\lanes\unifolio-mira-a` to `-e`, branches `batch/mira-a` to `-e`. Antigravity: `C:\Users\Dell\ag-mira-1` to `-4`, branches `batch/mira-fe1` to `-fe4`. Claude merges each finished run to `leapswitch-redesign`; the next wave's lanes are refreshed from it.
 
 | Wave | Run | Tasks | Worker | Starts after |
 |---|---|---|---|---|
-| 0 | 0a | T1 rules files and lanes, T2 five missing screens, T3 wording and consent | Claude | The owner's go |
-| 1 | 1a | A1, A2, A3 | Codex, lane a, alone | 0a's rules files |
-| 1 | 1b | F1, F2 | Antigravity | 0a |
-| 2 | 2a | A4, A5, A6, A13 | Codex a | 1a |
-| 2 | 2b | B1, B2, B3, B4 | Codex b | 1a |
-| 2 | 2c | C1, C2, C3 | Codex c | 1a |
-| 2 | 2d | F3, F4, F5, F6 | Antigravity | 1b, T2's yes (F6) |
-| 2 | 2e | T4 questions | Claude, own chat | 1a (skill names) |
-| 3 | 3a | A7, A8, A9 | Codex a | 2a |
-| 3 | 3b | B5, B6, B7 | Codex b | 2b |
-| 3 | 3c | C4, C5, C6, C7 | Codex c | 2c |
-| 3 | 3d | F7, F8, F9 | Antigravity | 2d, T2's yes |
-| 3 | 3e | T5 checker training | Claude, own chat | 2a, 2e |
-| 4 | 4a | A10, A11, A12 | Codex a | 3a |
-| 4 | 4b | B8, B9 | Codex b | 3b, A8 |
-| 4 | 4c | C8, C9, C10 | Codex c | 3c |
-| 4 | 4d | F10, F11, F12 | Antigravity | 3d |
-| 5 | 5 | T6 joining and gates, T7 final review, T8 staging, T9 after staging | Claude, then the manager's Claude | All |
+| 0 | 0a | T1, T2, T3 | Claude | The owner's go |
+| 1 | 1a | A1, A2, A3 | Codex a, alone | T1 |
+| 1 | 1f | F1, F2 | Antigravity 1, alone | T1 |
+| 2 | 2a | A4 | Codex a | 1a |
+| 2 | 2b | A5, A6 | Codex b | 1a |
+| 2 | 2c | B1, B2, B4 | Codex c | 1a |
+| 2 | 2d | C1, C2 | Codex d | 1a |
+| 2 | 2e | A9, A13, C7 | Codex e | 1a |
+| 2 | 2f | F3 | Antigravity 1 | 1f |
+| 2 | 2g | F4 | Antigravity 2 | 1f |
+| 2 | 2h | F5 | Antigravity 3 | 1f |
+| 2 | 2i | F6, F10 | Antigravity 4 | 1f, the yes to T2 |
+| 2 | 2t | T4 | Claude, own chat | 1a |
+| 3 | 3a | A7, A8 | Codex a | 2b |
+| 3 | 3b | B5, B6 | Codex b | 2b |
+| 3 | 3c | B3, B7 | Codex c | 2b, 2c |
+| 3 | 3d | C3, C5 | Codex d | 2b, 2d |
+| 3 | 3e | C6, C8 | Codex e | 2b |
+| 3 | 3f | F7, F8 | Antigravity 1 | 2h |
+| 3 | 3g | F9 | Antigravity 2 | 2h |
+| 3 | 3h | F11 | Antigravity 3 | 1f |
+| 3 | 3i | F12 | Antigravity 4 | 1f |
+| 3 | 3t | T5 | Claude, own chat | 2e, 2t; its voice step waits for 4e |
+| 4 | 4a | A10, A11 | Codex a | 3a, 1f |
+| 4 | 4b | A12, C4 | Codex b | 3a, 2d |
+| 4 | 4c | B8, B9 | Codex c | 3a, 3b, 3c |
+| 4 | 4d | C9 | Codex d | 2c |
+| 4 | 4e | C10 | Codex e | 2b |
+| 5 | 5a | T6 | Claude | All above |
+| 5 | 5b | T7 | Claude | 5a |
+| 5 | 5c | T8 | The manager's Claude | 5b |
+| 5 | 5d | T9 | Claude, weekly then monthly | 5c |
 
-At most three Codex lanes and one Antigravity lane at once. If usage is short, drop to one Codex lane: the order a, b, c still works.
+A run starts as soon as the runs it names are merged; it does not wait for the rest of its wave. Files that several lanes add a line to (`crontab.leapswitch`, `docker-compose.yml`, `index.html`, the router, the job catalog): the worker lists the line in its report and Claude adds it at the merge. Test suites run one lane at a time on this laptop, in parts. If usage is short, run fewer lanes in the same order.
 
 **If it runs long, drop in this order** (the artifact's list): package 27 watches (A12), 34 spoken replies (part of C10 and F11), 42 why don't they match (C5).
 

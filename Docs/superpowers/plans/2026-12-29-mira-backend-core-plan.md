@@ -1,4 +1,4 @@
-# Mira: Backend Core Plan (Codex, lane a)
+# Mira: Backend Core Plan (Codex)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Codex writes code and tests; Claude runs what the sandbox cannot, reviews and commits.
 
