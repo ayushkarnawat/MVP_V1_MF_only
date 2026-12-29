@@ -1,5 +1,5 @@
 """Tax sentences. Rates are never written here: they come from the app's tax rules. Read common.py first.
-Every "hi" text: needs a Hindi speaker."""
+Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "tax.gains_this_year": {

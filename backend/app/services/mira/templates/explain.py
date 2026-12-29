@@ -1,4 +1,4 @@
-"""Explain and the detective. Read common.py first. Every "hi" text: needs a Hindi speaker."""
+"""Explain and the detective. Read common.py first. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "explain.term.own_case": {"en": ("In your case: {figure}.",), "hi": ("आपके मामले में: {figure}।",)},

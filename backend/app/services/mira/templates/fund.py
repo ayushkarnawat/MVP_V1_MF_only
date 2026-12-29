@@ -1,4 +1,4 @@
-"""Fund sentences. Read common.py first. Every "hi" text: needs a Hindi speaker."""
+"""Fund sentences. Read common.py first. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "fund.facts": {"en": ("{fund} is a {category} fund from {house}. It started on {started} and manages **{size}**.",), "hi": ("{fund}, {house} का {category} फंड है। यह {started} को शुरू हुआ और इसमें **{size}** हैं।",)},

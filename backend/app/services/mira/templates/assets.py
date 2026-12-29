@@ -1,4 +1,4 @@
-"""Gold, property, debt and dates. Read common.py first. Every "hi" text: needs a Hindi speaker."""
+"""Gold, property, debt and dates. Read common.py first. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "assets.gold": {

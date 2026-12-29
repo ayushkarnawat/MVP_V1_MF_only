@@ -1,4 +1,4 @@
-"""Folio health, dates of the data, Journal, Vault, family. Read common.py first. Every "hi" text: needs a Hindi speaker."""
+"""Folio health, dates of the data, Journal, Vault, family. Read common.py first. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "records.folio_health": {"en": ("**{count}** folios need attention. The most common gap: {gap}.",), "hi": ("**{count}** फ़ोलियो पर ध्यान देना है। सबसे आम कमी: {gap}।",)},

@@ -1,5 +1,5 @@
 """Explore sentences. Order is always the page's order, never a ranking of ours. Read common.py first.
-Every "hi" text: needs a Hindi speaker."""
+Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "explore.find": {"en": ("I found **{count}** funds with that name.",), "hi": ("इस नाम के **{count}** फंड मिले।",)},

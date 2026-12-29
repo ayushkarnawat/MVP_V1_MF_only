@@ -1,5 +1,5 @@
 """Consent texts for the six keys: drafts for Admin, content kind "consent" (T3). The lawyer has not read them.
-The first line is the title. Nothing here is live until it is published in Admin. Every "hi" text: needs a Hindi speaker."""
+The first line is the title. Nothing here is live until it is published in Admin. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 CONSENT = {
     "mira": {

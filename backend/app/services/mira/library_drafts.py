@@ -1,6 +1,6 @@
-"""40 explainers, drafts for Admin (T3, written by Claude, 29 Dec 2026). None is live until the owner approves it there.
+"""40 explainers, drafts for Admin (T3, written by Claude, 29 Dec 2026). The owner approved all 40 on 29 Dec 2026; they still go live through Admin.
 No tax rate, limit or price is written here: they change, and the app shows today's figure beside the text.
-Each row: topic key, English heading, English body, Hindi heading, Hindi body. Every Hindi text: needs a Hindi speaker."""
+Each row: topic key, English heading, English body, Hindi heading, Hindi body. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 REVIEW_DUE = "2027-06-30"
 

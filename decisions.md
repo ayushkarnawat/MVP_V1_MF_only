@@ -1325,3 +1325,6 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Five new screens approved** (`co1`, `act1`, `vc1`, `sc1`, `ci1`), as in `Docs/orchestration/mira-reference/pictures/new-five-light.jpg`. F6, F7, F11 and F12 may use them.
 - **Hindi typed in English letters:** Mira understands it and replies in Hindi script. There is no third language. The replies shown in `m4`, `j4` and `n5` are rewritten in Hindi script; the layout stays.
 - **Exam:** the second person who corrects it is the manager.
+- **Wording:** the owner checked and approved all of T3: the Hindi, the distress message and its two numbers, the consent texts and the 40 explainers. Mira speaks as a woman in Hindi. The lawyer's look at the working version on staging, before customers, stays as planned.
+- **Settings card (`m10`):** the overlap with the card below is fixed when F12 is built.
+- **Training the checker:** Claude's questions are used. This is the owner's decision, not an answer from Anthropic. They keep the label `claude`, so they can be left out with one flag, and scores are always shown by source.

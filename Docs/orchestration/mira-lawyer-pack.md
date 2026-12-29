@@ -1,7 +1,7 @@
 # Mira: pack for the lawyer
 
 29 December 2026. Draft, not yet sent. The lawyer reviews the working version on staging. No customer sees Mira before that review.
-This is our own reading of the rules, not legal advice. The texts in part 3 were written by Claude, an AI. The Hindi has not been checked by a Hindi speaker.
+This is our own reading of the rules, not legal advice. The texts in part 3 were written by Claude, an AI. The owner checked and approved them, the Hindi too, on 29 December 2026.
 
 ## 1. What Mira is
 
@@ -54,7 +54,7 @@ This is our own reading of the rules, not legal advice. The texts in part 3 were
 
 > यह फ़ैसला आपका है। Unifolio निवेश की सलाह नहीं दे सकता।  
 
-**Message to someone in distress (an expert must also check it, and the phone numbers)**
+**Message to someone in distress (checked and approved by the owner)**
 
 > I'm sorry this feels so heavy. You don't have to carry it alone. Please talk to someone you trust, or call Tele MANAS on 14416, free, at any hour. If you are in danger now, call 112.  
 

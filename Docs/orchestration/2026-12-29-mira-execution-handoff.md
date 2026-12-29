@@ -121,6 +121,8 @@ Reply with a report of at most 10 lines, all inside ONE fenced code block so I c
 - The picture reader for the browser (PaddleOCR's, free) is approved for F8. No other new package is.
 - Claude draws the five missing screens and shows one picture of all five. The owner said yes on 29 December.
 - Testers: the owner, the manager, the stakeholders. Suggestions are built, behind their own switch.
+- Hindi, distress message, consent texts and the 40 explainers: checked and approved by the owner (29 December).
+- Claude's questions are used to train the checker (owner, 29 December). They keep the label `claude`.
 - The manager is the second person who corrects the exam (29 December).
 - English and Hindi. Hindi typed in English letters is understood and answered in Hindi script. Silent unless a voice chat is open. No plans or prices. No AWS now.
 
@@ -128,9 +130,7 @@ Reply with a report of at most 10 lines, all inside ONE fenced code block so I c
 
 | What | Needed before |
 |---|---|
-| Anthropic's answer on training the checker with Claude's questions. Until then they are labelled and can be left out | A real release of the checker |
 | The lawyer's look at the public question sets | Training on those sets |
-| A Hindi speaker's check of T3's sentences | Customers |
 
 **Ask the owner at the time, for each of these:** uploading the checker to a GitHub release (T5), writing the staging guide and deploying (T8), any pull request to `main`, anything that costs money, any other new package.
 

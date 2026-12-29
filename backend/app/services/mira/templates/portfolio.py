@@ -1,4 +1,4 @@
-"""Portfolio sentences. Read common.py first. Every "hi" text: needs a Hindi speaker."""
+"""Portfolio sentences. Read common.py first. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "portfolio.total_value": {

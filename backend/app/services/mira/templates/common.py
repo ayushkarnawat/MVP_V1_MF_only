@@ -8,7 +8,7 @@ How to read every file in this folder. TEXTS maps a key to {"en": (...), "hi": (
   English {who:s} -> your / Papa's, {who:S} -> Your / Papa's (start of a sentence).
   Hindi {who:ka} {who:ke} {who:ki} {who:ko} -> आपका / पापा का, आपके / पापा के, and so on.
 - **bold** is the only markup.
-Every "hi" text: needs a Hindi speaker.
+Hindi: checked and approved by the owner, 29 Dec 2026.
 """
 
 TEXTS = {
@@ -34,7 +34,7 @@ TEXTS = {
     "guard.best_fund": {
         "en": ("I can't say which fund is right for you. I can put funds you choose side by side.",),
         "hi": ("कौन सा फंड आपके लिए सही है, यह मैं नहीं बता सकती। आप जो फंड चुनें, उनकी तुलना दिखा सकती हूँ।",)},
-    # Expert review is open. The two numbers must be checked by a person before customers see this.
+    # Wording and both numbers checked and approved by the owner, 29 Dec 2026. The lawyer sees it on staging.
     "guard.distress": {
         "en": ("I'm sorry this feels so heavy. You don't have to carry it alone. Please talk to someone you trust, or call Tele MANAS on 14416, free, at any hour. If you are in danger now, call 112.",),
         "hi": ("मुझे दुख है कि यह सब इतना भारी लग रहा है। आपको इसे अकेले नहीं सहना है। किसी अपने से बात कीजिए, या टेली मानस को 14416 पर फ़ोन कीजिए। यह मुफ़्त है और दिन-रात चलता है। अभी ख़तरा हो तो 112 पर फ़ोन कीजिए।",)},

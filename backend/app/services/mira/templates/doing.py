@@ -1,5 +1,5 @@
 """Jobs, papers, order check, payments, pitches, promises, circle, voice (C1 to C10).
-Read common.py first. Every "hi" text: needs a Hindi speaker."""
+Read common.py first. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "job.nothing_saved": {"en": ("Nothing is saved until you say yes.",), "hi": ("आपकी हाँ के बिना कुछ सेव नहीं होगा।",)},

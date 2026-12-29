@@ -1,5 +1,5 @@
 """Briefing, goals, 1,000 lives, second you, family, worth a look, suggestions, talk (B3 to B9).
-Read common.py first. Nothing here promises a result. Every "hi" text: needs a Hindi speaker."""
+Read common.py first. Nothing here promises a result. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     # Screen k1.

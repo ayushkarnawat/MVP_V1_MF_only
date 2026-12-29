@@ -1,4 +1,4 @@
-"""Cost sentences. Read common.py first. Every "hi" text: needs a Hindi speaker."""
+"""Cost sentences. Read common.py first. Hindi: checked and approved by the owner, 29 Dec 2026."""
 
 TEXTS = {
     "costs.regular_vs_direct": {
