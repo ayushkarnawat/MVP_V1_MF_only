@@ -68,7 +68,7 @@ export function FolioHealthPage({ mfcLive = false }: FolioHealthPageProps) {
 
   return (
     <div data-testid="mf-fh-page" className={styles.page}>
-      <div className={styles.card}>
+      <div data-mira-card="profile-folio-health" className={styles.card}>
         <div className={styles.fb}>
           <div>
             <div className={styles.f}>

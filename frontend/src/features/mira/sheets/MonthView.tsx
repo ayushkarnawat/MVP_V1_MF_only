@@ -1,0 +1,320 @@
+import { useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { ApiError } from "../../../lib/apiClient";
+import { MIRA_COPY } from "../copy";
+import { CloseIcon, MiraRingSvg } from "../Icons";
+import { FieldsCard } from "../jobs/FieldsCard";
+import { addOutgoing, getOutgoings } from "../miraApi";
+import type { Do, Field, Lang, Point, WideSheet } from "../types";
+
+export interface MonthViewProps {
+  sheet: WideSheet;
+  memberId?: string | null;
+  language?: Lang;
+  staticMode?: boolean;
+  onDo?: (d: Do) => void;
+  onClose: () => void;
+}
+
+const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+
+function shiftMonth(ym: string, delta: number): string {
+  const [yStr, mStr] = ym.split("-");
+  const y = Number(yStr) || 2027;
+  const m = (Number(mStr) || 1) - 1 + delta;
+  const d = new Date(Date.UTC(y, m, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export function MonthView({
+  sheet: initialSheet,
+  memberId = null,
+  language = "en",
+  staticMode = false,
+  onDo,
+  onClose,
+}: MonthViewProps) {
+  const copy = MIRA_COPY[language];
+  const [sheet, setSheet] = useState<WideSheet>(initialSheet);
+  const [month, setMonth] = useState(initialSheet.id || "2027-01");
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [addingPayment, setAddingPayment] = useState(false);
+  const [newFields, setNewFields] = useState<Field[]>([
+    { key: "title", label: "What", value: "", kind: "text", unsure: false },
+    { key: "amount", label: "Amount", value: "", kind: "money", unsure: false },
+    { key: "day", label: "Day of month", value: "", kind: "text", unsure: false },
+  ]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const leftFigure = sheet.left.find(b => b.type === "figure");
+  const leftChart = sheet.left.find(b => b.type === "chart");
+  const rightMissing = sheet.right.find(b => b.type === "missing");
+  const rightRows = sheet.right.find(b => b.type === "rows");
+  const rightNext = sheet.right.find(b => b.type === "next");
+
+  const points: Point[] = leftChart && leftChart.type === "chart" ? leftChart.points : [];
+  const leadingBlanks = Number(points[0]?.y2 ?? 4);
+  const days = points.filter(p => p.x !== "");
+
+  const loadMonth = async (targetMonth: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy(true);
+    setError(null);
+    setSelectedDay(null);
+    try {
+      const updated = await getOutgoings(targetMonth, memberId, controller.signal);
+      if (!controller.signal.aborted) {
+        setMonth(targetMonth);
+        setSheet(updated);
+      }
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      const msg =
+        err instanceof ApiError
+          ? (err.payload as { message?: string } | null)?.message
+          : undefined;
+      setError(msg ?? copy.streamFailedText);
+    } finally {
+      if (!controller.signal.aborted) {
+        setBusy(false);
+      }
+    }
+  };
+
+  const handleSavePayment = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const payload: Record<string, string> = { month };
+      for (const f of newFields) {
+        if (f.value) payload[f.key] = f.value;
+      }
+      const updated = await addOutgoing(payload);
+      setSheet(updated);
+      setAddingPayment(false);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? (err.payload as { message?: string } | null)?.message
+          : undefined;
+      setError(msg ?? copy.streamFailedText);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const allRows = rightRows && rightRows.type === "rows" ? rightRows.rows : [];
+  const filteredRows = selectedDay
+    ? allRows.filter(r => r.label.startsWith(`${selectedDay} `) || r.label.includes(` ${selectedDay} `))
+    : allRows;
+
+  const inner = (
+    <section className="mira-ws mira-nw" aria-label={sheet.title} aria-busy={busy}>
+      <header>
+        <MiraRingSvg />
+        <div>
+          <div className="mira-n">{sheet.title}</div>
+          <div className="mira-d">{sheet.subtitle}</div>
+        </div>
+        <span className="mira-g"></span>
+        {!staticMode && (
+          <>
+            <button
+              className="mira-ib"
+              type="button"
+              aria-label={copy.previousMonth}
+              disabled={busy}
+              onClick={() => void loadMonth(shiftMonth(month, -1))}
+            >
+              ‹
+            </button>
+            <button
+              className="mira-ib"
+              type="button"
+              aria-label={copy.nextMonth}
+              disabled={busy}
+              onClick={() => void loadMonth(shiftMonth(month, 1))}
+            >
+              ›
+            </button>
+          </>
+        )}
+        {staticMode ? (
+          <button className="mira-ib" type="button" tabIndex={-1} aria-hidden="true">
+            <CloseIcon />
+          </button>
+        ) : (
+          <Dialog.Close asChild>
+            <button className="mira-ib" type="button" aria-label={copy.receiptClose} onClick={onClose}>
+              <CloseIcon />
+            </button>
+          </Dialog.Close>
+        )}
+      </header>
+      <div className="mira-wl">
+        {leftFigure && leftFigure.type === "figure" && (
+          <>
+            <div className="mira-num" style={{ marginTop: 0 }}>
+              {leftFigure.value}
+            </div>
+            {leftFigure.caption && (
+              <p className="mira-sm" style={{ margin: "2px 0 16px" }}>
+                {leftFigure.caption}
+              </p>
+            )}
+          </>
+        )}
+        <div className="mira-calx">
+          {WEEKDAYS.map((d, i) => (
+            <b key={i}>{d}</b>
+          ))}
+          {Array.from({ length: leadingBlanks }).map((_, i) => (
+            <i key={`b-${i}`}></i>
+          ))}
+          {days.map(d => {
+            const cls =
+              d.tone === "warn" ? "mira-hv" : d.tone === "up" ? "mira-on" : "";
+            const isSelected = selectedDay === d.x;
+            if (staticMode) {
+              return (
+                <span key={d.x} className={cls}>
+                  {d.x}
+                  {d.amount && <small>{d.amount}</small>}
+                </span>
+              );
+            }
+            return (
+              <span key={d.x} className={cls}>
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedDay(prev => (prev === d.x ? null : d.x))}
+                >
+                  {d.x}
+                  {d.amount && <small>{d.amount}</small>}
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mira-wr">
+        {error && (
+          <div className="mira-miss" role="alert">
+            {error}
+          </div>
+        )}
+        {rightMissing && rightMissing.type === "missing" && (
+          <div className="mira-miss" style={{ marginTop: 0 }}>
+            <b>{rightMissing.title}</b>
+            {rightMissing.text}
+          </div>
+        )}
+        {filteredRows.length === 0 ? (
+          <p className="mira-sm">{copy.noPaymentsMonth}</p>
+        ) : (
+          filteredRows.map((r, i) => (
+            <div key={i} className="mira-cl">
+              <span
+                className={
+                  r.mark === "ok"
+                    ? "mira-ck mira-ok"
+                    : r.mark === "q"
+                      ? "mira-ck mira-q"
+                      : "mira-ck mira-nn"
+                }
+              >
+                {r.mark_text ?? (r.mark === "ok" ? "✓" : "–")}
+              </span>
+              <div>
+                <b>{r.label}</b>
+                {r.sub && <p>{r.sub}</p>}
+              </div>
+            </div>
+          ))
+        )}
+        {addingPayment && !staticMode && (
+          <div>
+            <FieldsCard
+              fields={newFields}
+              language={language}
+              busy={busy}
+              onChange={(key, val) =>
+                setNewFields(prev => prev.map(f => (f.key === key ? { ...f, value: val } : f)))
+              }
+            />
+            <div className="mira-foot">
+              <button
+                type="button"
+                className="mira-pl mira-s"
+                disabled={busy}
+                onClick={() => void handleSavePayment()}
+              >
+                {copy.yesSave}
+              </button>
+              <button
+                type="button"
+                className="mira-pl"
+                disabled={busy}
+                onClick={() => setAddingPayment(false)}
+              >
+                {copy.cancel}
+              </button>
+            </div>
+          </div>
+        )}
+        {rightNext && rightNext.type === "next" && (
+          <div className="mira-foot">
+            {rightNext.items.map((item, i) => (
+              <button
+                key={i}
+                className={item.primary ? "mira-pl mira-s" : "mira-pl"}
+                type="button"
+                tabIndex={staticMode ? -1 : undefined}
+                onClick={() => {
+                  if (staticMode) return;
+                  if (item.label.toLowerCase().includes("add a payment")) {
+                    setAddingPayment(true);
+                  } else if (item.do.kind === "sheet" && item.do.sheet === "month" && item.do.id) {
+                    void loadMonth(item.do.id);
+                  } else {
+                    onDo?.(item.do);
+                  }
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+
+  if (staticMode) return inner;
+
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={open => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <div className="mira-shot mira-app">
+          <div className="mira-stage">
+            <Dialog.Overlay asChild>
+              <div className="mira-dim" />
+            </Dialog.Overlay>
+            <Dialog.Content asChild>{inner}</Dialog.Content>
+          </div>
+        </div>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

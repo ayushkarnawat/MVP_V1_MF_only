@@ -82,6 +82,96 @@ export const MIRA_COPY: Record<Lang, {
   livesOwnSub: string;
   livesOwnCheck: string;
   livesRetry: string;
+  circleToAsk: string;
+  circleOutside: string;
+  circleWhichLine: string;
+  pointerMissingCard: string;
+  circleAsked: string;
+  circleMoveEnds: string;
+  circleFrom: string;
+  circleTo: string;
+  circleOneForMe: string;
+  pointerGo: string;
+  pointerPressItYourself: string;
+  dropAnywhereHint: string;
+  maxFilesError: string;
+  changedPreviewNotice: string;
+  nothingSavedYet: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  passwordSubmit: string;
+  yesSave: string;
+  cancel: string;
+  undoEverything: string;
+  giveAllToMira: string;
+  emptyTheDrawer: string;
+  whatYouDropped: string;
+  activityTitle: string;
+  activitySub: string;
+  activityFoot: string;
+  activityLook: string;
+  activityToday: string;
+  activityYesterday: string;
+  activityEarlier: string;
+  drawerEmpty: string;
+  saved: string;
+  allPapersSorted: string;
+  readingPaper: string;
+  stillInPile: string;
+  readOnDevice: string;
+  cannotReadOnDevice: string;
+  sendPictureToServer: string;
+  maskingNotice: string;
+  previousMonth: string;
+  nextMonth: string;
+  noPaymentsMonth: string;
+  confirmCell: string;
+  addPicture: string;
+  editFieldSave: string;
+  pitchTitle: string;
+  pitchSubtitle: string;
+  pitchToldHeading: string;
+  pitchTextareaAria: string;
+  pitchCheckButton: string;
+  pitchSavePromise: string;
+  pitchSavedToast: string;
+  promiseBookTitle: string;
+  promiseBookSubtitle: string;
+  promiseCount: string;
+  promiseOne: string;
+  promiseEmpty: string;
+  promiseDiffers: string;
+  promiseMatches: string;
+  promiseWaiting: string;
+  promiseToldLabel: string;
+  promisePaperPageLabel: string;
+  promisePaperLabel: string;
+  promiseDaysLeft: string;
+  promiseReturnNote: string;
+  promiseDraftBtn: string;
+  promiseOpenPageBtn: string;
+  promiseDropTitle: string;
+  promiseDropSub: string;
+  promisePasteBtn: string;
+  promiseAddFileBtn: string;
+  promiseSayItBtn: string;
+  promiseDraftTitle: string;
+  languageLabel: string;
+  languageEnglish: string;
+  languageHindi: string;
+  talkAriaLabel: string;
+  talkRecordingAriaLabel: string;
+  talkPlaceholder: string;
+  micDeniedText: string;
+  heardHint: string;
+  readAloud: string;
+  stopSpeaking: string;
+  voiceChatBanner: string;
+  voiceChatListening: string;
+  voiceChatDeletedNote: string;
+  endVoiceChat: string;
+  voiceChatInputPlaceholder: string;
+  voiceFailed: string;
 }> = {
   en: {
     name: "Mira",
@@ -175,10 +265,100 @@ export const MIRA_COPY: Record<Lang, {
     livesOwnCheck: "Did I get this right?",
     livesRetry: "Try again",
     livesOpenAgain: "Open it again",
+    circleToAsk: "Circle to ask",
+    circleOutside: "That circle was outside the lines. Try circling a line, or use the sliders.",
+    circleWhichLine: "Two lines are close here. Which one did you mean?",
+    pointerMissingCard: "I could not find that section on this page. Look in the main cards or tabs above.",
+    circleAsked: "What happened here?",
+    circleMoveEnds: "Not what you meant? Move either end.",
+    circleFrom: "From",
+    circleTo: "To",
+    circleOneForMe: "Circle one for me",
+    pointerGo: "Go",
+    pointerPressItYourself: "Please press that button yourself.",
+    dropAnywhereHint: "Drop anywhere for Mira",
+    maxFilesError: "20 files at most.",
+    changedPreviewNotice: "Something changed since. Please look again.",
+    nothingSavedYet: "Nothing is saved until you say yes",
+    passwordLabel: "Password",
+    passwordPlaceholder: "Type the file password",
+    passwordSubmit: "Open file",
+    yesSave: "Yes",
+    cancel: "Cancel",
+    undoEverything: "Undo everything",
+    giveAllToMira: "Give it all to Mira",
+    emptyTheDrawer: "Empty the drawer",
+    whatYouDropped: "What you dropped",
+    activityTitle: "Activity",
+    activitySub: "Everything Mira did for you",
+    activityFoot: "Mira never deletes, pays or sends anything.",
+    activityLook: "Look",
+    activityToday: "Today",
+    activityYesterday: "Yesterday",
+    activityEarlier: "Earlier",
+    drawerEmpty: "Drawer empty",
+    saved: "Saved",
+    allPapersSorted: "All {n} papers have been sorted. Undo puts them back here.",
+    readingPaper: "Reading paper {i} of {n}: {name}",
+    stillInPile: "{n} papers, still in a pile.",
+    readOnDevice: "Read on this device",
+    cannotReadOnDevice: "I cannot read pictures on this device. Send this picture to the server to read it?",
+    sendPictureToServer: "Send picture",
+    maskingNotice: "Card, PAN and account numbers are hidden before anything leaves.",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    noPaymentsMonth: "No payments in this month.",
+    confirmCell: "Confirm",
+    addPicture: "Add a picture",
+    editFieldSave: "Save",
+    pitchTitle: "Pitch Check",
+    pitchSubtitle: "Facts and questions, not a verdict",
+    pitchToldHeading: "What you were told",
+    pitchTextareaAria: "The pitch",
+    pitchCheckButton: "Check this pitch",
+    pitchSavePromise: "Save to Promise Book",
+    pitchSavedToast: "Saved to Promise Book.",
+    promiseBookTitle: "Promise Book",
+    promiseBookSubtitle: "What your family was told, and what the papers say.",
+    promiseCount: "{n} promises",
+    promiseOne: "1 promise",
+    promiseEmpty: "No promises saved yet.",
+    promiseDiffers: "Differs",
+    promiseMatches: "Matches",
+    promiseWaiting: "Not bought",
+    promiseToldLabel: "What you were told",
+    promisePaperPageLabel: "What the policy says, page {page}",
+    promisePaperLabel: "What the papers say",
+    promiseDaysLeft: "{n} days left",
+    promiseReturnNote: "to return this policy, if the 30-day rule applies to it. Ends {date}.",
+    promiseDraftBtn: "Draft a message to the insurer",
+    promiseOpenPageBtn: "Open page {page}",
+    promiseDropTitle: "Is someone selling you something now?",
+    promiseDropSub: "Paste the message, add a photo or PDF, or say what they told you.",
+    promisePasteBtn: "Paste a message",
+    promiseAddFileBtn: "Add a photo or PDF",
+    promiseSayItBtn: "Say it",
+    promiseDraftTitle: "Message to the insurer",
+    languageLabel: "Language",
+    languageEnglish: "English",
+    languageHindi: "हिन्दी",
+    talkAriaLabel: "Hold to talk",
+    talkRecordingAriaLabel: "Recording. Release or tap to stop",
+    talkPlaceholder: "Type, or hold to talk",
+    micDeniedText: "Microphone access is off. Type your question below instead.",
+    heardHint: "What I heard. Tap a word to fix it.",
+    readAloud: "Read aloud",
+    stopSpeaking: "Stop speaking",
+    voiceChatBanner: "Voice is on. Mira speaks its answers.",
+    voiceChatListening: "Listening. Ask the next question when you are ready.",
+    voiceChatDeletedNote: "Your voice is deleted as soon as it is written down.",
+    endVoiceChat: "End voice chat",
+    voiceChatInputPlaceholder: "Or type here",
+    voiceFailed: "I could not hear that clearly. Please try again or type.",
   },
   hi: {
     name: "Mira",
-    subtitle: "AI है, सलाहकार नहीं",
+    subtitle: "AI, सलाहकार नहीं",
     testSubtitle: "AI, परीक्षण संस्करण",
     panelAriaLabel: "Mira पैनल",
     closeAriaLabel: "Mira बंद कीजिए",
@@ -264,6 +444,96 @@ export const MIRA_COPY: Record<Lang, {
     livesOwnCheck: "क्या मैंने ठीक समझा?",
     livesRetry: "फिर कोशिश कीजिए",
     livesOpenAgain: "फिर से खोलिए",
+    circleToAsk: "घेरा बनाकर पूछिए",
+    circleOutside: "यह घेरा लाइनों से बाहर था। किसी लाइन पर घेरा बनाइए, या स्लाइडर चलाइए।",
+    circleWhichLine: "यहाँ दो लाइनें पास हैं। आप किसके बारे में पूछ रहे हैं?",
+    pointerMissingCard: "यह हिस्सा अभी इस पेज पर नहीं दिखा। ऊपर दिए कार्ड या टैब में देखिए।",
+    circleAsked: "यहाँ क्या हुआ?",
+    circleMoveEnds: "यह नहीं पूछना था? कोई भी सिरा खिसकाइए।",
+    circleFrom: "कब से",
+    circleTo: "कब तक",
+    circleOneForMe: "मेरे लिए एक घेरा बनाइए",
+    pointerGo: "चलो",
+    pointerPressItYourself: "कृपया यह बटन खुद दबाइए।",
+    dropAnywhereHint: "Mira के लिए कहीं भी छोड़िए",
+    maxFilesError: "एक बार में ज़्यादा से ज़्यादा 20 फ़ाइलें।",
+    changedPreviewNotice: "तब से कुछ बदला है। कृपया फिर से देखिए।",
+    nothingSavedYet: "जब तक आप हाँ नहीं कहते, कुछ सेव नहीं होता",
+    passwordLabel: "पासवर्ड",
+    passwordPlaceholder: "फ़ाइल का पासवर्ड लिखिए",
+    passwordSubmit: "फ़ाइल खोलिए",
+    yesSave: "हाँ",
+    cancel: "रद्द कीजिए",
+    undoEverything: "सब वापस लीजिए",
+    giveAllToMira: "सब Mira को दीजिए",
+    emptyTheDrawer: "दराज खाली कीजिए",
+    whatYouDropped: "आपने क्या डाला",
+    activityTitle: "गतिविधि",
+    activitySub: "Mira ने आपके लिए जो कुछ किया",
+    activityFoot: "Mira कभी कुछ डिलीट नहीं करती, पैसे नहीं देती और कुछ नहीं भेजती।",
+    activityLook: "देखिए",
+    activityToday: "आज",
+    activityYesterday: "कल",
+    activityEarlier: "पहले",
+    drawerEmpty: "दराज खाली",
+    saved: "सेव हो गया",
+    allPapersSorted: "सभी {n} काग़ज़ अलग-अलग कर दिए गए। वापस लेने पर वे फिर यहाँ आ जाएँगे।",
+    readingPaper: "{n} में से {i}वाँ काग़ज़ पढ़ रही हूँ: {name}",
+    stillInPile: "{n} काग़ज़, अभी एक ढेर में हैं।",
+    readOnDevice: "इसी डिवाइस पर पढ़ा गया",
+    cannotReadOnDevice: "मैं इस डिवाइस पर तस्वीर नहीं पढ़ पा रही। क्या इसे पढ़ने के लिए सर्वर पर भेजें?",
+    sendPictureToServer: "तस्वीर भेजिए",
+    maskingNotice: "कुछ भी बाहर जाने से पहले कार्ड, PAN और खाता नंबर छिपा दिए जाते हैं।",
+    previousMonth: "पिछला महीना",
+    nextMonth: "अगला महीना",
+    noPaymentsMonth: "इस महीने कोई भुगतान नहीं है।",
+    confirmCell: "पक्का कीजिए",
+    addPicture: "तस्वीर डालिए",
+    editFieldSave: "सेव कीजिए",
+    pitchTitle: "पिच जाँच",
+    pitchSubtitle: "तथ्य और सवाल, कोई फ़ैसला नहीं",
+    pitchToldHeading: "आपसे क्या कहा गया",
+    pitchTextareaAria: "पिच",
+    pitchCheckButton: "इस पिच को जाँचिए",
+    pitchSavePromise: "वादा पुस्तिका में सहेजिए",
+    pitchSavedToast: "वादा पुस्तिका में सहेज दिया गया।",
+    promiseBookTitle: "वादा पुस्तिका",
+    promiseBookSubtitle: "आपके परिवार से क्या कहा गया, और काग़ज़ क्या कहते हैं।",
+    promiseCount: "{n} वादे",
+    promiseOne: "1 वादा",
+    promiseEmpty: "अभी कोई वादा सहेजा नहीं गया है।",
+    promiseDiffers: "अंतर है",
+    promiseMatches: "मेल खाता है",
+    promiseWaiting: "ख़रीदा नहीं गया",
+    promiseToldLabel: "आपसे क्या कहा गया",
+    promisePaperPageLabel: "पॉलिसी क्या कहती है, पेज {page}",
+    promisePaperLabel: "काग़ज़ क्या कहते हैं",
+    promiseDaysLeft: "{n} दिन बाकी",
+    promiseReturnNote: "इस पॉलिसी को वापस करने के लिए, यदि 30-दिन का नियम लागू होता है। {date} को समाप्त।",
+    promiseDraftBtn: "बीमा कंपनी के लिए संदेश लिखिए",
+    promiseOpenPageBtn: "पेज {page} खोलिए",
+    promiseDropTitle: "क्या अभी कोई आपको कुछ बेच रहा है?",
+    promiseDropSub: "संदेश पेस्ट कीजिए, फ़ोटो या PDF जोड़िए, या बताइए कि उन्होंने क्या कहा।",
+    promisePasteBtn: "संदेश पेस्ट कीजिए",
+    promiseAddFileBtn: "फ़ोटो या PDF जोड़िए",
+    promiseSayItBtn: "बोलकर बताइए",
+    promiseDraftTitle: "बीमा कंपनी को संदेश",
+    languageLabel: "भाषा",
+    languageEnglish: "English",
+    languageHindi: "हिन्दी",
+    talkAriaLabel: "बोलने के लिए दबाए रखिए",
+    talkRecordingAriaLabel: "रिकॉर्ड हो रहा है। रोकने के लिए छोड़िए या दबाइए",
+    talkPlaceholder: "लिखिए, या बोलने के लिए दबाए रखिए",
+    micDeniedText: "माइक्रोफ़ोन बंद है। नीचे लिखकर पूछिए।",
+    heardHint: "मैंने यह सुना। ठीक करने के लिए शब्द दबाइए।",
+    readAloud: "सुनाइए",
+    stopSpeaking: "बोलना रोकिए",
+    voiceChatBanner: "आवाज़ चालू है। Mira बोलकर जवाब देगी।",
+    voiceChatListening: "सुन रही हूँ। तैयार हों तो अगला सवाल पूछिए।",
+    voiceChatDeletedNote: "लिखने के बाद आवाज़ मिटा दी गई।",
+    endVoiceChat: "आवाज़ वाली बातचीत बंद कीजिए",
+    voiceChatInputPlaceholder: "या यहाँ लिखिए",
+    voiceFailed: "मैं साफ़ नहीं सुन पाई। कृपया फिर कोशिश कीजिए या लिखिए।",
   },
 };
 

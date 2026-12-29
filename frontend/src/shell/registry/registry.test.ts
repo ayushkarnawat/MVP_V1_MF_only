@@ -40,6 +40,7 @@ const urlMap = [
   ["portfolio-mutual-funds-what-if", "/portfolio/mutual-funds/what-if"],
   ["portfolio-mutual-funds-vault", "/portfolio/mutual-funds/vault"],
   ["portfolio-mutual-funds-vault-by-folio", "/portfolio/mutual-funds/vault/by-folio"],
+  ["portfolio-mutual-funds-vault-promises", "/portfolio/mutual-funds/vault/promises"],
   ["portfolio-mutual-funds-journal", "/portfolio/mutual-funds/journal"],
   ["portfolio-mutual-funds-analytics", "/portfolio/mutual-funds/analytics"],
   ["portfolio-mutual-funds-history", "/portfolio/mutual-funds/history"],

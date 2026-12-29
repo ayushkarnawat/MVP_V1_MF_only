@@ -4,6 +4,7 @@ import { compareDecimalStrings, diffDecimalStrings } from "@/lib/decimal";
 import { indexFromClientX } from "@/lib/chartPointer";
 import { formatExactDate, formatMonthYear } from "@/lib/dateRange";
 import { movementRupees } from "@/features/analytics/PeriodBreakdownTable";
+import { CircleLayer } from "@/shell";
 
 const W = 640, H = 240, PAD = 44, TOP = 20, BOTTOM = 30;
 const valueText = (p: HistoryPoint) => p.valueText ?? (Number.isFinite(p.value) ? String(p.value) : "0");
@@ -38,7 +39,8 @@ export function HistoryChart({ points, onSelectMonth, selectedMonth }: { points:
   const pointerIndex = (event: { clientX: number; currentTarget: SVGSVGElement }) => indexFromClientX(event.clientX, event.currentTarget.getBoundingClientRect(), points.length, W, PAD);
   return <div className="w-full space-y-2">
     <p className="text-xs text-[var(--color-text-secondary)]">Month-end values · latest {formatExactDate(points[points.length - 1].month) ?? points[points.length - 1].month}</p>
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]" role="img" tabIndex={0} aria-label="Portfolio value by month" aria-describedby={current ? tooltipId : undefined}
+    <div className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]" role="img" tabIndex={0} aria-label="Portfolio value by month" aria-describedby={current ? tooltipId : undefined}
       onPointerMove={event => {
         if (event.pointerType === "touch") {
           // Once a touch has travelled past the tap threshold it is a drag, even if it comes back.
@@ -83,6 +85,25 @@ export function HistoryChart({ points, onSelectMonth, selectedMonth }: { points:
       {points.map((p, i) => (i === 0 || p.month.slice(0, 4) !== points[i - 1].month.slice(0, 4)) && <text key={p.month} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--color-text-secondary)">{p.month.slice(0, 4)}</text>)}
       {current && <g pointerEvents="none"><line x1={x(active)} x2={x(active)} y1={TOP} y2={H - BOTTOM} stroke="var(--color-text-secondary)" strokeDasharray="3 3" /><circle cx={x(active)} cy={y(coordinate(current.value))} r={5} fill="var(--color-accent)" /></g>}
     </svg>
+      <CircleLayer
+        chart="performance"
+        series={[
+          {
+            key: "value",
+            name: "Portfolio value",
+            color: "var(--color-accent)",
+            values: points.map(p => coordinate(p.value)),
+          },
+        ]}
+        dates={points.map(p => p.month)}
+        toX={x}
+        toY={y}
+        width={W}
+        height={H}
+        top={TOP}
+        bottom={BOTTOM}
+      />
+    </div>
     {current && <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-xs">
       <div role="tooltip" id={tooltipId}>
         <p className="font-semibold">{monthName(current.month)}</p>

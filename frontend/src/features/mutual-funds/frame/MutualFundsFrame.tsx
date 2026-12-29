@@ -272,23 +272,28 @@ export function MutualFundsFrame({ tab, children, utility, actions: pageActions 
         <ul className="flex flex-wrap items-center gap-1">
           {TAB_DEFS.map(def => {
             const isActive = def.id === tab;
-            return (
+            const tabInner = isActive ? (
+              <span
+                aria-current="page"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--pos-bg)] px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-semibold text-[var(--pos-text)]"
+              >
+                {def.label}
+              </span>
+            ) : (
+              <AppLink
+                to={def.to()}
+                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
+              >
+                {def.label}
+              </AppLink>
+            );
+            return def.id === "tax-and-gains" ? (
+              <li key={def.id} data-tab={def.id} data-active={isActive} data-mira-card="mf-tax-tab">
+                {tabInner}
+              </li>
+            ) : (
               <li key={def.id} data-tab={def.id} data-active={isActive}>
-                {isActive ? (
-                  <span
-                    aria-current="page"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--pos-bg)] px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-semibold text-[var(--pos-text)]"
-                  >
-                    {def.label}
-                  </span>
-                ) : (
-                  <AppLink
-                    to={def.to()}
-                    className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] leading-[1.45] font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
-                  >
-                    {def.label}
-                  </AppLink>
-                )}
+                {tabInner}
               </li>
             );
           })}

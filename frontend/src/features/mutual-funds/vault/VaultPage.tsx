@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, FileText, Inbox, PlayCircle, Shield, Upload, CornerUpRight } from "lucide-react";
+import { AppLink, paths, useMira } from "../../../shell";
 import { ActivityCard } from "./ActivityCard";
 import { ByFolioTable } from "./ByFolioTable";
 import { DocumentsTable } from "./DocumentsTable";
@@ -14,6 +15,7 @@ import type { VaultFilters, VaultPageProps, VaultView } from "./vaultTypes";
 const VIEW_ORDER: VaultView[] = ["all", "by-folio", "uploaded", "created"];
 
 export function VaultPage({ data, onUpload, onGetStatements, onRetry, ...actions }: VaultPageProps) {
+  const { status: miraStatus } = useMira();
   const [activeView, setActiveView] = useState<VaultView>(data.view);
   const [filters, setFilters] = useState<VaultFilters>(data.filters);
 
@@ -59,6 +61,11 @@ export function VaultPage({ data, onUpload, onGetStatements, onRetry, ...actions
         </div>
 
         <div className={styles.actions}>
+          {miraStatus?.enabled && (
+            <AppLink to={paths.mutualFunds.vaultPromises()} className={styles.btnSecondary}>
+              Promise Book
+            </AppLink>
+          )}
           <button
             type="button"
             data-testid="mf-vault-upload"

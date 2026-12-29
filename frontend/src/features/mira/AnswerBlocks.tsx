@@ -6,13 +6,14 @@ import { Quote } from "./blocks/Quote";
 import { Rows } from "./blocks/Rows";
 import { Sentence } from "./blocks/Sentence";
 import { isMemoryRow, KnowsAboutYou, type SendReact } from "./KnowsAboutYou";
+import { JobCard } from "./jobs/JobCard";
 import type { Block, Do, Lang } from "./types";
 
 export interface AnswerBlocksProps {
   blocks: Block[];
   bare?: boolean;
   staticMode?: boolean;
-  onAction?: (d: Do) => void;
+  onAction?: (d: Do, label?: string) => void;
   busy?: boolean;
   onAgain?: (again: Again) => void;
   language?: Lang;
@@ -119,6 +120,16 @@ export function AnswerBlocks({
             onAction={onAction}
           />
         );
+      case "action":
+        return (
+          <JobCard
+            key={index}
+            job={block.job}
+            language={language}
+            staticMode={staticMode}
+            onAction={onAction}
+          />
+        );
       case "next":
         return (
           <NextRow
@@ -131,7 +142,8 @@ export function AnswerBlocks({
           />
         );
       default:
-        return <p key={index}>{block.plain}</p>;
+        // A kind this version does not know yet.
+        return <p key={index}>{(block as Block).plain}</p>;
     }
   });
 

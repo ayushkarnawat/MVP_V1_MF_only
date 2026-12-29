@@ -10,7 +10,7 @@ export interface TalkProps {
   staticMode?: boolean;
   busy?: boolean;
   onAgain?: (again: Again) => void;
-  onAction?: (d: Do) => void;
+  onAction?: (d: Do, label?: string) => void;
 }
 
 function TalkText({ text }: { text: string }) {
@@ -91,7 +91,7 @@ export function Talk({
                       className={item.primary ? "mira-pl mira-s" : "mira-pl"}
                       type="button"
                       tabIndex={staticMode ? -1 : undefined}
-                      onClick={() => onAction?.(item.do)}
+                      onClick={() => onAction?.(item.do, item.label)}
                     >
                       {item.label}
                     </button>

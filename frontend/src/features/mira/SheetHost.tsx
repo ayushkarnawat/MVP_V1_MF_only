@@ -1,22 +1,72 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/apiClient";
 import { MIRA_COPY } from "./copy";
 import { DraftCard } from "./DraftCard";
 import { getSheet } from "./miraApi";
-import type { Do, Lang, Sheet, WideSheet } from "./types";
+import type { Do, Job, Lang, Sheet, WideSheet } from "./types";
 import { WideSheetView } from "./WideSheet";
+
+const LazyDrawer = lazy(() => import("./jobs/Drawer").then(m => ({ default: m.Drawer })));
+const LazyOrderCheck = lazy(() => import("./sheets/OrderCheck").then(m => ({ default: m.OrderCheck })));
+const LazyMonthView = lazy(() => import("./sheets/MonthView").then(m => ({ default: m.MonthView })));
+const LazyCompareApps = lazy(() => import("./sheets/CompareApps").then(m => ({ default: m.CompareApps })));
+const LazyActivity = lazy(() => import("./jobs/Activity").then(m => ({ default: m.Activity })));
+const LazyPitchCheck = lazy(() => import("./pitch/PitchCheck").then(m => ({ default: m.PitchCheck })));
 
 export interface SheetHostProps {
   sheet: Sheet;
   id?: string;
+  job?: Job;
   memberId: string | null;
   language?: Lang;
+  onJobUpdate?: (job: Job) => void;
+  onJobDone?: (job: Job) => void;
   onDo: (d: Do) => void;
   onClose: () => void;
 }
 
-/** Any wide sheet that needs nothing but its blocks. A sheet with a screen of its own is chosen here by its name. */
-export function SheetHost({ sheet, id, memberId, language = "en", onDo, onClose }: SheetHostProps) {
+/** A sheet that loads itself is chosen here by its name. All the others share one request below. */
+export function SheetHost(props: SheetHostProps) {
+  const { sheet, id, job, memberId, language = "en", onJobUpdate, onJobDone, onDo, onClose } = props;
+  const copy = MIRA_COPY[language];
+  if (sheet === "pitch") {
+    return (
+      <Suspense fallback={null}>
+        <LazyPitchCheck id={id} memberId={memberId} language={language} onDo={onDo} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  if (sheet === "drawer" && job) {
+    return (
+      <Suspense fallback={null}>
+        <LazyDrawer job={job} language={language} onUpdate={onJobUpdate} onDone={onJobDone} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  if (sheet === "activity") {
+    return (
+      <WideSheetView
+        sheet={{ sheet, id: id ?? "", title: copy.activityTitle, subtitle: copy.activitySub, left: [], right: [] }}
+        language={language}
+        onClose={onClose}
+      >
+        <Suspense fallback={null}>
+          <LazyActivity language={language} onOpenJob={j => { onJobUpdate?.(j); onClose(); }} />
+        </Suspense>
+      </WideSheetView>
+    );
+  }
+  return <LoadedSheet {...props} />;
+}
+
+function LoadedSheet({
+  sheet,
+  id,
+  memberId,
+  language = "en",
+  onDo,
+  onClose,
+}: SheetHostProps) {
   const copy = MIRA_COPY[language];
   const [data, setData] = useState<WideSheet | null>(null);
   const [busy, setBusy] = useState(true);
@@ -43,6 +93,28 @@ export function SheetHost({ sheet, id, memberId, language = "en", onDo, onClose 
   }, [sheet, part, memberId]);
 
   const shown: WideSheet = data ?? { sheet, id: id ?? "", title: busy ? copy.loading : copy.name, subtitle: "", left: [], right: [] };
+
+  if (sheet === "order" && data) {
+    return (
+      <Suspense fallback={null}>
+        <LazyOrderCheck sheet={data} language={language} liveVariant onDo={onDo} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  if (sheet === "month" && data) {
+    return (
+      <Suspense fallback={null}>
+        <LazyMonthView sheet={data} memberId={memberId} language={language} onDo={onDo} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  if (sheet === "compare" && data) {
+    return (
+      <Suspense fallback={null}>
+        <LazyCompareApps sheet={data} language={language} onDo={onDo} onClose={onClose} />
+      </Suspense>
+    );
+  }
   return (
     <WideSheetView
       sheet={shown}

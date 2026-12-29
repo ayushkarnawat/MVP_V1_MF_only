@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { AnswerBlocks } from "./AnswerBlocks";
 import { DraftCard } from "./DraftCard";
@@ -8,13 +8,19 @@ import { Composer } from "./Composer";
 import { ContextChips } from "./ContextChips";
 import { MIRA_COPY } from "./copy";
 import { Feedback } from "./Feedback";
-import { Highlight } from "./Highlight";
-import { getReceipt, saveReceiptPdf } from "./miraApi";
+import { canMiraGo, findGoTarget } from "./pointer/path";
+import { Pointer } from "./pointer/Pointer";
+import { getReceipt, postVoice, saveReceiptPdf, type PointsIn } from "./miraApi";
+import { LanguageMenu } from "./LanguageMenu";
 import { PanelHeader } from "./PanelHeader";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { StartView } from "./StartView";
 import { StepsLine } from "./StepsLine";
 import { Talk } from "./Talk";
+import { Heard } from "./voice/Heard";
+import { stopSpeaking } from "./voice/speak";
+import { TalkButton } from "./voice/TalkButton";
+import { VoiceChat } from "./voice/VoiceChat";
 import type { Briefing, Chip, Do, Lang, MiraStatus, Receipt, Turn, Sheet } from "./types";
 
 /** The same question once more, for another person or another slider value. The new answer takes the old one's place. */
@@ -34,6 +40,12 @@ export interface MiraPanelProps {
   scopeNotice: string | null;
   consentNeeded: boolean;
   highlight: string | null;
+  lastCircle?: { body: PointsIn; dates: string[]; turnId: string } | null;
+  onCircleSliderPreview?: (fromIndex: number, toIndex: number) => void;
+  onCircleSliderCommit?: (fromIndex: number, toIndex: number) => void;
+  onCircleBiggest?: () => void;
+  onDismissHighlight?: () => void;
+  onMissingHighlight?: () => void;
   onClose: () => void;
   onNewChat: () => void;
   onAsk: (text: string, again?: AskAgain) => void;
@@ -44,6 +56,9 @@ export interface MiraPanelProps {
   onNavigate?: (href: string, card?: string) => void;
   onOpenSheet?: (sheet: Sheet, id?: string) => void;
   onOpenPrivacy?: () => void;
+  onChangeLanguage?: (language: Lang) => void;
+  languageBusy?: boolean;
+  onShowToast?: (text: string) => void;
 }
 
 function download(file: Blob, name: string) {
@@ -68,6 +83,12 @@ export function MiraPanel({
   scopeNotice,
   consentNeeded,
   highlight,
+  lastCircle,
+  onCircleSliderPreview,
+  onCircleSliderCommit,
+  onCircleBiggest,
+  onDismissHighlight,
+  onMissingHighlight,
   onClose,
   onNewChat,
   onAsk,
@@ -78,10 +99,17 @@ export function MiraPanel({
   onNavigate,
   onOpenSheet,
   onOpenPrivacy,
+  onChangeLanguage,
+  languageBusy = false,
+  onShowToast,
 }: MiraPanelProps) {
   const copy = MIRA_COPY[language];
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const [voiceChatOpen, setVoiceChatOpen] = useState(false);
+  const [heardDraft, setHeardDraft] = useState<{ text: string; chips: Chip[] } | null>(null);
+  const [micDenied, setMicDenied] = useState(false);
+  const voiceAbortRef = useRef<AbortController | null>(null);
   const [receiptState, setReceiptState] = useState<{
     id: string;
     data: Receipt | null;
@@ -92,6 +120,27 @@ export function MiraPanel({
 
   const [folded, setFolded] = useState<string[]>([]);
   const [draftCard, setDraftCard] = useState<{ at: number; title: string; text: string } | null>(null);
+  const [goNotice, setGoNotice] = useState<string | null>(null);
+  const [circleDraft, setCircleDraft] = useState<{ turnId: string; from: number; to: number } | null>(null);
+  const circleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (circleTimerRef.current) clearTimeout(circleTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!highlight) setGoNotice(null);
+  }, [highlight]);
+
+  useEffect(() => {
+    if (!lastCircle) {
+      setCircleDraft(null);
+      return;
+    }
+    const fIdx = Math.max(0, lastCircle.dates.indexOf(lastCircle.body.from));
+    const tIdx = Math.max(fIdx, lastCircle.dates.indexOf(lastCircle.body.to));
+    setCircleDraft({ turnId: lastCircle.turnId, from: fIdx, to: tIdx });
+  }, [lastCircle]);
 
   // Before the panel is painted, so that an Escape right after opening is not missed.
   useLayoutEffect(() => {
@@ -107,6 +156,13 @@ export function MiraPanel({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, receiptState]);
 
+  useEffect(() => {
+    return () => {
+      voiceAbortRef.current?.abort();
+      stopSpeaking();
+    };
+  }, []);
+
   // The box is ready to type in. On a phone this would open the keyboard over the answer, so not there.
   useEffect(() => {
     if (window.matchMedia?.("(max-width: 767px)").matches) return;
@@ -116,7 +172,28 @@ export function MiraPanel({
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const liveAnnouncement = latestTurn ? latestTurn.blocks.map(b => b.plain).join(" ") : "";
 
-  const handleAction = (d: Do, at?: number) => {
+  const tryMiraGo = () => {
+    if (!highlight) return false;
+    const cardEl =
+      [...document.querySelectorAll<HTMLElement>("[data-mira-card]")].find(
+        el => el.dataset.miraCard === highlight,
+      ) ?? null;
+    const target = findGoTarget(cardEl);
+    if (target && canMiraGo(target)) {
+      setGoNotice(null);
+      onDismissHighlight?.();
+      target.click();
+      return true;
+    }
+    setGoNotice(copy.pointerPressItYourself);
+    return true;
+  };
+
+  const handleAction = (d: Do, at?: number, label?: string) => {
+    if (highlight && (label?.trim().toLowerCase() === "go" || label?.trim() === "चलो")) {
+      tryMiraGo();
+      return;
+    }
     if (d.kind === "ask") {
       onAsk(d.text);
     } else if (d.kind === "focus") {
@@ -149,28 +226,144 @@ export function MiraPanel({
   };
 
   const handleSend = (text: string) => {
+    const trimmed = text.trim();
+    const lower = trimmed.toLowerCase();
+    if (highlight && (lower === "go" || lower === "open it" || trimmed === "चलो")) {
+      setDraft("");
+      tryMiraGo();
+      return;
+    }
     setDraft("");
+    setHeardDraft(null);
     onAsk(text);
   };
+
+  const handleCircleSlider = (which: "from" | "to", val: number) => {
+    if (!lastCircle || lastCircle.dates.length === 0) return;
+    const maxIdx = lastCircle.dates.length - 1;
+    const curFrom = circleDraft?.turnId === lastCircle.turnId
+      ? circleDraft.from
+      : Math.max(0, lastCircle.dates.indexOf(lastCircle.body.from));
+    const curTo = circleDraft?.turnId === lastCircle.turnId
+      ? circleDraft.to
+      : Math.max(curFrom, lastCircle.dates.indexOf(lastCircle.body.to));
+    const nextFrom = which === "from" ? Math.max(0, Math.min(val, curTo)) : curFrom;
+    const nextTo = which === "to" ? Math.min(maxIdx, Math.max(val, curFrom)) : curTo;
+    setCircleDraft({ turnId: lastCircle.turnId, from: nextFrom, to: nextTo });
+    onCircleSliderPreview?.(nextFrom, nextTo);
+    if (circleTimerRef.current) clearTimeout(circleTimerRef.current);
+    circleTimerRef.current = setTimeout(() => {
+      circleTimerRef.current = null;
+      onCircleSliderCommit?.(nextFrom, nextTo);
+    }, 300);
+  };
+
+  const handleRecorded = (blob: Blob) => {
+    setMicDenied(false);
+    voiceAbortRef.current?.abort();
+    const controller = new AbortController();
+    voiceAbortRef.current = controller;
+    void postVoice(blob, controller.signal)
+      .then(res => {
+        if (controller.signal.aborted) return;
+        if (voiceChatOpen) {
+          onAsk(res.text);
+        } else {
+          setHeardDraft({ text: res.text, chips: res.chips });
+        }
+      })
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        onShowToast?.(copy.voiceFailed);
+      });
+  };
+
+  const voiceEnabled = Boolean(status?.voice);
+  const placeholder = voiceChatOpen
+    ? copy.voiceChatInputPlaceholder
+    : turns.length > 0
+      ? copy.followUpPlaceholder
+      : voiceEnabled
+        ? copy.talkPlaceholder
+        : copy.askPlaceholder;
 
   const content = (
     <div className="mira-shot mira-app">
       <div className="mira-stage">
-        <Highlight card={highlight} />
+        <Pointer card={highlight} onDismiss={onDismissHighlight} onMissing={onMissingHighlight} />
         <aside className="mira-mp mira-nw" aria-label={copy.panelAriaLabel}>
           <PanelHeader
             language={language}
             testVersion={latestTurn?.test_version ?? false}
-            onNewChat={onNewChat}
-            onClose={onClose}
+            voiceEnabled={voiceEnabled}
+            onVoice={() => {
+              if (!voiceEnabled) return;
+              setVoiceChatOpen(prev => {
+                if (prev) stopSpeaking();
+                return !prev;
+              });
+            }}
+            onNewChat={() => {
+              setHeardDraft(null);
+              stopSpeaking();
+              onNewChat();
+            }}
+            onClose={() => {
+              stopSpeaking();
+              setVoiceChatOpen(false);
+              onClose();
+            }}
           />
-          <ContextChips chips={chips} language={language} />
-          <div className="mira-body">
-            <div aria-live="polite" className="mira-vh">
-              {liveAnnouncement}
-            </div>
-            {scopeNotice && <p className="mira-sm">{scopeNotice}</p>}
-            {consentNeeded ? (
+          {voiceChatOpen && voiceEnabled ? (
+            <VoiceChat
+              language={language}
+              turns={turns}
+              onAction={d => handleAction(d)}
+              onEnd={() => {
+                stopSpeaking();
+                setVoiceChatOpen(false);
+              }}
+              onAsk={onAsk}
+            />
+          ) : (
+            <>
+              <ContextChips
+                chips={chips}
+                language={language}
+                languageMenu={
+                  <LanguageMenu
+                    language={language}
+                    busy={languageBusy}
+                    onChange={onChangeLanguage}
+                  />
+                }
+              />
+              <div className="mira-body">
+                <div aria-live="polite" className="mira-vh">
+                  {liveAnnouncement}
+                </div>
+                {scopeNotice && <p className="mira-sm">{scopeNotice}</p>}
+                {micDenied && (
+                  <div className="mira-miss">
+                    <p>{copy.micDeniedText}</p>
+                  </div>
+                )}
+                {heardDraft && (
+                  <div className="mira-turn">
+                    <Heard
+                      text={heardDraft.text}
+                      chips={heardDraft.chips}
+                      language={language}
+                      pending
+                      onSubmit={finalText => {
+                        setHeardDraft(null);
+                        onAsk(finalText);
+                      }}
+                    />
+                  </div>
+                )}
+                {consentNeeded ? (
               <div className="mira-miss">
                 <p>{copy.consentNeededText}</p>
                 <div className="mira-lgb">
@@ -191,9 +384,20 @@ export function MiraPanel({
             ) : (
               <>
                 {turns.map((turn, index) => {
-                  const act = (d: Do) => handleAction(d, index);
+                  const act = (d: Do, label?: string) => handleAction(d, index, label);
                   const busy = streaming && pendingQuestion !== null;
                   const again = (chosen: Again) => onAsk(turn.question, { ...chosen, replace: turn.id });
+                  const showCircleSliders = Boolean(lastCircle && turn.id === lastCircle.turnId && lastCircle.dates.length > 0);
+                  const circleDates = showCircleSliders && lastCircle ? lastCircle.dates : [];
+                  const maxIdx = Math.max(0, circleDates.length - 1);
+                  const fromIdx = showCircleSliders && lastCircle
+                    ? (circleDraft?.turnId === lastCircle.turnId ? circleDraft.from : Math.max(0, circleDates.indexOf(lastCircle.body.from)))
+                    : 0;
+                  const toIdx = showCircleSliders && lastCircle
+                    ? (circleDraft?.turnId === lastCircle.turnId ? circleDraft.to : Math.max(fromIdx, circleDates.indexOf(lastCircle.body.to)))
+                    : 0;
+                  const fromPct = maxIdx > 0 ? (fromIdx / maxIdx) * 100 : 0;
+                  const toPct = maxIdx > 0 ? (toIdx / maxIdx) * 100 : 0;
                   return (
                     // By place, not by id: an answer that replaces another keeps its slider and its focus.
                     <div key={index} className="mira-turn">
@@ -221,10 +425,47 @@ export function MiraPanel({
                       {draftCard?.at === index && (
                         <DraftCard title={draftCard.title} text={draftCard.text} language={language} onClose={() => setDraftCard(null)} />
                       )}
+                      {showCircleSliders && (
+                        <>
+                          <h5 style={{ marginTop: 16 }}>{copy.circleMoveEnds}</h5>
+                          <div className="mira-grid2">
+                            <label>
+                              {copy.circleFrom} <b>{circleDates[fromIdx]}</b>
+                              <input
+                                type="range"
+                                min={0}
+                                max={maxIdx}
+                                value={fromIdx}
+                                style={{ "--f": `${fromPct}%`, "--mira-f": `${fromPct}%` } as CSSProperties}
+                                onChange={e => handleCircleSlider("from", Number(e.target.value))}
+                              />
+                            </label>
+                            <label>
+                              {copy.circleTo} <b>{circleDates[toIdx]}</b>
+                              <input
+                                type="range"
+                                min={0}
+                                max={maxIdx}
+                                value={toIdx}
+                                style={{ "--f": `${toPct}%`, "--mira-f": `${toPct}%` } as CSSProperties}
+                                onChange={e => handleCircleSlider("to", Number(e.target.value))}
+                              />
+                            </label>
+                          </div>
+                          {onCircleBiggest && (
+                            <div className="mira-bt">
+                              <button type="button" className="mira-go" onClick={onCircleBiggest}>
+                                {copy.circleOneForMe}
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
                       {turn.id !== "briefing" && !folded.includes(turn.id) && <Feedback key={turn.id} turnId={turn.id} language={language} />}
                     </div>
                   );
                 })}
+                {goNotice && <p className="mira-sm" role="status">{goNotice}</p>}
                 {(streaming || streamError) && pendingQuestion && (
                   <div className="mira-turn">
                     <div className="mira-qq">{pendingQuestion}</div>
@@ -244,10 +485,12 @@ export function MiraPanel({
               </>
             )}
           </div>
+            </>
+          )}
           <Composer
             language={language}
             value={draft}
-            placeholder={turns.length > 0 ? copy.followUpPlaceholder : copy.askPlaceholder}
+            placeholder={placeholder}
             quickMode={status?.mode === "quick"}
             streaming={streaming}
             inputRef={inputRef}
@@ -256,6 +499,18 @@ export function MiraPanel({
             onStop={onStop}
           />
         </aside>
+        {voiceEnabled && (
+          <TalkButton
+            language={language}
+            disabled={streaming}
+            onRecorded={handleRecorded}
+            onDenied={() => {
+              setMicDenied(true);
+              inputRef.current?.focus();
+            }}
+            onError={() => onShowToast?.(copy.voiceFailed)}
+          />
+        )}
         {receiptState && (
           <ReceiptSheet
             receipt={receiptState.data}

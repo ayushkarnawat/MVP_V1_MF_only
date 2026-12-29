@@ -1,7 +1,7 @@
 import { API_BASE_URL, ApiError } from "../../lib/apiClient";
 import { downloadReportFile, getReportJob } from "../../lib/reports/reportsApi";
 import { getToken } from "../auth/session";
-import type { Briefing, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
+import type { Briefing, Chip, Lang, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
 
 export const STREAM_TIMEOUT_MS = 20_000;
 
@@ -222,4 +222,205 @@ export async function changeMemory(id: string, text: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
   });
+}
+
+export interface PointsIn {
+  chart: string;
+  series: string;
+  member_id: string | null;
+  from: string;
+  to: string;
+  scheme_id?: string;
+}
+
+export async function postPoints(body: PointsIn, signal?: AbortSignal): Promise<Turn> {
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  if (signal?.aborted) {
+    controller.abort();
+  } else {
+    signal?.addEventListener("abort", onParentAbort, { once: true });
+  }
+
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, STREAM_TIMEOUT_MS);
+
+  try {
+    const res = await miraFetch("/mira/points", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    return (await res.json()) as Turn;
+  } catch (error) {
+    if (timedOut) {
+      throw new Error("Timed out waiting for Mira");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onParentAbort);
+  }
+}
+
+export async function orderCheck(
+  body: { lines: string[] } | { fields: Record<string, string> },
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch("/mira/order-check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export async function getOutgoings(
+  month: string,
+  memberId?: string | null,
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const query = new URLSearchParams({ month });
+  if (memberId) query.set("member_id", memberId);
+  const res = await miraFetch(`/mira/outgoings?${query.toString()}`, { signal });
+  return (await res.json()) as WideSheet;
+}
+
+export async function addOutgoing(
+  body: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch("/mira/outgoings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export async function deleteOutgoing(
+  id: string,
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch(`/mira/outgoings?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export interface MiraPromise {
+  id: string;
+  about: string;
+  person: string | null;
+  promised: string;
+  found: string | null;
+  status: "differs" | "matches" | "waiting";
+  return_by: string | null;
+  document: { id: string; name: string; page: number } | null;
+}
+
+export async function checkPitch(
+  body: { text: string; source: string; sliders?: Record<string, string> },
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch("/mira/pitches", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export async function updatePitch(
+  id: string,
+  body: { text?: string; source?: string; sliders?: Record<string, string> },
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const res = await miraFetch(`/mira/pitches/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as WideSheet;
+}
+
+export async function listPromises(signal?: AbortSignal): Promise<MiraPromise[]> {
+  const res = await miraFetch("/mira/promises", { signal });
+  return (await res.json()) as MiraPromise[];
+}
+
+export async function savePromise(
+  body: Partial<MiraPromise> & { pitch_id?: string },
+  signal?: AbortSignal,
+): Promise<MiraPromise> {
+  const res = await miraFetch("/mira/promises", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as MiraPromise;
+}
+
+export async function updatePromise(
+  id: string,
+  body: Partial<MiraPromise>,
+  signal?: AbortSignal,
+): Promise<MiraPromise> {
+  const res = await miraFetch(`/mira/promises/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as MiraPromise;
+}
+
+export async function deletePromise(id: string, signal?: AbortSignal): Promise<void> {
+  await miraFetch(`/mira/promises/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    signal,
+  });
+}
+
+export async function setPreferences(body: { language?: Lang; popup?: boolean }): Promise<MiraStatus> {
+  const res = await miraFetch("/mira/preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return (await res.json()) as MiraStatus;
+}
+
+export async function postVoice(
+  sound: Blob,
+  signal?: AbortSignal,
+): Promise<{ text: string; language: Lang; chips: Chip[] }> {
+  const form = new FormData();
+  form.append("sound", sound, "voice.webm");
+  const res = await miraFetch("/mira/voice", {
+    method: "POST",
+    body: form,
+    signal,
+  });
+  return (await res.json()) as { text: string; language: Lang; chips: Chip[] };
+}
+
+export async function speakTurn(turnId: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await miraFetch("/mira/speak", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ turn_id: turnId }),
+    signal,
+  });
+  return res.blob();
 }

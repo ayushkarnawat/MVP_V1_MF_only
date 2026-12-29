@@ -15,13 +15,16 @@ import { useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../lib/apiClient";
 import { useScope } from "../../shell/scope/ScopeContext";
 import { BriefingPopup } from "./BriefingPopup";
+import { pickBiggestMove } from "./circle/pick";
 import { MIRA_COPY } from "./copy";
 import type { SendReact } from "./KnowsAboutYou";
-import { askMira, getBriefing, getMiraStatus, sendReaction, changeMemory } from "./miraApi";
+import { askMira, getBriefing, getMiraStatus, postPoints, sendReaction, changeMemory, setPreferences, type PointsIn } from "./miraApi";
+import { createJob, listJobs, undoJob } from "./jobsApi";
+import { DropAnywhere } from "./jobs/DropAnywhere";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
-import type { Briefing, Chip, Do, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
-import type { ToastItem, UseMiraValue } from "./uiTypes";
+import type { Briefing, Chip, Do, Job, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
+import type { CircleChartRegistration, ToastItem, UseMiraValue } from "./uiTypes";
 
 const LazyMiraPanel = lazy(() =>
   import("./MiraPanel").then(m => ({ default: m.MiraPanel })),
@@ -110,9 +113,21 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [activeHighlight, setActiveHighlight] = useState<string | null>(null);
   const [activeSheet, setActiveSheet] = useState<Sheet | null>(null);
   const [sheetId, setSheetId] = useState<string | undefined>(undefined);
+  const [lastCircle, setLastCircle] = useState<{ body: PointsIn; dates: string[]; turnId: string } | null>(null);
+  const [circleRange, setCircleRange] = useState<{ chart: string; series: string; fromIndex: number; toIndex: number } | null>(null);
+  const [activeJob, setActiveJob] = useState<Job | null>(null);
+  const [languageBusy, setLanguageBusy] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
-  const lastAskRef = useRef<[string, Partial<PageContext>?, AskAgain?] | null>(null);
+  const lastAskRef = useRef<
+    | { kind: "ask"; args: [string, Partial<PageContext>?, AskAgain?] }
+    | { kind: "points"; body: PointsIn; dates?: string[]; replaceTurnId?: string }
+    | null
+  >(null);
+  const lastCircleRef = useRef(lastCircle);
+  lastCircleRef.current = lastCircle;
+  const circleRegRef = useRef<CircleChartRegistration | null>(null);
+  const pendingNavCardRef = useRef<{ href: string; card: string } | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const prevScopeRef = useRef<string>(scopeKey);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -138,8 +153,17 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     return () => controller.abort();
   }, [loadStatus]);
 
-  // Another page: the page Mira was opened with no longer counts.
-  useEffect(() => setOverridePage(null), [location.pathname]);
+  // Another page: the page Mira was opened with no longer counts, and any card highlight is cleared unless just navigated to it.
+  useEffect(() => {
+    setOverridePage(null);
+    const pending = pendingNavCardRef.current;
+    if (pending && location.pathname === pending.href) {
+      pendingNavCardRef.current = null;
+    } else {
+      pendingNavCardRef.current = null;
+      setActiveHighlight(null);
+    }
+  }, [location.pathname]);
 
   const [phoneHome, setPhoneHome] = useState(false);
   const onHome = phone ? phoneHome : isHomePath(location.pathname);
@@ -208,16 +232,78 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     setPendingQuestion(null);
     setStreamError(null);
     setActiveHighlight(null);
+    setLastCircle(null);
+    setCircleRange(null);
     if (hadConversation) {
       setScopeNotice(copy.scopeResetNotice.replace("{who}", whoLabel));
     }
   }, [scopeKey, whoLabel, turns.length, streaming, pendingQuestion, copy]);
 
-  const showToast = useCallback((text: string, onUndo?: () => void) => {
+  useEffect(() => {
+    if (!status?.enabled || consentNeeded) return;
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/mira-share-sw.js").catch(() => {});
+    }
+  }, [status?.enabled, consentNeeded]);
+
+  useEffect(() => {
+    if (!isOpen || !status?.enabled || consentNeeded) return;
+    const controller = new AbortController();
+    listJobs(controller.signal)
+      .then(jobs => {
+        const openJob = jobs.find(j => j.status === "reading" || j.status === "needs" || j.status === "ready");
+        if (openJob) setActiveJob(prev => prev ?? openJob);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isOpen, status?.enabled, consentNeeded]);
+
+  const showToast = useCallback((text: string, onUndo?: () => void, durationMs = 5000) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ text, onUndo });
-    toastTimerRef.current = setTimeout(() => setToast(null), 5000);
+    toastTimerRef.current = setTimeout(() => setToast(null), durationMs);
   }, []);
+
+  const handleFiles = useCallback((files: File[]) => {
+    if (files.length === 0) return;
+    void createJob({ files })
+      .then(job => {
+        setActiveJob(job);
+        setIsOpen(true);
+        if (files.length >= 2) {
+          setActiveSheet("drawer");
+          setSheetId(job.id);
+        }
+      })
+      .catch(err => {
+        const msg = err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined;
+        showToast(msg ?? copy.streamFailedText);
+      });
+  }, [copy.streamFailedText, showToast]);
+
+  useEffect(() => {
+    if (!status?.enabled || consentNeeded || typeof window === "undefined" || !("caches" in window)) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mira-share") !== "1") return;
+    params.delete("mira-share");
+    const nextSearch = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`);
+
+    void window.caches.open("mira-share").then(async cache => {
+      const keys = await cache.keys();
+      const files: File[] = [];
+      for (const req of keys) {
+        const res = await cache.match(req);
+        if (res) {
+          const blob = await res.blob();
+          const rawName = res.headers.get("X-Mira-Filename") ?? `shared-${files.length}`;
+          files.push(new File([blob], decodeURIComponent(rawName), { type: blob.type }));
+        }
+        await cache.delete(req);
+      }
+      if (files.length > 0) handleFiles(files);
+    }).catch(() => {});
+  }, [status?.enabled, consentNeeded, handleFiles]);
 
   const currentChips = useMemo<Chip[]>(() => {
     const route = overridePage?.route ?? location.pathname;
@@ -233,8 +319,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [overridePage, location.pathname, viewMode, memberId, whoLabel]);
 
   const runAsk = useCallback(
-    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain) => {
-      lastAskRef.current = [text, pagePatch, again];
+    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain & { language?: Lang }) => {
+      lastAskRef.current = { kind: "ask", args: [text, pagePatch, again] };
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -262,7 +348,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           thread_id: threadId,
           chips: currentChips,
           page,
-          language: status?.language ?? "en",
+          language: again?.language ?? status?.language ?? "en",
           source: again ? "button" : "typed",
           ...(again?.sliders ? { sliders: again.sliders } : {}),
         },
@@ -301,6 +387,54 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     [overridePage, location.pathname, viewMode, memberId, threadId, currentChips, status?.language, copy],
   );
 
+  const runPoints = useCallback(
+    (body: PointsIn, dates?: string[], replaceTurnId?: string) => {
+      const resolvedBody: PointsIn = {
+        ...body,
+        member_id: body.member_id ?? (viewMode === "member" ? memberId : null),
+      };
+      lastAskRef.current = { kind: "points", body: resolvedBody, dates, replaceTurnId };
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setStreaming(true);
+      setSteps([]);
+      setPendingQuestion(replaceTurnId ? null : copy.circleAsked);
+      setStreamError(null);
+      setScopeNotice(null);
+      setActiveHighlight(null);
+
+      postPoints(resolvedBody, controller.signal)
+        .then(turn => {
+          if (controller.signal.aborted) return;
+          setTurns(prev => (replaceTurnId ? prev.map(old => (old.id === replaceTurnId ? turn : old)) : [...prev, turn]));
+          setThreadId(turn.thread_id);
+          setStreaming(false);
+          setPendingQuestion(null);
+          setSteps([]);
+          setActiveHighlight(turn.highlight);
+          const resolvedDates = dates ?? circleRegRef.current?.dates ?? lastCircleRef.current?.dates ?? [];
+          setLastCircle({ body: resolvedBody, dates: resolvedDates, turnId: turn.id });
+        })
+        .catch(err => {
+          if (controller.signal.aborted) return;
+          setStreaming(false);
+          if (err instanceof ApiError && err.status === 403) {
+            setConsentNeeded(true);
+            setPendingQuestion(null);
+            return;
+          }
+          setPendingQuestion(copy.circleAsked);
+          const said = err instanceof ApiError ? (err.payload as { code?: string; message?: string } | null) : null;
+          setStreamError(said?.code && said.message
+            ? { text: said.message, retry: said.code !== "limit_reached" && said.code !== "too_long" }
+            : { text: copy.streamFailedText, retry: true });
+        });
+    },
+    [viewMode, memberId, copy],
+  );
+
   const openSheet = useCallback((sheet: Sheet | null, id?: string) => {
     setActiveSheet(sheet);
     setSheetId(id);
@@ -308,13 +442,14 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [phone, location.pathname, navigate]);
 
   const openMira = useCallback(
-    (o?: { ask?: string; page?: Partial<PageContext>; sheet?: Sheet; id?: string }) => {
+    (o?: { ask?: string; page?: Partial<PageContext>; sheet?: Sheet; id?: string; points?: PointsIn; dates?: string[]; replace?: boolean }) => {
       const open = () => {
         triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setOverridePage(o?.page ?? null);
         openSheet(o?.sheet ?? null, o?.id);
         setIsOpen(true);
-        if (o?.ask) runAsk(o.ask, o.page);
+        if (o?.points) runPoints(o.points, o.dates, o.replace ? lastCircleRef.current?.turnId : undefined);
+        else if (o?.ask) runAsk(o.ask, o.page);
       };
       if (notEnabled) showToast(copy.notEnabledToast);
       else if (status) {
@@ -328,7 +463,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         else showToast(copy.streamFailedText);
       });
     },
-    [notEnabled, status, showToast, runAsk, loadStatus, openSheet, copy],
+    [notEnabled, status, showToast, runAsk, runPoints, loadStatus, openSheet, copy],
   );
 
   // The 1,000 lives take the panel's place, so Mira closes with them. Every other sheet lies over the panel.
@@ -344,6 +479,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     setStreaming(false);
     setPendingQuestion(null);
     setActiveHighlight(null);
+    setCircleRange(null);
   }, []);
 
   // Back to the button that opened Mira. The top bar's own button was away while Mira was open, so find the new one.
@@ -366,6 +502,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     setStreamError(null);
     setScopeNotice(null);
     setActiveHighlight(null);
+    setLastCircle(null);
+    setCircleRange(null);
   }, []);
 
   const failedWords = useCallback((err: unknown) =>
@@ -402,9 +540,14 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [copy, failedWords, showToast]);
 
   const goTo = useCallback((href: string, card?: string) => {
+    if (card) {
+      if (href !== location.pathname) {
+        pendingNavCardRef.current = { href, card };
+      }
+      setActiveHighlight(card);
+    }
     void navigate(href);
-    if (card) setActiveHighlight(card);
-  }, [navigate]);
+  }, [location.pathname, navigate]);
 
   /** A button on the pop-up or on the Home card. The panel opens with the briefing on top. */
   const fromBriefing = useCallback((d: Do) => {
@@ -420,9 +563,93 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     else openMira();
   }, [briefing, copy.briefingTitle, goTo, handleReact, openMira, status?.language]);
 
+  const registerCircleChart = useCallback((reg: CircleChartRegistration | null) => {
+    circleRegRef.current = reg;
+  }, []);
+
+  const handleCirclePreview = useCallback((fromIndex: number, toIndex: number) => {
+    const lc = lastCircleRef.current;
+    if (!lc) return;
+    setCircleRange({ chart: lc.body.chart, series: lc.body.series, fromIndex, toIndex });
+    circleRegRef.current?.onSelectRange(lc.body.series, fromIndex, toIndex);
+  }, []);
+
+  const handleCircleCommit = useCallback((fromIndex: number, toIndex: number) => {
+    const lc = lastCircleRef.current;
+    if (!lc || lc.dates.length === 0) return;
+    const from = lc.dates[fromIndex];
+    const to = lc.dates[toIndex];
+    if (!from || !to) return;
+    setCircleRange({ chart: lc.body.chart, series: lc.body.series, fromIndex, toIndex });
+    circleRegRef.current?.onSelectRange(lc.body.series, fromIndex, toIndex);
+    runPoints({ ...lc.body, from, to }, lc.dates, lc.turnId);
+  }, [runPoints]);
+
+  const handleCircleBiggest = useCallback(() => {
+    const reg = circleRegRef.current;
+    if (!reg) return;
+    const best = pickBiggestMove(reg.series);
+    if (!best) return;
+    reg.onSelectRange(best.series, best.fromIndex, best.toIndex);
+    setCircleRange({ chart: reg.chart, series: best.series, fromIndex: best.fromIndex, toIndex: best.toIndex });
+    runPoints(
+      {
+        chart: reg.chart,
+        series: best.series,
+        member_id: viewMode === "member" ? memberId : null,
+        from: best.from,
+        to: best.to,
+        ...(reg.schemeId ? { scheme_id: reg.schemeId } : {}),
+      },
+      // The places count along this one line, which may have gaps the chart's own dates do not have.
+      reg.series.find(s => s.key === best.series)?.points.map(p => p.at) ?? reg.dates,
+      lastCircleRef.current?.turnId,
+    );
+  }, [runPoints, viewMode, memberId]);
+
+  const handleChangeLanguage = useCallback(
+    async (nextLang: Lang) => {
+      if (!status || status.language === nextLang || languageBusy) return;
+      const prevStatus = status;
+      setLanguageBusy(true);
+      setStatus({ ...status, language: nextLang });
+      try {
+        const updated = await setPreferences({ language: nextLang });
+        setStatus(updated);
+        const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
+        const circle = lastCircleRef.current;
+        if (lastTurn && circle?.turnId === lastTurn.id) {
+          runPoints(circle.body, circle.dates, circle.turnId);   // the server answers in the language just saved
+        } else if (lastTurn) {
+          runAsk(lastTurn.question, undefined, { replace: lastTurn.id, language: nextLang });
+        }
+      } catch (err) {
+        setStatus(prevStatus);
+        showToast(failedWords(err));
+      } finally {
+        setLanguageBusy(false);
+      }
+    },
+    [status, languageBusy, turns, runAsk, runPoints, showToast, failedWords],
+  );
+
   const value = useMemo<UseMiraValue>(
-    () => ({ status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, showHome: setPhoneHome }),
-    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing],
+    () => ({
+      status,
+      briefing,
+      openMira,
+      close,
+      isOpen,
+      activeSheet,
+      closeSheet,
+      fromBriefing,
+      showHome: setPhoneHome,
+      circleRange,
+      setCircleRange,
+      registerCircleChart,
+      setLanguage: handleChangeLanguage,
+    }),
+    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage],
   );
 
   const popupPortal =
@@ -456,6 +683,12 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   return (
     <MiraContext.Provider value={value}>
       {children}
+      <DropAnywhere
+        enabled={isOpen}
+        language={status?.language ?? "en"}
+        onFiles={handleFiles}
+        onError={msg => showToast(msg)}
+      />
       {popupPortal}
       {toastPortal}
       {isOpen && activeSheet !== "lives" && (
@@ -474,6 +707,15 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             scopeNotice={scopeNotice}
             consentNeeded={consentNeeded}
             highlight={activeHighlight}
+            lastCircle={lastCircle}
+            onCircleSliderPreview={handleCirclePreview}
+            onCircleSliderCommit={handleCircleCommit}
+            onCircleBiggest={handleCircleBiggest}
+            onDismissHighlight={() => setActiveHighlight(null)}
+            onMissingHighlight={() => {
+              setActiveHighlight(null);
+              showToast(copy.pointerMissingCard);
+            }}
             onClose={close}
             onNewChat={handleNewChat}
             onAsk={(text, again) => runAsk(text, undefined, again)}
@@ -483,7 +725,10 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
               setPendingQuestion(null);
             }}
             onRetry={() => {
-              if (lastAskRef.current) runAsk(...lastAskRef.current);
+              const last = lastAskRef.current;
+              if (!last) return;
+              if (last.kind === "ask") runAsk(...last.args);
+              else runPoints(last.body, last.dates, last.replaceTurnId);
             }}
             onReact={handleReact}
             onChangeMemory={handleChangeMemory}
@@ -493,6 +738,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
               close();
               void navigate("/profile/data-privacy");
             }}
+            onChangeLanguage={handleChangeLanguage}
+            languageBusy={languageBusy}
+            onShowToast={text => showToast(text)}
           />
         </Suspense>
       )}
@@ -501,8 +749,29 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           <LazySheetHost
             sheet={activeSheet}
             id={sheetId}
+            job={activeJob ?? undefined}
             memberId={viewMode === "member" ? memberId : null}
             language={status?.language ?? "en"}
+            onJobUpdate={setActiveJob}
+            onJobDone={doneJob => {
+              setActiveJob(doneJob);
+              if (doneJob.toast) {
+                showToast(
+                  doneJob.toast,
+                  doneJob.can_undo
+                    ? () => {
+                        void undoJob(doneJob.id)
+                          .then(undone => {
+                            setActiveJob(undone);
+                            showToast(undone.toast ?? copy.undone);
+                          })
+                          .catch(err => showToast(failedWords(err)));
+                      }
+                    : undefined,
+                  10_000,
+                );
+              }
+            }}
             onClose={closeSheet}
             onDo={d => {
               if (d.kind === "react") { void handleReact(d); return; }

@@ -17,12 +17,20 @@
 .mira-app .mira-stage button { cursor: pointer; }
 /* The approved pictures were made without the app's own button reset. :where keeps this weaker than every class. */
 :where(.mira-wb1, .mira-ws) button { font: 400 13.3333px Arial, sans-serif; }
+:where(.mira-ws) input[type="range"] { margin: 2px; }
 .mira-app .mira-ws { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1100px, calc(100vw - 48px)); height: min(704px, calc(100dvh - 48px)); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .mira-app .mira-wl, .mira-app .mira-wr { overflow: auto; }
 .mira-app .mira-ln { gap: 12px; }
 .mira-app .mira-crd { position: static; width: auto; }
 /* The app draws every checkbox itself. Here it is the browser's own, as in the pictures. */
 #mira-lv-lives .mira-gr input { appearance: auto; background: none; border: 0; border-radius: 0; margin: 3px 3px 3px 4px; }
+/* The Promise Book is an ordinary page here, not a picture over one. */
+.mira-app .mira-cov { position: static; }
+@media (max-width: 900px) { .mira-app .mira-cov .mira-cols { grid-template-columns: minmax(0, 1fr) !important; } }
+/* In the pictures the page is always 900 px high. The button keeps the same distance from the lower edge on every screen. */
+.mira-app .mira-micb { top: auto; bottom: calc(27px + env(safe-area-inset-bottom)); }
+/* Room for the open language menu is only needed in its picture. */
+.mira-app .mira-mp:has(.mira-lgm) .mira-body { padding-top: 18px; }
 @media (min-width: 1280px) { html.mira-open [data-mira-page] { padding-right: 464px; } }
 @media (max-width: 767px) {
   .mira-app .mira-mp { inset: 0; width: auto; border: 0; border-radius: 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }

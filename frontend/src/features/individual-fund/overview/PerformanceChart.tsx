@@ -4,6 +4,7 @@ import { SchemeLogo } from "@/components/SchemeLogo";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { LineAreaChart } from "@/components/ui/charts";
+import { CircleLayer } from "@/shell";
 import { fundPageApi } from "../api";
 import { useFundSection } from "../useFundSection";
 import { SectionState } from "../components/SectionState";
@@ -340,6 +341,14 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
             formatValue={(value) => formatSignedPercent(String(value), 1)}
             ariaLabel={`Performance chart for ${period}`}
             height={250}
+            overlay={g => (
+              <CircleLayer
+                chart="fund_growth"
+                scheme_id={schemeId}
+                dates={data.fund.map(point => point.date)}
+                {...g}
+              />
+            )}
           />
         </div>
 

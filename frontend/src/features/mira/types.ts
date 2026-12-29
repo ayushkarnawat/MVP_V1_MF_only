@@ -57,10 +57,12 @@ export interface Job {
   id: string; kind: "statement" | "papers" | "gold" | "property" | "member" | "contact" | "note" | "reminder" | "watchlist" | "watch" | "report" | "holdings";
   status: "reading" | "needs" | "ready" | "done" | "undone" | "expired" | "failed";
   title: string; person: string | null; steps: Row[]; fields: Field[]; papers: Paper[]; blocks: Block[];
-  needs: { kind: "password" | "person" | "field"; text: string; paper_id?: string; options?: { key: string; label: string }[] } | null;
+  needs: { kind: "password" | "person" | "field"; text: string; key?: string; paper_id?: string; options?: { key: string; label: string }[] } | null;
   toast: string | null; can_undo: boolean;
 }
-export interface WideSheet { sheet: Sheet; id: string; title: string; subtitle: string; left: Block[]; right: Block[]; fields?: Field[]; sliders?: Slider[] }
+export interface WideSheet { sheet: Sheet; id: string; title: string; subtitle: string; left: Block[]; right: Block[]; fields?: Field[]; sliders?: Slider[]; marks?: TextMark[] }
+/** A claim in the text of the first sentence on the left: [start, end) in characters. `number` is the place of its check, from 1. */
+export interface TextMark { start: number; end: number; number: number }
 
 export type GoalKind = "college" | "home" | "car" | "wedding" | "trip" | "business" | "own" | "retirement" | "career_break" | "job_loss" | "parents";
 export interface Goal { id: string; kind: GoalKind; name: string; amount_today: string | null; target_date: string | null; movable: boolean; on: boolean }

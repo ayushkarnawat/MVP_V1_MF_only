@@ -1,0 +1,170 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as miraApi from "../miraApi";
+import { MonthView } from "../sheets/MonthView";
+import { OrderCheck } from "../sheets/OrderCheck";
+import type { WideSheet } from "../types";
+import { CheckTable } from "./CheckTable";
+import { PictureReader } from "./PictureReader";
+import { buildOcrOptions, extractLines, maskSensitiveDigits, normalizeIndianDigits } from "./readWorker";
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
+  it("passes only self-hosted URLs to PaddleOCR", () => {
+    const opts = buildOcrOptions("https://app.unifolio.in");
+    expect(opts.textDetectionModelAsset.url).toBe("https://app.unifolio.in/mira-reader/det.tar");
+    expect(opts.textRecognitionModelAsset.url).toBe("https://app.unifolio.in/mira-reader/rec.tar");
+    expect(opts.ortOptions.wasmPaths).toBe("https://app.unifolio.in/mira-reader/ort/");
+  });
+
+  it("uses the one reader that knows the rupee sign, for both languages", () => {
+    expect(buildOcrOptions("").textRecognitionModelName).toBe("devanagari_PP-OCRv5_mobile_rec");
+  });
+
+  it("changes Hindi digits before masking, so an account number in them is hidden too", () => {
+    const lines = extractLines([
+      { text: "खाता १२३४५६७८९०१२", score: 0.9, poly: [] },
+      { text: "₹४,82,300", score: 0.9, poly: [] },
+      { text: "  ", score: 0.9, poly: [] },
+    ]);
+    expect(lines.map(line => line.text)).toEqual([expect.not.stringMatching(/[0-9०-९]/), "₹4,82,300"]);
+  });
+
+  it("card and PAN digits are masked before sending", () => {
+    const masked = maskSensitiveDigits("PAN ABCDE1234F Card 4111 2222 3333 4444 Acct 123456789012");
+    expect(masked).not.toContain("ABCDE1234F");
+    expect(masked).not.toContain("4111");
+    expect(masked).not.toContain("123456789012");
+  });
+
+  it("accepts and normalizes Hindi digits", () => {
+    expect(normalizeIndianDigits("₹१,००,०००")).toBe("₹1,00,000");
+    expect(normalizeIndianDigits("₹1,42,०००")).toBe("₹1,42,000");
+  });
+
+  it("no request holds the picture when read on device", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    vi.mock("./readWorker", async importOriginal => {
+      const actual = await importOriginal<typeof import("./readWorker")>();
+      return {
+        ...actual,
+        readPictureOnDevice: vi.fn().mockResolvedValue([{ text: "Alpha Flexi Cap ₹2,00,000" }]),
+      };
+    });
+
+    const onLinesRead = vi.fn();
+    render(<PictureReader onLinesRead={onLinesRead} />);
+
+    const input = screen.getByLabelText("Add a picture") as HTMLInputElement;
+    const file = new File(["img"], "order.png", { type: "image/png" });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => expect(onLinesRead).toHaveBeenCalledWith([{ text: "Alpha Flexi Cap ₹2,00,000" }], true));
+    expect(screen.getByText("Read on this device")).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("yes is off while a cell is unclear", () => {
+    const onConfirmAll = vi.fn();
+    render(
+      <CheckTable
+        head={["Fund", "Units", "Value"]}
+        rows={[
+          { label: "Orbit Flexi Cap, Direct", cells: ["412.306", "₹84,120"] },
+          { label: "Sigma Index Fund, Direct", cells: ["88_.140", "₹52,900"], warn: true },
+        ]}
+        onConfirmAll={onConfirmAll}
+      />,
+    );
+
+    const yesBtn = screen.getByRole("button", { name: "Yes" });
+    expect(yesBtn).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "88_.140" }));
+    const input = screen.getByLabelText("Sigma Index Fund, Direct Units") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "881.140" } });
+    fireEvent.submit(input.closest("form")!);
+
+    expect(yesBtn).not.toBeDisabled();
+    fireEvent.click(yesBtn);
+    expect(onConfirmAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("correcting the fund checks again", async () => {
+    const updatedSheet: WideSheet = {
+      sheet: "order",
+      id: "ord-2",
+      title: "Before you press",
+      subtitle: "Order screen from another app, read on this device",
+      fields: [
+        { key: "action", label: "Action", value: "Redeem", kind: "text", unsure: false },
+        { key: "fund", label: "Fund", value: "Crest Mid Cap", kind: "text", unsure: false },
+        { key: "amount", label: "Amount", value: "₹2,00,000", kind: "money", unsure: false },
+      ],
+      left: [],
+      right: [{ type: "figure", value: "You would receive about ₹1,99,500", tone: "plain", plain: "₹1,99,500" }],
+    };
+    const spy = vi.spyOn(miraApi, "orderCheck").mockResolvedValue(updatedSheet);
+
+    render(
+      <OrderCheck
+        liveVariant
+        sheet={{
+          ...updatedSheet,
+          fields: [
+            { key: "action", label: "Action", value: "Redeem", kind: "text", unsure: false },
+            { key: "fund", label: "Fund", value: "Alpha Flexi Cap", kind: "text", unsure: false },
+            { key: "amount", label: "Amount", value: "₹2,00,000", kind: "money", unsure: false },
+          ],
+          right: [{ type: "figure", value: "You would receive about ₹1,98,867", tone: "plain", plain: "₹1,98,867" }],
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Alpha Flexi Cap" }));
+    const input = screen.getByLabelText("Fund");
+    fireEvent.change(input, { target: { value: "Crest Mid Cap" } });
+    fireEvent.submit(input.closest("form")!);
+
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        { fields: { action: "Redeem", fund: "Crest Mid Cap", amount: "₹2,00,000" } },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(await screen.findByText("You would receive about ₹1,99,500")).toBeInTheDocument();
+  });
+
+  it("a month without payments", async () => {
+    const emptySheet: WideSheet = {
+      sheet: "month",
+      id: "2027-02",
+      title: "What leaves in February",
+      subtitle: "The whole family",
+      left: [{ type: "figure", value: "₹0", tone: "plain", caption: "0 payments", plain: "₹0" }],
+      right: [{ type: "rows", style: "checks", rows: [], plain: "No payments" }],
+    };
+    vi.spyOn(miraApi, "getOutgoings").mockResolvedValue(emptySheet);
+
+    render(
+      <MonthView
+        sheet={{
+          sheet: "month",
+          id: "2027-01",
+          title: "What leaves in January",
+          subtitle: "The whole family",
+          left: [{ type: "figure", value: "₹1,04,400", tone: "plain", caption: "across 6 payments", plain: "₹1,04,400" }],
+          right: [{ type: "rows", style: "checks", rows: [{ label: "5 Jan: ₹65,300", mark: "ok", mark_text: "3" }], plain: "Payments" }],
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(await screen.findByText("No payments in this month.")).toBeInTheDocument();
+  });
+});

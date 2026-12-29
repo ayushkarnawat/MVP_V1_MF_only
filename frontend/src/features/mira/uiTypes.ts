@@ -1,5 +1,8 @@
 // Types only the screens need. types.ts is the contract with the server: a back-end test compares its names.
-import type { Do, Row, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
+import type { PointsIn } from "./miraApi";
+import type { PitchStaticData } from "./pitch/PitchCheck";
+import type { PromiseBookStaticData } from "./promises/PromiseBook";
+import type { Do, Lang, Row, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
 
 export type Mark = { kind: "lit" | "pointer" | "circle" | "fill"; box: [number, number, number, number]; label?: string };
 export interface ToastItem { text: string; onUndo?: () => void }
@@ -54,22 +57,79 @@ export interface GalleryCase {
   sheet?: WideSheet;
   job?: Job;
   lives?: LivesCaseData;
+  pitch?: PitchStaticData;
+  promises?: PromiseBookStaticData;
+  brochure?: { title: string; headline: string; sub: string; note: string };
   marks?: Mark[];
   toast?: ToastItem;
   greetingName?: string;
   suggestions?: string[];
   placeholder?: string;
+  language?: Lang;
+  languageMenuOpen?: boolean;
+  heard?: { text: string; chips: Chip[] };
+  talkButton?: boolean;
+  liveLang?: {
+    lang: Lang;
+    lookingAt: string;
+    question: string;
+    lead: string;
+    rows: { label: string; value: string }[];
+    check: string;
+    buttons: string[];
+  };
   highlightBox?: [number, number, number, number];
   fills?: { box: [number, number]; text: string }[];
   popup?: boolean;
   talk?: boolean;
   followUps?: Next[];
+  lasso?: { d: string; dashed?: boolean };
+  pointer?: { left: number; top: number; d?: string };
+  tip?: { left: number; top: number; text: string };
+  attachment?: { badge: string; name: string };
+  staticToast?: { text: string; action: string };
+  drawer?: {
+    stage: "start" | "sorted" | "done";
+    pileMore?: string;
+    pileBgs?: string[];
+    summaryTitle?: string;
+    summaryText?: string;
+    choices?: string[];
+    confirmLabel?: string;
+  };
+  say?: {
+    savedTitle?: string;
+    savedText?: string;
+    examples: string[];
+  };
+  phoneShot?: {
+    title: string;
+    rows: { label: string; value: string }[];
+    badge: string;
+  };
+  orderLive?: boolean;
+}
+
+export interface CircleChartRegistration {
+  chart: string;
+  schemeId?: string;
+  dates: string[];
+  series: { key: string; points: { x: number; y: number; at: string; value?: number }[] }[];
+  onSelectRange: (seriesKey: string, fromIndex: number, toIndex: number) => void;
 }
 
 export interface UseMiraValue {
   status: MiraStatus | null;
   briefing?: Briefing | null;
-  openMira(o?: { ask?: string; page?: Partial<PageContext>; sheet?: Sheet; id?: string }): void;
+  openMira(o?: {
+    ask?: string;
+    page?: Partial<PageContext>;
+    sheet?: Sheet;
+    id?: string;
+    points?: PointsIn;
+    dates?: string[];
+    replace?: boolean;
+  }): void;
   close(): void;
   isOpen: boolean;
   activeSheet?: Sheet | null;
@@ -78,4 +138,8 @@ export interface UseMiraValue {
   fromBriefing?: (d: Do) => void;
   /** The phone app says when its first page is on screen. */
   showHome?: (on: boolean) => void;
+  circleRange?: { chart: string; series: string; fromIndex: number; toIndex: number } | null;
+  setCircleRange?: (range: { chart: string; series: string; fromIndex: number; toIndex: number } | null) => void;
+  registerCircleChart?: (reg: CircleChartRegistration | null) => void;
+  setLanguage?: (language: Lang) => Promise<void>;
 }

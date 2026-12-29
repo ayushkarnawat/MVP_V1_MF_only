@@ -229,6 +229,7 @@ export function ContactsPage() {
         <button
           type="button"
           data-testid="mf-c-add"
+          data-mira-card="contacts-add"
           data-clickable=""
           data-effect="open"
           onClick={() => setPendingAction({ kind: "new" })}

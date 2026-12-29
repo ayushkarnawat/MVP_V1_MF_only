@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useState, type CSSProperties } from "react";
 import { SectionState } from "@/features/individual-fund/components/SectionState";
+import { CircleLayer } from "@/shell";
 import { formatDate, formatRupees } from "@/lib/format";
 import { getFundGrowth } from "../api";
 import { exploreGrowthReturnsCopy as copy, explorePerformanceCopy } from "../exploreCopy";
@@ -368,6 +369,7 @@ export function GrowthChart({ schemeId }: GrowthChartProps) {
             data-testid="ex-perf-growth-figure"
             style={{ margin: 0, display: "grid", gap: "var(--space-2)" }}
           >
+            <div style={{ position: "relative" }}>
             <svg
               viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
               role="img"
@@ -408,6 +410,45 @@ export function GrowthChart({ schemeId }: GrowthChartProps) {
                 />
               </g>
             </svg>
+            <CircleLayer
+              chart="explore_growth"
+              scheme_id={schemeId}
+              series={[
+                {
+                  key: "fund",
+                  name: copy.legendFund,
+                  color: "var(--c2)",
+                  values: fundValues.map(v => (v === null ? null : Number(v))),
+                },
+                ...(hasBenchmark
+                  ? [
+                      {
+                        key: "benchmark",
+                        name: copy.legendBenchmark,
+                        color: "var(--c3)",
+                        values: benchmarkValues.map(v => (v === null ? null : Number(v))),
+                      },
+                    ]
+                  : []),
+              ]}
+              dates={readyData.points.map(p => p.date)}
+              toX={i => {
+                const count = readyData.points.length;
+                const denom = Math.max(1, count - 1);
+                return count === 1 ? CHART_WIDTH / 2 : PAD_X + (i / denom) * (CHART_WIDTH - 2 * PAD_X);
+              }}
+              toY={v => {
+                const range = maxVal - minVal;
+                return range === 0
+                  ? CHART_HEIGHT / 2
+                  : CHART_HEIGHT - PAD_Y - ((v - minVal) / range) * (CHART_HEIGHT - 2 * PAD_Y);
+              }}
+              width={CHART_WIDTH}
+              height={CHART_HEIGHT}
+              top={PAD_Y}
+              bottom={PAD_Y}
+            />
+            </div>
             <figcaption style={captionStyle}>{captionText}</figcaption>
           </figure>
 

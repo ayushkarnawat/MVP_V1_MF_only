@@ -276,6 +276,7 @@ class Paper(Strict):
 class Need(Strict):
     kind: Literal['password', 'person', 'field']
     text: str
+    key: str | None = None
     paper_id: str | None = None
     options: list[Option] | None = None
 
@@ -295,6 +296,13 @@ class Job(Strict):
     can_undo: bool
 
 
+class TextMark(Strict):
+    """A claim in the text of the first sentence on the left: [start, end) in characters."""
+    start: Annotated[int, PField(ge=0)]
+    end: Annotated[int, PField(ge=1)]
+    number: Annotated[int, PField(ge=1)]
+
+
 class WideSheet(Strict):
     sheet: Sheet
     id: str
@@ -304,6 +312,7 @@ class WideSheet(Strict):
     right: list[Block]
     fields: list[Field] | None = None
     sliders: list[Slider] | None = None
+    marks: list[TextMark] | None = None
 
 
 class Goal(Strict):

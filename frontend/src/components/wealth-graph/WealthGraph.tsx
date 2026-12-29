@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { LineAreaChart, type ChartBenchmarkLine } from "@/components/ui/charts";
+import { CircleLayer } from "@/shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCompactRupees, formatDate, formatPercent } from "@/lib/format";
 import { BenchmarkChecklist } from "./BenchmarkChecklist";
@@ -669,6 +670,13 @@ export function WealthGraph({
           }
           formatPercent={value => formatSignedPercent(String(value), 1)}
           ariaLabel="Portfolio value over time"
+          overlay={g => (
+            <CircleLayer
+              chart="home_wealth"
+              dates={data.points.map(point => point.date)}
+              {...g}
+            />
+          )}
         />
       </div>
 

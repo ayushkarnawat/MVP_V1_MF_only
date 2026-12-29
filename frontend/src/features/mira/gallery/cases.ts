@@ -26,6 +26,37 @@ import { liveLivesRetirement } from "../fixtures/live-lives-retirement";
 import { liveLivesAll } from "../fixtures/live-lives-all";
 import { liveLivesOwnAsk } from "../fixtures/live-lives-own-ask";
 import { liveLivesOwnCard } from "../fixtures/live-lives-own-card";
+import { n4 } from "../fixtures/n4";
+import { j5 } from "../fixtures/j5";
+import { liveCircleStart } from "../fixtures/live-circle-start";
+import { liveCircleCircled } from "../fixtures/live-circle-circled";
+import { liveCircleHandles } from "../fixtures/live-circle-handles";
+import { liveSayTakeMeThere } from "../fixtures/live-say-take-me-there";
+import { j1 } from "../fixtures/j1";
+import { j2 } from "../fixtures/j2";
+import { j3 } from "../fixtures/j3";
+import { j4 } from "../fixtures/j4";
+import { liveDrawerStart } from "../fixtures/live-drawer-start";
+import { liveDrawerSorted } from "../fixtures/live-drawer-sorted";
+import { liveDrawerDone } from "../fixtures/live-drawer-done";
+import { liveSayCard } from "../fixtures/live-say-card";
+import { liveSaySaved } from "../fixtures/live-say-saved";
+import { j6 } from "../fixtures/j6";
+import { j10 } from "../fixtures/j10";
+import { j11 } from "../fixtures/j11";
+import { n6 } from "../fixtures/n6";
+import { liveCheckSell } from "../fixtures/live-check-sell";
+import { liveCheckBuy } from "../fixtures/live-check-buy";
+import { liveCheckSip } from "../fixtures/live-check-sip";
+import { liveCheckPayment } from "../fixtures/live-check-payment";
+import { n1 } from "../fixtures/n1";
+import { n2 } from "../fixtures/n2";
+import { n3 } from "../fixtures/n3";
+import { livePitchResult } from "../fixtures/livePitchResult";
+import { j12 } from "../fixtures/j12";
+import { liveLangEnglish } from "../fixtures/live-lang-english";
+import { liveLangHindi } from "../fixtures/live-lang-hindi";
+import { n5 } from "../fixtures/n5";
 import type { GalleryCase } from "../uiTypes";
 
 export const GALLERY_CASES: GalleryCase[] = [
@@ -57,6 +88,37 @@ export const GALLERY_CASES: GalleryCase[] = [
   liveLivesAll,
   liveLivesOwnAsk,
   liveLivesOwnCard,
+  n4,
+  j5,
+  liveCircleStart,
+  liveCircleCircled,
+  liveCircleHandles,
+  liveSayTakeMeThere,
+  j1,
+  j2,
+  j3,
+  j4,
+  liveDrawerStart,
+  liveDrawerSorted,
+  liveDrawerDone,
+  liveSayCard,
+  liveSaySaved,
+  j6,
+  j10,
+  j11,
+  n6,
+  liveCheckSell,
+  liveCheckBuy,
+  liveCheckSip,
+  liveCheckPayment,
+  n1,
+  n2,
+  n3,
+  livePitchResult,
+  j12,
+  liveLangEnglish,
+  liveLangHindi,
+  n5,
 ];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {
