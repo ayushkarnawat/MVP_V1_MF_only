@@ -37,6 +37,10 @@ class BenchmarkReading:
     printed_as_of: date | None = None
 
 
+_TRI_LINE = re.compile(r"^(?:Total\s+Return\s+Index|\(TRI\))", re.I)
+_CAPTION = re.compile(r"\s*\bName of (?:the )?(?:Co-?\s*)?Fund Managers?\b", re.I)
+
+
 def mapping_age_days(row, today: date) -> int:
     return max(0, (today - row.verified_on).days)
 
@@ -47,13 +51,17 @@ def _name(lines: list[str], start: str, offset: int) -> str | None:
         line = next_line.strip()
         if not line:
             continue
-        if _STOP.match(line) or _LABEL.match(line) or _EXTRA.match(line):
+        # "Total Return Index" and "(TRI)" wrap onto their own lines; they are part of the name.
+        suffix = collected and (_TRI_LINE.match(line) or (re.search(r"Total(?:\s+Return)?$", collected[-1], re.I)
+                                                         and re.match(r"(?:Return|Index)\b", line, re.I)))
+        if not suffix and (_STOP.match(line) or _LABEL.match(line) or _EXTRA.match(line) or _CAPTION.match(line)):
             break
         continues_blend = re.match(r"^(?:\(?\d+(?:\.\d+)?\s*%|\+|&)", line)
-        if collected and not continues_blend and re.search(r"(?:TRI\)?|Index)\s*(?:\(Tier 1\))?$", collected[-1], re.I) and not re.search(r"[%+]", " ".join(collected)):
+        if collected and not suffix and not continues_blend and re.search(r"(?:TRI\)?|Index)\s*(?:\(Tier 1\))?$", collected[-1], re.I) and not re.search(r"[%+]", " ".join(collected)):
             break
         collected.append(line)
     text = " ".join(collected).strip()
+    text = _CAPTION.split(text, maxsplit=1)[0].strip()  # 360 ONE and Motilal print the manager caption next
     # SBI/Axis performance rows put numbers after the declared name. Never
     # mistake a SIP value for a return (printed returns have a separate reader).
     text = re.split(r"(?<=TRI)\)?\s+(?=(?:NA|N/A|[+-]?\d+(?:\.\d+)?(?:%|\s)))", text, maxsplit=1)[0]
