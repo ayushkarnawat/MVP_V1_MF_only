@@ -230,6 +230,7 @@ export interface PointsIn {
   member_id: string | null;
   from: string;
   to: string;
+  period: string;
   scheme_id?: string;
 }
 

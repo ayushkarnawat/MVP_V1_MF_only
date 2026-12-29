@@ -851,6 +851,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         member_id: viewMode === "member" ? memberId : null,
         from: best.from,
         to: best.to,
+        period: reg.period,
         ...(reg.schemeId ? { scheme_id: reg.schemeId } : {}),
       },
       // The places count along this one line, which may have gaps the chart's own dates do not have.

@@ -87,6 +87,7 @@ export function HistoryChart({ points, onSelectMonth, selectedMonth }: { points:
     </svg>
       <CircleLayer
         chart="performance"
+        period="all"
         series={[
           {
             key: "value",

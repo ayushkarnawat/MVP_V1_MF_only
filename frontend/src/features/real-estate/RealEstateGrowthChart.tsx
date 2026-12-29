@@ -271,6 +271,8 @@ function GrowthSvg({ data, showGross, showNet, width }: GrowthSvgProps) {
       )}
       <CircleLayer
         chart="property_growth"
+        period="all"
+        scheme_id={data.property_id}
         series={[
           ...(showGross
             ? [{ key: "gross", name: copy.legendGross, color: "var(--pos)", values: grossValues }]
