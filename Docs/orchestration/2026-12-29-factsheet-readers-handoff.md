@@ -1,5 +1,5 @@
 # Handoff: November 2026 factsheet readers
-**Status:** IN_PROGRESS
+**Status:** DONE
 
 ## Task
 The monthly fund manager job finds no funds in these fund houses' November 2026 factsheets
