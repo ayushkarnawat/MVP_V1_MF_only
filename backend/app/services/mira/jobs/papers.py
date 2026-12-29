@@ -27,7 +27,7 @@ from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepD
 from app.services.mira.picture_rows import mask_sensitive_digits
 from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Option, Paper, Row, SentenceBlock
 from app.services.mira.skills.shared import line
-from app.services.mira.sorter import sort_paper
+from app.services.mira.sorter import sort_paper, normalize_indian_digits
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.doing import TEXTS
 from app.services.settings import get_setting
@@ -79,9 +79,15 @@ def _pdf_lines(data: bytes) -> list[str]:
         document.close()
 
 
+def _masked_line(text: str) -> str:
+    # Masking turns Hindi digits into Latin ones; the sorter must still see that they were Hindi, to ask.
+    masked = mask_sensitive_digits(text)
+    return text if masked == normalize_indian_digits(text) else masked
+
+
 def _lines_for_upload(upload: Upload, file_index: int, source_rows: list[dict], total_files: int, reading: Reading | None) -> list[str]:
     matched = [
-        mask_sensitive_digits(str(row.get('text', '')).strip())
+        _masked_line(str(row.get('text', '')).strip())
         for row in source_rows
         if (
             row.get('picture') == file_index
@@ -280,7 +286,7 @@ class Papers:
             key = uuid4().hex
             masked_name = mask_sensitive_digits(upload.name)
             matched_lines = [
-                mask_sensitive_digits(str(row.get('text', '')).strip())
+                _masked_line(str(row.get('text', '')).strip())
                 for row in source.rows
                 if (
                     row.get('picture') == idx
@@ -316,7 +322,7 @@ class Papers:
                 continue
             if pic_val is None and total_files == 0:
                 pic_idx = 0
-            text_val = mask_sensitive_digits(str(row.get('text', '')).strip())
+            text_val = _masked_line(str(row.get('text', '')).strip())
             if text_val:
                 fileless_groups.setdefault(pic_idx, []).append(text_val)
             elif pic_idx not in fileless_groups:

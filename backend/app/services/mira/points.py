@@ -677,7 +677,7 @@ def _matching_events(
     start_pt: date,
     end_pt: date,
 ) -> list[WorldEvent]:
-    since_dt = datetime.combine(start_pt, time.min, tzinfo=IST)
+    since_dt = datetime.combine(start_pt, time.min, tzinfo=IST).astimezone(timezone.utc)
     candidates = [
         ev for ev in events_since(ctx.db, since_dt)
         if start_pt <= ev.starts_at.astimezone(IST).date() <= end_pt

@@ -257,6 +257,9 @@ def test_speak_only_own_saved_turn(voice_user_client, monkeypatch):
     )
     db.add_all([own_saved, own_unsaved, own_expired, other_saved])
     db.commit()
+    # The route gives its session back, so only the ids stay readable here.
+    ids = {name: str(turn.id) for name, turn in (
+        ('own_saved', own_saved), ('own_unsaved', own_unsaved), ('own_expired', own_expired), ('other_saved', other_saved))}
 
     spoken_calls = []
 
@@ -266,21 +269,21 @@ def test_speak_only_own_saved_turn(voice_user_client, monkeypatch):
 
     monkeypatch.setattr(voice_api.voice_client, "say", fake_say)
 
-    res_ok = client.post("/mira/speak", json={"turn_id": str(own_saved.id)})
+    res_ok = client.post("/mira/speak", json={"turn_id": ids['own_saved']})
     assert res_ok.status_code == 200
     assert res_ok.headers["content-type"].startswith("audio/wav")
     assert res_ok.content == b"RIFFfakewav"
     assert spoken_calls == [("Total is 1,42,000 rupees", "en")]
 
-    res_unsaved = client.post("/mira/speak", json={"turn_id": str(own_unsaved.id)})
+    res_unsaved = client.post("/mira/speak", json={"turn_id": ids['own_unsaved']})
     assert res_unsaved.status_code == 200
     assert res_unsaved.content == b"RIFFfakewav"
 
-    res_expired = client.post("/mira/speak", json={"turn_id": str(own_expired.id)})
+    res_expired = client.post("/mira/speak", json={"turn_id": ids['own_expired']})
     assert res_expired.status_code == 404
     assert res_expired.json()["code"] == "not_found"
 
-    res_other = client.post("/mira/speak", json={"turn_id": str(other_saved.id)})
+    res_other = client.post("/mira/speak", json={"turn_id": ids['other_saved']})
     assert res_other.status_code == 404
     assert res_other.json()["code"] == "not_found"
 

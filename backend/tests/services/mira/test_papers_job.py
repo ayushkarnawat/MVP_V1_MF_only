@@ -229,7 +229,7 @@ def test_demat_cas_is_statement_never_filed(world):
 
 def test_too_big_for_vault_setting_and_refused_by_file_document(world):
     db, user, me, _ = world
-    db.add(AppSetting(key='vault.upload_max_mb', value=1))
+    db.add(AppSetting(key='vault.upload_max_mb', value=1, effective_from=date(2020, 1, 1), set_by='test', approved_by='test', reason='test'))
     db.commit()
     clear_settings_cache()
     dup_bytes = _pdf('Life Insurance Policy', 'PAN: ABCDE1234K', 'Policyholder: Invented Owner')

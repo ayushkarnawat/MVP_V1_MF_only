@@ -107,7 +107,7 @@ def chart_family(db_session, monkeypatch):
     db.add(PropertyDetail(asset_id=prop.id, group="residential", type="flat", value_mode="fixed",
                           possession_status="ready", occupancy="self_occupied"))
     db.add(AssetOwner(asset_id=prop.id, household_member_id=m1.id, share_pct=Decimal("100")))
-    db.add(AssetCashFlow(asset_id=prop.id, flow_date=date(2023, 10, 1), kind="purchase", amount=Decimal("5000000")))
+    db.add(AssetCashFlow(asset_id=prop.id, flow_date=date(2023, 10, 1), kind="purchase", amount=Decimal("5000000"), source="manual"))
     db.add_all([
         AssetValuation(asset_id=prop.id, value=Decimal("5000000"), as_of=date(2023, 10, 1), source="self", entered_by=user.id),
         AssetValuation(asset_id=prop.id, value=Decimal("5500000"), as_of=date(2025, 10, 1), source="self", entered_by=user.id),
@@ -261,7 +261,7 @@ def test_new_money_is_not_called_growth_across_all_three_lines(chart_family):
         ),
     ])
     # Add capital_cost on property in 2025-05-01
-    ctx.db.add(AssetCashFlow(asset_id=info["prop"].id, flow_date=date(2025, 5, 1), kind="capital_cost", amount=Decimal("200000")))
+    ctx.db.add(AssetCashFlow(asset_id=info["prop"].id, flow_date=date(2025, 5, 1), kind="capital_cost", amount=Decimal("200000"), source="manual"))
     ctx.db.flush()
 
     t_home = explain_range(ctx, "home_wealth", "value", date(2026, 12, 27), date(2026, 12, 29), period="1M")
@@ -370,8 +370,8 @@ def test_property_gate_required_id_and_unknown_loan(chart_family, monkeypatch):
     ctx.db.flush()
     # Balance known only on 2025-10-01 and 2026-12-29, NOT on 2023-10-01
     ctx.db.add_all([
-        LiabilityBalance(liability_id=loan.id, as_on=date(2025, 10, 1), balance=Decimal("1000000"), source="manual"),
-        LiabilityBalance(liability_id=loan.id, as_on=date(2026, 12, 29), balance=Decimal("800000"), source="manual"),
+        LiabilityBalance(liability_id=loan.id, as_on=date(2025, 10, 1), outstanding=Decimal("1000000"), source="manual"),
+        LiabilityBalance(liability_id=loan.id, as_on=date(2026, 12, 29), outstanding=Decimal("800000"), source="manual"),
     ])
     ctx.db.flush()
     turn_net = explain_range(ctx, "property_growth", "net", date(2023, 10, 1), date(2026, 12, 29), period="all", scheme_id=info["prop"].id)

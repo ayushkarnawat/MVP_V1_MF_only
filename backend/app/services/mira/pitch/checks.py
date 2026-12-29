@@ -122,6 +122,14 @@ def _validate_sliders(sliders: dict[str, str] | None, language: Lang) -> tuple[D
     return pay, years, get, end_year, False
 
 
+def _nearest_meaning(words: str, *, before: bool) -> str | None:
+    found = [(m.start(), kind) for kind, rule in (('pay', _PAY_WORD_RE), ('get', _GET_WORD_RE))
+             for m in rule.finditer(words)]
+    if not found:
+        return None
+    return (max if before else min)(found)[1]
+
+
 def _parse_double_inputs(
     text: str,
     sliders: dict[str, str] | None,
@@ -150,12 +158,12 @@ def _parse_double_inputs(
         raw_after = norm[m.end():min(len(norm), m.end() + 30)]
         clause_after = re.split(r'[,;.!?]', raw_after)[0]
 
-        has_pay = bool(_PAY_WORD_RE.search(clause_before) or _PAY_WORD_RE.search(clause_after))
-        has_get = bool(_GET_WORD_RE.search(clause_before) or _GET_WORD_RE.search(clause_after))
-        if has_pay and not has_get and pay is None:
+        # The word next to the amount decides: English puts it before, Hindi after.
+        meaning = _nearest_meaning(clause_before, before=True) or _nearest_meaning(clause_after, before=False)
+        if meaning == 'pay' and pay is None:
             pay = val
             is_monthly = bool(_MONTHLY_RE.search(clause_before + ' ' + clause_after))
-        elif has_get and not has_pay and get is None:
+        elif meaning == 'get' and get is None:
             get = val
 
     if pay is None or get is None:

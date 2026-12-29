@@ -346,6 +346,7 @@ def test_real_run_whatif_with_seeded_tax_rules(db_session):
     db_session.add(MemberTaxProfile(member_id=member.id, regime='new', slab_rate=Decimal('0.30'),
                                     income_band='up_to_50l', residency='resident'))
     scheme = _make_scheme(db_session, name='Verdant Flexi Direct Growth', base_name='Verdant Flexi', amfi=880010)
+    scheme.sebi_category = 'Equity Scheme - Flexi Cap Fund'
     db_session.add(SchemeFacts(
         scheme_id=scheme.id,
         extraction_status='extracted',
@@ -379,7 +380,8 @@ def test_whatif_withheld_and_blocked_reasons_are_named(db_session):
     db_session.flush()
     folio = _add_holding(db_session, member, elss, folio_number='55443322', units=Decimal('100.000'),
                          nav=Decimal('100.0000'), on=date(2026, 11, 20))
-    write_fact(db_session, member_id=member.id, folio_id=folio.id, fact='lien', state='known', value=True)
+    write_fact(db_session, folio_id=folio.id, fact='lien', state='known', value=True, reason=None,
+               source='cas_cams', as_of=date(2026, 11, 20), import_id=None)
 
     # Without seeded tax rules, run_whatif returns withheld='tax_rule_missing'
     sheet = check_order(
