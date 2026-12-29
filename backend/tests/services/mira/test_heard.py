@@ -1,0 +1,91 @@
+"""Tests for pure transcript selection and cleanup in `app.services.mira.heard`."""
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+
+from app.services.mira.heard import MAX_HEARD_CHARS, best_of
+
+
+def _family():
+    funds = [
+        SimpleNamespace(id=uuid4(), name="Dawn Equity Direct Growth"),
+        SimpleNamespace(id=uuid4(), name="River Debt Regular Growth"),
+    ]
+    people = [
+        SimpleNamespace(id=uuid4(), name="Asha", relationship="self"),
+        SimpleNamespace(id=uuid4(), name="Rohan", relationship="spouse"),
+    ]
+    return funds, people
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("what is my sipe amount", "what is my SIP amount"),
+        ("show S I P for Asha", "show SIP for Asha"),
+        ("मेरा एसआईपी कितना है", "मेरा SIP कितना है"),
+    ],
+)
+def test_sip_misheard(raw, expected):
+    result = best_of({"en": raw, "hi": ""}, funds=[], people=[], menu_language="en")
+    assert result.text == expected
+
+
+def test_choice_by_family_names():
+    funds, people = _family()
+    result = best_of(
+        {
+            "hi": "आशा का डॉन इक्विटी फंड दिखाओ",
+            "en": "show Asha Dawn Equity Direct Growth ₹1 lakh",
+        },
+        funds=funds,
+        people=people,
+        menu_language="hi",
+    )
+    assert result.language == "en"
+    assert "Asha" in result.text
+    assert any(c.kind == "person" and c.label == "Asha" for c in result.chips)
+    assert any(c.kind == "fund" and c.label == "Dawn Equity Direct Growth" for c in result.chips)
+
+
+def test_empty_text_never_wins_over_non_empty():
+    funds, people = _family()
+    result = best_of({"hi": "", "en": "hello"}, funds=funds, people=people, menu_language="hi")
+    assert result.language == "en"
+    assert result.text == "hello"
+
+
+def test_menu_language_wins_tie():
+    funds, people = _family()
+    result = best_of(
+        {"hi": "मेरा पोर्टफोलियो दिखाओ", "en": "show my portfolio"},
+        funds=funds,
+        people=people,
+        menu_language="hi",
+    )
+    assert result.language == "hi"
+
+
+def test_long_transcript_is_cut_at_word_500():
+    words = ["portfolio"] * 80
+    long_text = " ".join(words)
+    assert len(long_text) > MAX_HEARD_CHARS
+    result = best_of({"en": long_text, "hi": ""}, funds=[], people=[], menu_language="en")
+    assert len(result.text) <= MAX_HEARD_CHARS
+    assert all(tok == "portfolio" for tok in result.text.split())
+
+
+def test_misheard_name_becomes_chip_with_options_never_replaced():
+    funds, people = _family()
+    result = best_of(
+        {"en": "show Ashaa portfolio", "hi": ""},
+        funds=funds,
+        people=people,
+        menu_language="en",
+    )
+    assert "Ashaa" in result.text
+    person_chips = [c for c in result.chips if c.kind == "person"]
+    assert len(person_chips) == 1
+    assert person_chips[0].options is not None
+    assert any(opt.label == "Asha" for opt in person_chips[0].options)

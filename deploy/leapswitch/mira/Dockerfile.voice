@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HF_HUB_OFFLINE=1 \
+    MIRA_MODELS_DIR=/models
+
+WORKDIR /app
+
+# fastapi and uvicorn match backend/requirements.txt; sherpa-onnx, faster-whisper and numpy are pinned for voice inference.
+RUN pip install --no-cache-dir \
+    fastapi==0.141.1 \
+    uvicorn==0.52.1 \
+    sherpa-onnx==1.10.42 \
+    faster-whisper==1.1.0 \
+    numpy==2.2.1
+
+COPY voice_server.py ./voice_server.py
+
+EXPOSE 8010
+
+CMD ["uvicorn", "voice_server:app", "--host", "0.0.0.0", "--port", "8010"]

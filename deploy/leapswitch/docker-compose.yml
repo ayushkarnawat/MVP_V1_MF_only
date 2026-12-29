@@ -85,6 +85,9 @@ services:
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "3"]
     expose:
       - "8000"
+    networks:
+      - default
+      - mira_internal
 
   worker:
     # Same code, same Dockerfile as the backend (only the command differs), so it
@@ -144,6 +147,30 @@ services:
       - caddy_config:/config
     depends_on:
       - backend
+
+  mira-voice:
+    image: leapswitch-mira-voice:latest
+    build:
+      context: ./mira
+      dockerfile: Dockerfile.voice
+    profiles: ["mira"]
+    restart: unless-stopped
+    read_only: true
+    mem_limit: "1g"
+    cpus: "2.0"
+    environment:
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - ${MIRA_MODELS_DIR:-/srv/data/mira-models}:/models:ro
+    expose:
+      - "8010"
+    networks:
+      - mira_internal
+
+networks:
+  default:
+  mira_internal:
+    internal: true
 
 volumes:
   pgdata:
