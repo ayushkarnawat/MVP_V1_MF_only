@@ -12,6 +12,7 @@ import { canMiraGo, findGoTarget } from "./pointer/path";
 import { Pointer } from "./pointer/Pointer";
 import { getReceipt, postVoice, saveReceiptPdf, type PointsIn } from "./miraApi";
 import { LanguageMenu } from "./LanguageMenu";
+import { JobCard } from "./jobs/JobCard";
 import { PanelHeader } from "./PanelHeader";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { StartView } from "./StartView";
@@ -21,7 +22,7 @@ import { Heard } from "./voice/Heard";
 import { stopSpeaking } from "./voice/speak";
 import { TalkButton } from "./voice/TalkButton";
 import { VoiceChat } from "./voice/VoiceChat";
-import type { Briefing, Chip, Do, Lang, MiraStatus, Receipt, Turn, Sheet } from "./types";
+import type { Briefing, Chip, Do, Job, Lang, MiraStatus, Receipt, Turn, Sheet } from "./types";
 
 /** The same question once more, for another person or another slider value. The new answer takes the old one's place. */
 export interface AskAgain extends Again { replace: string }
@@ -59,6 +60,18 @@ export interface MiraPanelProps {
   onChangeLanguage?: (language: Lang) => void;
   languageBusy?: boolean;
   onShowToast?: (text: string) => void;
+  jobs?: Record<string, Job>;
+  activeJob?: Job | null;
+  readOnDeviceJobs?: Record<string, boolean>;
+  onJobUpdate?: (job: Job) => void;
+  onJobDone?: (job: Job) => void;
+  onJobUndone?: (job: Job) => void;
+  onJobAction?: (id: string, act: "confirm" | "undo" | "cancel") => void;
+  onFiles?: (files: File[]) => void;
+  pendingPictureAsk?: { count: number; busy: boolean } | null;
+  onConfirmSendPictures?: () => void;
+  onCancelSendPictures?: () => void;
+  focusSignal?: number;
 }
 
 function download(file: Blob, name: string) {
@@ -102,10 +115,23 @@ export function MiraPanel({
   onChangeLanguage,
   languageBusy = false,
   onShowToast,
+  jobs,
+  activeJob = null,
+  readOnDeviceJobs,
+  onJobUpdate,
+  onJobDone,
+  onJobUndone,
+  onJobAction,
+  onFiles,
+  pendingPictureAsk = null,
+  onConfirmSendPictures,
+  onCancelSendPictures,
+  focusSignal = 0,
 }: MiraPanelProps) {
   const copy = MIRA_COPY[language];
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [voiceChatOpen, setVoiceChatOpen] = useState(false);
   const [heardDraft, setHeardDraft] = useState<{ text: string; chips: Chip[] } | null>(null);
   const [micDenied, setMicDenied] = useState(false);
@@ -169,6 +195,12 @@ export function MiraPanel({
     inputRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    if (focusSignal > 0) {
+      inputRef.current?.focus();
+    }
+  }, [focusSignal]);
+
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const liveAnnouncement = latestTurn ? latestTurn.blocks.map(b => b.plain).join(" ") : "";
 
@@ -194,26 +226,42 @@ export function MiraPanel({
       tryMiraGo();
       return;
     }
-    if (d.kind === "ask") {
-      onAsk(d.text);
-    } else if (d.kind === "focus") {
-      inputRef.current?.focus();
-    } else if (d.kind === "open") {
-      onNavigate?.(d.href, d.card);
-    } else if (d.kind === "react") {
-      const turn = at === undefined ? undefined : turns[at];
-      void onReact(d).then(done => {
-        if (done && turn && d.target === "turn" && d.value === "both_right") setFolded(prev => [...prev, turn.id]);
-      });
-    } else if (d.kind === "draft") {
-      setDraftCard({ at: at ?? turns.length - 1, title: d.title, text: d.text });
-    } else if (d.kind === "sheet") {
-      onOpenSheet?.(d.sheet, d.id);
-    } else if (d.kind === "receipt") {
-      setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
-      void getReceipt(d.id)
-        .then(data => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, data, loading: false } : prev)))
-        .catch(() => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, loading: false, error: copy.receiptFailed } : prev)));
+    switch (d.kind) {
+      case "ask":
+        onAsk(d.text);
+        return;
+      case "focus":
+        inputRef.current?.focus();
+        return;
+      case "open":
+        onNavigate?.(d.href, d.card);
+        return;
+      case "react": {
+        const turn = at === undefined ? undefined : turns[at];
+        void onReact(d).then(done => {
+          if (done && turn && d.target === "turn" && d.value === "both_right") setFolded(prev => [...prev, turn.id]);
+        });
+        return;
+      }
+      case "draft":
+        setDraftCard({ at: at ?? turns.length - 1, title: d.title, text: d.text });
+        return;
+      case "sheet":
+        onOpenSheet?.(d.sheet, d.id);
+        return;
+      case "receipt":
+        setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
+        void getReceipt(d.id)
+          .then(data => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, data, loading: false } : prev)))
+          .catch(() => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, loading: false, error: copy.receiptFailed } : prev)));
+        return;
+      case "job":
+        onJobAction?.(d.id, d.act);
+        return;
+      default: {
+        const _exhaustive: never = d;
+        return _exhaustive;
+      }
     }
   };
 
@@ -372,7 +420,7 @@ export function MiraPanel({
                   </button>
                 </div>
               </div>
-            ) : turns.length === 0 && !streaming && !pendingQuestion ? (
+            ) : turns.length === 0 && !streaming && !pendingQuestion && !activeJob && !pendingPictureAsk ? (
               <StartView
                 language={language}
                 userName={status?.name || "there"}
@@ -419,6 +467,11 @@ export function MiraPanel({
                             onAgain={again}
                             onReact={onReact}
                             onChangeMemory={onChangeMemory}
+                            jobs={jobs}
+                            readOnDeviceJobs={readOnDeviceJobs}
+                            onJobUpdate={onJobUpdate}
+                            onJobDone={onJobDone}
+                            onJobUndone={onJobUndone}
                           />
                         </>
                       )}
@@ -482,10 +535,69 @@ export function MiraPanel({
                     )}
                   </div>
                 )}
+                {activeJob && !turns.some(t => t.blocks.some(b => b.type === "action" && b.job.id === activeJob.id)) && (
+                  <div className="mira-turn">
+                    <JobCard
+                      job={activeJob}
+                      language={language}
+                      readOnDevice={Boolean(readOnDeviceJobs?.[activeJob.id])}
+                      onUpdate={onJobUpdate}
+                      onDone={onJobDone}
+                      onUndone={onJobUndone}
+                      onAction={d => handleAction(d)}
+                    />
+                  </div>
+                )}
+                {pendingPictureAsk && (
+                  <div className="mira-miss" role="alert">
+                    <b>{copy.cannotReadOnDevice}</b>
+                    <div className="mira-bt">
+                      <button
+                        type="button"
+                        className="mira-go"
+                        disabled={pendingPictureAsk.busy}
+                        onClick={onConfirmSendPictures}
+                      >
+                        {copy.sendPictureToServer}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pendingPictureAsk.busy}
+                        onClick={onCancelSendPictures}
+                      >
+                        {copy.cancel}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
             </>
+          )}
+          {!voiceChatOpen && !consentNeeded && onFiles && (
+            <div className="mira-lgb">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,application/pdf"
+                multiple
+                hidden
+                aria-label={copy.addPicture}
+                onChange={e => {
+                  const chosen = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  if (chosen.length > 0) onFiles(chosen);
+                }}
+              />
+              <button
+                type="button"
+                className="mira-pl"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {copy.addPicture}
+              </button>
+            </div>
           )}
           <Composer
             language={language}

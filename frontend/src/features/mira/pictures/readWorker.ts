@@ -37,15 +37,47 @@ export function buildOcrOptions(origin = typeof location !== "undefined" ? locat
   };
 }
 
+function passesLuhn(digits: string): boolean {
+  let sum = 0;
+  let alt = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let n = Number(digits[i]);
+    if (alt) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
+    sum += n;
+    alt = !alt;
+  }
+  return sum % 10 === 0;
+}
+
+const ACCOUNT_KEYWORD_RE = /(?:account|acct|a\/c|खाता)/i;
+
+function maskLine(line: string, prevLine?: string): string {
+  // 1. PAN always
+  let out = line.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "••••••••••");
+  // 2. Four groups of four digits always, even if Luhn fails (OCR can misread one digit)
+  out = out.replace(/\b\d{4}(?:[ -]\d{4}){3}\b/g, "•••• •••• ••••");
+  // 3. 13 to 19 digits without gaps only if they pass Luhn
+  out = out.replace(/\b\d{13,19}\b/g, match => (passesLuhn(match) ? "•••• •••• ••••" : match));
+  // 4. Account number (9-18 digits) only if words before it on the same line, or the line just before, say account, A/c, खाता
+  const prevHasKeyword = Boolean(prevLine && ACCOUNT_KEYWORD_RE.test(prevLine));
+  out = out.replace(/\b\d{9,18}\b/g, (match, offset: number) => {
+    const before = out.slice(0, offset);
+    if (ACCOUNT_KEYWORD_RE.test(before) || prevHasKeyword) {
+      return "••••••••••";
+    }
+    return match;
+  });
+  return out;
+}
+
 /** Mask PAN, payment card numbers, and bank account numbers before anything leaves the device. */
-export function maskSensitiveDigits(text: string): string {
-  return text
-    // PAN: 5 letters, 4 digits, 1 letter
-    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "••••••••••")
-    // Card numbers: 12-19 digits with optional spaces or hyphens
-    .replace(/\b(?:\d[ -]?){12,19}\b/g, "•••• •••• ••••")
-    // Account numbers: 9-18 consecutive digits
-    .replace(/\b\d{9,18}\b/g, "••••••••••");
+export function maskSensitiveDigits(text: string, prevLine?: string): string {
+  if (!text.includes("\n")) return maskLine(text, prevLine);
+  const lines = text.split("\n");
+  return lines.map((line, idx) => maskLine(line, idx > 0 ? lines[idx - 1] : prevLine)).join("\n");
 }
 
 const DEVANAGARI_DIGITS = "०१२३४५६७८९";
@@ -84,9 +116,14 @@ async function getEngine(): Promise<PaddleInstance> {
 
 /** One line per piece of text, already masked. Hindi digits are changed first, or the mask would miss them. */
 export function extractLines(items: PaddleItem[]): OcrLine[] {
-  return items
+  const normalized = items
     .filter(item => item.text.trim())
-    .map(item => ({ text: maskSensitiveDigits(normalizeIndianDigits(item.text)), box: item.poly, confidence: item.score }));
+    .map(item => ({ ...item, text: normalizeIndianDigits(item.text) }));
+  return normalized.map((item, idx) => ({
+    text: maskSensitiveDigits(item.text, idx > 0 ? normalized[idx - 1].text : undefined),
+    box: item.poly,
+    confidence: item.score,
+  }));
 }
 
 export async function readPictureOnDevice(file: File): Promise<OcrLine[]> {

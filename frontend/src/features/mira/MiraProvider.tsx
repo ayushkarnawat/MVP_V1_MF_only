@@ -19,8 +19,8 @@ import { pickBiggestMove } from "./circle/pick";
 import { MIRA_COPY } from "./copy";
 import type { SendReact } from "./KnowsAboutYou";
 import { askMira, getBriefing, getMiraStatus, postPoints, sendReaction, changeMemory, setPreferences, type PointsIn } from "./miraApi";
-import { createJob, listJobs, undoJob } from "./jobsApi";
-import { DropAnywhere } from "./jobs/DropAnywhere";
+import { cancelJob, confirmJob, createJob, getJob, listJobs, undoJob } from "./jobsApi";
+import { DropAnywhere, MAX_MIRA_FILE_BYTES, MAX_MIRA_FILES } from "./jobs/DropAnywhere";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
 import type { Briefing, Chip, Do, Job, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
@@ -115,8 +115,17 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [sheetId, setSheetId] = useState<string | undefined>(undefined);
   const [lastCircle, setLastCircle] = useState<{ body: PointsIn; dates: string[]; turnId: string } | null>(null);
   const [circleRange, setCircleRange] = useState<{ chart: string; series: string; fromIndex: number; toIndex: number } | null>(null);
-  const [activeJob, setActiveJob] = useState<Job | null>(null);
+  const [jobs, setJobs] = useState<Record<string, Job>>({});
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [readOnDeviceJobs, setReadOnDeviceJobs] = useState<Record<string, boolean>>({});
+  const [pendingPictureAsk, setPendingPictureAsk] = useState<{ files: File[]; busy: boolean; onSuccess?: () => void } | null>(null);
+  const [focusSignal, setFocusSignal] = useState(0);
   const [languageBusy, setLanguageBusy] = useState(false);
+
+  const activeJob = activeJobId ? (jobs[activeJobId] ?? null) : null;
+  const updateJob = useCallback((job: Job) => {
+    setJobs(prev => ({ ...prev, [job.id]: job }));
+  }, []);
 
   const abortRef = useRef<AbortController | null>(null);
   const lastAskRef = useRef<
@@ -250,9 +259,14 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     if (!isOpen || !status?.enabled || consentNeeded) return;
     const controller = new AbortController();
     listJobs(controller.signal)
-      .then(jobs => {
-        const openJob = jobs.find(j => j.status === "reading" || j.status === "needs" || j.status === "ready");
-        if (openJob) setActiveJob(prev => prev ?? openJob);
+      .then(list => {
+        setJobs(prev => {
+          const next = { ...prev };
+          for (const j of list) next[j.id] = j;
+          return next;
+        });
+        const openJob = list.find(j => j.status === "reading" || j.status === "needs" || j.status === "ready");
+        if (openJob) setActiveJobId(prev => prev ?? openJob.id);
       })
       .catch(() => {});
     return () => controller.abort();
@@ -264,33 +278,133 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     toastTimerRef.current = setTimeout(() => setToast(null), durationMs);
   }, []);
 
-  const handleFiles = useCallback((files: File[]) => {
-    if (files.length === 0) return;
-    void createJob({ files })
-      .then(job => {
-        setActiveJob(job);
-        setIsOpen(true);
-        if (files.length >= 2) {
-          setActiveSheet("drawer");
-          setSheetId(job.id);
-        }
+  const failedWords = useCallback((err: unknown) =>
+    (err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined) ?? copy.streamFailedText, [copy]);
+
+  const handleJobDone = useCallback((doneJob: Job) => {
+    updateJob(doneJob);
+    if (doneJob.toast) {
+      showToast(
+        doneJob.toast,
+        doneJob.can_undo
+          ? () => {
+              void undoJob(doneJob.id)
+                .then(undone => {
+                  updateJob(undone);
+                  showToast(undone.toast ?? copy.undone);
+                })
+                .catch(err => showToast(failedWords(err)));
+            }
+          : undefined,
+        10_000,
+      );
+    }
+  }, [updateJob, showToast, copy.undone, failedWords]);
+
+  const handleJobUndone = useCallback((undoneJob: Job) => {
+    updateJob(undoneJob);
+    showToast(undoneJob.toast ?? copy.undone);
+  }, [updateJob, showToast, copy.undone]);
+
+  const handleJobAction = useCallback((id: string, act: "confirm" | "undo" | "cancel") => {
+    const req = act === "confirm" ? confirmJob(id) : act === "undo" ? undoJob(id) : cancelJob(id);
+    void req
+      .then(updated => {
+        updateJob(updated);
+        if (act === "confirm" && updated.status === "done") handleJobDone(updated);
+        else if (act === "undo") handleJobUndone(updated);
       })
-      .catch(err => {
-        const msg = err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined;
-        showToast(msg ?? copy.streamFailedText);
+      .catch(err => showToast(failedWords(err)));
+  }, [updateJob, handleJobDone, handleJobUndone, showToast, failedWords]);
+
+  const isPictureFile = (file: File) =>
+    file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name);
+
+  const finishJobCreated = useCallback((job: Job, fileCount: number, onDevice: boolean, onSuccess?: () => void) => {
+    updateJob(job);
+    if (onDevice) setReadOnDeviceJobs(prev => ({ ...prev, [job.id]: true }));
+    setActiveJobId(job.id);
+    setIsOpen(true);
+    if (fileCount >= 2) {
+      setActiveSheet("drawer");
+      setSheetId(job.id);
+    }
+    onSuccess?.();
+  }, [updateJob]);
+
+  const takeFiles = useCallback(async (files: File[], onSuccess?: () => void) => {
+    if (files.length === 0) return;
+    if (files.length > MAX_MIRA_FILES) {
+      showToast(copy.maxFilesError);
+      return;
+    }
+    if (files.some(f => f.size > MAX_MIRA_FILE_BYTES)) {
+      showToast(copy.maxFileSizeError);
+      return;
+    }
+    const pictures = files.filter(isPictureFile);
+    const nonPictures = files.filter(f => !isPictureFile(f));
+    if (pictures.length === 0) {
+      try {
+        const job = await createJob({ files });
+        finishJobCreated(job, files.length, false, onSuccess);
+      } catch (err) {
+        showToast(failedWords(err));
+      }
+      return;
+    }
+    if (!status?.pictures) {
+      setPendingPictureAsk({ files, busy: false, onSuccess });
+      setIsOpen(true);
+      return;
+    }
+    try {
+      const { readPictureOnDevice } = await import("./pictures/readWorker");
+      const allLines = [];
+      for (const pic of pictures) {
+        const lines = await readPictureOnDevice(pic);
+        allLines.push(...lines);
+      }
+      const job = await createJob({
+        ...(nonPictures.length > 0 ? { files: nonPictures } : {}),
+        rows: allLines,
       });
-  }, [copy.streamFailedText, showToast]);
+      finishJobCreated(job, files.length, true, onSuccess);
+    } catch {
+      setPendingPictureAsk({ files, busy: false, onSuccess });
+      setIsOpen(true);
+    }
+  }, [copy.maxFilesError, copy.maxFileSizeError, failedWords, finishJobCreated, showToast, status?.pictures]);
+
+  const handleConfirmSendPictures = useCallback(async () => {
+    if (!pendingPictureAsk || pendingPictureAsk.busy) return;
+    const { files, onSuccess } = pendingPictureAsk;
+    setPendingPictureAsk(prev => (prev ? { ...prev, busy: true } : null));
+    try {
+      const job = await createJob({ files });
+      setPendingPictureAsk(null);
+      finishJobCreated(job, files.length, false, onSuccess);
+    } catch (err) {
+      setPendingPictureAsk(null);
+      showToast(failedWords(err));
+    }
+  }, [pendingPictureAsk, finishJobCreated, showToast, failedWords]);
 
   useEffect(() => {
     if (!status?.enabled || consentNeeded || typeof window === "undefined" || !("caches" in window)) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("mira-share") !== "1") return;
-    params.delete("mira-share");
-    const nextSearch = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`);
+    const hasShareParam = params.get("mira-share") === "1";
+    if (!hasShareParam && !isOpen) return;
+    if (hasShareParam) {
+      params.delete("mira-share");
+      const nextSearch = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`);
+    }
 
+    let cancelled = false;
     void window.caches.open("mira-share").then(async cache => {
       const keys = await cache.keys();
+      if (cancelled || keys.length === 0) return;
       const files: File[] = [];
       for (const req of keys) {
         const res = await cache.match(req);
@@ -299,11 +413,80 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           const rawName = res.headers.get("X-Mira-Filename") ?? `shared-${files.length}`;
           files.push(new File([blob], decodeURIComponent(rawName), { type: blob.type }));
         }
-        await cache.delete(req);
       }
-      if (files.length > 0) handleFiles(files);
+      if (files.length > 0) {
+        void takeFiles(files, () => {
+          void window.caches.open("mira-share").then(c => Promise.all(keys.map(req => c.delete(req))));
+        });
+      }
     }).catch(() => {});
-  }, [status?.enabled, consentNeeded, handleFiles]);
+    return () => { cancelled = true; };
+  }, [status?.enabled, consentNeeded, isOpen, takeFiles]);
+
+  // Poll reading jobs every 2s while shown, Mira is open, page is visible, and < 5 minutes elapsed.
+  const [pageHidden, setPageHidden] = useState(
+    typeof document !== "undefined" ? document.visibilityState === "hidden" : false,
+  );
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVis = () => setPageHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  const pollStartRef = useRef<Record<string, number>>({});
+  const shownReadingIds = useMemo(() => {
+    if (!isOpen || pageHidden) return [];
+    const ids = new Set<string>();
+    if (activeJob && activeJob.status === "reading") ids.add(activeJob.id);
+    for (const t of turns) {
+      for (const b of t.blocks) {
+        if (b.type === "action") {
+          const j = jobs[b.job.id] ?? b.job;
+          if (j.status === "reading") ids.add(j.id);
+        }
+      }
+    }
+    return Array.from(ids);
+  }, [isOpen, pageHidden, activeJob, turns, jobs]);
+
+  useEffect(() => {
+    if (shownReadingIds.length === 0) return;
+    let cancelled = false;
+    const controllers: AbortController[] = [];
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    for (const id of shownReadingIds) {
+      pollStartRef.current[id] ??= Date.now();
+      const pollOnce = () => {
+        if (cancelled) return;
+        if (Date.now() - pollStartRef.current[id] >= 300_000) return;
+        const timer = setTimeout(() => {
+          if (cancelled) return;
+          if (Date.now() - pollStartRef.current[id] >= 300_000) return;
+          const controller = new AbortController();
+          controllers.push(controller);
+          getJob(id, controller.signal)
+            .then(fresh => {
+              if (cancelled || controller.signal.aborted) return;
+              updateJob(fresh);
+              if (fresh.status === "reading") pollOnce();
+            })
+            .catch(() => {
+              if (!cancelled && !controller.signal.aborted) pollOnce();
+            });
+        }, 2000);
+        timers.push(timer);
+      };
+      pollOnce();
+    }
+
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+      controllers.forEach(c => c.abort());
+    };
+  }, [shownReadingIds, updateJob]);
 
   const currentChips = useMemo<Chip[]>(() => {
     const route = overridePage?.route ?? location.pathname;
@@ -504,10 +687,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     setActiveHighlight(null);
     setLastCircle(null);
     setCircleRange(null);
+    setActiveJobId(null);
   }, []);
-
-  const failedWords = useCallback((err: unknown) =>
-    (err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined) ?? copy.streamFailedText, [copy]);
 
   // "Noted" is said only once the server has it. Undo is a reaction too: "undo" takes the last one back.
   const handleReact = useCallback<SendReact>(async (d, onUndone) => {
@@ -686,7 +867,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       <DropAnywhere
         enabled={isOpen}
         language={status?.language ?? "en"}
-        onFiles={handleFiles}
+        onFiles={files => void takeFiles(files)}
         onError={msg => showToast(msg)}
       />
       {popupPortal}
@@ -741,6 +922,18 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             onChangeLanguage={handleChangeLanguage}
             languageBusy={languageBusy}
             onShowToast={text => showToast(text)}
+            jobs={jobs}
+            activeJob={activeJob}
+            readOnDeviceJobs={readOnDeviceJobs}
+            onJobUpdate={updateJob}
+            onJobDone={handleJobDone}
+            onJobUndone={handleJobUndone}
+            onJobAction={handleJobAction}
+            onFiles={files => void takeFiles(files)}
+            pendingPictureAsk={pendingPictureAsk ? { count: pendingPictureAsk.files.length, busy: pendingPictureAsk.busy } : null}
+            onConfirmSendPictures={() => void handleConfirmSendPictures()}
+            onCancelSendPictures={() => setPendingPictureAsk(null)}
+            focusSignal={focusSignal}
           />
         </Suspense>
       )}
@@ -750,35 +943,45 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             sheet={activeSheet}
             id={sheetId}
             job={activeJob ?? undefined}
+            readOnDevice={Boolean(activeJob && readOnDeviceJobs[activeJob.id])}
             memberId={viewMode === "member" ? memberId : null}
             language={status?.language ?? "en"}
-            onJobUpdate={setActiveJob}
-            onJobDone={doneJob => {
-              setActiveJob(doneJob);
-              if (doneJob.toast) {
-                showToast(
-                  doneJob.toast,
-                  doneJob.can_undo
-                    ? () => {
-                        void undoJob(doneJob.id)
-                          .then(undone => {
-                            setActiveJob(undone);
-                            showToast(undone.toast ?? copy.undone);
-                          })
-                          .catch(err => showToast(failedWords(err)));
-                      }
-                    : undefined,
-                  10_000,
-                );
-              }
-            }}
+            onJobUpdate={updateJob}
+            onJobDone={handleJobDone}
+            onJobUndone={handleJobUndone}
+            onSelectJob={j => setActiveJobId(j.id)}
             onClose={closeSheet}
             onDo={d => {
-              if (d.kind === "react") { void handleReact(d); return; }
-              if (d.kind === "sheet") { openSheet(d.sheet, d.id); return; }
-              closeSheet();
-              if (d.kind === "ask") runAsk(d.text);
-              else if (d.kind === "open") goTo(d.href, d.card);
+              switch (d.kind) {
+                case "react":
+                  void handleReact(d);
+                  return;
+                case "sheet":
+                  openSheet(d.sheet, d.id);
+                  return;
+                case "job":
+                  handleJobAction(d.id, d.act);
+                  return;
+                case "focus":
+                  closeSheet();
+                  setFocusSignal(s => s + 1);
+                  return;
+                case "ask":
+                  closeSheet();
+                  runAsk(d.text);
+                  return;
+                case "open":
+                  closeSheet();
+                  goTo(d.href, d.card);
+                  return;
+                case "receipt":
+                case "draft":
+                  return;
+                default: {
+                  const _exhaustive: never = d;
+                  return _exhaustive;
+                }
+              }
             }}
           />
         </Suspense>

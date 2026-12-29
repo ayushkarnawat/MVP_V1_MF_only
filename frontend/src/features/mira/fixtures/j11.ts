@@ -43,7 +43,7 @@ export const j11: GalleryCase = {
         plain: "Remind me 2 days before Add a payment See February",
         items: [
           { label: "Remind me 2 days before", primary: true, do: { kind: "ask", text: "Remind me 2 days before" } },
-          { label: "Add a payment", do: { kind: "ask", text: "Add a payment" } },
+          { label: "Add a payment", do: { kind: "focus" } },
           { label: "See February", do: { kind: "sheet", sheet: "month", id: "2027-02" } },
         ],
       },

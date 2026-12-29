@@ -32,10 +32,10 @@ export function OrderCheck({
   const abortRef = useRef<AbortController | null>(null);
 
   const fields: Field[] = sheet.fields ?? [];
-  const orderHeading = fields.find(f => f.key === "action")?.value ?? "Redeem";
+  const orderHeading = fields.find(f => f.key === "action")?.value ?? copy.orderCheckDefaultHeading;
   const ctaField = fields.find(f => f.key === "cta");
   const displayFields = fields.filter(f => f.key !== "action" && f.key !== "cta");
-  const isPayment = orderHeading.toLowerCase() === "payment";
+  const isPayment = fields.some(f => f.key === "card" || f.key === "otp");
 
   const leftSent = sheet.left.find(b => b.type === "sentence");
   const rightFigure = sheet.right.find(b => b.type === "figure");
@@ -45,6 +45,7 @@ export function OrderCheck({
 
   const handleFieldSave = async (key: string, value: string) => {
     setEditingKey(null);
+    const prevFields = sheet.fields;
     const nextFields: Record<string, string> = {};
     for (const f of fields) {
       nextFields[f.key] = f.key === key ? value : (f.value ?? "");
@@ -65,6 +66,7 @@ export function OrderCheck({
       }
     } catch (err) {
       if (controller.signal.aborted) return;
+      setSheet(prev => ({ ...prev, fields: prevFields }));
       const msg =
         err instanceof ApiError
           ? (err.payload as { message?: string } | null)?.message
@@ -158,7 +160,7 @@ export function OrderCheck({
         )}
       </header>
       <div className="mira-wl">
-        <h5>What you are about to do</h5>
+        <h5>{copy.orderCheckAboutToDo}</h5>
         {liveVariant ? <div id="mira-otk">{renderTicket()}</div> : renderTicket()}
         {leftSent && leftSent.type === "sentence" && (
           <p className="mira-sm" style={{ marginTop: 18 }}>
@@ -273,7 +275,17 @@ export function OrderCheck({
             <Dialog.Overlay asChild>
               <div className="mira-dim" />
             </Dialog.Overlay>
-            <Dialog.Content asChild>{inner}</Dialog.Content>
+            <Dialog.Content
+              asChild
+              onEscapeKeyDown={e => {
+                if (editingKey !== null) {
+                  e.preventDefault();
+                  setEditingKey(null);
+                }
+              }}
+            >
+              {inner}
+            </Dialog.Content>
           </div>
         </div>
       </Dialog.Portal>

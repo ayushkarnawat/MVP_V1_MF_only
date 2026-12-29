@@ -1,34 +1,37 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ApiError } from "../../../lib/apiClient";
 import { MIRA_COPY } from "../copy";
 import { CloseIcon, MiraRingSvg } from "../Icons";
-import { cancelJob, confirmJob, getJob, patchJob, undoJob } from "../jobsApi";
 import type { Job, Lang, Paper } from "../types";
+import { FieldsCard } from "./FieldsCard";
 import { PaperTile } from "./PaperTile";
+import { SafePassword } from "./SafePassword";
+import { useJobActions } from "./useJobActions";
 
 export interface DrawerProps {
   job: Job;
   language?: Lang;
   staticMode?: boolean;
+  readOnDevice?: boolean;
   onUpdate?: (job: Job) => void;
   onDone?: (job: Job) => void;
   onUndone?: (job: Job) => void;
   onClose: () => void;
 }
 
-const BINS: { key: string; area: string; title: string; places: Paper["place"][] }[] = [
-  { key: "port", area: "port", title: "Portfolio", places: ["portfolio"] },
-  { key: "vault", area: "vault", title: "Vault", places: ["vault"] },
-  { key: "prop", area: "prop", title: "Gold and property", places: ["gold", "property"] },
-  { key: "ask", area: "ask", title: "One question", places: ["question"] },
-  { key: "out", area: "out", title: "Left out", places: ["left_out"] },
+const BIN_DEFS: { key: string; area: string; copyKey: "binPortfolio" | "binVault" | "binGoldProperty" | "binOneQuestion" | "binLeftOut"; places: Paper["place"][] }[] = [
+  { key: "port", area: "port", copyKey: "binPortfolio", places: ["portfolio"] },
+  { key: "vault", area: "vault", copyKey: "binVault", places: ["vault"] },
+  { key: "prop", area: "prop", copyKey: "binGoldProperty", places: ["gold", "property"] },
+  { key: "ask", area: "ask", copyKey: "binOneQuestion", places: ["question"] },
+  { key: "out", area: "out", copyKey: "binLeftOut", places: ["left_out"] },
 ];
 
 export function Drawer({
   job,
   language = "en",
   staticMode = false,
+  readOnDevice = false,
   onUpdate,
   onDone,
   onUndone,
@@ -39,10 +42,19 @@ export function Drawer({
     job.status === "reading" ? 0 : job.papers.length,
   );
   const [started, setStarted] = useState(job.status !== "reading");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const confirmingRef = useRef(false);
-  const connectionLostRef = useRef(false);
+  const [editingFieldKey, setEditingFieldKey] = useState<string | null>(null);
+
+  const {
+    busy,
+    error,
+    passwordError,
+    handleFieldChange,
+    handleChoice,
+    handlePasswordSubmit,
+    handleConfirm,
+    handleUndo,
+    handleCancel,
+  } = useJobActions({ job, language, onUpdate, onDone, onUndone });
 
   const reducedMotion =
     typeof window !== "undefined" &&
@@ -61,102 +73,22 @@ export function Drawer({
   const remainingPile = started ? job.papers.slice(sortedCount) : job.papers;
   const sortedPapers = started ? job.papers.slice(0, sortedCount) : [];
   const allSorted = started && sortedCount >= job.papers.length;
-  const hasQuestion = Boolean(job.needs);
   const readyCount = job.papers.filter(p => p.place !== "left_out").length;
+  const isTerminalNoYes = job.status === "failed" || job.status === "expired" || job.status === "undone";
 
   const handleStart = () => {
     setStarted(true);
     setSortedCount(0);
   };
 
-  const handleChoosePerson = async (personKey: string) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await patchJob(job.id, {
-        person: personKey,
-        paper_id: job.needs?.paper_id,
-      });
-      onUpdate?.(updated);
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? (err.payload as { message?: string } | null)?.message
-          : undefined;
-      setError(msg ?? copy.streamFailedText);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleConfirm = async () => {
-    if (busy || confirmingRef.current || hasQuestion) return;
-    confirmingRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      if (connectionLostRef.current) {
-        const latest = await getJob(job.id);
-        connectionLostRef.current = false;
-        if (latest.status === "done") {
-          onUpdate?.(latest);
-          onDone?.(latest);
-          return;
-        }
-      }
-      const updated = await confirmJob(job.id);
-      onUpdate?.(updated);
-      if (updated.status === "done") {
-        onDone?.(updated);
-      }
-    } catch (err) {
-      if (err instanceof ApiError) {
-        const payload = err.payload as { code?: string; message?: string } | null;
-        if (payload?.code === "changed") {
-          try {
-            const refreshed = await getJob(job.id);
-            onUpdate?.(refreshed);
-          } catch {
-            // keep existing
-          }
-          setError(copy.changedPreviewNotice);
-        } else {
-          setError(payload?.message ?? copy.streamFailedText);
-        }
-      } else {
-        connectionLostRef.current = true;
-        setError(copy.streamFailedText);
-      }
-    } finally {
-      confirmingRef.current = false;
-      setBusy(false);
-    }
-  };
-
   const handleUndoAll = async () => {
     if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      if (job.status === "done") {
-        const updated = await undoJob(job.id);
-        onUpdate?.(updated);
-        onUndone?.(updated);
-      } else {
-        const updated = await cancelJob(job.id);
-        onUpdate?.(updated);
-        setStarted(false);
-        setSortedCount(0);
-      }
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? (err.payload as { message?: string } | null)?.message
-          : undefined;
-      setError(msg ?? copy.streamFailedText);
-    } finally {
-      setBusy(false);
+    if (job.status === "done") {
+      await handleUndo();
+    } else {
+      await handleCancel();
+      setStarted(false);
+      setSortedCount(0);
     }
   };
 
@@ -164,6 +96,13 @@ export function Drawer({
     started && sortedCount > 0 && sortedCount <= job.papers.length
       ? job.papers[sortedCount - 1]
       : null;
+
+  const terminalFallback =
+    job.status === "expired"
+      ? copy.jobExpiredText
+      : job.status === "undone"
+        ? copy.undone
+        : copy.streamFailedText;
 
   const content = (
     <section
@@ -190,6 +129,7 @@ export function Drawer({
       </header>
       <div className="mira-wl">
         <h5>{copy.whatYouDropped}</h5>
+        {readOnDevice && <p className="mira-sm">{copy.readOnDevice}</p>}
         <div id="mira-pl">
           {remainingPile.map((p, i) => (
             <PaperTile key={p.id} paper={p} index={i} />
@@ -215,9 +155,11 @@ export function Drawer({
           ) : job.status === "done" ? (
             <>
               <div className="mira-big">{copy.drawerEmpty}</div>
-              <p>{job.toast ?? `${readyCount} papers saved in their places.`}</p>
+              <p>{job.toast ?? copy.papersSavedInPlaces.replace("{n}", String(readyCount))}</p>
             </>
-          ) : job.needs ? (
+          ) : isTerminalNoYes ? (
+            <p>{job.toast ?? terminalFallback}</p>
+          ) : job.needs && job.needs.kind !== "password" ? (
             <>
               <p>{job.needs.text}</p>
               {job.needs.options && (
@@ -227,7 +169,7 @@ export function Drawer({
                       key={opt.key}
                       type="button"
                       disabled={busy}
-                      onClick={() => void handleChoosePerson(opt.key)}
+                      onClick={() => void handleChoice(opt.key)}
                     >
                       {opt.label}
                     </button>
@@ -235,7 +177,7 @@ export function Drawer({
                 </div>
               )}
             </>
-          ) : (
+          ) : job.status === "ready" && !job.needs ? (
             <div className="mira-bt">
               <button
                 type="button"
@@ -246,8 +188,31 @@ export function Drawer({
                 {copy.yesSave}
               </button>
             </div>
-          )}
+          ) : job.status === "reading" ? (
+            <p>{copy.loading}</p>
+          ) : null}
         </div>
+        {job.fields.length > 0 && (
+          <FieldsCard
+            fields={job.fields}
+            language={language}
+            staticMode={staticMode}
+            busy={busy}
+            editingKey={editingFieldKey}
+            onEditingKeyChange={setEditingFieldKey}
+            onChange={handleFieldChange}
+          />
+        )}
+        {!staticMode && job.needs?.kind === "password" && (
+          <SafePassword
+            prompt={job.needs.text}
+            language={language}
+            busy={busy}
+            error={passwordError}
+            onSubmit={handlePasswordSubmit}
+            onCancel={handleCancel}
+          />
+        )}
         <div className="mira-bt">
           <button
             type="button"
@@ -261,7 +226,7 @@ export function Drawer({
           <button
             type="button"
             id="mira-dundo"
-            hidden={!allSorted}
+            hidden={!allSorted || isTerminalNoYes || job.status === "reading"}
             disabled={busy}
             onClick={() => void handleUndoAll()}
           >
@@ -270,7 +235,7 @@ export function Drawer({
         </div>
         <div id="mira-bins">
           {started &&
-            BINS.filter(b => b.key !== "ask" || sortedPapers.some(p => p.place === "question")).map(
+            BIN_DEFS.filter(b => b.key !== "ask" || sortedPapers.some(p => p.place === "question")).map(
               b => {
                 const items = sortedPapers.filter(p => b.places.includes(p.place));
                 return (
@@ -280,7 +245,7 @@ export function Drawer({
                     data-b={b.key}
                     style={{ gridArea: b.area }}
                   >
-                    <h4>{b.title}</h4>
+                    <h4>{copy[b.copyKey]}</h4>
                     {items.map(p => (
                       <PaperTile
                         key={p.id}
@@ -313,7 +278,17 @@ export function Drawer({
             <Dialog.Overlay asChild>
               <div className="mira-dim" />
             </Dialog.Overlay>
-            <Dialog.Content asChild>{content}</Dialog.Content>
+            <Dialog.Content
+              asChild
+              onEscapeKeyDown={e => {
+                if (editingFieldKey !== null) {
+                  e.preventDefault();
+                  setEditingFieldKey(null);
+                }
+              }}
+            >
+              {content}
+            </Dialog.Content>
           </div>
         </div>
       </Dialog.Portal>

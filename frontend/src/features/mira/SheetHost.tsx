@@ -2,8 +2,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/apiClient";
 import { MIRA_COPY } from "./copy";
 import { DraftCard } from "./DraftCard";
-import { getSheet } from "./miraApi";
-import type { Do, Job, Lang, Sheet, WideSheet } from "./types";
+import { getReceipt, getSheet, saveReceiptPdf } from "./miraApi";
+import { ReceiptSheet } from "./ReceiptSheet";
+import type { Do, Job, Lang, Receipt, Sheet, WideSheet } from "./types";
 import { WideSheetView } from "./WideSheet";
 
 const LazyDrawer = lazy(() => import("./jobs/Drawer").then(m => ({ default: m.Drawer })));
@@ -17,29 +18,90 @@ export interface SheetHostProps {
   sheet: Sheet;
   id?: string;
   job?: Job;
+  readOnDevice?: boolean;
   memberId: string | null;
   language?: Lang;
   onJobUpdate?: (job: Job) => void;
   onJobDone?: (job: Job) => void;
+  onJobUndone?: (job: Job) => void;
+  onSelectJob?: (job: Job) => void;
   onDo: (d: Do) => void;
   onClose: () => void;
 }
 
 /** A sheet that loads itself is chosen here by its name. All the others share one request below. */
 export function SheetHost(props: SheetHostProps) {
-  const { sheet, id, job, memberId, language = "en", onJobUpdate, onJobDone, onDo, onClose } = props;
+  const { sheet, id, job, readOnDevice = false, memberId, language = "en", onJobUpdate, onJobDone, onJobUndone, onSelectJob, onDo, onClose } = props;
   const copy = MIRA_COPY[language];
+  const [receiptState, setReceiptState] = useState<{
+    id: string;
+    data: Receipt | null;
+    loading: boolean;
+    error: string | null;
+    savingPdf: boolean;
+  } | null>(null);
+
+  const handleSheetDo = (d: Do) => {
+    switch (d.kind) {
+      case "receipt":
+        setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
+        void getReceipt(d.id)
+          .then(data => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, data, loading: false } : prev)))
+          .catch(() => setReceiptState(prev => (prev && prev.id === d.id ? { ...prev, loading: false, error: copy.receiptFailed } : prev)));
+        return;
+      case "ask":
+      case "open":
+      case "job":
+      case "react":
+      case "sheet":
+      case "draft":
+      case "focus":
+        onDo(d);
+        return;
+      default: {
+        const _exhaustive: never = d;
+        return _exhaustive;
+      }
+    }
+  };
+
+  const receiptOverlay = receiptState ? (
+    <ReceiptSheet
+      receipt={receiptState.data}
+      loading={receiptState.loading}
+      error={receiptState.error}
+      language={language}
+      savingPdf={receiptState.savingPdf}
+      onSavePdf={rid => {
+        setReceiptState(prev => (prev && prev.id === rid ? { ...prev, savingPdf: true } : prev));
+        void saveReceiptPdf(rid)
+          .then(file => {
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(file);
+            link.download = "mira-working.pdf";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+          })
+          .catch(() => setReceiptState(prev => (prev && prev.id === rid ? { ...prev, error: copy.receiptFailed } : prev)))
+          .finally(() => setReceiptState(prev => (prev && prev.id === rid ? { ...prev, savingPdf: false } : prev)));
+      }}
+      onClose={() => setReceiptState(null)}
+    />
+  ) : null;
+
   if (sheet === "pitch") {
     return (
       <Suspense fallback={null}>
-        <LazyPitchCheck id={id} memberId={memberId} language={language} onDo={onDo} onClose={onClose} />
+        <LazyPitchCheck id={id} memberId={memberId} language={language} onDo={handleSheetDo} onClose={onClose} />
+        {receiptOverlay}
       </Suspense>
     );
   }
   if (sheet === "drawer" && job) {
     return (
       <Suspense fallback={null}>
-        <LazyDrawer job={job} language={language} onUpdate={onJobUpdate} onDone={onJobDone} onClose={onClose} />
+        <LazyDrawer job={job} language={language} readOnDevice={readOnDevice} onUpdate={onJobUpdate} onDone={onJobDone} onUndone={onJobUndone} onClose={onClose} />
+        {receiptOverlay}
       </Suspense>
     );
   }
@@ -51,12 +113,26 @@ export function SheetHost(props: SheetHostProps) {
         onClose={onClose}
       >
         <Suspense fallback={null}>
-          <LazyActivity language={language} onOpenJob={j => { onJobUpdate?.(j); onClose(); }} />
+          <LazyActivity
+            language={language}
+            onOpenJob={j => {
+              onJobUpdate?.(j);
+              onSelectJob?.(j);
+              onClose();
+            }}
+            onUndone={onJobUndone}
+          />
         </Suspense>
+        {receiptOverlay}
       </WideSheetView>
     );
   }
-  return <LoadedSheet {...props} />;
+  return (
+    <>
+      <LoadedSheet key={`${sheet}:${id ?? ""}`} {...props} onDo={handleSheetDo} />
+      {receiptOverlay}
+    </>
+  );
 }
 
 function LoadedSheet({
