@@ -30,3 +30,7 @@ Factsheets (as on 2026-11-30): HDFC active+passive 102 matched / 1 unmatched, IC
 - Not done (needs the owner): collapse double spaces in AMFI `base_name` at the source; decide whether schemes with a last NAV over a year old should stay active. A script spoofing browser headers to fetch Edelweiss was not allowed.
 - Follow-ups from the Opus review: printed benchmark returns now also fill for ABSL, Nippon, Edelweiss and quant pages (checked right, no test yet); debt numbers for abakkus, axis, canara, capitalmind and DSP are written for the first time next run (spot-check one DSP and one Canara fund); the UTI segregated-portfolio tie-break may raise a harmless `duplicate_match` alert.
 - Deploy lessons: `deploy-redesign.sh` has no execute bit (run it with `sh`); a hand build followed by `docker builder prune -a` forces a second full build inside the script.
+
+## Still behind, checked on staging 26 Dec 2026 (tag `amc-all-rc1`)
+- Holdings not on 2026-11-30 (7 houses): Groww 2026-10-31; AlphaGrep, Angel One, Bajaj Finserv, Trust, WhiteOak, Zerodha 2026-09-30. SBI is now on November.
+- Fund-manager data still on reference_period 2026-11-01, a month behind (21 houses): 360 ONE, ASK, Angel One, Bank of India, Canara Robeco, Capitalmind, Choice, DSP, Edelweiss, Franklin Templeton, Groww, HSBC, Jio BlackRock, Motilal Oswal, NJ, Old Bridge, PGIM India, Quantum, Sundaram, The Wealth Company, Unifi. The "all at 2026-12-01" check above covered only the ten by-hand houses.
