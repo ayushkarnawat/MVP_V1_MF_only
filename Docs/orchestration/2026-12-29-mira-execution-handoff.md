@@ -90,7 +90,8 @@ Both workers had been started twice in the same folder, and the two chats damage
 **Prepared for later (29 December, evening)**
 - Codex folders `unifolio-mira-b` to `-e` exist, exam hidden, tested in Codex's own sandbox with the network off and on. Before their prompts go out: fetch, merge `leapswitch-redesign`, cut the packet.
 - Notes `3f.md` to `3i.md` for wave 3's screens are checked against the code. 3h and 3i need only 1f and can start as soon as an Antigravity folder is free. 3f and 3g wait for 2h.
-- Before 3i is cut, Claude adds `mira.view` and `mira.manage` to A10's note, and `mira.view` to `services/admin/roles.py` there. Before 3f is cut, Claude fetches the picture reader's files for `/mira-reader/` and tests its own addresses once.
+- Note `4a.md` holds the two Admin permissions, so 3i can be cut once `mira.view` is in the front end's list of permissions.
+- Picture reader (3f): the package takes own addresses and brings its own worker (read in its code, not run yet). When F8 comes back, Claude installs `@paddleocr/paddleocr-js` 0.4.2 and puts four things in `frontend/public/mira-reader/`: `det.tar` (`PP-OCRv5_mobile_det`, 4.8 MB), `rec-en.tar` (`en_PP-OCRv5_mobile_rec`, 7.9 MB), `rec-hi.tar` (`devanagari_PP-OCRv5_mobile_rec`, 7.9 MB) and `ort/` (the wasm files of the installed `onnxruntime-web`). Then it runs the 24 pictures and checks that no request leaves the site. Source of the three files: PaddleOCR's own address in the package.
 
 ## The wave 1 prompts
 
