@@ -326,3 +326,5 @@ Built test-first, review gates run, all additive for old clients (a response wit
 
 - **Permission:** `services/mira/status.py`. `GET /mira/consent-texts` gives the published texts in the user's language (body `text`, Hindi `text_hi`, first line = title). `PUT /mira/consent` takes the `version` that was shown and refuses an old one. `offer` in the status lists voice or pictures that are switched on and published but not agreed.
 - **Preferences:** `saved_chats_days` (0 switches off and deletes the chats) and `remember_facts`.
+- **Jobs:** `services/mira/jobs/` (engine, recipes, encrypted drafts, Undo), routes under `/mira/jobs`. Nothing is saved without a Yes. The import confirm and delete functions take `before_commit`, so that the save and the end of the job are one transaction; the pages call them without it.
+- **New delete routes, live:** `DELETE /gold/holdings/{id}` and `DELETE /real-estate/properties/{id}`, 204, or 404 for anything not one's own.
