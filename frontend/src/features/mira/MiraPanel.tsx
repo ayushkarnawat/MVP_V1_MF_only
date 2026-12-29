@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { ApiError } from "../../lib/apiClient";
+import { paths } from "../../shell/nav/paths";
 import { AnswerBlocks } from "./AnswerBlocks";
 import { DraftCard } from "./DraftCard";
 import type { SendReact } from "./KnowsAboutYou";
@@ -10,7 +12,7 @@ import { MIRA_COPY } from "./copy";
 import { Feedback } from "./Feedback";
 import { canMiraGo, findGoTarget } from "./pointer/path";
 import { Pointer } from "./pointer/Pointer";
-import { getReceipt, postVoice, saveReceiptPdf, type PointsIn } from "./miraApi";
+import { getReceipt, postVoice, savePromise, saveReceiptPdf, type PointsIn } from "./miraApi";
 import { LanguageMenu } from "./LanguageMenu";
 import { PanelHeader } from "./PanelHeader";
 import { ReceiptSheet } from "./ReceiptSheet";
@@ -59,6 +61,7 @@ export interface MiraPanelProps {
   onChangeLanguage?: (language: Lang) => void;
   languageBusy?: boolean;
   onShowToast?: (text: string) => void;
+  onPromiseSaved?: () => void;
 }
 
 function download(file: Blob, name: string) {
@@ -102,6 +105,7 @@ export function MiraPanel({
   onChangeLanguage,
   languageBusy = false,
   onShowToast,
+  onPromiseSaved,
 }: MiraPanelProps) {
   const copy = MIRA_COPY[language];
   const [draft, setDraft] = useState("");
@@ -123,6 +127,7 @@ export function MiraPanel({
   const [goNotice, setGoNotice] = useState<string | null>(null);
   const [circleDraft, setCircleDraft] = useState<{ turnId: string; from: number; to: number } | null>(null);
   const circleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savingPromiseRef = useRef<string | null>(null);
 
   useEffect(() => () => {
     if (circleTimerRef.current) clearTimeout(circleTimerRef.current);
@@ -208,6 +213,27 @@ export function MiraPanel({
     } else if (d.kind === "draft") {
       setDraftCard({ at: at ?? turns.length - 1, title: d.title, text: d.text });
     } else if (d.kind === "sheet") {
+      if (d.sheet === "promises") {
+        if (d.id) {
+          if (savingPromiseRef.current === d.id) return;
+          savingPromiseRef.current = d.id;
+          void savePromise({ pitch_id: d.id })
+            .then(() => {
+              onPromiseSaved?.();
+              onShowToast?.(copy.pitchSavedToast);
+            })
+            .catch(err => {
+              const said = err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined;
+              onShowToast?.(said ?? copy.streamFailedText);
+            })
+            .finally(() => {
+              if (savingPromiseRef.current === d.id) savingPromiseRef.current = null;
+            });
+        } else {
+          onNavigate?.(paths.mutualFunds.vaultPromises());
+        }
+        return;
+      }
       onOpenSheet?.(d.sheet, d.id);
     } else if (d.kind === "receipt") {
       setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });

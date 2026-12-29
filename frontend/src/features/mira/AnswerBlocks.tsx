@@ -19,6 +19,7 @@ export interface AnswerBlocksProps {
   language?: Lang;
   onReact?: SendReact;
   onChangeMemory?: (id: string, text: string) => Promise<boolean>;
+  isActionDisabled?: (d: Do) => boolean;
 }
 
 /** A sentence under a list of figures stands a little apart (12 or 14 px in the approved screens, so 13). */
@@ -35,6 +36,7 @@ export function AnswerBlocks({
   language,
   onReact,
   onChangeMemory,
+  isActionDisabled,
 }: AnswerBlocksProps) {
   const items = blocks.map((block, index) => {
     const prev = blocks[index - 1];
@@ -139,6 +141,7 @@ export function AnswerBlocks({
             items={block.items}
             staticMode={staticMode}
             onAction={onAction}
+            isActionDisabled={isActionDisabled}
           />
         );
       default:

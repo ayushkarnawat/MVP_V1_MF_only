@@ -39,6 +39,7 @@ const DEFAULT_MIRA: UseMiraValue = {
   isOpen: false,
   activeSheet: null,
   closeSheet: () => {},
+  off: true,
 };
 
 const BRIEFING_SEEN_KEY = "mira:briefing:shown";
@@ -117,6 +118,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [circleRange, setCircleRange] = useState<{ chart: string; series: string; fromIndex: number; toIndex: number } | null>(null);
   const [activeJob, setActiveJob] = useState<Job | null>(null);
   const [languageBusy, setLanguageBusy] = useState(false);
+  const [promisesVersion, setPromisesVersion] = useState(0);
 
   const abortRef = useRef<AbortController | null>(null);
   const lastAskRef = useRef<
@@ -648,8 +650,10 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       setCircleRange,
       registerCircleChart,
       setLanguage: handleChangeLanguage,
+      off: notEnabled,
+      promisesVersion,
     }),
-    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage],
+    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage, notEnabled, promisesVersion],
   );
 
   const popupPortal =
@@ -741,6 +745,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             onChangeLanguage={handleChangeLanguage}
             languageBusy={languageBusy}
             onShowToast={text => showToast(text)}
+            onPromiseSaved={() => setPromisesVersion(v => v + 1)}
           />
         </Suspense>
       )}
@@ -773,6 +778,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
               }
             }}
             onClose={closeSheet}
+            onShowToast={text => showToast(text)}
+            onPromiseSaved={() => setPromisesVersion(v => v + 1)}
             onDo={d => {
               if (d.kind === "react") { void handleReact(d); return; }
               if (d.kind === "sheet") { openSheet(d.sheet, d.id); return; }

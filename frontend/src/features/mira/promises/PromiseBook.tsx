@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ApiError } from "@/lib/apiClient";
 import NotFoundPage from "@/shell/layout/NotFoundPage";
@@ -28,9 +28,19 @@ function promiseTitle(p: MiraPromise): string {
 }
 
 function daysUntil(dateStr: string): number | null {
-  const target = new Date(dateStr);
-  if (Number.isNaN(target.getTime())) return null;
-  return Math.max(0, Math.ceil((target.getTime() - Date.now()) / 86_400_000));
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  let targetStart: number;
+  if (m) {
+    targetStart = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  } else {
+    const target = new Date(dateStr);
+    if (Number.isNaN(target.getTime())) return null;
+    targetStart = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
+  }
+  const diffDays = Math.round((targetStart - todayStart) / 86_400_000);
+  return diffDays < 0 ? null : diffDays;
 }
 
 function formatDate(dateStr: string, lang: Lang): string {
@@ -43,22 +53,25 @@ function formatDate(dateStr: string, lang: Lang): string {
   });
 }
 
-function buildDraftText(p: MiraPromise): string {
+function buildDraftText(p: MiraPromise, copy: (typeof MIRA_COPY)["en"]): string {
   const lines = [
-    `Subject: Clarification on ${p.about}`,
+    copy.promiseDraftSubject.replace("{about}", p.about),
     "",
-    `I was told: "${p.promised}".`,
+    copy.promiseDraftTold.replace("{promised}", p.promised),
   ];
   if (p.found) {
-    const pagePart = p.document ? ` (page ${p.document.page})` : "";
-    lines.push(`The document${pagePart} states: "${p.found}".`);
+    lines.push(
+      p.document
+        ? copy.promiseDraftFoundPage.replace("{page}", String(p.document.page)).replace("{found}", p.found)
+        : copy.promiseDraftFound.replace("{found}", p.found),
+    );
   }
-  lines.push("", "Please clarify in writing which terms apply.");
+  lines.push("", copy.promiseDraftClosing);
   return lines.join("\n");
 }
 
 export function PromiseBook({ staticData, staticMode = false, language: propLang }: PromiseBookProps) {
-  const { status, openMira } = useMira();
+  const { status, off, openMira, activeSheet, promisesVersion } = useMira();
   const navigate = useNavigate();
   const lang: Lang = propLang ?? status?.language ?? "en";
   const copy = MIRA_COPY[lang];
@@ -68,11 +81,27 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
   const [loading, setLoading] = useState(!staticMode && !staticData);
   const [error, setError] = useState<string | null>(null);
   const [draftOpen, setDraftOpen] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
+  const prevSheetRef = useRef(activeSheet);
+  const failedTextRef = useRef(copy.streamFailedText);
+  failedTextRef.current = copy.streamFailedText;
+
+  useEffect(() => {
+    const prev = prevSheetRef.current;
+    prevSheetRef.current = activeSheet;
+    if (prev && !activeSheet && status?.enabled && !off) {
+      setReloadCount(c => c + 1);
+    }
+  }, [activeSheet, status?.enabled, off]);
 
   useEffect(() => {
     if (staticMode || staticData) return;
-    if (status && !status.enabled) {
+    if (off || (status && !status.enabled)) {
       setLoading(false);
+      return;
+    }
+    if (!status) {
+      setLoading(true);
       return;
     }
     const controller = new AbortController();
@@ -88,13 +117,13 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
       .catch(err => {
         if (controller.signal.aborted) return;
         const said = err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined;
-        setError(said ?? copy.streamFailedText);
+        setError(said ?? failedTextRef.current);
         setLoading(false);
       });
     return () => controller.abort();
-  }, [staticMode, staticData, status, copy.streamFailedText]);
+  }, [staticMode, staticData, status?.enabled, off, reloadCount, promisesVersion]);
 
-  if (!staticMode && status && !status.enabled) {
+  if (!staticMode && (off || (status && !status.enabled))) {
     return <NotFoundPage />;
   }
 
@@ -115,10 +144,19 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
       <h3>{copy.promiseBookTitle}</h3>
       <p className="mira-sm">{copy.promiseBookSubtitle}</p>
 
-      {error && <div className="mira-miss" role="alert" style={{ marginTop: 16 }}>{error}</div>}
+      {error && !loading && (
+        <>
+          <div className="mira-miss" role="alert" style={{ marginTop: 16 }}>{error}</div>
+          <div className="mira-lgb">
+            <button type="button" className="mira-pl mira-s" onClick={() => setReloadCount(c => c + 1)}>
+              {copy.tryAgain}
+            </button>
+          </div>
+        </>
+      )}
       {loading && <p className="mira-sm" style={{ marginTop: 16 }}>{copy.loading}</p>}
 
-      {!loading && (
+      {!loading && !error && (
         <div className="mira-cols" style={{ marginTop: 20, gridTemplateColumns: "1.25fr 1fr" }}>
           <div className="mira-acard">
             <h4>{listHeading}</h4>
@@ -199,14 +237,14 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
                     tabIndex={staticMode ? -1 : undefined}
                     onClick={staticMode ? undefined : () => void navigate(paths.mutualFunds.vault())}
                   >
-                    {copy.promiseOpenPageBtn.replace("{page}", String(selected.document.page))}
+                    {staticMode ? copy.promiseOpenPageBtn.replace("{page}", String(selected.document.page)) : copy.promiseOpenVaultBtn}
                   </button>
                 )}
               </div>
               {!staticMode && draftOpen && (
                 <DraftCard
                   title={copy.promiseDraftTitle}
-                  text={buildDraftText(selected)}
+                  text={buildDraftText(selected, copy)}
                   language={lang}
                   onClose={() => setDraftOpen(false)}
                 />
@@ -229,22 +267,24 @@ export function PromiseBook({ staticData, staticMode = false, language: propLang
         >
           {copy.promisePasteBtn}
         </button>
-        <button
-          className="mira-pl"
-          type="button"
-          tabIndex={staticMode ? -1 : undefined}
-          onClick={staticMode ? undefined : () => openMira({ sheet: "pitch", id: "photo" })}
-        >
-          {copy.promiseAddFileBtn}
-        </button>
-        <button
-          className="mira-pl"
-          type="button"
-          tabIndex={staticMode ? -1 : undefined}
-          onClick={staticMode ? undefined : () => openMira({ sheet: "pitch", id: "voice" })}
-        >
-          {copy.promiseSayItBtn}
-        </button>
+        {staticMode && (
+          <>
+            <button
+              className="mira-pl"
+              type="button"
+              tabIndex={-1}
+            >
+              {copy.promiseAddFileBtn}
+            </button>
+            <button
+              className="mira-pl"
+              type="button"
+              tabIndex={-1}
+            >
+              {copy.promiseSayItBtn}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
