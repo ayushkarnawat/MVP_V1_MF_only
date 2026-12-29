@@ -2,6 +2,9 @@ import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useSta
 import { MIRA_COPY } from "../copy";
 import type { Lang, LivesOut } from "../types";
 import { GoalPicker, type GoalScenario } from "./GoalPicker";
+import { maskMoney } from "./mask";
+
+const NO_COLUMNS: LivesOut["columns"] = [];
 
 const CW = 670;
 const CH = 360;
@@ -21,9 +24,16 @@ export interface DotsProps {
   title: string;
   activeKey: string;
   scenarios: GoalScenario[];
-  lives: LivesOut;
+  /** Null while nothing has come yet. */
+  lives: LivesOut | null;
+  /** Too little history. The server decides and says why. */
+  missing?: { title: string; text: string } | null;
   selectedLife?: number | null;
+  /** The figures belong to older choices: shown faded. */
   stale?: boolean;
+  busy?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   hidden?: boolean;
   staticMode?: boolean;
   language?: Lang;
@@ -66,8 +76,12 @@ export function Dots({
   activeKey,
   scenarios,
   lives,
+  missing = null,
   selectedLife = null,
   stale = false,
+  busy = false,
+  error = null,
+  onRetry,
   hidden = false,
   staticMode = false,
   language = "en",
@@ -80,8 +94,10 @@ export function Dots({
   const animRef = useRef<number | null>(null);
   const [cursorIdx, setCursorIdx] = useState<number>(-1);
 
-  const insufficientHistory = lives.months_of_history < 12 || lives.columns.length === 0;
-  const layout = useMemo(() => layoutDots(lives.columns), [lives.columns]);
+  const columns = lives?.columns ?? NO_COLUMNS;
+  const markerText = maskMoney(lives?.markers[0]?.label ?? "", hidden);
+  const nothing = missing !== null || columns.length === 0;
+  const layout = useMemo(() => layoutDots(columns), [columns]);
 
   useEffect(() => {
     if (selectedLife == null) return;
@@ -90,7 +106,7 @@ export function Dots({
   }, [selectedLife, layout.dots]);
 
   useEffect(() => {
-    if (insufficientHistory) return;
+    if (nothing) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -137,7 +153,6 @@ export function Dots({
       });
 
       ctx.globalAlpha = 1;
-      const markerText = lives.markers[0]?.label ?? "";
       ctx.setLineDash([5, 4]);
       ctx.strokeStyle = tx;
       ctx.lineWidth = 1.5;
@@ -202,7 +217,7 @@ export function Dots({
     return () => {
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
-  }, [insufficientHistory, layout, lives.markers, selectedLife, stale, hidden, staticMode]);
+  }, [nothing, layout, markerText, selectedLife, stale, hidden, staticMode]);
 
   const handleCanvasClick = (e: MouseEvent<HTMLCanvasElement>) => {
     if (staticMode || layout.dots.length === 0) return;
@@ -248,19 +263,27 @@ export function Dots({
     onSelectLife(layout.dots[nextIdx].lifeId);
   };
 
-  const t0 = lives.tiles[0] ?? { label: "", value: "" };
-  const t1 = lives.tiles[1] ?? { label: "", value: "" };
-  const t2 = lives.tiles[2] ?? { label: "", value: "" };
+  const t0 = lives?.tiles[0] ?? { label: "", value: "" };
+  const t1 = lives?.tiles[1] ?? { label: "", value: "" };
+  const t2 = lives?.tiles[2] ?? { label: "", value: "" };
 
   return (
     <div className="mira-crd">
       <h4 id="mira-lvh">{title}</h4>
       <GoalPicker scenarios={scenarios} activeKey={activeKey} language={language} onSelect={onSelectScenario} />
-      {insufficientHistory ? (
-        <div className="mira-miss">
-          <b>{copy.livesNotEnoughHistoryTitle}</b>
-          {lives.help || copy.livesNotEnoughHistoryBody}
+      {error && (
+        <div className="mira-miss" role="alert">
+          {error}{" "}
+          <button type="button" className="mira-pl" onClick={onRetry}>{copy.livesRetry}</button>
         </div>
+      )}
+      {missing ? (
+        <div className="mira-miss">
+          <b>{missing.title}</b>
+          {missing.text}
+        </div>
+      ) : nothing ? (
+        busy && <p role="status">{copy.loading}</p>
       ) : (
         <canvas
           ref={canvasRef}
@@ -269,12 +292,13 @@ export function Dots({
           width={CW * DP}
           height={CH * DP}
           tabIndex={staticMode ? undefined : 0}
-          aria-label={copy.livesCanvasAria.replace("{reached}", String(lives.reached))}
+          aria-busy={busy || undefined}
+          aria-label={`${copy.livesCanvasAria.replace("{reached}", String(lives?.reached ?? 0))}${staticMode ? "" : ` ${maskMoney(lives?.sentence ?? "", hidden).replaceAll("**", "")}`}`}
           onClick={handleCanvasClick}
           onKeyDown={handleCanvasKeyDown}
         />
       )}
-      <div className="mira-st3">
+      <div className="mira-st3" style={nothing ? { display: "none" } : stale ? { opacity: 0.45 } : undefined}>
         <div>
           <small id="mira-lk1">{t0.label}</small>
           <b id="mira-lok">{hidden ? "••••" : t0.value}</b>

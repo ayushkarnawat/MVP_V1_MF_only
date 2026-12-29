@@ -59,11 +59,6 @@ export const MIRA_COPY: Record<Lang, {
   suggestionNotedToast: string;
   openItAgain: string;
   livesScenarioAriaLabel: string;
-  livesCollege: string;
-  livesHouse: string;
-  livesCar: string;
-  livesRetire: string;
-  livesAll: string;
   livesNew: string;
   livesSavingEachMonth: string;
   livesTryThat: string;
@@ -72,19 +67,21 @@ export const MIRA_COPY: Record<Lang, {
   livesUnlucky: string;
   livesMiddling: string;
   livesLucky: string;
-  livesCostToday: string;
-  livesWhen: string;
-  livesCostByThen: string;
   livesYesShowMe: string;
   livesStartAgain: string;
   livesInputPlaceholder: string;
-  livesOwnExamples: readonly string[];
-  livesNotEnoughHistoryTitle: string;
-  livesNotEnoughHistoryBody: string;
   livesCanvasAria: string;
   livesOwnAddedToast: string;
   livesKeepOneGoalToast: string;
   livesOpenAgain: string;
+  livesYears: string;
+  livesYourGoals: string;
+  livesSooner: string;
+  livesLater: string;
+  livesOwnQuestion: string;
+  livesOwnSub: string;
+  livesOwnCheck: string;
+  livesRetry: string;
 }> = {
   en: {
     name: "Mira",
@@ -155,11 +152,6 @@ export const MIRA_COPY: Record<Lang, {
     suggestionNotedToast: "Noted.",
     openItAgain: "Open it again",
     livesScenarioAriaLabel: "Choose a scenario",
-    livesCollege: "College",
-    livesHouse: "House",
-    livesCar: "Car",
-    livesRetire: "Retirement",
-    livesAll: "All together",
     livesNew: "+ Your own",
     livesSavingEachMonth: "Saving each month",
     livesTryThat: "Try that",
@@ -168,22 +160,20 @@ export const MIRA_COPY: Record<Lang, {
     livesUnlucky: "An unlucky life",
     livesMiddling: "A middling life",
     livesLucky: "A lucky life",
-    livesCostToday: "Cost today",
-    livesWhen: "When",
-    livesCostByThen: "Cost by then, prices up 6% a year",
     livesYesShowMe: "Yes, show me",
     livesStartAgain: "Start again",
     livesInputPlaceholder: "Type your own goal, cost and year",
-    livesOwnExamples: [
-      "Take my parents to Europe in 2029, around 8 lakh",
-      "My sister’s wedding in 3 years, 15 lakh",
-      "Start a bakery, 12 lakh",
-    ],
-    livesNotEnoughHistoryTitle: "Not enough history yet",
-    livesNotEnoughHistoryBody: "1,000 lives needs at least a year of investment history.",
     livesCanvasAria: "1,000 dots, one for each possible future. {reached} are green, which means the plan works. Totals are written below.",
     livesOwnAddedToast: "Added. It is in “All together” too.",
     livesKeepOneGoalToast: "Keep at least one goal ticked.",
+    livesYears: "{n} years",
+    livesYourGoals: "your goals",
+    livesSooner: "{goal}: one year sooner",
+    livesLater: "{goal}: one year later",
+    livesOwnQuestion: "What are you saving for?",
+    livesOwnSub: "Say it in your own words, with a rough cost and when.",
+    livesOwnCheck: "Did I get this right?",
+    livesRetry: "Try again",
     livesOpenAgain: "Open it again",
   },
   hi: {
@@ -251,11 +241,6 @@ export const MIRA_COPY: Record<Lang, {
     suggestionNotedToast: "नोट कर लिया।",
     openItAgain: "फिर से खोलिए",
     livesScenarioAriaLabel: "कोई लक्ष्य चुनिए",
-    livesCollege: "कॉलेज",
-    livesHouse: "घर",
-    livesCar: "कार",
-    livesRetire: "रिटायरमेंट",
-    livesAll: "सब एक साथ",
     livesNew: "+ अपना लक्ष्य",
     livesSavingEachMonth: "हर महीने बचत",
     livesTryThat: "इसे आज़माइए",
@@ -264,22 +249,20 @@ export const MIRA_COPY: Record<Lang, {
     livesUnlucky: "मुश्किल जीवन",
     livesMiddling: "औसत जीवन",
     livesLucky: "अच्छा जीवन",
-    livesCostToday: "आज की लागत",
-    livesWhen: "कब",
-    livesCostByThen: "तब तक की लागत, 6% सालाना महंगाई से",
     livesYesShowMe: "हाँ, दिखाइए",
     livesStartAgain: "फिर से शुरू कीजिए",
     livesInputPlaceholder: "अपना लक्ष्य, लागत और साल लिखिए",
-    livesOwnExamples: [
-      "2029 में माता-पिता को यूरोप ले जाना, लगभग 8 लाख",
-      "बहन की शादी 3 साल में, 15 लाख",
-      "बेकरी शुरू करना, 12 लाख",
-    ],
-    livesNotEnoughHistoryTitle: "अभी पर्याप्त इतिहास नहीं है",
-    livesNotEnoughHistoryBody: "1,000 जीवन देखने के लिए कम से कम एक साल का निवेश इतिहास चाहिए।",
     livesCanvasAria: "1,000 बिंदु, हर संभावित भविष्य के लिए एक। {reached} हरे हैं, यानी योजना काम करती है। कुल नीचे लिखे हैं।",
     livesOwnAddedToast: "जोड़ दिया गया। यह “सब एक साथ” में भी है।",
     livesKeepOneGoalToast: "कम से कम एक लक्ष्य चुना रहने दीजिए।",
+    livesYears: "{n} साल",
+    livesYourGoals: "आपके लक्ष्य",
+    livesSooner: "{goal}: एक साल पहले",
+    livesLater: "{goal}: एक साल बाद",
+    livesOwnQuestion: "आप किसके लिए बचत कर रहे हैं?",
+    livesOwnSub: "अपने शब्दों में बताइए, अंदाज़न ख़र्च और समय के साथ।",
+    livesOwnCheck: "क्या मैंने ठीक समझा?",
+    livesRetry: "फिर कोशिश कीजिए",
     livesOpenAgain: "फिर से खोलिए",
   },
 };

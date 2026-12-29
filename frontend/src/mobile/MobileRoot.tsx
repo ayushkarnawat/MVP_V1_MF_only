@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useMira } from "@/shell";
+import { Suspense, useEffect, useState } from "react";
+import { LivesView, useMira, useScope } from "@/shell";
 import { useAuth } from "../features/auth/AuthContext";
 import { MobileAppShell } from "./shell/MobileAppShell";
 import type { MobileTab } from "./shell/MobileBottomNav";
@@ -19,7 +19,10 @@ export function MobileRoot() {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [importTargetMemberId, setImportTargetMemberId] = useState<string | undefined>(undefined);
 
-  const { showHome } = useMira();
+  const { showHome, activeSheet, closeSheet, status: miraStatus } = useMira();
+  const { viewMode, memberId, selectedMember, scopeKey } = useScope();
+  const showLives = activeSheet === "lives";
+  useEffect(() => { if (showLives) { setIsDetailOpen(false); setActiveTab("dashboard"); } }, [showLives]);
   const homeShown = !loading && activeTab === "dashboard" && !isDetailOpen;
   useEffect(() => showHome?.(homeShown), [homeShown, showHome]);
 
@@ -65,7 +68,19 @@ export function MobileRoot() {
       rightAction={headerAction}
       hideHeader={isDetailOpen}
     >
-      {activeTab === "dashboard" && (
+      {activeTab === "dashboard" && showLives && (
+        <Suspense fallback={null}>
+          <LivesView
+            phone
+            key={scopeKey}
+            memberName={selectedMember?.name ?? miraStatus?.name ?? ""}
+            memberId={viewMode === "member" ? memberId : null}
+            language={miraStatus?.language}
+            onClose={() => closeSheet?.()}
+          />
+        </Suspense>
+      )}
+      {activeTab === "dashboard" && !showLives && (
         <MobileDashboardView
           importNotice={importNotice} onDismissImportNotice={() => setImportNotice(null)}
           onNavigateImport={handleNavigateImport}

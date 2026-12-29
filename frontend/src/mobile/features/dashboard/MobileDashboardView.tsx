@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { BriefingCard } from "@/shell";
 import {
   ArrowDownRight,
   ArrowUpRight,

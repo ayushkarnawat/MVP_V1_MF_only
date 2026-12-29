@@ -287,7 +287,7 @@ describe("Packet F1: MiraPanel and doors", () => {
 
     render(<TestHarness />);
     fireEvent.click(await screen.findByRole("button", { name: /Ask Mira/ }));
-    const input = await screen.findByLabelText("Ask Mira");
+    const input = await screen.findByRole("textbox", { name: "Ask Mira" });
     fireEvent.change(input, { target: { value: "Why?" } });
     fireEvent.submit(input.closest("form")!);
     await screen.findByText("Old figure");

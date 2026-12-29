@@ -222,6 +222,8 @@ describe("Packet F2: AnswerBlocks and ReceiptSheet", () => {
         onAsk={vi.fn()}
         onStop={vi.fn()}
         onRetry={vi.fn()}
+        onReact={vi.fn().mockResolvedValue(true)}
+        onChangeMemory={vi.fn().mockResolvedValue(true)}
       />,
     );
 

@@ -1,13 +1,13 @@
 import type { CSSProperties } from "react";
 import { BoldText } from "../BoldText";
 import { MIRA_COPY } from "../copy";
-import type { Lang } from "../types";
+import type { Lang, Slider } from "../types";
 import type { LivesGoalRow } from "../uiTypes";
+import { maskMoney } from "./mask";
 
 export interface AllGoalsProps {
   active: boolean;
-  savingValue: string;
-  savingShown: string;
+  saving?: Slider;
   goals: LivesGoalRow[];
   help: string | null;
   hideTryThat?: boolean;
@@ -22,8 +22,7 @@ export interface AllGoalsProps {
 
 export function AllGoals({
   active,
-  savingValue,
-  savingShown,
+  saving,
   goals,
   help,
   hideTryThat = false,
@@ -36,20 +35,24 @@ export function AllGoals({
   onTryThat,
 }: AllGoalsProps) {
   const copy = MIRA_COPY[language];
-  const pct = Math.max(0, Math.min(100, (Number(savingValue) / 100000) * 100));
+  const from = Number(saving?.min) || 0;
+  const span = (Number(saving?.max) || 0) - from;
+  const pct = span > 0 ? Math.max(0, Math.min(100, ((Number(saving?.value) - from) / span) * 100)) : 0;
 
   return (
     <div id="mira-lva" className={active ? "" : "mira-off"}>
       <label>
         {`${copy.livesSavingEachMonth} `}
-        <b id="mira-lasv">{hidden && savingShown ? "••••" : savingShown}</b>
+        <b id="mira-lasv">{maskMoney(saving?.shown ?? "", hidden)}</b>
         <input
           type="range"
           id="mira-las"
-          min="0"
-          max="100000"
-          step="1000"
-          value={savingValue}
+          min={saving?.min ?? "0"}
+          max={saving?.max ?? "0"}
+          step={saving?.step ?? "1000"}
+          value={saving?.value ?? "0"}
+          disabled={!saving}
+          aria-valuetext={staticMode ? undefined : maskMoney(saving?.shown ?? "", hidden)}
           tabIndex={staticMode ? -1 : undefined}
           style={{ "--f": `${pct}%`, "--mira-f": `${pct}%` } as CSSProperties}
           onChange={e => onSavingChange?.(e.target.value)}
@@ -75,7 +78,7 @@ export function AllGoals({
                     type="button"
                     data-mv="-1"
                     data-g={g.goal_id}
-                    aria-label={`${g.name}: one year sooner`}
+                    aria-label={copy.livesSooner.replace("{goal}", g.name)}
                     tabIndex={staticMode ? -1 : undefined}
                     disabled={g.canSooner === false}
                     onClick={() => onStepGoal?.(g.goal_id, -1)}
@@ -87,7 +90,7 @@ export function AllGoals({
                     type="button"
                     data-mv="1"
                     data-g={g.goal_id}
-                    aria-label={`${g.name}: one year later`}
+                    aria-label={copy.livesLater.replace("{goal}", g.name)}
                     tabIndex={staticMode ? -1 : undefined}
                     disabled={g.canLater === false}
                     onClick={() => onStepGoal?.(g.goal_id, 1)}
@@ -104,7 +107,7 @@ export function AllGoals({
         ))}
       </div>
       <p id="mira-lab" aria-live="polite">
-        {help ? <BoldText text={hidden ? help.replace(/₹[\d.,]+(?:\s*(?:lakh|crore))?/g, "••••") : help} /> : null}
+        {help ? <BoldText text={maskMoney(help, hidden)} /> : null}
       </p>
       <button
         type="button"

@@ -27,4 +27,14 @@ describe("TwoLines", () => {
     expect(screen.getByText("Did nothing, ₹22,84,000")).toBeInTheDocument();
     expect(screen.getByText("You, ₹21,60,000")).toBeInTheDocument();
   });
+
+  it("a missing value is left out, not drawn as 0 or as the other line", () => {
+    const { container } = render(
+      <TwoLines plain="p" points={[{ x: "a", y: "100", y2: "110" }, { x: "b", y: "120" }, { x: "c", y: "140", y2: "150" }]} />,
+    );
+    const [dashed, solid] = [...container.querySelectorAll("path")].map(p => p.getAttribute("d") ?? "");
+    expect(dashed.match(/[ML]/g)).toHaveLength(2);
+    expect(solid.match(/[ML]/g)).toHaveLength(3);
+    expect(solid.startsWith("M4 206")).toBe(true);   // the lowest value sits at the bottom, so 0 is not in the scale
+  });
 });

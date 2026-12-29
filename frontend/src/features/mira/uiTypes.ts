@@ -1,5 +1,5 @@
 // Types only the screens need. types.ts is the contract with the server: a back-end test compares its names.
-import type { Do, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
+import type { Do, Row, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
 
 export type Mark = { kind: "lit" | "pointer" | "circle" | "fill"; box: [number, number, number, number]; label?: string };
 export interface ToastItem { text: string; onUndo?: () => void }
@@ -21,15 +21,7 @@ export interface LivesOneLifeView {
   tail?: string;
   points: Point[];
   targetY?: string;
-}
-
-export interface LivesOwnDraft {
-  name: string;
-  costToday: string;
-  when: string;
-  costByThen: string;
-  amount: string;
-  target_date: string;
+  target?: string | null;
 }
 
 export interface LivesCaseData {
@@ -47,8 +39,9 @@ export interface LivesCaseData {
   allGoals?: LivesGoalRow[];
   allHelp?: string;
   oneLife?: LivesOneLifeView;
-  ownDraft?: LivesOwnDraft;
-  lives: LivesOut;
+  ownExamples?: string[];
+  ownRows?: Row[];
+  lives: Pick<LivesOut, "total" | "reached" | "columns" | "markers" | "tiles" | "sentence"> & Partial<LivesOut>;
   selectedLife?: number | null;
 }
 

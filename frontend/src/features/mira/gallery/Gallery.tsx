@@ -18,6 +18,8 @@ const nothing = () => {};
 
 const place = ([left, top, width, height]: Mark["box"]) => ({ left, top, width, height });
 
+const NO_LIVES = { per_goal: [], help: null, try_that: null, sliders: [], note: null, missing: null, months_of_history: 36 };
+
 /** One approved screen, drawn with the real components. The look check compares it with the picture. */
 export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: string }) {
   if (item.lives) {
@@ -36,7 +38,7 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
               { key: "all", label: "All together" },
               { key: "new", label: "+ Your own" },
             ]}
-            lives={l.lives}
+            lives={{ ...NO_LIVES, ...l.lives }}
             selectedLife={l.selectedLife}
             staticMode
             onSelectScenario={nothing}
@@ -55,7 +57,8 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
             allGoals={l.allGoals}
             allHelp={l.allHelp}
             oneLife={l.oneLife}
-            ownDraft={l.ownDraft}
+            ownExamples={l.ownExamples}
+            ownRows={l.ownRows}
             staticMode
           />
           <button type="button" className="mira-pl mira-again" data-again="">

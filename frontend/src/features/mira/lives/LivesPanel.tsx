@@ -2,9 +2,10 @@ import { type CSSProperties, useState } from "react";
 import { MIRA_COPY } from "../copy";
 import { SendIcon } from "../Icons";
 import { PanelHeader } from "../PanelHeader";
-import type { Lang, Slider } from "../types";
-import type { LivesGoalRow, LivesOneLifeView, LivesOwnDraft } from "../uiTypes";
+import type { Lang, Row, Slider } from "../types";
+import type { LivesGoalRow, LivesOneLifeView } from "../uiTypes";
 import { AllGoals } from "./AllGoals";
+import { maskMoney } from "./mask";
 import { OneLife } from "./OneLife";
 import { OwnGoal } from "./OwnGoal";
 
@@ -22,7 +23,13 @@ export interface LivesPanelProps {
   allHelp?: string | null;
   hideTryThat?: boolean;
   oneLife?: LivesOneLifeView | null;
-  ownDraft?: LivesOwnDraft | null;
+  ownExamples?: string[];
+  ownRows?: Row[];
+  ownBusy?: boolean;
+  /** One line that matters now: an error, or what just happened. */
+  notice?: string | null;
+  /** Nothing is drawn, so there is no single life to pick. */
+  noLives?: boolean;
   hidden?: boolean;
   staticMode?: boolean;
   language?: Lang;
@@ -44,10 +51,6 @@ const SLIDER_IDS = [
   { label: "mira-ll3", val: "mira-lgv2", input: "mira-lg" },
 ] as const;
 
-function maskMoney(text: string, hidden: boolean): string {
-  return hidden ? text.replace(/₹[\d.,]+(?:\s*(?:lakh|crore))?/g, "••••") : text;
-}
-
 export function LivesPanel({
   lookingAt,
   memberName,
@@ -62,7 +65,11 @@ export function LivesPanel({
   allHelp = null,
   hideTryThat = false,
   oneLife = null,
-  ownDraft = null,
+  ownExamples = [],
+  ownRows = [],
+  ownBusy = false,
+  notice = null,
+  noLives = false,
   hidden = false,
   staticMode = false,
   language = "en",
@@ -93,6 +100,7 @@ export function LivesPanel({
         </button>
       </div>
       <div className="mira-body">
+        {notice && <div className="mira-miss" role="status">{notice}</div>}
         <div className="mira-qq" id="mira-lvq" aria-live="polite">
           {question}
         </div>
@@ -105,7 +113,7 @@ export function LivesPanel({
               const ids = SLIDER_IDS[idx];
               const minN = Number(s.min) || 0;
               const maxN = Number(s.max) || 100;
-              const curN = Number(s.value) || minN;
+              const curN = Number.isFinite(Number(s.value)) ? Number(s.value) : minN;
               const pct = maxN > minN ? ((curN - minN) / (maxN - minN)) * 100 : 0;
               return (
                 <label key={s.key}>
@@ -118,6 +126,7 @@ export function LivesPanel({
                     max={s.max}
                     step={s.step}
                     value={s.value}
+                    aria-valuetext={staticMode ? undefined : maskMoney(s.shown, hidden)}
                     tabIndex={staticMode ? -1 : undefined}
                     style={{ "--f": `${pct}%`, "--mira-f": `${pct}%` } as CSSProperties}
                     onChange={e => onSliderChange?.(s.key, e.target.value)}
@@ -131,8 +140,7 @@ export function LivesPanel({
           </div>
           <AllGoals
             active={mode === "all"}
-            savingValue={savingSlider?.value ?? "33000"}
-            savingShown={savingSlider?.shown ?? ""}
+            saving={savingSlider}
             goals={allGoals}
             help={allHelp}
             hideTryThat={hideTryThat}
@@ -144,8 +152,8 @@ export function LivesPanel({
             onStepGoal={onStepGoal}
             onTryThat={onTryThat}
           />
-          <OneLife oneLife={oneLife} hidden={hidden} language={language} />
-          <div className="mira-bt" id="mira-lb">
+          {!noLives && <OneLife oneLife={oneLife} hidden={hidden} language={language} />}
+          <div className={noLives ? "mira-bt mira-off" : "mira-bt"} id="mira-lb">
             <button type="button" data-p="50" tabIndex={staticMode ? -1 : undefined} onClick={() => onPickPreset?.(50)}>
               {copy.livesUnlucky}
             </button>
@@ -159,7 +167,10 @@ export function LivesPanel({
         </div>
         <OwnGoal
           active={isOwn}
-          draft={ownDraft}
+          card={ownMode === "card"}
+          rows={ownRows}
+          examples={ownExamples}
+          busy={ownBusy}
           hidden={hidden}
           language={language}
           onExample={text => onSendOwn?.(text)}
@@ -172,7 +183,7 @@ export function LivesPanel({
           onSubmit={e => {
             e.preventDefault();
             const text = draftInput.trim();
-            if (!staticMode && text) {
+            if (!staticMode && text && !ownBusy) {
               setDraftInput("");
               onSendOwn?.(text);
             }

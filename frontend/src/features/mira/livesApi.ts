@@ -1,48 +1,23 @@
-import { askMira, miraFetch } from "./miraApi";
-import type { Goal, Lang, LivesIn, LivesOut, OneLife, PageContext, Turn } from "./types";
+import { miraFetch } from "./miraApi";
+import type { Goal, GoalDraft, LivesIn, LivesOut, LivesSetup, OneLife } from "./types";
 
-export async function getGoals(signal?: AbortSignal): Promise<Goal[]> {
-  const res = await miraFetch("/mira/goals", { signal });
-  return (await res.json()) as Goal[];
-}
-
-export async function saveGoals(goals: Goal[]): Promise<Goal[]> {
-  const res = await miraFetch("/mira/goals", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(goals),
-  });
-  return (await res.json()) as Goal[];
-}
-
-export async function runLives(body: LivesIn, signal?: AbortSignal): Promise<LivesOut> {
-  const res = await miraFetch("/mira/lives", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+async function send<T>(path: string, method: "GET" | "POST" | "PUT", body?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await miraFetch(path, {
+    method,
     signal,
+    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
-  return (await res.json()) as LivesOut;
+  return (await res.json()) as T;
 }
 
-export async function getOneLife(body: LivesIn & { life: number }, signal?: AbortSignal): Promise<OneLife> {
-  const res = await miraFetch("/mira/lives/one", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-  return (await res.json()) as OneLife;
-}
-
-export function parseOwnGoal(
-  text: string,
-  page: PageContext,
-  language: Lang,
-  signal: AbortSignal,
-): Promise<Turn> {
-  return askMira(
-    { text, page, language, source: "typed" },
-    { onStep: () => {}, signal },
-  );
-}
+export const getLivesSetup = (memberId: string | null, signal?: AbortSignal) =>
+  send<LivesSetup>(`/mira/lives/setup${memberId ? `?member_id=${encodeURIComponent(memberId)}` : ""}`, "GET", undefined, signal);
+export const getGoals = (signal?: AbortSignal) => send<Goal[]>("/mira/goals", "GET", undefined, signal);
+/** Replaces the whole list, so always start from a list that was just read. */
+export const saveGoals = (goals: Goal[]) => send<Goal[]>("/mira/goals", "PUT", goals);
+/** Reads a goal from the user's own words. `draft` is what is known so far. Nothing is saved. */
+export const readGoal = (text: string, draft?: GoalDraft, signal?: AbortSignal) =>
+  send<GoalDraft>("/mira/goals/read", "POST", { text, draft }, signal);
+export const runLives = (body: LivesIn, signal?: AbortSignal) => send<LivesOut>("/mira/lives", "POST", body, signal);
+export const getOneLife = (body: LivesIn & { life: number }, signal?: AbortSignal) =>
+  send<OneLife>("/mira/lives/one", "POST", body, signal);

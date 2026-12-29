@@ -1,505 +1,356 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ApiError } from "@/lib/apiClient";
 import { MIRA_COPY } from "../copy";
-import { getGoals, getOneLife, parseOwnGoal, runLives, saveGoals } from "../livesApi";
-import type { Goal, Lang, LivesIn, LivesOut, Slider, Turn } from "../types";
-import type { LivesGoalRow, LivesOneLifeView, LivesOwnDraft } from "../uiTypes";
+import { getGoals, getLivesSetup, getOneLife, readGoal, runLives, saveGoals } from "../livesApi";
+import type { GoalDraft, Lang, LivesGoal, LivesIn, LivesOut, LivesSetup, OneLife, Slider } from "../types";
+import type { LivesGoalRow } from "../uiTypes";
 import { Dots } from "./Dots";
 import type { GoalScenario } from "./GoalPicker";
 import { LivesPanel } from "./LivesPanel";
 
-const SLIDER_DEBOUNCE_MS = 250;
+const NEW = "new";
+const ALL = "all";
+const WAIT_MS = 300;
 
 export interface LivesViewProps {
-  memberName?: string;
+  memberName: string;
+  memberId: string | null;
   hidden?: boolean;
   language?: Lang;
+  /** The phone app: always one column. */
+  phone?: boolean;
   onClose: () => void;
 }
 
-interface ScenarioMeta {
-  key: string;
-  label: string;
-  lookingAt: string;
-  title: string;
-  question: string;
-  subtitle: string;
-  mode: "save" | "spend" | "all";
-  pot: string;
-  monthly: string;
-  sliders: Slider[];
-  todayPricesNote: string;
+type Values = Record<string, string>;
+interface Own { step: "ask" | "card"; draft: GoalDraft | null; goalId?: string }
+
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+
+/** Below 1280 px the panel would cover the dots, so it goes under them. */
+function useRoomBeside(phone: boolean) {
+  const query = "(min-width: 1280px)";
+  const [wide, setWide] = useState(() => window.matchMedia?.(query).matches ?? true);
+  useEffect(() => {
+    const media = window.matchMedia?.(query);
+    if (!media?.addEventListener) return;
+    const update = () => setWide(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return wide && !phone;
 }
 
-const DEFAULT_SCENARIOS: Record<string, ScenarioMeta> = {
-  college: {
-    key: "college",
-    label: "College",
-    lookingAt: "Aarav’s college",
-    title: "1,000 lives, from today to Aarav’s college",
-    question: "Will Aarav’s college money be enough?",
-    subtitle: "You have ₹12 lakh for it today. Move these and watch the dots.",
-    mode: "save",
-    pot: "1200000",
-    monthly: "15000",
-    sliders: [
-      { key: "monthly", label: "SIP each month", min: "0", max: "50000", step: "1000", value: "15000", shown: "₹15,000" },
-      { key: "years", label: "Fees are due", min: "3", max: "10", step: "0.5", value: "5.5", shown: "in 5.5 years" },
-      { key: "amount", label: "The fees", min: "15", max: "60", step: "1", value: "35", shown: "₹35 lakh" },
-    ],
-    todayPricesNote: "About ₹25.4 lakh at today’s prices, if they rise 6% a year.",
-  },
-  house: {
-    key: "house",
-    label: "House",
-    lookingAt: "the house",
-    title: "1,000 lives, from today to the house",
-    question: "Can we buy the house in four years?",
-    subtitle: "You have ₹8 lakh for it today. Move these and watch the dots.",
-    mode: "save",
-    pot: "800000",
-    monthly: "10000",
-    sliders: [
-      { key: "monthly", label: "SIP each month", min: "0", max: "50000", step: "1000", value: "10000", shown: "₹10,000" },
-      { key: "years", label: "Buy it", min: "1", max: "10", step: "0.5", value: "4", shown: "in 4 years" },
-      { key: "amount", label: "The down payment", min: "8", max: "50", step: "1", value: "20", shown: "₹20 lakh" },
-    ],
-    todayPricesNote: "",
-  },
-  car: {
-    key: "car",
-    label: "Car",
-    lookingAt: "the car",
-    title: "1,000 lives, from today to the car",
-    question: "Can we buy the car without a loan?",
-    subtitle: "You have ₹2 lakh for it today. Move these and watch the dots.",
-    mode: "save",
-    pot: "200000",
-    monthly: "8000",
-    sliders: [
-      { key: "monthly", label: "SIP each month", min: "0", max: "50000", step: "1000", value: "8000", shown: "₹8,000" },
-      { key: "years", label: "Buy it", min: "1", max: "10", step: "0.5", value: "3", shown: "in 3 years" },
-      { key: "amount", label: "The price", min: "3", max: "20", step: "0.5", value: "6", shown: "₹6 lakh" },
-    ],
-    todayPricesNote: "",
-  },
-  retire: {
-    key: "retire",
-    label: "Retirement",
-    lookingAt: "your retirement",
-    title: "1,000 lives, after you stop work",
-    question: "If I stop work, will the money last?",
-    subtitle: "Say you stop with half in shares and half in steady funds. Your spending rises 6% a year.",
-    mode: "spend",
-    pot: "15000000",
-    monthly: "0",
-    sliders: [
-      { key: "spend_monthly", label: "You spend each month, today’s prices", min: "20000", max: "200000", step: "5000", value: "60000", shown: "₹60,000" },
-      { key: "years", label: "It must last", min: "10", max: "30", step: "1", value: "25", shown: "25 years" },
-      { key: "pot", label: "Money when you stop", min: "50", max: "400", step: "5", value: "150", shown: "₹1.50 crore" },
-    ],
-    todayPricesNote: "",
-  },
-  all: {
-    key: "all",
-    label: "All together",
-    lookingAt: "all your goals",
-    title: "1,000 lives, all your goals at once",
-    question: "Can we have all of it?",
-    subtitle: "Alone, each goal may look fine. But it is the same money: ₹22 lakh today.",
-    mode: "all",
-    pot: "2200000",
-    monthly: "33000",
-    sliders: [],
-    todayPricesNote: "",
-  },
-};
-
-const EMPTY_LIVES: LivesOut = {
-  total: 1000,
-  reached: 0,
-  columns: [],
-  markers: [],
-  tiles: [
-    { label: "Lives that reach the goal", value: "—" },
-    { label: "The middle life", value: "—" },
-    { label: "1 in 10 do worse than", value: "—" },
-  ],
-  per_goal: [],
-  sentence: "",
-  help: null,
-  months_of_history: 36,
-};
-
-function formatInr(n: number): string {
-  const abs = Math.abs(Math.round(n));
-  const str = String(abs);
-  const last = str.slice(-3);
-  const head = str.slice(0, -3);
-  const formatted = head ? `${head.replace(/\B(?=(\d\d)+$)/g, ",")},${last}` : last;
-  return `${n < 0 ? "−" : ""}₹${formatted}`;
-}
-
-function formatSliderShown(key: string, val: string): string {
-  const num = Number(val) || 0;
-  if (key === "monthly" || key === "spend_monthly") return formatInr(num);
-  if (key === "years") return `${num} ${num === 1 ? "year" : "years"}`;
-  if (key === "amount" || key === "pot") {
-    return num >= 100 ? `₹${(num / 100).toFixed(2)} crore` : `₹${num} lakh`;
-  }
-  return val;
-}
-
-function draftFromTurn(turn: Turn, fallbackText: string): LivesOwnDraft {
-  const rowsBlock = turn.blocks.find(b => b.type === "rows");
-  const rows = rowsBlock && rowsBlock.type === "rows" ? rowsBlock.rows : [];
-  const findRow = (prefix: string) => rows.find(r => r.label.toLowerCase().includes(prefix));
-  const nameRow = findRow("name");
-  const costRow = findRow("cost today");
-  const whenRow = findRow("when");
-  const byThenRow = findRow("cost by then");
-  return {
-    name: nameRow?.value || fallbackText.slice(0, 48),
-    costToday: costRow?.value || "₹8 lakh",
-    when: whenRow?.value || "in 3 years",
-    costByThen: byThenRow?.value || "₹9.5 lakh",
-    amount: costRow?.field || "800000",
-    target_date: whenRow?.field || "2029-12-31",
-  };
-}
-
-export function LivesView({ memberName = "Rohan", hidden = false, language = "en", onClose }: LivesViewProps) {
+/**
+ * 1,000 possible futures for a goal. Every word and amount comes from the server: nothing here invents a goal,
+ * a name or a sum. The slider keys are the field names of LivesIn.
+ */
+export function LivesView({ memberName, memberId, hidden = false, language = "en", phone = false, onClose }: LivesViewProps) {
   const copy = MIRA_COPY[language];
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [activeKey, setActiveKey] = useState<string>("college");
-  const [ownMode, setOwnMode] = useState<"ask" | "card" | undefined>(undefined);
-  const [ownDraft, setOwnDraft] = useState<LivesOwnDraft | null>(null);
-  const [ownGoalMeta, setOwnGoalMeta] = useState<ScenarioMeta | null>(null);
-
-  const [sliderOverrides, setSliderOverrides] = useState<Record<string, Record<string, string>>>({});
-  const [allSaving, setAllSaving] = useState<string>("33000");
-  const [goalYearsDelta, setGoalYearsDelta] = useState<Record<string, number>>({});
-  const [goalChecked, setGoalChecked] = useState<Record<string, boolean>>({});
-
-  const [lives, setLives] = useState<LivesOut>(EMPTY_LIVES);
-  const [stale, setStale] = useState(false);
+  const beside = useRoomBeside(phone);
+  const [setup, setSetup] = useState<LivesSetup | null>(null);
+  const [tab, setTab] = useState<string | null>(null);
+  const [drawnTab, setDrawnTab] = useState<string | null>(null);   // "+ Your own" keeps the last picture behind it
+  const [moved, setMoved] = useState<Record<string, Values>>({});
+  const [off, setOff] = useState<string[]>([]);
+  const [moves, setMoves] = useState<Record<string, number>>({});
+  const [result, setResult] = useState<{ tab: string; key: string; lives: LivesOut } | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   const [selectedLife, setSelectedLife] = useState<number | null>(null);
-  const [oneLife, setOneLife] = useState<LivesOneLifeView | null>(null);
+  const [oneLife, setOneLife] = useState<OneLife | null>(null);
+  const [own, setOwn] = useState<Own>({ step: "ask", draft: null });
+  const [ownBusy, setOwnBusy] = useState(false);
+  const oneRef = useRef<AbortController | null>(null);
+  const ownRef = useRef<AbortController | null>(null);
+  const lastTab = useRef<string | null>(null);
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const words = useCallback((err: unknown) =>
+    (err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined) ?? copy.streamFailedText, [copy]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) {
-        e.preventDefault();
-        onClose();
-      }
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const scenarioMeta = useMemo(() => {
-    if (activeKey === "own" && ownGoalMeta) return ownGoalMeta;
-    return DEFAULT_SCENARIOS[activeKey] ?? DEFAULT_SCENARIOS.college;
-  }, [activeKey, ownGoalMeta]);
+  useEffect(() => () => { oneRef.current?.abort(); ownRef.current?.abort(); }, []);
 
-  const currentSliders = useMemo(() => {
-    const ov = sliderOverrides[activeKey] ?? {};
-    return scenarioMeta.sliders.map(s => {
-      const value = ov[s.key] ?? s.value;
-      const shown = ov[s.key] ? formatSliderShown(s.key, value) : s.shown;
-      return { ...s, value, shown };
-    });
-  }, [scenarioMeta.sliders, sliderOverrides, activeKey]);
-
-  const buildLivesIn = useCallback(
-    (key: string, overrides?: Record<string, string>, savingVal?: string): LivesIn => {
-      const meta = key === "own" && ownGoalMeta ? ownGoalMeta : (DEFAULT_SCENARIOS[key] ?? DEFAULT_SCENARIOS.college);
-      const ov = overrides ?? sliderOverrides[key] ?? {};
-      const valOf = (k: string, def = "") => ov[k] ?? meta.sliders.find(s => s.key === k)?.value ?? def;
-
-      if (meta.mode === "all") {
-        const activeIds = goals.filter(g => g.kind !== "retirement" && (goalChecked[g.id] ?? g.on)).map(g => g.id);
-        return {
-          mode: "all",
-          goal_ids: activeIds.length > 0 ? activeIds : ["college", "house", "car"],
-          pot: meta.pot,
-          monthly: savingVal ?? allSaving,
-        };
-      }
-      if (meta.mode === "spend") {
-        return {
-          mode: "spend",
-          goal_ids: [key],
-          pot: String((Number(valOf("pot", "150")) || 150) * 100000),
-          monthly: "0",
-          spend_monthly: valOf("spend_monthly", "60000"),
-          years: Number(valOf("years", "25")) || 25,
-        };
-      }
-      return {
-        mode: "save",
-        goal_ids: [key],
-        pot: meta.pot,
-        monthly: valOf("monthly", meta.monthly),
-        amount: String((Number(valOf("amount", "35")) || 35) * 100000),
-        years: Number(valOf("years", "5.5")) || 5.5,
-      };
-    },
-    [goals, goalChecked, sliderOverrides, allSaving, ownGoalMeta],
-  );
-
-  const fetchLives = useCallback(
-    (key: string, overrides?: Record<string, string>, savingVal?: string) => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
-      const body = buildLivesIn(key, overrides, savingVal);
-      void runLives(body, controller.signal)
-        .then(res => {
-          if (controller.signal.aborted) return;
-          setLives(res);
-          setStale(false);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setStale(false);
-        });
-    },
-    [buildLivesIn],
-  );
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getGoals(controller.signal)
-      .then(list => {
-        if (!controller.signal.aborted) setGoals(list);
-      })
-      .catch(() => {});
-    fetchLives("college");
-    return () => {
-      controller.abort();
-      abortRef.current?.abort();
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial load only
+  const open = useCallback((found: LivesSetup, next: string) => {
+    setSetup(found);
+    setTab(next);
+    const goal = found.goals.find(g => g.goal_id === next);
+    setOwn({ step: "ask", draft: null, goalId: goal?.ask ? goal.goal_id : undefined });
+    if (next !== NEW && !goal?.ask) setDrawnTab(next);
   }, []);
 
-  const handleSelectScenario = (key: string) => {
+  useEffect(() => {
+    if (setup) return;
+    const controller = new AbortController();
+    setBusy(true);
+    setError(null);
+    getLivesSetup(memberId, controller.signal)
+      .then(found => {
+        setOff(found.goals.filter(g => !g.on).map(g => g.goal_id));
+        open(found, (found.goals.find(g => !g.ask) ?? found.goals[0])?.goal_id ?? NEW);
+        setBusy(false);
+      })
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        setError(words(err));
+        setBusy(false);
+      });
+    return () => controller.abort();
+  }, [memberId, open, setup, tries, words]);
+
+  const drawn: LivesGoal | undefined = setup?.goals.find(g => g.goal_id === drawnTab);
+  const view = drawnTab === ALL ? setup?.all : drawn;
+  const missing = result && result.tab === drawnTab ? (result.lives.missing ?? setup?.missing) : setup?.missing;
+
+  /** What the server is asked for. Null when there is nothing to draw. */
+  const body = useMemo<LivesIn | null>(() => {
+    if (!setup || setup.missing || !drawnTab || !view) return null;
+    const value = (key: string) => moved[drawnTab]?.[key] ?? view.sliders.find(s => s.key === key)?.value;
+    const base = { pot: value("pot") ?? view.pot, monthly: value("monthly") ?? "0", member_id: memberId };
+    if (drawnTab === ALL) {
+      const goal_ids = setup.goals.filter(g => g.mode === "save" && !g.ask && !off.includes(g.goal_id)).map(g => g.goal_id);
+      return { ...base, mode: "all", goal_ids, moves };
+    }
+    return {
+      ...base,
+      mode: (view as LivesGoal).mode,
+      goal_ids: [drawnTab],
+      amount: value("amount"),
+      spend_monthly: value("spend_monthly"),
+      years: value("years") === undefined ? undefined : Number(value("years")),
+    };
+  }, [setup, drawnTab, view, moved, off, moves, memberId]);
+
+  // One place asks for the lives. Whatever changed, the older request is dropped and its reply can never arrive late.
+  const key = body ? JSON.stringify(body) : "";
+  const latestBody = useRef(body);
+  latestBody.current = body;
+  useEffect(() => {
+    const ask = latestBody.current;
+    if (!key || !ask || !drawnTab) return;
+    const controller = new AbortController();
+    const wait = lastTab.current === drawnTab ? WAIT_MS : 0;
+    lastTab.current = drawnTab;
+    oneRef.current?.abort();
     setSelectedLife(null);
     setOneLife(null);
-    if (key === "new") {
-      setActiveKey("new");
-      setOwnMode("ask");
-      setOwnDraft(null);
+    setBusy(true);
+    setError(null);
+    const timer = setTimeout(() => {
+      runLives(ask, controller.signal)
+        .then(lives => { setResult({ tab: drawnTab, key, lives }); setBusy(false); })
+        .catch(err => {
+          if (controller.signal.aborted) return;
+          setError(words(err));
+          setBusy(false);
+        });
+    }, wait);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [key, drawnTab, tries, words]);
+
+  // Figures of another goal are never shown under this one's name.
+  const lives = result && result.tab === drawnTab ? result.lives : null;
+  const current = Boolean(result && result.key === key);
+
+  const shownText = (s: Slider, value: string) => {
+    const n = Number(value) || 0;
+    if (s.unit === "inr") return rupees.format(n);
+    if (s.unit === "years") return copy.livesYears.replace("{n}", String(n));
+    return s.shown;
+  };
+  const sliders = (view?.sliders ?? []).map(s => {
+    const mine = drawnTab ? moved[drawnTab]?.[s.key] : undefined;
+    const said = lives?.sliders.find(x => x.key === s.key);
+    const value = mine ?? s.value;
+    return { ...s, value, shown: said?.value === value ? said.shown : mine === undefined ? s.shown : shownText(s, value) };
+  });
+  const move = (sliderKey: string, value: string) => {
+    if (drawnTab) setMoved(prev => ({ ...prev, [drawnTab]: { ...prev[drawnTab], [sliderKey]: value } }));
+  };
+
+  const selectTab = (next: string) => {
+    if (!setup) return;
+    ownRef.current?.abort();
+    setOwnBusy(false);
+    setNotice(null);
+    open(setup, next);
+  };
+
+  const selectLife = (life: number) => {
+    if (!body || !current) return;
+    oneRef.current?.abort();
+    const controller = new AbortController();
+    oneRef.current = controller;
+    setSelectedLife(life);
+    getOneLife({ ...body, life }, controller.signal)
+      .then(setOneLife)
+      .catch(err => { if (!controller.signal.aborted) setNotice(words(err)); });
+  };
+
+  const asked = setup?.goals.find(g => g.goal_id === tab)?.ask ?? null;
+  const asking = tab === NEW || asked !== null;
+
+  const sayOwn = (text: string) => {
+    const from = setup?.goals.find(g => g.goal_id === tab && g.ask);
+    const goalId = own.goalId ?? from?.goal_id;
+    if (!asking) setTab(NEW);
+    ownRef.current?.abort();
+    const controller = new AbortController();
+    ownRef.current = controller;
+    setOwnBusy(true);
+    setNotice(null);
+    const known = own.draft ?? undefined;
+    const run = async () => {
+      // Answering about a saved goal: start from what is saved, so its name and date are not lost.
+      let draft = known;
+      if (!draft && goalId) {
+        const saved = (await getGoals(controller.signal)).find(g => g.id === goalId);
+        if (saved) draft = { kind: saved.kind, name: saved.name, amount_today: saved.amount_today, target_date: saved.target_date, rows: [], ask: asked };
+      }
+      return readGoal(text, draft, controller.signal);
+    };
+    run()
+      .then(draft => { setOwn({ step: draft.ask ? "ask" : "card", draft, goalId }); setOwnBusy(false); })
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        setNotice(words(err));
+        setOwnBusy(false);
+      });
+  };
+
+  const confirmOwn = async () => {
+    const draft = own.draft;
+    if (!draft || ownBusy) return;
+    setOwnBusy(true);
+    setNotice(null);
+    try {
+      // Read the list again: PUT replaces it, and another window may have changed it.
+      const before = await getGoals();
+      const filled = { kind: draft.kind, name: draft.name, amount_today: draft.amount_today, target_date: draft.target_date };
+      const next = own.goalId && before.some(g => g.id === own.goalId)
+        ? before.map(g => (g.id === own.goalId ? { ...g, ...filled } : g))
+        : [...before, { id: `new-${Date.now()}`, ...filled, movable: true, on: true }];
+      const saved = await saveGoals(next);
+      const id = own.goalId ?? saved.find(g => !before.some(b => b.id === g.id))?.id;
+      const found = await getLivesSetup(memberId);
+      open(found, found.goals.find(g => g.goal_id === id)?.goal_id ?? found.goals[0]?.goal_id ?? NEW);
+      setNotice(copy.livesOwnAddedToast);
+    } catch (err) {
+      setNotice(words(err));
+    }
+    setOwnBusy(false);
+  };
+
+  const rows: LivesGoalRow[] = drawnTab !== ALL ? [] : (lives?.per_goal ?? []).map(g => ({
+    goal_id: g.goal_id,
+    name: setup?.goals.find(x => x.goal_id === g.goal_id)?.label ?? g.name,
+    label: g.name,
+    when: g.when,
+    sub: g.note,
+    movable: g.movable,
+    on: !off.includes(g.goal_id),
+    canSooner: g.can_sooner,
+    canLater: g.can_later,
+  }));
+
+  const toggle = (goalId: string, on: boolean) => {
+    if (!on && rows.filter(r => r.on).length <= 1) {
+      setNotice(copy.livesKeepOneGoalToast);
       return;
     }
-    setOwnMode(undefined);
-    setActiveKey(key);
-    fetchLives(key);
+    setNotice(null);
+    setOff(prev => (on ? prev.filter(id => id !== goalId) : [...prev, goalId]));
+  };
+  const step = (goalId: string, by: number) => setMoves(prev => ({ ...prev, [goalId]: (prev[goalId] ?? 0) + by }));
+  const tryThat = () => {
+    const change = lives?.try_that;
+    if (change?.monthly) move("monthly", change.monthly);
+    if (change?.move) step(change.move, 1);
   };
 
-  const scheduleLivesFetch = (key: string, nextOv?: Record<string, string>, nextSaving?: string) => {
-    setStale(true);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      fetchLives(key, nextOv, nextSaving);
-    }, SLIDER_DEBOUNCE_MS);
-  };
+  const scenarios: GoalScenario[] = setup
+    ? [
+        ...setup.goals.map(g => ({ key: g.goal_id, label: g.label })),
+        ...(setup.all ? [{ key: ALL, label: setup.all.label }] : []),
+        { key: NEW, label: copy.livesNew },
+      ]
+    : [];
+  const ownQuestion = own.draft?.ask ?? (own.draft ? null : asked);
 
-  const handleSliderChange = (sliderKey: string, value: string) => {
-    const nextOv = { ...(sliderOverrides[activeKey] ?? {}), [sliderKey]: value };
-    setSliderOverrides(prev => ({ ...prev, [activeKey]: nextOv }));
-    scheduleLivesFetch(activeKey, nextOv);
-  };
+  const panel = (
+    <LivesPanel
+      lookingAt={view?.looking_at ?? copy.livesYourGoals}
+      memberName={memberName}
+      question={!asking ? (view?.question ?? "") : own.step === "card" ? (own.draft?.name ?? "") : (ownQuestion?.text ?? copy.livesOwnQuestion)}
+      subtitle={!asking ? (view?.subtitle ?? "") : own.step === "card" ? copy.livesOwnCheck : ownQuestion ? "" : copy.livesOwnSub}
+      mode={drawnTab === ALL ? "all" : (drawn?.mode ?? "save")}
+      ownMode={asking && setup ? own.step : undefined}
+      ownExamples={ownQuestion?.options ?? setup?.examples ?? []}
+      ownRows={own.draft?.rows ?? []}
+      ownBusy={ownBusy}
+      sliders={drawnTab === ALL ? [] : sliders}
+      todayPricesNote={lives?.note ?? view?.note ?? ""}
+      savingSlider={drawnTab === ALL ? sliders.find(s => s.key === "monthly") : undefined}
+      allGoals={rows}
+      allHelp={lives?.help}
+      hideTryThat={!lives?.try_that}
+      oneLife={oneLife ? { lead: oneLife.sentence, big: oneLife.big, tail: oneLife.tail ?? undefined, points: oneLife.points, target: oneLife.target } : null}
+      notice={notice}
+      hidden={hidden}
+      language={language}
+      noLives={!lives || Boolean(missing)}
+      onClose={onClose}
+      onSliderChange={move}
+      onSavingChange={value => move("monthly", value)}
+      onToggleGoal={toggle}
+      onStepGoal={step}
+      onTryThat={tryThat}
+      onPickPreset={place => {
+        const ids = lives?.columns.flatMap(c => c.life_ids) ?? [];
+        const life = ids[Math.min(ids.length - 1, place)];
+        if (life !== undefined) selectLife(life);
+      }}
+      onSendOwn={sayOwn}
+      onConfirmOwn={() => void confirmOwn()}
+      onRedoOwn={() => { setNotice(null); setOwn(prev => ({ step: "ask", draft: null, goalId: prev.goalId })); }}
+    />
+  );
 
-  const handleSavingChange = (value: string) => {
-    setAllSaving(value);
-    scheduleLivesFetch("all", undefined, value);
-  };
-
-  const handleSelectLife = (lifeId: number) => {
-    setSelectedLife(lifeId);
-    const body = { ...buildLivesIn(activeKey), life: lifeId };
-    void getOneLife(body)
-      .then(res => {
-        setOneLife({
-          lead: res.sentence,
-          big: res.points.length > 0 ? formatInr(Number(res.points[res.points.length - 1].y) || 0) : "—",
-          points: res.points,
-        });
-      })
-      .catch(() => {});
-  };
-
-  const handlePickPreset = (percentile: 50 | 500 | 950) => {
-    const allIds = lives.columns.flatMap(c => c.life_ids);
-    const targetId = allIds[Math.min(allIds.length - 1, percentile)] ?? percentile;
-    handleSelectLife(targetId);
-  };
-
-  const handleSendOwn = (text: string) => {
-    const controller = new AbortController();
-    setActiveKey("new");
-    setOwnMode("ask");
-    void parseOwnGoal(text, { route: "/home", member_id: null }, language, controller.signal)
-      .then(turn => {
-        setOwnDraft(draftFromTurn(turn, text));
-        setOwnMode("card");
-      })
-      .catch(() => {});
-  };
-
-  const handleConfirmOwn = () => {
-    if (!ownDraft) return;
-    const newGoal: Goal = {
-      id: "own",
-      kind: "own",
-      name: ownDraft.name,
-      amount_today: ownDraft.amount,
-      target_date: ownDraft.target_date,
-      movable: true,
-      on: true,
-    };
-    const nextGoals = [...goals.filter(g => g.id !== "own"), newGoal];
-    void saveGoals(nextGoals)
-      .then(saved => setGoals(saved))
-      .catch(() => setGoals(nextGoals));
-
-    const lakh = Math.max(1, Math.round((Number(ownDraft.amount) || 800000) / 100000));
-    setOwnGoalMeta({
-      key: "own",
-      label: ownDraft.name.length > 18 ? `${ownDraft.name.slice(0, 17).trim()}…` : ownDraft.name,
-      lookingAt: `“${ownDraft.name}”`,
-      title: `1,000 lives, from today to “${ownDraft.name}”`,
-      question: `${ownDraft.name}: will we get there?`,
-      subtitle: "You have nothing set aside for it yet. Move these and watch the dots.",
-      mode: "save",
-      pot: "0",
-      monthly: "15000",
-      sliders: [
-        { key: "monthly", label: "SIP each month", min: "0", max: "50000", step: "1000", value: "15000", shown: "₹15,000" },
-        { key: "years", label: "When", min: "1", max: "10", step: "0.5", value: "3", shown: ownDraft.when },
-        { key: "amount", label: "The cost by then", min: "1", max: "50", step: "1", value: String(lakh), shown: ownDraft.costByThen },
-      ],
-      todayPricesNote: "",
-    });
-    setOwnMode(undefined);
-    setActiveKey("own");
-    fetchLives("own");
-  };
-
-  const scenarios: GoalScenario[] = useMemo(() => {
-    const base: GoalScenario[] = [
-      { key: "college", label: copy.livesCollege },
-      { key: "house", label: copy.livesHouse },
-      { key: "car", label: copy.livesCar },
-      { key: "retire", label: copy.livesRetire },
-    ];
-    if (ownGoalMeta) {
-      base.push({ key: "own", label: ownGoalMeta.label });
-    }
-    base.push({ key: "all", label: copy.livesAll }, { key: "new", label: copy.livesNew });
-    return base;
-  }, [copy, ownGoalMeta]);
-
-  const allGoalRows: LivesGoalRow[] = useMemo(() => {
-    if (lives.per_goal.length === 0) return [];
-    return lives.per_goal.map(pg => {
-      const g = goals.find(item => item.id === pg.goal_id);
-      const movable = g ? g.movable : pg.goal_id !== "college";
-      const on = goalChecked[pg.goal_id] ?? g?.on ?? true;
-      const baseYears = pg.goal_id === "car" ? 3 : pg.goal_id === "house" ? 4 : 5.5;
-      const yrs = Math.max(1, Math.min(10, baseYears + (goalYearsDelta[pg.goal_id] ?? 0)));
-      return {
-        goal_id: pg.goal_id,
-        name: pg.name,
-        label: `${pg.name}${g?.amount_today ? `, ${formatInr(Number(g.amount_today))}` : ""}`,
-        when: `${yrs} ${yrs === 1 ? "year" : "years"}`,
-        sub: on
-          ? `Alone ${pg.alone}. With the rest ${pg.together}.${movable ? "" : " The date cannot move."}`
-          : "Left out",
-        movable,
-        on,
-        canSooner: yrs > 1,
-        canLater: yrs < 10,
-      };
-    });
-  }, [lives.per_goal, goals, goalChecked, goalYearsDelta]);
-
-  const panelContent = (
-    <div className="mira-shot mira-app mira-live" id="mira-lv-lives">
-      <div className="mira-stage">
-        <LivesPanel
-          lookingAt={ownMode ? DEFAULT_SCENARIOS.all.lookingAt : scenarioMeta.lookingAt}
-          memberName={memberName}
-          question={ownMode === "card" && ownDraft ? ownDraft.name : ownMode === "ask" ? "What are you saving for?" : scenarioMeta.question}
-          subtitle={ownMode === "card" ? "Did I get this right?" : ownMode === "ask" ? "Say it in your own words, with a rough cost and when." : scenarioMeta.subtitle}
-          mode={scenarioMeta.mode}
-          ownMode={ownMode}
-          sliders={currentSliders}
-          todayPricesNote={scenarioMeta.todayPricesNote}
-          savingSlider={{
-            key: "monthly",
-            label: copy.livesSavingEachMonth,
-            min: "0",
-            max: "100000",
-            step: "1000",
-            value: allSaving,
-            shown: formatInr(Number(allSaving) || 0),
-          }}
-          allGoals={allGoalRows}
-          allHelp={lives.help}
-          oneLife={oneLife}
-          ownDraft={ownDraft}
-          hidden={hidden}
-          language={language}
-          onClose={onClose}
-          onSliderChange={handleSliderChange}
-          onSavingChange={handleSavingChange}
-          onToggleGoal={(goalId, checked) => {
-            setGoalChecked(prev => ({ ...prev, [goalId]: checked }));
-            fetchLives("all");
-          }}
-          onStepGoal={(goalId, delta) => {
-            setGoalYearsDelta(prev => ({ ...prev, [goalId]: (prev[goalId] ?? 0) + delta }));
-            fetchLives("all");
-          }}
-          onTryThat={() => {
-            const next = String(Math.min(100000, (Number(allSaving) || 0) + 5000));
-            setAllSaving(next);
-            fetchLives("all", undefined, next);
-          }}
-          onPickPreset={handlePickPreset}
-          onSendOwn={handleSendOwn}
-          onConfirmOwn={handleConfirmOwn}
-          onRedoOwn={() => {
-            setOwnDraft(null);
-            setOwnMode("ask");
-          }}
-        />
-      </div>
+  // The approved styles hang on this id, so both halves carry it when the panel stands apart at the right edge.
+  const wrap = (children: React.ReactNode, extra = "") => (
+    <div className={`mira-shot mira-app mira-live${extra}`} id="mira-lv-lives">
+      <div className="mira-stage">{children}</div>
     </div>
   );
-
-  return (
-    <>
-      <div className="mira-shot mira-app" id="mira-lv-lives">
-        <Dots
-          title={ownMode ? DEFAULT_SCENARIOS.all.title : scenarioMeta.title}
-          activeKey={activeKey}
-          scenarios={scenarios}
-          lives={lives}
-          selectedLife={selectedLife}
-          stale={stale}
-          hidden={hidden}
-          language={language}
-          onSelectScenario={handleSelectScenario}
-          onSelectLife={handleSelectLife}
-        />
-      </div>
-      {typeof document !== "undefined" ? createPortal(panelContent, document.body) : panelContent}
-    </>
+  const dots = (
+    <Dots
+      title={view?.title ?? copy.livesYourGoals}
+      activeKey={tab ?? ""}
+      scenarios={scenarios}
+      lives={lives}
+      missing={missing?.type === "missing" ? { title: missing.title, text: missing.text } : null}
+      selectedLife={selectedLife}
+      stale={!current}
+      busy={busy}
+      error={error}
+      hidden={hidden}
+      language={language}
+      onSelectScenario={selectTab}
+      onSelectLife={selectLife}
+      onRetry={() => setTries(n => n + 1)}
+    />
   );
+  return beside ? <>{wrap(dots)}{createPortal(wrap(panel), document.body)}</> : wrap(<>{dots}{panel}</>, " mira-under");
 }

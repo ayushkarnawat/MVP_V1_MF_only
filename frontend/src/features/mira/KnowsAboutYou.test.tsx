@@ -1,72 +1,43 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { KnowsAboutYou, type MemoryItem } from "./KnowsAboutYou";
+import { k6 } from "./fixtures/k6";
+import { KnowsAboutYou } from "./KnowsAboutYou";
 
-const ITEMS: MemoryItem[] = [
-  {
-    id: "mem-1",
-    label: "You are saving for Aarav’s college, 2032",
-    sub: "From your Journal, 3 March 2024.",
-    actions: [
-      { label: "Right", do: { kind: "react", target: "memory", id: "mem-1", value: "right" } },
-      { label: "Change", do: { kind: "react", target: "memory", id: "mem-1", value: "change" } },
-      { label: "Forget", do: { kind: "react", target: "memory", id: "mem-1", value: "forget" } },
-    ],
-  },
-  {
-    id: "mem-2",
-    label: "Falls worry you more than missing gains",
-    sub: "My guess, from three chats. Is it right?",
-    actions: [
-      { label: "Yes", primary: true, do: { kind: "react", target: "memory", id: "mem-2", value: "yes" } },
-      { label: "No", do: { kind: "react", target: "memory", id: "mem-2", value: "no" } },
-    ],
-  },
-];
+const block = k6.turns[0].blocks[0];
+const rows = block.type === "rows" ? block.rows : [];
+const COLLEGE = "You are saving for Aarav’s college, 2032";
 
-describe("Packet F3: KnowsAboutYou (k6)", () => {
-  it("Right, Change, Forget act at once and can be undone from the toast", () => {
-    const onReact = vi.fn();
-    const onToast = vi.fn();
-    render(
-      <KnowsAboutYou
-        items={ITEMS}
-        footer="Stored on our server. Never used to sell you anything."
-        onReact={onReact}
-        onToast={onToast}
-      />,
-    );
+function show(ok = true) {
+  const onReact = vi.fn().mockResolvedValue(ok);
+  const onChange = vi.fn().mockResolvedValue(ok);
+  render(<KnowsAboutYou rows={rows} onReact={onReact} onChange={onChange} />);
+  return { onReact, onChange };
+}
 
-    // Tap Forget on first item
-    const forgetBtns = screen.getAllByRole("button", { name: "Forget" });
-    fireEvent.click(forgetBtns[0]);
-
-    expect(onReact).toHaveBeenCalledWith("mem-1", "forget");
-    expect(screen.queryByText("You are saving for Aarav’s college, 2032")).not.toBeInTheDocument();
-    expect(onToast).toHaveBeenCalledTimes(1);
-
-    // Trigger Undo callback passed to toast
-    const undoFn = onToast.mock.calls[0][1] as (() => void) | undefined;
-    expect(undoFn).toBeTypeOf("function");
-    undoFn?.();
-
-    expect(screen.getByText("You are saving for Aarav’s college, 2032")).toBeInTheDocument();
+describe("KnowsAboutYou (k6)", () => {
+  it("Forget hides the memory once the server has it, and Undo brings it back", async () => {
+    const { onReact } = show();
+    fireEvent.click(screen.getAllByRole("button", { name: "Forget" })[0]);
+    await waitFor(() => expect(screen.queryByText(COLLEGE)).toBeNull());
+    expect(onReact.mock.calls[0][0]).toMatchObject({ target: "memory", id: "mem-1", value: "forget" });
+    act(() => (onReact.mock.calls[0][1] as () => void)());
+    expect(await screen.findByText(COLLEGE)).toBeInTheDocument();
   });
 
-  it("Right acts at once and notifies toast", () => {
-    const onReact = vi.fn();
-    const onToast = vi.fn();
-    render(
-      <KnowsAboutYou
-        items={ITEMS}
-        footer="Stored on our server. Never used to sell you anything."
-        onReact={onReact}
-        onToast={onToast}
-      />,
-    );
+  it("a memory stays when forgetting failed", async () => {
+    const { onReact } = show(false);
+    fireEvent.click(screen.getAllByRole("button", { name: "Forget" })[0]);
+    await waitFor(() => expect(onReact).toHaveBeenCalled());
+    expect(screen.getByText(COLLEGE)).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Right" }));
-    expect(onReact).toHaveBeenCalledWith("mem-1", "right");
-    expect(onToast).toHaveBeenCalledTimes(1);
+  it("Change opens the text and saves the new one", async () => {
+    const { onReact, onChange } = show();
+    fireEvent.click(screen.getAllByRole("button", { name: "Change" })[0]);
+    fireEvent.change(screen.getByRole("textbox", { name: "What should I remember?" }), { target: { value: "College is in 2033" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("College is in 2033")).toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledWith("mem-1", "College is in 2033");
+    expect(onReact).not.toHaveBeenCalled();
   });
 });

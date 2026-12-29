@@ -45,7 +45,7 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
   const todayIso = today ?? istToday();
   const { viewMode, memberId, scopeKey, selectedMember, userId, setMember, setAggregate } = useScope();
   const { openImport } = useImport();
-  const { openMira, activeSheet, closeSheet } = useMira();
+  const { openMira, activeSheet, closeSheet, status: miraStatus } = useMira();
   const navigate = useAppNavigate();
   const freshness = useFreshness();
   const scopedFreshness = freshness.data ? rowsInScope(freshness.data.rows, { viewMode, memberId }) : undefined;
@@ -161,7 +161,10 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
         {activeSheet === "lives" ? (
           <Suspense fallback={null}>
             <LivesView
-              memberName={selectedMember?.name ?? undefined}
+              key={scopeKey}
+              memberName={selectedMember?.name ?? miraStatus?.name ?? ""}
+              memberId={viewMode === "member" ? memberId : null}
+              language={miraStatus?.language}
               hidden={hidden}
               onClose={() => closeSheet?.()}
             />

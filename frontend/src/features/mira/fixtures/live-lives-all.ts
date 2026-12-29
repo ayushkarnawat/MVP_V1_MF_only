@@ -37,11 +37,6 @@ export const liveLivesAll: GalleryCase = {
         { label: "The middle life", value: "Short ₹2.7 lakh" },
         { label: "1 in 10 do worse than", value: "Short ₹18.8 lakh" },
       ],
-      per_goal: [
-        { goal_id: "car", name: "Car", alone: 1000, together: 1000 },
-        { goal_id: "house", name: "House", alone: 1000, together: 995 },
-        { goal_id: "college", name: "College", alone: 974, together: 440 },
-      ],
       sentence: "440 of 1,000 lives pay for all goals.",
       help: "**What helps most:** ₹5,000 more each month. That makes it 535 of 1,000.",
       months_of_history: 36,

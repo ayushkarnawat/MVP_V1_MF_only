@@ -2,6 +2,8 @@
 .mira-app { position: static; }
 /* In the pictures .mira-stage is the whole 1440 x 900 page. In the app it only carries the colours, or it would cover the page. */
 .mira-app .mira-stage { position: static; width: auto; height: auto; min-height: 0; background: none; overflow: visible; }
+/* The drawing kept the light page's text colours in the dark: bold words were black on black. */
+[data-theme="dark"] .mira-app .mira-stage { --mira-fg: var(--mira-tx); --mira-body: var(--mira-tb); --mira-muted: var(--mira-ts); --mira-line: var(--mira-ln2); --mira-surface: var(--mira-pn); --mira-surface-2: var(--mira-sk); --mira-accent: var(--mira-ps); --mira-accent-soft: var(--mira-tint); --mira-red: var(--mira-ng); --mira-amber: var(--mira-wt); --mira-amber-soft: var(--mira-wb); }
 .mira-app .mira-wb1 { left: min(248px, calc(100vw - 584px)); max-width: calc(100vw - 24px); animation: mira-drop .45s cubic-bezier(.2,.9,.25,1) both; }
 .mira-app .mira-home { background: var(--mira-pn); border: 1px solid var(--mira-ln); border-radius: 16px; padding: 18px 20px 16px; color: var(--mira-tb); }
 .mira-app .mira-mp, .mira-app .mira-ws, .mira-app .mira-dim, .mira-app .mira-toast, .mira-app .mira-wb1, .mira-app .mira-lit, .mira-app .mira-ptr, .mira-app .mira-las, .mira-app .mira-tipx, .mira-app .mira-micb { position: fixed; z-index: 60; }
@@ -17,6 +19,10 @@
 :where(.mira-wb1, .mira-ws) button { font: 400 13.3333px Arial, sans-serif; }
 .mira-app .mira-ws { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1100px, calc(100vw - 48px)); height: min(704px, calc(100dvh - 48px)); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .mira-app .mira-wl, .mira-app .mira-wr { overflow: auto; }
+.mira-app .mira-ln { gap: 12px; }
+.mira-app .mira-crd { position: static; width: auto; }
+/* The app draws every checkbox itself. Here it is the browser's own, as in the pictures. */
+#mira-lv-lives .mira-gr input { appearance: auto; width: 13px; height: 13px; margin: 3px 3px 3px 4px; }
 @media (min-width: 1280px) { html.mira-open [data-mira-page] { padding-right: 464px; } }
 @media (max-width: 767px) {
   .mira-app .mira-mp { inset: 0; width: auto; border: 0; border-radius: 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
@@ -24,4 +30,7 @@
   .mira-app .mira-wl, .mira-app .mira-wr { width: auto; overflow: visible; padding: 16px; }
   .mira-app .mira-wb1 { left: 12px; right: 12px; width: auto; }
 }
+/* 1,000 lives without room beside it: the panel goes under the dots. */
+.mira-app.mira-under .mira-mp { position: static; width: auto; margin-top: 12px; border: 1px solid var(--mira-ln); border-radius: 16px; box-shadow: none; padding-bottom: 0; }
+.mira-app.mira-under .mira-body { overflow: visible; }
 @media (prefers-reduced-motion: reduce) { .mira-app *, .mira-app *::before { animation: none !important; transition: none !important; } }

@@ -30,12 +30,21 @@ const CHECKED_TURN: Turn = {
 };
 
 describe("Packet F3: Talk and k5", () => {
-  it("a failed check shows the figures without words", () => {
-    render(<Talk turns={[CHECKED_TURN]} checkFailed onAction={vi.fn()} />);
-
-    expect(screen.getByText("Your money in IT companies")).toBeInTheDocument();
+  it("shows the figures first, then the words", async () => {
+    render(<Talk turns={[CHECKED_TURN]} onAction={vi.fn()} />);
     expect(screen.getByText("₹8,75,000, or 18.4%")).toBeInTheDocument();
     expect(screen.queryByText(/if nothing else moves/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/if nothing else moves/i)).toBeInTheDocument();
+  });
+
+  it("an answer without words (their check failed) shows its figures, and no block is dropped", () => {
+    const turn: Turn = {
+      ...CHECKED_TURN,
+      blocks: [CHECKED_TURN.blocks[0], { type: "missing", title: "No folio yet", text: "Import a statement first.", plain: "No folio yet" }],
+    };
+    render(<Talk turns={[turn]} staticMode />);
+    expect(screen.getByText("Your money in IT companies")).toBeInTheDocument();
+    expect(screen.getByText("Import a statement first.")).toBeInTheDocument();
   });
 
   it("k5 has no recommendation words beside the list", () => {

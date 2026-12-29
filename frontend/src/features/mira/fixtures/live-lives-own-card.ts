@@ -10,13 +10,10 @@ export const liveLivesOwnCard: GalleryCase = {
     ownMode: "card",
     question: "Take my parents to Europe",
     subtitle: "Did I get this right?",
-    ownDraft: {
-      name: "Take my parents to Europe",
-      costToday: "₹8 lakh",
-      when: "in 3 years",
-      costByThen: "₹9.5 lakh",
-      amount: "800000",
-      target_date: "2029-12-31",
-    },
+    ownRows: [
+      { label: "Cost today", value: "₹8 lakh" },
+      { label: "When", value: "in 3 years" },
+      { label: "Cost by then, prices up 6% a year", value: "₹9.5 lakh" },
+    ],
   },
 };

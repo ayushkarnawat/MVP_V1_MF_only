@@ -1,12 +1,15 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ScopeProvider } from "../../shell/scope/ScopeProvider";
+import { ScopeContext } from "../../shell/scope/ScopeContext";
+import type { ScopeValue } from "../../shell/scope/scopeTypes";
 import { BriefingCard } from "./BriefingCard";
 import { BriefingPopup } from "./BriefingPopup";
 import * as miraApi from "./miraApi";
 import { MiraProvider } from "./MiraProvider";
 import type { Briefing, MiraStatus, Turn } from "./types";
+
+const SCOPE = { viewMode: "aggregate", memberId: null, scopeKey: "family", selectedMember: null, members: [], userId: "u1" } as unknown as ScopeValue;
 
 const STATUS_WITH_POPUP: MiraStatus = {
   enabled: true,
@@ -58,17 +61,20 @@ const SAMPLE_TURN: Turn = {
   test_version: false,
 };
 
+/** The Home card below has the same buttons. */
+const inPopup = (name: string) => within(screen.getByRole("status")).getByRole("button", { name });
+
 function renderAtHome() {
   return render(
     <MemoryRouter initialEntries={["/home"]}>
-      <ScopeProvider>
+      <ScopeContext.Provider value={SCOPE}>
         <MiraProvider>
           <main>
             <button type="button">Home focus</button>
             <BriefingCard />
           </main>
         </MiraProvider>
-      </ScopeProvider>
+      </ScopeContext.Provider>
     </MemoryRouter>,
   );
 }
@@ -110,7 +116,7 @@ describe("Packet F3: BriefingPopup and BriefingCard", () => {
       vi.advanceTimersByTime(650);
     });
 
-    expect(screen.queryByText("While you were away")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();   // the card stays, the pop-up does not come back
   });
 
   it("does not take focus or play sound", async () => {
@@ -157,7 +163,7 @@ describe("Packet F3: BriefingPopup and BriefingCard", () => {
     const onAction = vi.fn();
     render(<BriefingPopup briefing={SAMPLE_BRIEFING} onAction={onAction} onClose={vi.fn()} />);
 
-    const btn = screen.getByRole("button", { name: "What should I do?" });
+    const btn = inPopup("What should I do?");
     fireEvent.click(btn);
     fireEvent.click(btn);
 
@@ -180,7 +186,10 @@ describe("Packet F3: BriefingPopup and BriefingCard", () => {
       vi.advanceTimersByTime(650);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Not useful" }));
+    await act(async () => {
+      fireEvent.click(inPopup("Not useful"));
+      await Promise.resolve();
+    });
     expect(reactSpy).toHaveBeenCalledWith({ target: "briefing", id: "b-k1", value: "not_useful" });
     expect(screen.getByText("Noted. Less like this.")).toBeInTheDocument();
     expect(screen.getByTestId("mira-briefing-card")).toBeInTheDocument();
@@ -201,14 +210,52 @@ describe("Packet F3: BriefingPopup and BriefingCard", () => {
       vi.advanceTimersByTime(650);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "What should I do?" }));
+    fireEvent.click(inPopup("What should I do?"));
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    const panel = screen.getByRole("complementary", { name: "Mira panel" });
+    vi.useRealTimers();   // the panel is loaded only when it is needed
+    const panel = await screen.findByRole("complementary", { name: "Mira panel" });
     expect(panel).toHaveTextContent("While you were away");
     expect(panel).toHaveTextContent("Nothing today.");
+  });
+
+  it("Noted is not said when the server did not get it", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(STATUS_WITH_POPUP);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(SAMPLE_BRIEFING);
+    vi.spyOn(miraApi, "sendReaction").mockRejectedValue(new Error("offline"));
+    renderAtHome();
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    act(() => { vi.advanceTimersByTime(650); });
+    await act(async () => {
+      fireEvent.click(inPopup("Not useful"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.queryByText("Noted. Less like this.")).not.toBeInTheDocument();
+    expect(screen.getByText("I couldn't finish that. Please try again.")).toBeInTheDocument();
+  });
+
+  it("the pop-up does not follow the person off Home", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(STATUS_WITH_POPUP);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(SAMPLE_BRIEFING);
+    function Leave() {
+      const go = useNavigate();
+      return <button type="button" onClick={() => void go("/vault")}>Leave</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={["/home"]}>
+        <ScopeContext.Provider value={SCOPE}><MiraProvider><Leave /></MiraProvider></ScopeContext.Provider>
+      </MemoryRouter>,
+    );
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    act(() => { vi.advanceTimersByTime(650); });
+    expect(screen.getByText("While you were away")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(screen.queryByText("While you were away")).not.toBeInTheDocument();
   });
 });
