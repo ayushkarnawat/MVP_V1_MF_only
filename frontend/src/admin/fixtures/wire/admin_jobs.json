@@ -517,7 +517,7 @@
       "has_dry_run": false,
       "job": "reg-watch-poll",
       "last_run_at": null,
-      "next_at": "2026-12-04T11:35:00Z",
+      "next_at": "2026-12-11T11:35:00Z",
       "schedule_text": "5 17 * * 5",
       "status": "ok",
       "took_seconds": null,
