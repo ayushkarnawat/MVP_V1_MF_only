@@ -6,7 +6,7 @@ import { OrderCheck } from "../sheets/OrderCheck";
 import type { WideSheet } from "../types";
 import { CheckTable } from "./CheckTable";
 import { PictureReader } from "./PictureReader";
-import { buildOcrOptions, maskSensitiveDigits, normalizeIndianDigits } from "./readWorker";
+import { buildOcrOptions, extractLines, maskSensitiveDigits, normalizeIndianDigits } from "./readWorker";
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -14,14 +14,23 @@ beforeEach(() => {
 
 describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
   it("passes only self-hosted URLs to PaddleOCR", () => {
-    const enOpts = buildOcrOptions("en", "https://app.unifolio.in");
-    expect(enOpts.textDetectionModelAsset.url).toBe("https://app.unifolio.in/mira-reader/det.tar");
-    expect(enOpts.textRecognitionModelAsset.url).toBe("https://app.unifolio.in/mira-reader/rec-en.tar");
-    expect(enOpts.ortOptions.wasmPaths).toBe("https://app.unifolio.in/mira-reader/ort/");
+    const opts = buildOcrOptions("https://app.unifolio.in");
+    expect(opts.textDetectionModelAsset.url).toBe("https://app.unifolio.in/mira-reader/det.tar");
+    expect(opts.textRecognitionModelAsset.url).toBe("https://app.unifolio.in/mira-reader/rec.tar");
+    expect(opts.ortOptions.wasmPaths).toBe("https://app.unifolio.in/mira-reader/ort/");
+  });
 
-    const hiOpts = buildOcrOptions("hi", "https://app.unifolio.in");
-    expect(hiOpts.textRecognitionModelName).toBe("devanagari_PP-OCRv5_mobile_rec");
-    expect(hiOpts.textRecognitionModelAsset.url).toBe("https://app.unifolio.in/mira-reader/rec-hi.tar");
+  it("uses the one reader that knows the rupee sign, for both languages", () => {
+    expect(buildOcrOptions("").textRecognitionModelName).toBe("devanagari_PP-OCRv5_mobile_rec");
+  });
+
+  it("changes Hindi digits before masking, so an account number in them is hidden too", () => {
+    const lines = extractLines([
+      { text: "खाता १२३४५६७८९०१२", score: 0.9, poly: [] },
+      { text: "₹४,82,300", score: 0.9, poly: [] },
+      { text: "  ", score: 0.9, poly: [] },
+    ]);
+    expect(lines.map(line => line.text)).toEqual([expect.not.stringMatching(/[0-9०-९]/), "₹4,82,300"]);
   });
 
   it("card and PAN digits are masked before sending", () => {

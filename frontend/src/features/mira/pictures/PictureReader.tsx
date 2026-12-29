@@ -31,7 +31,7 @@ export function PictureReader({
     setPendingFallbackFile(null);
     try {
       const { readPictureOnDevice } = await import("./readWorker");
-      const lines = await readPictureOnDevice(file, language);
+      const lines = await readPictureOnDevice(file);
       setReadOnDevice(true);
       onLinesRead(lines, true);
     } catch {

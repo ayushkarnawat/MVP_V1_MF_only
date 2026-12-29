@@ -1,5 +1,3 @@
-import type { Lang } from "../types";
-
 export interface OcrLine {
   text: string;
   box?: number[][];
@@ -21,16 +19,20 @@ interface PaddleInstance {
   dispose?: () => Promise<void>;
 }
 
-let cachedEngine: { lang: Lang; instance: PaddleInstance } | null = null;
+let cachedEngine: Promise<PaddleInstance> | null = null;
 
-/** Build self-hosted PaddleOCR options. No external CDN URLs are ever used. */
-export function buildOcrOptions(lang: Lang, origin = typeof location !== "undefined" ? location.origin : ""): PaddleCreateOptions {
+/**
+ * Everything comes from our own site; no other address is ever used.
+ * One reader for both languages, on purpose: the English one reads "₹50,000" as "750,000" (tried on 24 pictures,
+ * 29 December 2026). The Hindi one knows the rupee sign and reads English just as well.
+ */
+export function buildOcrOptions(origin = typeof location !== "undefined" ? location.origin : ""): PaddleCreateOptions {
   return {
     worker: true,
     textDetectionModelName: "PP-OCRv5_mobile_det",
     textDetectionModelAsset: { url: `${origin}/mira-reader/det.tar` },
-    textRecognitionModelName: lang === "hi" ? "devanagari_PP-OCRv5_mobile_rec" : "en_PP-OCRv5_mobile_rec",
-    textRecognitionModelAsset: { url: `${origin}/mira-reader/rec-${lang === "hi" ? "hi" : "en"}.tar` },
+    textRecognitionModelName: "devanagari_PP-OCRv5_mobile_rec",
+    textRecognitionModelAsset: { url: `${origin}/mira-reader/rec.tar` },
     ortOptions: { backend: "wasm", wasmPaths: `${origin}/mira-reader/ort/`, numThreads: 1 },
   };
 }
@@ -67,29 +69,28 @@ async function imageToCleanCanvas(file: File): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-async function getEngine(lang: Lang): Promise<PaddleInstance> {
-  if (cachedEngine && cachedEngine.lang === lang) {
-    return cachedEngine.instance;
-  }
-  await cachedEngine?.instance.dispose?.();
-  cachedEngine = null;
-  const mod = (await import("@paddleocr/paddleocr-js")) as unknown as {
-    PaddleOCR: { create: (opts: PaddleCreateOptions) => Promise<PaddleInstance> };
-  };
-  const instance = await mod.PaddleOCR.create(buildOcrOptions(lang));
-  cachedEngine = { lang, instance };
-  return instance;
+async function getEngine(): Promise<PaddleInstance> {
+  cachedEngine ??= (async () => {
+    const mod = (await import("@paddleocr/paddleocr-js")) as unknown as {
+      PaddleOCR: { create: (opts: PaddleCreateOptions) => Promise<PaddleInstance> };
+    };
+    return mod.PaddleOCR.create(buildOcrOptions());
+  })().catch(error => {
+    cachedEngine = null; // the next picture tries again
+    throw error;
+  });
+  return cachedEngine;
 }
 
-/** One line per piece of text, from top to bottom and left to right, already masked. */
-function extractLines(items: PaddleItem[]): OcrLine[] {
+/** One line per piece of text, already masked. Hindi digits are changed first, or the mask would miss them. */
+export function extractLines(items: PaddleItem[]): OcrLine[] {
   return items
     .filter(item => item.text.trim())
-    .map(item => ({ text: maskSensitiveDigits(item.text), box: item.poly, confidence: item.score }));
+    .map(item => ({ text: maskSensitiveDigits(normalizeIndianDigits(item.text)), box: item.poly, confidence: item.score }));
 }
 
-export async function readPictureOnDevice(file: File, lang: Lang): Promise<OcrLine[]> {
-  const engine = await getEngine(lang);
+export async function readPictureOnDevice(file: File): Promise<OcrLine[]> {
+  const engine = await getEngine();
   const canvas = await imageToCleanCanvas(file);
   const [result] = await engine.predict(canvas);
   return extractLines(result?.items ?? []);
