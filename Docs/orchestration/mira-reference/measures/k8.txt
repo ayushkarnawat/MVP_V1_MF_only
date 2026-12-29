@@ -1,0 +1,26 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 88 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, test version"  1055 52 88 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Nova Technology for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "Rohan"  1212 83 43 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Should I stop my Nova SIP?"  1009 142 398 26  20/600  rgb(17,17,17)  0px
+b  "Yes, point it elsewhere. Keep what you already hol"  1009 180 373 21  15/700  rgb(17,17,17)  0px
+b  "Behind similar funds"  1035 215 372 22  14.5/600  rgb(17,17,17)  0px
+span  "11.8% a year against 12.9%."  1035 237 372 22  14.5/400  rgb(75,75,75)  0px
+b  "Close to your own limit"  1035 276 372 22  14.5/600  rgb(17,17,17)  0px
+span  "IT is 18.4% of your money. You set 20%."  1035 298 372 22  14.5/400  rgb(75,75,75)  0px
+b  "The case for keeping it"  1035 338 372 22  14.5/600  rgb(17,17,17)  0px
+span  "You wrote: “For Aarav’s college in 2032. Not touch"  1035 360 372 44  14.5/400  rgb(75,75,75)  0px
+b  "Not a reason"  1035 421 372 22  14.5/500  rgb(107,107,107)  0px
+span  "This week’s fall. One bad week says little."  1035 443 372 22  14.5/400  rgb(75,75,75)  0px
+div.mira-sg  (box)  1009 483 398 132  14.5/400  rgb(75,75,75)  14px
+b  "From 5 January"  1024 496 368 22  14.5/600  rgb(17,17,17)  0px
+p  "Move the ₹5,000 SIP to Maple Value Fund. Selling n"  1024 520 368 42  14/400  rgb(75,75,75)  0px
+button.mira-pl.mira-s  "Show me how"  1024 571 123 30  12.5/500  rgb(17,17,17)  99px
+button.mira-pl  "What if I withdraw?"  1155 571 154 30  12.5/500  rgb(17,17,17)  99px
+span.mira-chk  "You place the change yourself. Mira cannot."  1009 628 398 20  13/400  rgb(107,107,107)  0px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

@@ -1,0 +1,41 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  15/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  15/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Home for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "all"  1140 83 15 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "While you were away"  1009 -347 398 26  20/600  rgb(17,17,17)  0px
+p  "US tech fell after new chip export limits, and Ind"  1009 -309 398 90  15/400  rgb(75,75,75)  0px
+b  "Nova Technology is down ₹6,190"  1009 -286 387 44  15/700  rgb(17,17,17)  0px
+b  "up ₹10,210"  1130 -241 77 21  15/700  rgb(17,17,17)  0px
+span  "Your money in IT companies"  1009 -199 183 22  14.5/400  rgb(75,75,75)  0px
+span  "₹8,75,000, or 18.4%"  1267 -199 140 22  14.5/600  rgb(17,17,17)  0px
+span  "Not in your prices yet"  1009 -160 140 22  14.5/400  rgb(75,75,75)  0px
+span  "Friday night in the US"  1262 -160 145 22  14.5/600  rgb(17,17,17)  0px
+div.mira-turn  (box)  1009 -111 398 476  15/400  rgb(75,75,75)  0px
+div.mira-qq  "How do you know?"  1009 -92 398 26  20/600  rgb(17,17,17)  0px
+b  "Noticed"  1035 -54 372 23  15/600  rgb(17,17,17)  0px
+span  "Nova fell 1.5% while your other funds rose."  1035 -32 372 23  15/400  rgb(75,75,75)  0px
+b  "Guess 1: a problem in the fund"  1035 9 372 23  15/500  rgb(107,107,107)  0px
+span  "No. Similar funds fell 1.4%."  1035 31 372 23  15/400  rgb(75,75,75)  0px
+b  "Guess 2: the whole market"  1035 72 372 23  15/500  rgb(107,107,107)  0px
+span  "No. It rose 0.4%."  1035 94 372 23  15/400  rgb(75,75,75)  0px
+b  "Guess 3: IT shares"  1035 135 372 23  15/600  rgb(17,17,17)  0px
+span  "Likely. They fell 2.6%, and two reports give the s"  1035 157 372 45  15/400  rgb(75,75,75)  0px
+b  "Who it touches"  1035 220 372 23  15/600  rgb(17,17,17)  0px
+span  "Three people, through three funds."  1035 243 372 23  15/400  rgb(75,75,75)  0px
+b  "Still open"  1035 283 372 23  15/600  rgb(17,17,17)  0px
+span  "Friday night’s US fall reaches Indian prices tonig"  1035 306 372 23  15/400  rgb(75,75,75)  0px
+div.mira-turn  (box)  1009 364 398 324  15/400  rgb(75,75,75)  0px
+div.mira-qq  "What should I do?"  1009 383 398 26  20/600  rgb(17,17,17)  0px
+p  "Nothing today. One bad day is no reason to stop a "  1009 421 398 113  15/400  rgb(75,75,75)  0px
+div.mira-sg  (box)  1009 546 398 115  15/400  rgb(75,75,75)  14px
+b  "Before 5 January"  1024 559 368 23  15/600  rgb(17,17,17)  0px
+p  "Point the ₹5,000 SIP at Maple Value Fund. Keep wha"  1024 584 368 63  14/400  rgb(75,75,75)  0px
+button.mira-pl  "Should I be worried?"  1009 700 166 41  15/400  rgb(17,17,17)  99px
+button.mira-pl  "Why did I buy Nova?"  1183 700 164 41  15/400  rgb(17,17,17)  99px
+button.mira-pl  "What if IT falls 10% more?"  1009 749 201 41  15/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  15/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  15/400  rgb(17,17,17)  13px

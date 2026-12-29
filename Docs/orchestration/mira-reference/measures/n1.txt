@@ -1,0 +1,61 @@
+div.mira-dim  (box)  0 0 1440 900  14.5/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  14.5/400  rgb(75,75,75)  26px
+div.mira-n  "Pitch Check"  239 113 202 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Facts and questions, not a verdict"  239 135 202 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  14.5/400  rgb(75,75,75)  0px
+h5  "What you were told"  193 194 412 18  14/600  rgb(107,107,107)  0px
+div.mira-wa  (box)  193 222 412 201  16/400  rgb(17,17,17)  4px
+p  "Sir, very good plan. Pay only ₹1 lakh a year for 1"  211 237 376 48  16/400  rgb(17,17,17)  0px
+mark  "guaranteed"  312 237 103 24  16/400  rgb(17,17,17)  5px
+sup  "2"  404 236 7 15  11/700  rgb(21,128,61)  0px
+p  ", fully . Offer closes ."  211 294 376 48  16/400  rgb(17,17,17)  0px
+mark  "Double your money"  211 294 156 24  16/400  rgb(17,17,17)  5px
+sup  "1"  359 293 5 15  11/700  rgb(21,128,61)  0px
+mark  "tax free"  409 294 73 24  16/400  rgb(17,17,17)  5px
+sup  "3"  472 293 6 15  11/700  rgb(21,128,61)  0px
+mark  "31 December"  211 318 111 24  16/400  rgb(17,17,17)  5px
+sup  "4"  311 317 7 15  11/700  rgb(21,128,61)  0px
+p  "Regards, your"  211 351 376 24  16/400  rgb(17,17,17)  0px
+mark  "relationship manager"  316 351 173 24  16/400  rgb(17,17,17)  5px
+sup  "5"  478 350 6 15  11/700  rgb(21,128,61)  0px
+small  "Pasted by Rohan, 26 December"  211 389 179 17  12.5/400  rgb(107,107,107)  0px
+h5  "If the same money grew at a rate you choose"  193 443 412 18  14/600  rgb(107,107,107)  0px
+span  "You pay"  193 471 74 21  14/400  rgb(17,17,17)  0px
+i  (box)  277 472 220 18  14/400  rgb(17,17,17)  6px
+u  (box)  277 472 88 18  14/400  rgb(17,17,17)  6px
+b  "₹10,00,000"  507 471 98 21  14/700  rgb(17,17,17)  0px
+span  "Plan pays"  193 501 74 21  14/400  rgb(17,17,17)  0px
+i  (box)  277 502 220 18  14/400  rgb(17,17,17)  6px
+u  (box)  277 502 176 18  14/400  rgb(17,17,17)  6px
+b  "₹20,00,000"  507 501 98 21  14/700  rgb(17,17,17)  0px
+span  "At 6%"  193 531 74 21  14/400  rgb(17,17,17)  0px
+i  (box)  277 532 220 18  14/400  rgb(17,17,17)  6px
+u  (box)  277 532 220 18  14/400  rgb(17,17,17)  6px
+b  "₹25,02,108"  507 531 98 21  14/700  rgb(17,17,17)  0px
+p.mira-sm  "The 6% is Rohan’s own number. Drag it to try other"  193 558 412 20  13.5/400  rgb(107,107,107)  0px
+p.mira-sm  "“Double your money” works out to"  655 194 586 20  13.5/400  rgb(107,107,107)  0px
+div.mira-num  "4.5% a year"  655 216 586 46  44/600  rgb(17,17,17)  0px
+div.mira-cl  (box)  655 268 586 89  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "✓"  655 280 30 30  13/700  rgb(21,128,61)  10px
+b  "Double your money"  698 280 140 21  15/700  rgb(17,17,17)  0px
+p  "True as a total. The money goes in over 10 years a"  698 303 543 42  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 356 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "?"  655 368 30 30  13/700  rgb(138,82,0)  10px
+b  "Guaranteed"  698 368 86 21  15/700  rgb(17,17,17)  0px
+p  "The message does not say what is guaranteed. Ask f"  698 392 477 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 424 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "?"  655 436 30 30  13/700  rgb(138,82,0)  10px
+b  "Tax free"  698 436 58 21  15/700  rgb(17,17,17)  0px
+p  "It depends on the premium and the cover. The messa"  698 459 505 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 491 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-nn  "–"  655 503 30 30  13/700  rgb(107,107,107)  10px
+b  "Offer closes 31 December"  698 503 182 21  15/700  rgb(17,17,17)  0px
+p  "Nothing here to check it against. Ask for it in wr"  698 527 332 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 559 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-nn  "–"  655 571 30 30  13/700  rgb(107,107,107)  10px
+b  "Relationship manager"  698 571 160 21  15/700  rgb(17,17,17)  0px
+p  "No name or registration number. Ask for both."  698 594 290 21  14/400  rgb(75,75,75)  0px
+button.mira-pl.mira-s  "Save to Promise Book"  655 640 171 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Copy the 4 questions"  834 640 165 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Show the working"  1006 640 144 33  13.5/600  rgb(17,17,17)  99px

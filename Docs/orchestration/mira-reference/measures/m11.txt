@@ -1,0 +1,88 @@
+h3  "Mira"  260 92 859 30  25/600  rgb(17,17,17)  0px
+p  "Today, 26 December 2026. Sample figures."  260 124 859 21  14/400  rgb(107,107,107)  0px
+span.mira-sw  "Mira, staff only"  1141 107 147 23  14/600  rgb(17,17,17)  0px
+span.mira-tg.mira-on  (box)  1248 107 40 23  14/600  rgb(17,17,17)  99px
+span.mira-sw  "AI model"  1310 107 106 23  14/600  rgb(17,17,17)  0px
+span.mira-tg  (box)  1376 107 40 23  14/600  rgb(17,17,17)  99px
+div.mira-acard  (box)  260 163 220 90  14/400  rgb(17,17,17)  16px
+p  "Questions"  278 179 184 20  13.5/400  rgb(107,107,107)  0px
+b  "184"  278 204 184 32  27/600  rgb(17,17,17)  0px
+div.mira-acard  (box)  494 163 220 90  14/400  rgb(17,17,17)  16px
+p  "Answered by rules"  512 179 184 20  13.5/400  rgb(107,107,107)  0px
+b  "71%"  512 204 184 32  27/600  rgb(17,17,17)  0px
+div.mira-acard  (box)  728 163 220 90  14/400  rgb(17,17,17)  16px
+p  "Asked to clarify"  746 179 184 20  13.5/400  rgb(107,107,107)  0px
+b  "17%"  746 204 184 32  27/600  rgb(17,17,17)  0px
+div.mira-acard  (box)  962 163 220 90  14/400  rgb(17,17,17)  16px
+p  "Slowest 5%"  980 179 184 20  13.5/400  rgb(107,107,107)  0px
+b  "0.9 s"  980 204 184 32  27/600  rgb(17,17,17)  0px
+div.mira-acard  (box)  1196 163 220 90  14/400  rgb(17,17,17)  16px
+p  "Stopped by advice check"  1214 179 184 20  13.5/400  rgb(107,107,107)  0px
+b  "2"  1214 204 184 32  27/600  rgb(17,17,17)  0px
+div.mira-acard  (box)  260 267 676 406  14/400  rgb(17,17,17)  16px
+h4  "What people asked about"  283 288 630 22  17/600  rgb(17,17,17)  0px
+p  "Counts by skill. No question text is stored here."  283 314 630 20  13.5/400  rgb(107,107,107)  0px
+div.mira-sk  (box)  283 344 630 40  14/400  rgb(17,17,17)  0px
+span  "Why my total changed"  283 354 180 21  14/400  rgb(17,17,17)  0px
+span.mira-t  (box)  477 360 274 9  14/400  rgb(17,17,17)  5px
+i  (box)  477 360 274 9  14/400  rgb(17,17,17)  0px
+span  "52"  765 354 40 21  14/400  rgb(17,17,17)  0px
+span  "None reported"  819 355 94 19  12.5/400  rgb(107,107,107)  0px
+div.mira-sk  (box)  283 384 630 40  14/400  rgb(17,17,17)  0px
+span  "Tax and sales"  283 394 180 21  14/400  rgb(17,17,17)  0px
+span.mira-t  (box)  477 400 274 9  14/400  rgb(17,17,17)  5px
+i  (box)  477 400 195 9  14/400  rgb(17,17,17)  0px
+span  "37"  765 394 40 21  14/400  rgb(17,17,17)  0px
+span  "None reported"  819 395 94 19  12.5/400  rgb(107,107,107)  0px
+div.mira-sk  (box)  283 424 630 40  14/400  rgb(17,17,17)  0px
+span  "How money is split"  283 434 180 21  14/400  rgb(17,17,17)  0px
+span.mira-t  (box)  477 440 274 9  14/400  rgb(17,17,17)  5px
+i  (box)  477 440 153 9  14/400  rgb(17,17,17)  0px
+span  "29"  765 434 40 21  14/400  rgb(17,17,17)  0px
+span  "None reported"  819 435 94 19  12.5/400  rgb(107,107,107)  0px
+div.mira-sk  (box)  283 464 630 40  14/400  rgb(17,17,17)  0px
+span  "SIPs"  283 474 180 21  14/400  rgb(17,17,17)  0px
+span.mira-t  (box)  477 480 274 9  14/400  rgb(17,17,17)  5px
+i  (box)  477 480 111 9  14/400  rgb(17,17,17)  0px
+span  "21"  765 474 40 21  14/400  rgb(17,17,17)  0px
+span  "None reported"  819 475 94 19  12.5/400  rgb(107,107,107)  0px
+div.mira-sk  (box)  283 504 630 40  14/400  rgb(17,17,17)  0px
+span  "Fund overlap"  283 514 180 21  14/400  rgb(17,17,17)  0px
+span.mira-t  (box)  477 520 274 9  14/400  rgb(17,17,17)  5px
+i  (box)  477 520 74 9  14/400  rgb(17,17,17)  0px
+span  "14"  765 514 40 21  14/400  rgb(17,17,17)  0px
+span  "1 reported"  819 515 94 19  12.5/400  rgb(107,107,107)  0px
+div.mira-sk  (box)  283 544 630 40  14/400  rgb(17,17,17)  0px
+span  "Journal and Vault"  283 554 180 21  14/400  rgb(17,17,17)  0px
+span.mira-t  (box)  477 560 274 9  14/400  rgb(17,17,17)  5px
+i  (box)  477 560 47 9  14/400  rgb(17,17,17)  0px
+span  "9"  765 554 40 21  14/400  rgb(17,17,17)  0px
+span  "None reported"  819 555 94 19  12.5/400  rgb(107,107,107)  0px
+div.mira-sk  (box)  283 584 630 40  14/400  rgb(17,17,17)  0px
+span  "Not covered yet"  283 594 180 21  14/400  rgb(17,17,17)  0px
+span.mira-t  (box)  477 600 274 9  14/400  rgb(17,17,17)  5px
+i  (box)  477 600 116 9  14/400  rgb(17,17,17)  0px
+span  "22"  765 594 40 21  14/400  rgb(17,17,17)  0px
+span  "See topics"  819 595 94 19  12.5/400  rgb(107,107,107)  0px
+div.mira-acard  (box)  950 267 466 186  14/400  rgb(17,17,17)  16px
+h4  "Needs attention"  973 288 420 22  17/600  rgb(17,17,17)  0px
+div.mira-rw  (box)  973 314 420 59  14/400  rgb(17,17,17)  0px
+span  "Explainer due for review"  973 324 153 40  14/400  rgb(17,17,17)  0px
+small  "Tax on debt funds"  973 345 153 19  12.5/400  rgb(107,107,107)  0px
+span.mira-wrp  "Needs legal OK"  1284 330 109 27  12.5/600  rgb(17,17,17)  99px
+div.mira-rw  (box)  973 372 420 59  14/400  rgb(17,17,17)  0px
+span  "Reported answer"  973 382 153 40  14/400  rgb(17,17,17)  0px
+small  "Receipt 4F2A, fund overlap"  973 403 153 19  12.5/400  rgb(107,107,107)  0px
+span.mira-q  "Open"  1361 393 32 20  13/400  rgb(107,107,107)  0px
+div.mira-acard  (box)  950 466 466 207  14/400  rgb(17,17,17)  16px
+h4  "Health"  973 487 420 22  17/600  rgb(17,17,17)  0px
+div.mira-rw  (box)  973 513 420 59  14/400  rgb(17,17,17)  0px
+span  "Last test run"  973 523 253 40  14/400  rgb(17,17,17)  0px
+small  "Required before the model can be turned on"  973 544 253 19  12.5/400  rgb(107,107,107)  0px
+span.mira-okp  "989 of 1,000"  1298 530 95 27  12.5/600  rgb(17,17,17)  99px
+div.mira-rw  (box)  973 572 420 40  14/400  rgb(17,17,17)  0px
+span  "AI model"  973 582 55 21  14/400  rgb(17,17,17)  0px
+span.mira-q  "Loaded, switched off"  1269 583 124 20  13/400  rgb(107,107,107)  0px
+div.mira-rw  (box)  973 612 420 40  14/400  rgb(17,17,17)  0px
+span  "Daily limit reached"  973 622 117 21  14/400  rgb(17,17,17)  0px
+span.mira-q  "0 people"  1341 623 52 20  13/400  rgb(107,107,107)  0px

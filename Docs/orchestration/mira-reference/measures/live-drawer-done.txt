@@ -1,0 +1,57 @@
+div.mira-dim  (box)  0 0 1440 900  15/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  15/400  rgb(75,75,75)  26px
+div.mira-n  "Empty the drawer"  239 113 199 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Nothing is saved until you say yes"  239 135 199 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  15/400  rgb(75,75,75)  0px
+h5  "What you dropped"  193 194 412 18  14/600  rgb(107,107,107)  0px
+div.mira-big  "Drawer empty"  655 190 586 34  30/600  rgb(17,17,17)  0px
+p  "9 papers saved in their places. You can still undo"  655 227 586 23  15.5/400  rgb(75,75,75)  0px
+button  "Undo everything"  655 260 137 36  13.5/600  rgb(17,17,17)  99px
+div.mira-bin.mira-f  (box)  655 306 288 88  15/400  rgb(75,75,75)  14px
+h4  "Portfolio"  668 315 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  668 337 262 46  15/400  rgb(75,75,75)  8px
+b  "CAMS statement"  678 344 106 17  13/600  rgb(17,17,17)  0px
+small  "Rohan. 14 new transactions"  678 363 242 16  12/400  rgb(68,68,68)  0px
+div.mira-bin.mira-f  (box)  953 306 288 286  15/400  rgb(75,75,75)  14px
+h4  "Vault"  966 315 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  966 337 262 46  15/400  rgb(75,75,75)  8px
+b  "Health policy"  976 344 83 17  13/600  rgb(17,17,17)  0px
+small  "Meera. Renews 4 March, reminder set"  976 363 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 387 262 46  15/400  rgb(75,75,75)  8px
+b  "FD receipt"  976 394 65 17  13/600  rgb(17,17,17)  0px
+small  "Suresh. Matures 29 March, reminder set"  976 413 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 437 262 46  15/400  rgb(75,75,75)  8px
+b  "Nominee letter"  976 444 94 17  13/600  rgb(17,17,17)  0px
+small  "Suresh. Matched to the gold fund"  976 464 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 487 262 46  15/400  rgb(75,75,75)  8px
+b  "Gains report"  976 494 78 17  13/600  rgb(17,17,17)  0px
+small  "Rohan. Kept with tax papers"  976 514 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 537 262 46  15/400  rgb(75,75,75)  8px
+b  "PAN card"  976 544 57 17  13/600  rgb(17,17,17)  0px
+small  "Rohan. Number hidden"  976 564 242 16  12/400  rgb(68,68,68)  0px
+div.mira-bin.mira-f  (box)  655 404 288 188  15/400  rgb(75,75,75)  14px
+h4  "Gold and property"  668 413 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  668 435 262 46  15/400  rgb(75,75,75)  8px
+b  "Sale deed"  678 442 62 17  13/600  rgb(17,17,17)  0px
+small  "Whitefield flat"  678 462 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  668 485 262 46  15/400  rgb(75,75,75)  8px
+b  "Loan statement"  678 492 99 17  13/600  rgb(17,17,17)  0px
+small  "Home loan on the Whitefield flat"  678 512 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  668 535 262 46  15/400  rgb(75,75,75)  8px
+b  "Jewellery bill"  678 542 81 17  13/600  rgb(17,17,17)  0px
+small  "Meera. 18.4 g, 22k gold"  678 562 242 16  12/400  rgb(68,68,68)  0px
+div.mira-bin.mira-f  (box)  953 602 288 186  15/400  rgb(75,75,75)  14px
+h4  "Left out"  966 611 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  966 633 262 46  15/400  rgb(75,75,75)  8px
+b  "CAMS statement"  976 640 106 17  13/600  rgb(17,17,17)  0px
+small  "Same as the first one"  976 660 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 683 262 46  15/400  rgb(75,75,75)  8px
+b  "Electricity bill"  976 690 86 17  13/600  rgb(17,17,17)  0px
+small  "Not a money paper we keep"  976 710 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 734 262 46  15/400  rgb(75,75,75)  8px
+b  "Dark photo"  976 741 69 17  13/600  rgb(17,17,17)  0px
+small  "Too blurred to read"  976 760 242 16  12/400  rgb(68,68,68)  0px
+div.mira-toast  (box)  300 822 211 53  15/400  rgb(252,252,252)  16px
+b  "9 papers saved"  320 837 107 23  15/600  rgb(252,252,252)  0px
+button  "Undo"  453 837 39 23  15/700  rgb(34,197,94)  0px

@@ -1,0 +1,31 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at a file you gave me for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "Rohan"  1216 83 43 26  14/600  rgb(17,17,17)  0px
+span.mira-att  "cams-statement.pdf"  1009 142 200 39  14/400  rgb(17,17,17)  12px
+b  "PDF"  1018 151 35 21  11/700  rgb(255,255,255)  7px
+div.mira-qq  "This is my statement. Can you upload it for me?"  1009 191 398 52  20/600  rgb(17,17,17)  0px
+i  "✓"  1009 257 26 26  13/700  rgb(17,17,17)  50%
+b  "It is a CAMS and KFintech statement"  1046 257 361 20  15/700  rgb(17,17,17)  0px
+small  "1 April 2025 to 24 December 2026"  1046 278 361 19  13.5/400  rgb(107,107,107)  0px
+i  "✓"  1009 309 26 26  13/700  rgb(17,17,17)  50%
+b  "Opened with your password"  1046 309 361 20  15/700  rgb(17,17,17)  0px
+small  "Typed in a safe box. It never enters the chat."  1046 329 361 19  13.5/400  rgb(107,107,107)  0px
+i  "✓"  1009 360 26 26  13/700  rgb(17,17,17)  50%
+b  "It is yours, Rohan"  1046 360 361 20  15/700  rgb(17,17,17)  0px
+small  "The name and PAN match your profile"  1046 380 361 19  13.5/400  rgb(107,107,107)  0px
+i  "–"  1009 411 26 26  13/700  rgb(107,107,107)  50%
+b  "231 transactions are already here"  1046 411 361 20  15/700  rgb(17,17,17)  0px
+small  "Skipped, so nothing is counted twice"  1046 431 361 19  13.5/400  rgb(107,107,107)  0px
+i  "✓"  1009 462 26 26  13/700  rgb(17,17,17)  50%
+b  "14 are new, in 3 funds"  1046 462 361 20  15/700  rgb(17,17,17)  0px
+small  "One fund is new to you: Crest Mid Cap"  1046 482 361 19  13.5/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "Add these 14"  1009 517 113 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Show me first"  1130 517 119 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Cancel"  1257 517 75 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

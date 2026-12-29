@@ -1,0 +1,41 @@
+div.mira-cov.mira-nw.mira-pgv  (box)  222 80 1218 820  14.5/400  rgb(17,17,17)  0px
+h3  "Promise Book"  248 106 1166 31  26/600  rgb(17,17,17)  0px
+p.mira-sm  "What your family was told, and what the papers say"  248 143 1166 20  13.5/400  rgb(107,107,107)  0px
+div.mira-acard  (box)  248 183 640 341  14/400  rgb(17,17,17)  16px
+h4  "Four promises"  271 204 594 22  17/600  rgb(17,17,17)  0px
+div.mira-rw.mira-sel  (box)  259 231 618 68  14/400  rgb(17,17,17)  12px
+b  "Health policy, Meera"  271 245 147 21  15/700  rgb(17,17,17)  0px
+small  "“No limit on room rent”"  271 267 147 19  12.5/400  rgb(107,107,107)  0px
+span.mira-wrp  "Differs"  806 252 59 27  12.5/600  rgb(17,17,17)  99px
+div.mira-rw  (box)  271 299 594 68  14/400  rgb(17,17,17)  0px
+b  "3-year deposit, Suresh"  271 313 164 21  15/700  rgb(17,17,17)  0px
+small  "“7.4% a year”"  271 335 164 19  12.5/400  rgb(107,107,107)  0px
+span.mira-okp  "Matches"  793 320 72 27  12.5/600  rgb(17,17,17)  99px
+div.mira-rw  (box)  271 367 594 68  14/400  rgb(17,17,17)  0px
+b  "Beacon Large Cap switch, Rohan"  271 381 235 21  15/700  rgb(17,17,17)  0px
+small  "“No charge to switch”"  271 404 235 19  12.5/400  rgb(107,107,107)  0px
+span.mira-wrp  "Differs"  806 388 59 27  12.5/600  rgb(17,17,17)  99px
+div.mira-rw  (box)  271 435 594 68  14/400  rgb(17,17,17)  0px
+b  "Guaranteed plan, Rohan"  271 449 175 21  15/700  rgb(17,17,17)  0px
+small  "“₹20 lakh in year 20”"  271 472 175 19  12.5/400  rgb(107,107,107)  0px
+span.mira-q  "Not bought"  797 460 68 20  13/400  rgb(107,107,107)  0px
+div.mira-acard  (box)  902 183 512 341  14/400  rgb(17,17,17)  16px
+h4  "Health policy, Meera"  925 204 466 22  17/600  rgb(17,17,17)  0px
+p  "Told on 9 December 2026 by the insurance agent"  925 231 466 20  13.5/400  rgb(107,107,107)  0px
+div  (box)  925 267 228 69  14/400  rgb(17,17,17)  14px
+small  "What you were told"  939 281 200 19  12.5/400  rgb(107,107,107)  0px
+b  "No limit on room rent"  939 299 183 24  18/600  rgb(17,17,17)  0px
+div.mira-df  (box)  1163 267 228 69  14/400  rgb(17,17,17)  14px
+small  "What the policy says, page 14"  1177 281 200 19  12.5/400  rgb(138,82,0)  0px
+b  "₹5,000 a day"  1177 299 115 24  18/600  rgb(17,17,17)  0px
+div.mira-clock  (box)  925 352 466 69  13.5/400  rgb(107,107,107)  14px
+b  "12 days left"  941 375 117 23  22/600  rgb(17,17,17)  0px
+span  "to return this policy, if the 30-day rule applies "  1072 366 303 41  13.5/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "Draft a message to the insurer"  925 435 222 36  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Open page 14"  1155 435 114 36  13.5/600  rgb(17,17,17)  99px
+div.mira-acard.mira-drop  (box)  248 541 1166 88  14/400  rgb(17,17,17)  16px
+h4  "Is someone selling you something now?"  271 562 742 22  17/600  rgb(17,17,17)  0px
+p  "Paste the message, add a photo or PDF, or say what"  271 588 742 20  13.5/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "Paste a message"  1023 567 136 36  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Add a photo or PDF"  1169 567 148 36  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Say it"  1328 567 63 36  13.5/600  rgb(17,17,17)  99px

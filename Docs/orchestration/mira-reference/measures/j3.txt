@@ -1,0 +1,64 @@
+div.mira-dim  (box)  0 0 1440 900  14.5/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  14.5/400  rgb(75,75,75)  26px
+div.mira-n  "12 papers, sorted"  239 113 199 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Nothing is saved until you say yes"  239 135 199 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  14.5/400  rgb(75,75,75)  0px
+h5  "What you dropped"  193 194 412 18  14/600  rgb(107,107,107)  0px
+div.mira-pp  (box)  192 224 135 122  14.5/400  rgb(75,75,75)  8px
+b  "CAS"  204 237 104 26  14/600  rgb(17,17,17)  0px
+small  "PDF"  210 307 105 27  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  333 226 131 118  14.5/400  rgb(75,75,75)  8px
+b  "Health policy"  349 239 104 23  14/600  rgb(17,17,17)  0px
+small  "PDF, 24 pages"  345 309 104 23  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  473 226 131 118  14.5/400  rgb(75,75,75)  8px
+b  "Jewellery bill"  484 239 104 23  14/600  rgb(17,17,17)  0px
+small  "Photo"  488 309 104 23  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  193 357 133 120  14.5/400  rgb(75,75,75)  8px
+b  "Sale deed"  210 370 104 25  14/600  rgb(17,17,17)  0px
+small  "PDF"  205 440 104 25  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  333 357 133 120  14.5/400  rgb(75,75,75)  8px
+b  "FD receipt"  344 370 104 25  14/600  rgb(17,17,17)  0px
+small  "Photo"  349 440 104 25  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  471 356 135 122  14.5/400  rgb(75,75,75)  8px
+b  "Nominee letter"  489 369 104 26  14/600  rgb(17,17,17)  0px
+small  "PDF"  483 439 105 27  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  195 492 129 116  14.5/400  rgb(75,75,75)  8px
+b  "Gains report"  206 504 104 21  14/600  rgb(17,17,17)  0px
+small  "PDF"  209 574 104 22  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  333 490 131 118  14.5/400  rgb(75,75,75)  8px
+b  "Loan statement"  348 503 105 40  14/600  rgb(17,17,17)  0px
+small  "PDF"  345 573 104 23  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  472 489 133 120  14.5/400  rgb(75,75,75)  8px
+b  "CAS again"  484 502 104 25  14/600  rgb(17,17,17)  0px
+small  "PDF"  489 572 104 25  12/400  rgb(68,68,68)  0px
+p.mira-sm  "And 3 more"  193 620 412 20  13.5/400  rgb(107,107,107)  0px
+h5  "Where they go"  655 194 586 18  14/600  rgb(107,107,107)  0px
+div.mira-cl  (box)  655 222 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "1"  655 232 30 30  13/700  rgb(21,128,61)  10px
+b  "Portfolio, 1 paper"  698 232 123 21  15/700  rgb(17,17,17)  0px
+p  "14 new transactions for Rohan"  698 255 194 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 285 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "5"  655 295 30 30  13/700  rgb(21,128,61)  10px
+b  "Vault, 5 papers"  698 295 107 21  15/700  rgb(17,17,17)  0px
+p  "Health policy for Meera, FD receipt and nominee le"  698 319 520 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 349 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "2"  655 359 30 30  13/700  rgb(21,128,61)  10px
+b  "Property, 2 papers"  698 359 132 21  15/700  rgb(17,17,17)  0px
+p  "Sale deed and loan statement, for the Whitefield f"  698 382 335 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 412 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "+"  655 422 30 30  13/700  rgb(21,128,61)  10px
+b  "Reminders, 2 dates found"  698 422 184 21  15/700  rgb(17,17,17)  0px
+p  "Health policy renews 4 March. FD matures 29 March."  698 446 333 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 476 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-nn  "–"  655 486 30 30  13/700  rgb(107,107,107)  10px
+b  "Left out, 3 papers"  698 486 127 21  15/700  rgb(17,17,17)  0px
+p  "One duplicate, one electricity bill, one blurred p"  698 509 331 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 539 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "?"  655 549 30 30  13/700  rgb(138,82,0)  10px
+b  "One question"  698 549 98 21  15/700  rgb(17,17,17)  0px
+p  "The jewellery bill is for 18.4 g of 22k gold. Whos"  698 573 336 21  14/400  rgb(75,75,75)  0px
+button.mira-pl.mira-s  "Meera’s"  655 617 78 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Suresh’s"  741 617 85 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Mine"  833 617 59 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Look at each one"  900 617 138 33  13.5/600  rgb(17,17,17)  99px

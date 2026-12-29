@@ -1,0 +1,30 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Home for , this month"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "the whole family"  1140 83 109 26  14/600  rgb(17,17,17)  0px
+div.mira-hi  "What would you like to understand, Rohan?"  1009 148 398 64  27/600  rgb(17,17,17)  0px
+div.mira-wk  (box)  1009 230 398 244  14.5/400  rgb(75,75,75)  18px
+h5  "Your week, 21 to 26 December"  1025 236 366 32  14/600  rgb(107,107,107)  0px
+button  (box)  1025 268 366 67  14.5/400  rgb(75,75,75)  0px
+i  (box)  1025 298 8 8  14.5/400  rgb(75,75,75)  9px
+b  "Two lots turn long term"  1045 280 175 22  14.5/600  rgb(17,17,17)  0px
+small  "Beacon Large Cap, next week"  1045 304 175 18  13/400  rgb(107,107,107)  0px
+button  (box)  1025 335 366 67  14.5/400  rgb(75,75,75)  0px
+i.mira-w  (box)  1025 365 8 8  14.5/400  rgb(75,75,75)  9px
+b  "One SIP did not arrive"  1045 347 193 22  14.5/600  rgb(17,17,17)  0px
+small  "Crest Mid Cap, due 10 December"  1045 371 193 18  13/400  rgb(107,107,107)  0px
+button  (box)  1025 401 366 67  14.5/400  rgb(75,75,75)  0px
+i  (box)  1025 431 8 8  14.5/400  rgb(75,75,75)  9px
+b  "Your total rose ₹84,000"  1045 413 161 22  14.5/600  rgb(17,17,17)  0px
+small  "Since 30 November"  1045 437 115 18  13/400  rgb(107,107,107)  0px
+h5  "Ask about this page"  1009 496 398 18  14/600  rgb(107,107,107)  0px
+div.mira-sg  (box)  1009 514 398 166  14.5/400  rgb(75,75,75)  14px
+button  "Why did my total change this month?"  1024 527 368 47  14.5/500  rgb(17,17,17)  0px
+button  "How is our money split?"  1024 574 368 47  14.5/500  rgb(17,17,17)  0px
+button  "Which fund moved the most today?"  1024 620 368 47  14.5/500  rgb(17,17,17)  0px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

@@ -1,0 +1,41 @@
+div.mira-acard.mira-nw  (box)  500 277 916 432  14/400  rgb(17,17,17)  16px
+h4  "Mira"  523 298 870 22  17/600  rgb(17,17,17)  0px
+p  "What Mira may read and remember. Mira runs on Unif"  523 324 870 20  13.5/400  rgb(107,107,107)  0px
+h5  "Mira may read"  523 356 870 18  14/600  rgb(17,17,17)  0px
+div.mira-rw  (box)  523 379 870 59  14/400  rgb(17,17,17)  0px
+span  "Your portfolio"  523 389 116 40  14/400  rgb(17,17,17)  0px
+small  "Agreed 26 Dec 2026"  523 410 116 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg.mira-on  (box)  1353 397 40 23  14/400  rgb(17,17,17)  99px
+div.mira-rw  (box)  523 437 870 59  14/400  rgb(17,17,17)  0px
+span  "Your Journal notes"  523 447 135 40  14/400  rgb(17,17,17)  0px
+small  "Quoted, never changed"  523 468 135 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg.mira-on  (box)  1353 456 40 23  14/400  rgb(17,17,17)  99px
+div.mira-rw  (box)  523 496 870 59  14/400  rgb(17,17,17)  0px
+span  "Your Vault documents"  523 506 140 40  14/400  rgb(17,17,17)  0px
+small  "Off until you turn it on"  523 527 140 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg  (box)  1353 514 40 23  14/400  rgb(17,17,17)  99px
+div.mira-rw  (box)  523 555 870 59  14/400  rgb(17,17,17)  0px
+span  "Suresh and Meera"  523 565 153 40  14/400  rgb(17,17,17)  0px
+small  "Adults you can already see"  523 586 153 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg.mira-on  (box)  1353 573 40 23  14/400  rgb(17,17,17)  99px
+div.mira-rw  (box)  523 614 870 59  14/400  rgb(17,17,17)  0px
+span  "Children"  523 624 95 40  14/400  rgb(17,17,17)  0px
+small  "Not available yet"  523 645 95 19  12.5/400  rgb(107,107,107)  0px
+span.mira-q  "Blocked"  1345 634 48 20  13/400  rgb(107,107,107)  0px
+h5  "Mira may remember"  523 672 870 18  14/600  rgb(17,17,17)  0px
+div.mira-rw  (box)  523 694 870 59  14/400  rgb(17,17,17)  0px
+span  "Save my chats"  523 704 136 40  14/400  rgb(17,17,17)  0px
+small  "Off unless you turn it on"  523 725 136 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg  (box)  1353 713 40 23  14/400  rgb(17,17,17)  99px
+div.mira-rw  (box)  523 753 870 59  14/400  rgb(17,17,17)  0px
+span  "Remember facts I confirm"  523 763 164 40  14/400  rgb(17,17,17)  0px
+small  "Mira asks before saving one"  523 784 164 19  12.5/400  rgb(107,107,107)  0px
+span.mira-tg.mira-on  (box)  1353 772 40 23  14/400  rgb(17,17,17)  99px
+div.mira-rw  (box)  523 812 870 40  14/400  rgb(17,17,17)  0px
+span  "“Papa” means Suresh"  523 822 137 21  14/400  rgb(17,17,17)  0px
+span.mira-q  "Edit  ·  Delete"  1317 823 76 20  13/400  rgb(107,107,107)  0px
+div.mira-rw  (box)  523 852 870 40  14/400  rgb(17,17,17)  0px
+span  "Show amounts in lakh"  523 862 139 21  14/400  rgb(17,17,17)  0px
+span.mira-q  "Edit  ·  Delete"  1317 863 76 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "Delete everything Mira remembers"  523 908 249 36  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Stop using Mira"  780 908 127 36  13.5/600  rgb(17,17,17)  99px

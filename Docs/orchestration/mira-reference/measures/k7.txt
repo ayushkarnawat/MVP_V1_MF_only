@@ -1,0 +1,27 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 88 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, test version"  1055 52 88 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Home for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "all"  1140 83 15 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Where should my next ₹10,000 go?"  1009 142 398 26  20/600  rgb(17,17,17)  0px
+div.mira-sg  (box)  1009 180 398 93  14.5/400  rgb(75,75,75)  14px
+b  "1. Maple Value Fund"  1024 193 368 22  14.5/600  rgb(17,17,17)  0px
+p  "Scores well, fits your 2032 goal, and shares only "  1024 218 368 42  14/400  rgb(75,75,75)  0px
+div.mira-sg  (box)  1009 283 398 72  14.5/400  rgb(75,75,75)  14px
+b  "2. Steady Short Term Debt"  1024 296 368 22  14.5/600  rgb(17,17,17)  0px
+p  "You hold less steady money than a 2032 goal needs."  1024 321 368 21  14/400  rgb(75,75,75)  0px
+div.mira-sg  (box)  1009 365 398 72  14.5/400  rgb(75,75,75)  14px
+b  "3. No fund. Repay ₹10,000 of the home loan"  1024 378 368 22  14.5/600  rgb(17,17,17)  0px
+p  "Saves 8.6% interest, for certain."  1024 403 368 21  14/400  rgb(75,75,75)  0px
+p  "because your emergency money is already in place."  1009 447 398 45  15/400  rgb(75,75,75)  0px
+b  "I would pick the first,"  1009 447 150 21  15/700  rgb(17,17,17)  0px
+button.mira-pl.mira-s  "Why these?"  1009 504 107 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "What could go wrong?"  1124 504 176 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Makes sense"  1009 551 115 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Does not"  1132 551 88 40  14.5/400  rgb(17,17,17)  99px
+span.mira-chk  "Picked by fixed rules on 25 Dec. Past returns may "  1009 605 398 20  13/400  rgb(107,107,107)  0px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

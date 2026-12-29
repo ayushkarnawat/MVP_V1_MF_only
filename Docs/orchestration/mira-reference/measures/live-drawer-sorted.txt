@@ -1,0 +1,59 @@
+div.mira-dim  (box)  0 0 1440 900  15/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  15/400  rgb(75,75,75)  26px
+div.mira-n  "Empty the drawer"  239 113 199 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Nothing is saved until you say yes"  239 135 199 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  15/400  rgb(75,75,75)  0px
+h5  "What you dropped"  193 194 412 18  14/600  rgb(107,107,107)  0px
+p  "The jewellery bill has no name. Whose is it?"  655 188 586 23  15.5/400  rgb(75,75,75)  0px
+b  "9 papers are ready, 3 are left out."  655 188 243 22  15.5/700  rgb(17,17,17)  0px
+button  "Meera’s"  655 221 80 36  13.5/600  rgb(17,17,17)  99px
+button  "Suresh’s"  743 221 85 36  13.5/600  rgb(17,17,17)  99px
+button  "Rohan’s"  836 221 80 36  13.5/600  rgb(17,17,17)  99px
+button  "Undo everything"  655 262 137 36  13.5/600  rgb(17,17,17)  99px
+div.mira-bin.mira-f  (box)  655 308 288 113  15/400  rgb(75,75,75)  14px
+h4  "Portfolio"  668 317 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  668 339 262 46  15/400  rgb(75,75,75)  8px
+b  "CAMS statement"  678 346 106 17  13/600  rgb(17,17,17)  0px
+small  "Rohan. 14 new transactions"  678 365 242 16  12/400  rgb(68,68,68)  0px
+div.mira-bin.mira-f  (box)  953 308 288 286  15/400  rgb(75,75,75)  14px
+h4  "Vault"  966 317 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  966 339 262 46  15/400  rgb(75,75,75)  8px
+b  "Health policy"  976 346 83 17  13/600  rgb(17,17,17)  0px
+small  "Meera. Renews 4 March, reminder set"  976 365 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 389 262 46  15/400  rgb(75,75,75)  8px
+b  "FD receipt"  976 396 65 17  13/600  rgb(17,17,17)  0px
+small  "Suresh. Matures 29 March, reminder set"  976 415 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 439 262 46  15/400  rgb(75,75,75)  8px
+b  "Nominee letter"  976 446 94 17  13/600  rgb(17,17,17)  0px
+small  "Suresh. Matched to the gold fund"  976 466 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 489 262 46  15/400  rgb(75,75,75)  8px
+b  "Gains report"  976 496 78 17  13/600  rgb(17,17,17)  0px
+small  "Rohan. Kept with tax papers"  976 516 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 539 262 46  15/400  rgb(75,75,75)  8px
+b  "PAN card"  976 546 57 17  13/600  rgb(17,17,17)  0px
+small  "Rohan. Number hidden"  976 566 242 16  12/400  rgb(68,68,68)  0px
+div.mira-bin.mira-f  (box)  655 431 288 163  15/400  rgb(75,75,75)  14px
+h4  "Gold and property"  668 440 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  668 462 262 46  15/400  rgb(75,75,75)  8px
+b  "Sale deed"  678 469 62 17  13/600  rgb(17,17,17)  0px
+small  "Whitefield flat"  678 489 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  668 512 262 46  15/400  rgb(75,75,75)  8px
+b  "Loan statement"  678 519 99 17  13/600  rgb(17,17,17)  0px
+small  "Home loan on the Whitefield flat"  678 539 242 16  12/400  rgb(68,68,68)  0px
+div.mira-bin.mira-f  (box)  655 604 288 186  15/400  rgb(75,75,75)  14px
+h4  "One question"  668 613 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  668 635 262 46  15/400  rgb(75,75,75)  8px
+b  "Jewellery bill"  678 642 81 17  13/600  rgb(17,17,17)  0px
+small  "18.4 g, 22k. No name on it"  678 662 242 16  12/400  rgb(68,68,68)  0px
+div.mira-bin.mira-f  (box)  953 604 288 186  15/400  rgb(75,75,75)  14px
+h4  "Left out"  966 613 262 18  14/600  rgb(17,17,17)  0px
+div.mira-pp  (box)  966 635 262 46  15/400  rgb(75,75,75)  8px
+b  "CAMS statement"  976 642 106 17  13/600  rgb(17,17,17)  0px
+small  "Same as the first one"  976 662 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 685 262 46  15/400  rgb(75,75,75)  8px
+b  "Electricity bill"  976 692 86 17  13/600  rgb(17,17,17)  0px
+small  "Not a money paper we keep"  976 712 242 16  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  966 736 262 46  15/400  rgb(75,75,75)  8px
+b  "Dark photo"  976 743 69 17  13/600  rgb(17,17,17)  0px
+small  "Too blurred to read"  976 762 242 16  12/400  rgb(68,68,68)  0px

@@ -1,0 +1,26 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Home for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "all"  1140 83 15 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "What should I look at?"  1009 142 398 26  20/600  rgb(17,17,17)  0px
+p  "Three things stand out this month. Biggest first."  1009 180 398 23  15/400  rgb(75,75,75)  0px
+div.mira-sg  (box)  1009 215 398 132  14.5/400  rgb(75,75,75)  14px
+b  "1. IT is close to your own limit"  1024 228 368 22  14.5/600  rgb(17,17,17)  0px
+p  "You set 20% for any one sector. You are at 18.4%, "  1024 253 368 42  14/400  rgb(75,75,75)  0px
+button.mira-pl.mira-s  "What if I leave it?"  1024 304 141 30  12.5/500  rgb(17,17,17)  99px
+button.mira-pl  "What should I do?"  1173 304 147 30  12.5/500  rgb(17,17,17)  99px
+div.mira-sg  (box)  1009 356 398 111  14.5/400  rgb(75,75,75)  14px
+b  "2. Two funds do nearly the same job"  1024 369 368 22  14.5/600  rgb(17,17,17)  0px
+p  "Alpha Flexi and Bharat Bluechip share 61% of their"  1024 394 368 21  14/400  rgb(75,75,75)  0px
+button.mira-pl  "See the overlap"  1024 424 134 30  12.5/500  rgb(17,17,17)  99px
+div.mira-sg  (box)  1009 477 398 111  14.5/400  rgb(75,75,75)  14px
+b  "3. Nova is behind similar funds"  1024 490 368 22  14.5/600  rgb(17,17,17)  0px
+p  "11.8% a year against 12.9%, over the time you held"  1024 515 368 21  14/400  rgb(75,75,75)  0px
+button.mira-pl  "Compare"  1024 545 97 30  12.5/500  rgb(17,17,17)  99px
+span.mira-chk  "Ranked by size in rupees and your own rules."  1009 601 398 20  13/400  rgb(107,107,107)  0px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

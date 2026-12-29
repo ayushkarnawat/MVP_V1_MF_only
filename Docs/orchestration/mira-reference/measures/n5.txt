@@ -1,0 +1,43 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Home for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "the whole family"  1140 83 109 26  14/600  rgb(17,17,17)  0px
+div.mira-heard  (box)  1009 142 398 187  14.5/400  rgb(75,75,75)  18px
+i  (box)  1027 181 7 8  14.5/400  rgb(75,75,75)  9px
+i  (box)  1039 177 7 16  14.5/400  rgb(75,75,75)  9px
+i  (box)  1051 171 7 28  14.5/400  rgb(75,75,75)  9px
+i  (box)  1063 175 7 20  14.5/400  rgb(75,75,75)  9px
+i  (box)  1075 168 7 34  14.5/400  rgb(75,75,75)  9px
+i  (box)  1087 163 7 44  14.5/400  rgb(75,75,75)  9px
+i  (box)  1099 170 7 30  14.5/400  rgb(75,75,75)  9px
+i  (box)  1111 176 7 18  14.5/400  rgb(75,75,75)  9px
+i  (box)  1123 172 7 26  14.5/400  rgb(75,75,75)  9px
+i  (box)  1135 165 7 40  14.5/400  rgb(75,75,75)  9px
+i  (box)  1147 160 7 50  14.5/400  rgb(75,75,75)  9px
+i  (box)  1159 167 7 36  14.5/400  rgb(75,75,75)  9px
+i  (box)  1171 174 7 22  14.5/400  rgb(75,75,75)  9px
+i  (box)  1183 170 7 30  14.5/400  rgb(75,75,75)  9px
+i  (box)  1195 176 7 18  14.5/400  rgb(75,75,75)  9px
+i  (box)  1207 172 7 26  14.5/400  rgb(75,75,75)  9px
+i  (box)  1219 166 7 38  14.5/400  rgb(75,75,75)  9px
+i  (box)  1231 173 7 24  14.5/400  rgb(75,75,75)  9px
+i  (box)  1243 178 7 14  14.5/400  rgb(75,75,75)  9px
+i  (box)  1255 181 7 8  14.5/400  rgb(75,75,75)  9px
+small  "What I heard. Tap a word to fix it."  1027 222 192 18  13/400  rgb(107,107,107)  0px
+div.mira-qq  "Papa ke portfolio mein gold kitna hai?"  1027 246 362 26  20/600  rgb(17,17,17)  0px
+span  "Suresh (Papa)"  1027 282 113 32  13/600  rgb(17,17,17)  99px
+span  "Gold"  1147 282 53 32  13/600  rgb(17,17,17)  99px
+span  "Today"  1206 282 61 32  13/600  rgb(17,17,17)  99px
+div.mira-num  "₹5,54,800"  1009 348 398 46  44/600  rgb(17,17,17)  0px
+p  "Papa ka poora portfolio gold fund mein hai. Is mah"  1009 400 398 45  15/400  rgb(75,75,75)  0px
+b  "₹14,600"  1009 422 58 21  15/700  rgb(17,17,17)  0px
+span.mira-chk  "Prices 24 Dec ke. Awaaz likhne ke baad delete ho g"  1009 459 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "Bolkar sunao"  1009 486 114 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Working dikhao"  1131 486 130 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px
+span.mira-micb  (box)  1344 811 62 62  14.5/400  rgb(75,75,75)  50%

@@ -1,0 +1,27 @@
+div.mira-dim  (box)  0 0 1440 900  15/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  15/400  rgb(75,75,75)  26px
+div.mira-n  "Before you press"  239 113 302 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Order screen from another app, read on this device"  239 135 302 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  15/400  rgb(75,75,75)  0px
+h5  "What you are about to do"  193 194 412 18  14/600  rgb(107,107,107)  0px
+div.mira-frm.mira-tk  (box)  193 222 412 250  14/400  rgb(17,17,17)  8px
+h6  "Start SIP"  217 244 364 25  19/600  rgb(17,17,17)  0px
+small  "Fund"  217 292 110 20  13/400  rgb(85,85,85)  0px
+i  "Crest Mid Cap"  327 292 254 20  17/600  rgb(29,78,216)  0px
+small  "Plan"  217 327 110 20  13/400  rgb(85,85,85)  0px
+i  "Direct"  327 327 254 20  17/600  rgb(29,78,216)  0px
+small  "Date"  217 362 110 20  13/400  rgb(85,85,85)  0px
+i  "5th of each month"  327 362 254 20  17/600  rgb(29,78,216)  0px
+span.mira-tkb  "Start SIP"  217 407 364 43  14/600  rgb(255,255,255)  8px
+div.mira-big.mira-sm2  "The 5th is already your family’s heavy day"  655 196 586 31  25/600  rgb(17,17,17)  0px
+li  (box)  655 237 586 57  15.5/400  rgb(17,17,17)  0px
+span.mira-ck.mira-ok  "✓"  655 251 30 30  13/700  rgb(21,128,61)  10px
+span  "₹65,300 leaves on 5 January. This would make it ₹7"  698 251 403 30  15.5/400  rgb(17,17,17)  0px
+li  (box)  655 294 586 57  15.5/400  rgb(17,17,17)  0px
+span.mira-ck.mira-q  "1"  655 308 30 30  13/700  rgb(138,82,0)  10px
+span  "You already hold this fund, in the same plan."  698 308 309 30  15.5/400  rgb(17,17,17)  0px
+li  (box)  655 351 586 57  15.5/400  rgb(17,17,17)  0px
+span.mira-ck.mira-q  "2"  655 365 30 30  13/700  rgb(138,82,0)  10px
+span  "Exit load, if you sell within a year: 1%."  698 365 258 30  15.5/400  rgb(17,17,17)  0px
+p.mira-fine  "Facts, not advice. You decide."  655 408 586 23  15.5/400  rgb(75,75,75)  0px

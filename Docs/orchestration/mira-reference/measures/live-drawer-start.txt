@@ -1,0 +1,45 @@
+div.mira-dim  (box)  0 0 1440 900  15/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  15/400  rgb(75,75,75)  26px
+div.mira-n  "Empty the drawer"  239 113 199 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Nothing is saved until you say yes"  239 135 199 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  15/400  rgb(75,75,75)  0px
+h5  "What you dropped"  193 194 412 18  14/600  rgb(107,107,107)  0px
+div.mira-pp  (box)  193 222 134 115  15/400  rgb(75,75,75)  8px
+b  "CAMS statement"  205 235 106 44  14/600  rgb(17,17,17)  0px
+small  "PDF"  210 297 105 27  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  334 224 131 110  15/400  rgb(75,75,75)  8px
+b  "Health policy"  349 237 104 23  14/600  rgb(17,17,17)  0px
+small  "PDF"  345 299 104 23  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  473 224 131 110  15/400  rgb(75,75,75)  8px
+b  "Jewellery bill"  485 237 104 23  14/600  rgb(17,17,17)  0px
+small  "Photo"  488 299 104 23  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  194 345 132 112  15/400  rgb(75,75,75)  8px
+b  "Sale deed"  210 358 104 25  14/600  rgb(17,17,17)  0px
+small  "PDF"  205 420 104 25  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  333 345 132 112  15/400  rgb(75,75,75)  8px
+b  "FD receipt"  345 358 104 25  14/600  rgb(17,17,17)  0px
+small  "Photo"  349 420 104 25  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  471 344 134 115  15/400  rgb(75,75,75)  8px
+b  "Nominee letter"  489 357 104 26  14/600  rgb(17,17,17)  0px
+small  "PDF"  483 419 105 27  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  195 470 129 108  15/400  rgb(75,75,75)  8px
+b  "CAMS statement"  207 482 104 39  14/600  rgb(17,17,17)  0px
+small  "PDF, again"  209 544 104 22  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  334 468 131 110  15/400  rgb(75,75,75)  8px
+b  "Gains report"  349 481 104 23  14/600  rgb(17,17,17)  0px
+small  "PDF"  345 543 104 23  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  472 467 132 112  15/400  rgb(75,75,75)  8px
+b  "Loan statement"  484 480 106 42  14/600  rgb(17,17,17)  0px
+small  "PDF"  488 542 104 25  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  195 592 129 108  15/400  rgb(75,75,75)  8px
+b  "PAN card"  209 604 104 21  14/600  rgb(17,17,17)  0px
+small  "Photo"  207 666 104 22  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  334 590 131 110  15/400  rgb(75,75,75)  8px
+b  "Electricity bill"  345 603 104 23  14/600  rgb(17,17,17)  0px
+small  "PDF"  349 665 104 23  12/400  rgb(68,68,68)  0px
+div.mira-pp  (box)  472 589 132 112  15/400  rgb(75,75,75)  8px
+b  "Dark photo"  488 602 104 25  14/600  rgb(17,17,17)  0px
+small  "Photo"  484 664 104 25  12/400  rgb(68,68,68)  0px
+p  "12 papers, still in a pile."  655 188 586 23  15.5/400  rgb(75,75,75)  0px
+button.mira-go  "Give it all to Mira"  655 221 135 36  13.5/600  rgb(17,17,17)  99px

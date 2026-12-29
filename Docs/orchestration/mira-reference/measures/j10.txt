@@ -1,0 +1,40 @@
+div.mira-dim  (box)  0 0 1440 900  14.5/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  14.5/400  rgb(75,75,75)  26px
+div.mira-n  "Before you press"  239 113 302 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Order screen from another app, read on this device"  239 135 302 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  14.5/400  rgb(75,75,75)  0px
+h5  "What you are about to do"  193 194 412 18  14/600  rgb(107,107,107)  0px
+div.mira-frm.mira-tk  (box)  193 222 412 300  14/400  rgb(17,17,17)  8px
+h6  "Redeem"  217 244 364 25  19/600  rgb(17,17,17)  0px
+small  "Fund"  217 292 110 20  13/400  rgb(85,85,85)  0px
+i  "Alpha Flexi Cap"  327 292 254 20  17/600  rgb(29,78,216)  0px
+small  "Plan"  217 327 110 20  13/400  rgb(85,85,85)  0px
+i  "Direct, Growth"  327 327 254 20  17/600  rgb(29,78,216)  0px
+small  "Folio"  217 362 110 20  13/400  rgb(85,85,85)  0px
+i  "•••• 2210"  327 362 254 20  17/600  rgb(29,78,216)  0px
+small  "Amount"  217 398 110 20  13/400  rgb(85,85,85)  0px
+i  "₹2,00,000"  327 398 254 20  17/600  rgb(29,78,216)  0px
+span.mira-tb  "Confirm redemption"  217 442 364 45  15/600  rgb(255,255,255)  8px
+p.mira-sm  "Read something wrong? Tap it to correct it."  193 539 412 20  13.5/400  rgb(107,107,107)  0px
+p.mira-sm  "You would receive about"  655 194 586 20  13.5/400  rgb(107,107,107)  0px
+div.mira-num  "₹1,98,867"  655 216 586 46  44/600  rgb(17,17,17)  0px
+div.mira-cl  (box)  655 268 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "✓"  655 280 30 30  13/700  rgb(21,128,61)  10px
+b  "Right folio, and enough units"  698 280 208 21  15/700  rgb(17,17,17)  0px
+p  "It is Rohan’s. You hold more than this amount."  698 303 289 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 335 586 89  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "1"  655 347 30 30  13/700  rgb(138,82,0)  10px
+b  "₹380 exit load"  698 347 102 21  15/700  rgb(17,17,17)  0px
+p  "₹38,000 of this is less than a year old. ₹21,000 o"  698 371 543 42  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 424 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "2"  655 436 30 30  13/700  rgb(138,82,0)  10px
+b  "About ₹753 tax"  698 436 109 21  15/700  rgb(17,17,17)  0px
+p  "On the newer units. The older ones are within this"  698 459 446 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 491 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "3"  655 503 30 30  13/700  rgb(138,82,0)  10px
+b  "You left yourself a note"  698 503 166 21  15/700  rgb(17,17,17)  0px
+p  "“This one is for Aarav’s college.” Journal, 14 Jun"  698 527 339 21  14/400  rgb(75,75,75)  0px
+span.mira-chk  "Facts, not advice. You decide."  655 573 586 20  13/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "Show the working"  655 600 144 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Remind me on 2 January"  807 600 188 33  13.5/600  rgb(17,17,17)  99px

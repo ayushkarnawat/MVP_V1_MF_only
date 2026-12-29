@@ -1,0 +1,16 @@
+div.mira-wb1.mira-nw  (box)  248 72 560 368  14.5/400  rgb(75,75,75)  20px
+div.mira-n  "While you were away"  315 91 422 22  18/600  rgb(17,17,17)  0px
+div.mira-d  "Since Thursday, 8:40 pm"  315 113 422 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  749 93 38 38  13.3333/400  rgb(107,107,107)  12px
+p.mira-sayx  "US tech fell after new chip export limits, and Ind"  269 144 518 74  16.5/400  rgb(17,17,17)  0px
+b  "Nova Technology is down ₹6,190"  441 169 255 23  16.5/700  rgb(17,17,17)  0px
+b  "up ₹10,210"  624 194 85 23  16.5/700  rgb(17,17,17)  0px
+span  "Your money in IT companies"  269 238 183 22  14.5/400  rgb(75,75,75)  0px
+span  "₹8,75,000, or 18.4%"  647 238 140 22  14.5/600  rgb(17,17,17)  0px
+span  "Not in your prices yet"  269 277 140 22  14.5/400  rgb(75,75,75)  0px
+span  "Friday night in the US"  642 277 145 22  14.5/600  rgb(17,17,17)  0px
+button.mira-pl.mira-s  "What should I do?"  269 320 145 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "How do you know?"  422 320 151 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Talk about it"  581 320 107 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Not useful"  269 361 94 33  13.5/600  rgb(17,17,17)  99px
+div.mira-d2  "Prices of 25 Dec. News checked at 7:15 am."  269 404 518 20  13/400  rgb(107,107,107)  0px

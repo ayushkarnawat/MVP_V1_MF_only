@@ -1,0 +1,41 @@
+div.mira-crd  (box)  249 237 714 522  15/400  rgb(17,17,17)  16px
+h4  "1,000 lives, all your goals at once"  272 254 668 22  17/600  rgb(17,17,17)  0px
+button  "College"  272 285 74 31  13/600  rgb(17,17,17)  99px
+button  "House"  354 285 66 31  13/600  rgb(17,17,17)  99px
+button  "Car"  428 285 48 31  13/600  rgb(17,17,17)  99px
+button  "Retirement"  484 285 96 31  13/600  rgb(17,17,17)  99px
+button  "All together"  588 285 99 31  13/600  rgb(17,17,17)  99px
+button  "+ Your own"  695 285 92 31  13/600  rgb(255,255,255)  99px
+div  (box)  272 689 216 58  15/400  rgb(17,17,17)  12px
+small  "Lives that pay for all"  284 697 192 19  12.5/400  rgb(107,107,107)  0px
+b  "440 of 1,000"  284 716 104 22  17/600  rgb(17,17,17)  0px
+div  (box)  498 689 216 58  15/400  rgb(17,17,17)  12px
+small  "The middle life"  510 697 192 19  12.5/400  rgb(107,107,107)  0px
+b  "Short ₹2.7 lakh"  510 716 120 22  17/600  rgb(17,17,17)  0px
+div  (box)  724 689 216 58  15/400  rgb(17,17,17)  12px
+small  "1 in 10 do worse than"  736 697 192 19  12.5/400  rgb(107,107,107)  0px
+b  "Short ₹18.8 lakh"  736 716 129 22  17/600  rgb(17,17,17)  0px
+aside.mira-mp.mira-nw  (box)  988 12 440 876  15/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  15/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+span  "all your goals"  1079 86 84 19  14/400  rgb(107,107,107)  0px
+button  "Rohan"  1186 83 43 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Take my parents to Europe"  1009 142 398 26  20/600  rgb(17,17,17)  0px
+p  "Did I get this right?"  1009 180 398 23  15/400  rgb(75,75,75)  0px
+div.mira-sg  (box)  1009 209 398 150  15/400  rgb(75,75,75)  14px
+span  "Cost today"  1024 231 76 23  15/400  rgb(75,75,75)  0px
+b  "₹8 lakh"  1340 231 52 23  15/700  rgb(17,17,17)  0px
+div.mira-lgr  (box)  1024 262 368 42  15/400  rgb(75,75,75)  0px
+span  "When"  1024 272 40 23  15/400  rgb(75,75,75)  0px
+b  "in 3 years"  1324 272 68 23  15/700  rgb(17,17,17)  0px
+div.mira-lgr  (box)  1024 304 368 42  15/400  rgb(75,75,75)  0px
+span  "Cost by then, prices up 6% a year"  1024 314 229 23  15/400  rgb(75,75,75)  0px
+b  "₹9.5 lakh"  1327 314 65 23  15/700  rgb(17,17,17)  0px
+button.mira-go  "Yes, show me"  1009 370 116 36  13.5/600  rgb(17,17,17)  99px
+button  "Start again"  1133 370 101 36  13.5/600  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  15/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  15/400  rgb(17,17,17)  13px
