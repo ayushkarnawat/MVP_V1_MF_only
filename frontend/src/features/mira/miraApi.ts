@@ -10,7 +10,7 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, body?.code ? body : (body?.detail ?? `Request failed with status ${res.status}`));
 }
 
-async function miraFetch(path: string, options: RequestInit = {}): Promise<Response> {
+export async function miraFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const token = getToken();
   const headers = new Headers(options.headers);
   if (token) {

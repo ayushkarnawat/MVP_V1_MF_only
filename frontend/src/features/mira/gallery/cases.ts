@@ -20,6 +20,12 @@ import { k8 } from "../fixtures/k8";
 import { liveOpenAwayLong } from "../fixtures/liveOpenAwayLong";
 import { liveOpenWhy } from "../fixtures/liveOpenWhy";
 import { liveOpenWhatToDo } from "../fixtures/liveOpenWhatToDo";
+import { liveLivesCollege } from "../fixtures/live-lives-college";
+import { liveLivesOneLife } from "../fixtures/live-lives-one-life";
+import { liveLivesRetirement } from "../fixtures/live-lives-retirement";
+import { liveLivesAll } from "../fixtures/live-lives-all";
+import { liveLivesOwnAsk } from "../fixtures/live-lives-own-ask";
+import { liveLivesOwnCard } from "../fixtures/live-lives-own-card";
 import type { GalleryCase } from "../uiTypes";
 
 export const GALLERY_CASES: GalleryCase[] = [
@@ -45,6 +51,12 @@ export const GALLERY_CASES: GalleryCase[] = [
   liveOpenAwayLong,
   liveOpenWhy,
   liveOpenWhatToDo,
+  liveLivesCollege,
+  liveLivesOneLife,
+  liveLivesRetirement,
+  liveLivesAll,
+  liveLivesOwnAsk,
+  liveLivesOwnCard,
 ];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {

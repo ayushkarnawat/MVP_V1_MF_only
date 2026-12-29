@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import type { ContractBWealth } from "@/types/qaFixes";
 import { PageSearch } from "@/components/search/PageSearch";
 import { useWealthSeries } from "@/components/wealth-graph/useWealthSeries";
@@ -6,7 +6,7 @@ import { rowsInScope } from "@/lib/freshness/format";
 import { useFreshness } from "@/lib/freshness/useFreshness";
 import { paths } from "@/shell/nav/paths";
 import { useAppNavigate } from "@/shell/nav/useAppNavigate";
-import { BriefingCard, useMira } from "@/shell";
+import { BriefingCard, LivesView, useMira } from "@/shell";
 import { useImport, useScope } from "../../shell/scope/ScopeContext";
 import {
   getAllocation,
@@ -45,7 +45,7 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
   const todayIso = today ?? istToday();
   const { viewMode, memberId, scopeKey, selectedMember, userId, setMember, setAggregate } = useScope();
   const { openImport } = useImport();
-  const { openMira } = useMira();
+  const { openMira, activeSheet, closeSheet } = useMira();
   const navigate = useAppNavigate();
   const freshness = useFreshness();
   const scopedFreshness = freshness.data ? rowsInScope(freshness.data.rows, { viewMode, memberId }) : undefined;
@@ -158,27 +158,37 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
       </div>
 
       <div data-testid="home-wealth" data-mira-card="home-wealth">
-        <WealthCard
-          status={wealth.status}
-          data={wealth.data}
-          scope={viewMode}
-          memberName={selectedMember?.name ?? null}
-          period={period}
-          onPeriodChange={handlePeriodChange}
-          customRange={draftRange}
-          onCustomRangeChange={handleRangeChange}
-          today={todayIso}
-          benchmarkOptions={benchmarkOptions}
-          benchmarks={selectedBenchmarks}
-          onBenchmarksChange={handleBenchmarksChange}
-          hidden={hidden}
-          onToggleHidden={() => setHidden(value => !value)}
-          onRetry={wealth.retry}
-          refreshing={wealth.refreshing}
-          onImport={importForScope}
-          onInfo={() => openMira({ ask: "How is this calculated?", page: { route: "/home", card: "home-wealth" } })}
-          contractWealth={contractWealth}
-        />
+        {activeSheet === "lives" ? (
+          <Suspense fallback={null}>
+            <LivesView
+              memberName={selectedMember?.name ?? undefined}
+              hidden={hidden}
+              onClose={() => closeSheet?.()}
+            />
+          </Suspense>
+        ) : (
+          <WealthCard
+            status={wealth.status}
+            data={wealth.data}
+            scope={viewMode}
+            memberName={selectedMember?.name ?? null}
+            period={period}
+            onPeriodChange={handlePeriodChange}
+            customRange={draftRange}
+            onCustomRangeChange={handleRangeChange}
+            today={todayIso}
+            benchmarkOptions={benchmarkOptions}
+            benchmarks={selectedBenchmarks}
+            onBenchmarksChange={handleBenchmarksChange}
+            hidden={hidden}
+            onToggleHidden={() => setHidden(value => !value)}
+            onRetry={wealth.retry}
+            refreshing={wealth.refreshing}
+            onImport={importForScope}
+            onInfo={() => openMira({ ask: "How is this calculated?", page: { route: "/home", card: "home-wealth" } })}
+            contractWealth={contractWealth}
+          />
+        )}
       </div>
 
       <BriefingCard />

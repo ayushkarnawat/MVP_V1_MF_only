@@ -2,6 +2,8 @@ import { AnswerBlocks } from "../AnswerBlocks";
 import { BriefingPopup } from "../BriefingPopup";
 import { Composer } from "../Composer";
 import { ContextChips } from "../ContextChips";
+import { Dots } from "../lives/Dots";
+import { LivesPanel } from "../lives/LivesPanel";
 import { PanelHeader } from "../PanelHeader";
 import { StartView } from "../StartView";
 import { Talk } from "../Talk";
@@ -18,6 +20,51 @@ const place = ([left, top, width, height]: Mark["box"]) => ({ left, top, width, 
 
 /** One approved screen, drawn with the real components. The look check compares it with the picture. */
 export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: string }) {
+  if (item.lives) {
+    const l = item.lives;
+    return (
+      <div className="mira-shot mira-live" id="mira-lv-lives" data-theme={theme}>
+        <div className="mira-stage">
+          <Dots
+            title={l.title}
+            activeKey={l.activeKey}
+            scenarios={[
+              { key: "college", label: "College" },
+              { key: "house", label: "House" },
+              { key: "car", label: "Car" },
+              { key: "retire", label: "Retirement" },
+              { key: "all", label: "All together" },
+              { key: "new", label: "+ Your own" },
+            ]}
+            lives={l.lives}
+            selectedLife={l.selectedLife}
+            staticMode
+            onSelectScenario={nothing}
+            onSelectLife={nothing}
+          />
+          <LivesPanel
+            lookingAt={l.lookingAt}
+            memberName={l.memberName}
+            question={l.question}
+            subtitle={l.subtitle}
+            mode={l.mode}
+            ownMode={l.ownMode}
+            sliders={l.sliders}
+            todayPricesNote={l.todayPricesNote}
+            savingSlider={l.savingSlider}
+            allGoals={l.allGoals}
+            allHelp={l.allHelp}
+            oneLife={l.oneLife}
+            ownDraft={l.ownDraft}
+            staticMode
+          />
+          <button type="button" className="mira-pl mira-again" data-again="">
+            Open it again
+          </button>
+        </div>
+      </div>
+    );
+  }
   const isLiveOpen = item.name.startsWith("live-open-");
   const isPopupOnly = Boolean(item.popup) && !isLiveOpen;
   const bare = item.turns.length === 0 && !item.briefing && !item.sheet;
