@@ -172,6 +172,20 @@ export const MIRA_COPY: Record<Lang, {
   endVoiceChat: string;
   voiceChatInputPlaceholder: string;
   voiceFailed: string;
+  maxFileSizeError: string;
+  binPortfolio: string;
+  binVault: string;
+  binGoldProperty: string;
+  binOneQuestion: string;
+  binLeftOut: string;
+  papersSavedInPlaces: string;
+  jobExpiredText: string;
+  orderCheckAboutToDo: string;
+  orderCheckDefaultHeading: string;
+  monthWhat: string;
+  monthAmount: string;
+  monthDayOfMonth: string;
+  monthWeekdays: readonly string[];
 }> = {
   en: {
     name: "Mira",
@@ -355,6 +369,20 @@ export const MIRA_COPY: Record<Lang, {
     endVoiceChat: "End voice chat",
     voiceChatInputPlaceholder: "Or type here",
     voiceFailed: "I could not hear that clearly. Please try again or type.",
+    maxFileSizeError: "A file can be at most 20 MB.",
+    binPortfolio: "Portfolio",
+    binVault: "Vault",
+    binGoldProperty: "Gold and property",
+    binOneQuestion: "One question",
+    binLeftOut: "Left out",
+    papersSavedInPlaces: "{n} papers saved in their places.",
+    jobExpiredText: "This preview expired. Please add the files again.",
+    orderCheckAboutToDo: "What you are about to do",
+    orderCheckDefaultHeading: "Order",
+    monthWhat: "What",
+    monthAmount: "Amount",
+    monthDayOfMonth: "Day of month",
+    monthWeekdays: ["M", "T", "W", "T", "F", "S", "S"],
   },
   hi: {
     name: "Mira",
@@ -534,6 +562,20 @@ export const MIRA_COPY: Record<Lang, {
     endVoiceChat: "आवाज़ वाली बातचीत बंद कीजिए",
     voiceChatInputPlaceholder: "या यहाँ लिखिए",
     voiceFailed: "मैं साफ़ नहीं सुन पाई। कृपया फिर कोशिश कीजिए या लिखिए।",
+    maxFileSizeError: "एक फ़ाइल 20 MB तक की हो सकती है।",
+    binPortfolio: "पोर्टफ़ोलियो",
+    binVault: "वॉल्ट",
+    binGoldProperty: "सोना और संपत्ति",
+    binOneQuestion: "एक सवाल",
+    binLeftOut: "छोड़ा गया",
+    papersSavedInPlaces: "{n} काग़ज़ अपनी जगह सेव हो गए।",
+    jobExpiredText: "यह प्रीव्यू समाप्त हो गया। कृपया फ़ाइलें फिर से जोड़िए।",
+    orderCheckAboutToDo: "आप यह करने जा रहे हैं",
+    orderCheckDefaultHeading: "ऑर्डर",
+    monthWhat: "क्या",
+    monthAmount: "रक़म",
+    monthDayOfMonth: "महीने की तारीख़",
+    monthWeekdays: ["सो", "मं", "बु", "गु", "शु", "श", "र"],
   },
 };
 
