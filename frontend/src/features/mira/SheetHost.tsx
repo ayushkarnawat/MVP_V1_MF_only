@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/apiClient";
 import { MIRA_COPY } from "./copy";
 import { DraftCard } from "./DraftCard";
 import { getSheet } from "./miraApi";
 import type { Do, Lang, Sheet, WideSheet } from "./types";
 import { WideSheetView } from "./WideSheet";
+
+const LazyPitchCheck = lazy(() => import("./pitch/PitchCheck").then(m => ({ default: m.PitchCheck })));
 
 export interface SheetHostProps {
   sheet: Sheet;
@@ -17,6 +19,13 @@ export interface SheetHostProps {
 
 /** Any wide sheet that needs nothing but its blocks. A sheet with a screen of its own is chosen here by its name. */
 export function SheetHost({ sheet, id, memberId, language = "en", onDo, onClose }: SheetHostProps) {
+  if (sheet === "pitch") {
+    return (
+      <Suspense fallback={null}>
+        <LazyPitchCheck id={id} memberId={memberId} language={language} onDo={onDo} onClose={onClose} />
+      </Suspense>
+    );
+  }
   const copy = MIRA_COPY[language];
   const [data, setData] = useState<WideSheet | null>(null);
   const [busy, setBusy] = useState(true);

@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router";
 import { AnswerBlocks } from "../AnswerBlocks";
 import { BriefingPopup } from "../BriefingPopup";
 import { Composer } from "../Composer";
@@ -5,6 +6,8 @@ import { ContextChips } from "../ContextChips";
 import { Dots } from "../lives/Dots";
 import { LivesPanel } from "../lives/LivesPanel";
 import { PanelHeader } from "../PanelHeader";
+import { PitchCheck } from "../pitch/PitchCheck";
+import { PromiseBook } from "../promises/PromiseBook";
 import { StartView } from "../StartView";
 import { Talk } from "../Talk";
 import { Toast } from "../Toast";
@@ -110,7 +113,21 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
           item.turns.map(turn => (
             <div key={turn.id} className="mira-turn">
               <div className="mira-qq">{turn.question}</div>
-              <AnswerBlocks blocks={turn.blocks} staticMode />
+              {item.brochure ? (
+                <div className="mira-aa">
+                  <div className="mira-ph2">
+                    <div className="mira-bro">
+                      <b>{item.brochure.title}</b>
+                      <span>{item.brochure.headline}</span>
+                      <small>{item.brochure.sub}</small>
+                    </div>
+                    <p>{item.brochure.note}</p>
+                  </div>
+                  <AnswerBlocks blocks={turn.blocks} bare staticMode />
+                </div>
+              ) : (
+                <AnswerBlocks blocks={turn.blocks} staticMode />
+              )}
             </div>
           ))
         )}
@@ -128,7 +145,7 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
   return (
     <div
       className={item.name.startsWith("live-") ? "mira-shot mira-live" : "mira-shot"}
-      id={`mira-${item.name}`}
+      id={item.name === "live-pitch-result" ? "mira-lv-pitch" : `mira-${item.name}`}
       data-theme={theme}
     >
       <div className="mira-stage">
@@ -138,7 +155,20 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
             {fill.text}
           </span>
         ))}
-        {item.sheet ? (
+        {item.pitch ? (
+          <>
+            <PitchCheck staticData={item.pitch} staticMode onClose={nothing} />
+            {item.pitch.variant === "live" && (
+              <button type="button" className="mira-pl mira-again" data-again="">
+                Open it again
+              </button>
+            )}
+          </>
+        ) : item.promises ? (
+          <MemoryRouter>
+            <PromiseBook staticData={item.promises} staticMode />
+          </MemoryRouter>
+        ) : item.sheet ? (
           <WideSheetView sheet={item.sheet} staticMode onClose={nothing} />
         ) : isLiveOpen ? (
           <>
