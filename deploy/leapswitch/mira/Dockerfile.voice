@@ -7,16 +7,24 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# fastapi and uvicorn match backend/requirements.txt; sherpa-onnx, faster-whisper and numpy are pinned for voice inference.
-RUN pip install --no-cache-dir \
+# fastapi and uvicorn match backend/requirements.txt; sherpa-onnx, faster-whisper, av and numpy are pinned for voice inference.
+RUN python -m pip install --no-cache-dir \
     fastapi==0.141.1 \
     uvicorn==0.52.1 \
-    sherpa-onnx==1.10.42 \
+    sherpa-onnx==2.0.4 \
     faster-whisper==1.1.0 \
+    av==14.2.0 \
     numpy==2.2.1
 
-COPY voice_server.py ./voice_server.py
+RUN useradd --create-home --shell /usr/sbin/nologin --uid 10001 voice
+
+COPY --chown=voice:voice voice_server.py ./voice_server.py
+
+USER voice
 
 EXPOSE 8010
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)"]
 
 CMD ["uvicorn", "voice_server:app", "--host", "0.0.0.0", "--port", "8010"]
