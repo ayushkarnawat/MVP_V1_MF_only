@@ -25,18 +25,10 @@ export interface SheetHostProps {
   onClose: () => void;
 }
 
-/** Any wide sheet that needs nothing but its blocks. A sheet with a screen of its own is chosen here by its name. */
-export function SheetHost({
-  sheet,
-  id,
-  job,
-  memberId,
-  language = "en",
-  onJobUpdate,
-  onJobDone,
-  onDo,
-  onClose,
-}: SheetHostProps) {
+/** A sheet that loads itself is chosen here by its name. All the others share one request below. */
+export function SheetHost(props: SheetHostProps) {
+  const { sheet, id, job, memberId, language = "en", onJobUpdate, onJobDone, onDo, onClose } = props;
+  const copy = MIRA_COPY[language];
   if (sheet === "pitch") {
     return (
       <Suspense fallback={null}>
@@ -44,6 +36,37 @@ export function SheetHost({
       </Suspense>
     );
   }
+  if (sheet === "drawer" && job) {
+    return (
+      <Suspense fallback={null}>
+        <LazyDrawer job={job} language={language} onUpdate={onJobUpdate} onDone={onJobDone} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  if (sheet === "activity") {
+    return (
+      <WideSheetView
+        sheet={{ sheet, id: id ?? "", title: copy.activityTitle, subtitle: copy.activitySub, left: [], right: [] }}
+        language={language}
+        onClose={onClose}
+      >
+        <Suspense fallback={null}>
+          <LazyActivity language={language} onOpenJob={j => { onJobUpdate?.(j); onClose(); }} />
+        </Suspense>
+      </WideSheetView>
+    );
+  }
+  return <LoadedSheet {...props} />;
+}
+
+function LoadedSheet({
+  sheet,
+  id,
+  memberId,
+  language = "en",
+  onDo,
+  onClose,
+}: SheetHostProps) {
   const copy = MIRA_COPY[language];
   const [data, setData] = useState<WideSheet | null>(null);
   const [busy, setBusy] = useState(true);
@@ -69,20 +92,6 @@ export function SheetHost({
     return () => controller.abort();
   }, [sheet, part, memberId]);
 
-  if (sheet === "drawer" && job) {
-    return (
-      <Suspense fallback={null}>
-        <LazyDrawer
-          job={job}
-          language={language}
-          onUpdate={onJobUpdate}
-          onDone={onJobDone}
-          onClose={onClose}
-        />
-      </Suspense>
-    );
-  }
-
   const shown: WideSheet = data ?? { sheet, id: id ?? "", title: busy ? copy.loading : copy.name, subtitle: "", left: [], right: [] };
 
   if (sheet === "order" && data) {
@@ -106,16 +115,6 @@ export function SheetHost({
       </Suspense>
     );
   }
-  if (sheet === "activity") {
-    return (
-      <WideSheetView sheet={{ ...shown, title: copy.activityTitle, subtitle: copy.activitySub }} language={language} busy={busy} error={error} onClose={onClose}>
-        <Suspense fallback={null}>
-          <LazyActivity language={language} onOpenJob={j => { onJobUpdate?.(j); onClose(); }} />
-        </Suspense>
-      </WideSheetView>
-    );
-  }
-
   return (
     <WideSheetView
       sheet={shown}

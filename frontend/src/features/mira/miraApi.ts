@@ -391,3 +391,36 @@ export async function deletePromise(id: string, signal?: AbortSignal): Promise<v
     signal,
   });
 }
+
+export async function setPreferences(body: { language?: Lang; popup?: boolean }): Promise<MiraStatus> {
+  const res = await miraFetch("/mira/preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return (await res.json()) as MiraStatus;
+}
+
+export async function postVoice(
+  sound: Blob,
+  signal?: AbortSignal,
+): Promise<{ text: string; language: Lang; chips: Chip[] }> {
+  const form = new FormData();
+  form.append("sound", sound, "voice.webm");
+  const res = await miraFetch("/mira/voice", {
+    method: "POST",
+    body: form,
+    signal,
+  });
+  return (await res.json()) as { text: string; language: Lang; chips: Chip[] };
+}
+
+export async function speakTurn(turnId: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await miraFetch("/mira/speak", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ turn_id: turnId }),
+    signal,
+  });
+  return res.blob();
+}

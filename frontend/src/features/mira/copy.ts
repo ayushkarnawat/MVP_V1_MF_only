@@ -156,6 +156,22 @@ export const MIRA_COPY: Record<Lang, {
   promiseAddFileBtn: string;
   promiseSayItBtn: string;
   promiseDraftTitle: string;
+  languageLabel: string;
+  languageEnglish: string;
+  languageHindi: string;
+  talkAriaLabel: string;
+  talkRecordingAriaLabel: string;
+  talkPlaceholder: string;
+  micDeniedText: string;
+  heardHint: string;
+  readAloud: string;
+  stopSpeaking: string;
+  voiceChatBanner: string;
+  voiceChatListening: string;
+  voiceChatDeletedNote: string;
+  endVoiceChat: string;
+  voiceChatInputPlaceholder: string;
+  voiceFailed: string;
 }> = {
   en: {
     name: "Mira",
@@ -323,10 +339,26 @@ export const MIRA_COPY: Record<Lang, {
     promiseAddFileBtn: "Add a photo or PDF",
     promiseSayItBtn: "Say it",
     promiseDraftTitle: "Message to the insurer",
+    languageLabel: "Language",
+    languageEnglish: "English",
+    languageHindi: "हिन्दी",
+    talkAriaLabel: "Hold to talk",
+    talkRecordingAriaLabel: "Recording. Release or tap to stop",
+    talkPlaceholder: "Type, or hold to talk",
+    micDeniedText: "Microphone access is off. Type your question below instead.",
+    heardHint: "What I heard. Tap a word to fix it.",
+    readAloud: "Read aloud",
+    stopSpeaking: "Stop speaking",
+    voiceChatBanner: "Voice is on. Mira speaks its answers.",
+    voiceChatListening: "Listening. Ask the next question when you are ready.",
+    voiceChatDeletedNote: "Your voice is deleted as soon as it is written down.",
+    endVoiceChat: "End voice chat",
+    voiceChatInputPlaceholder: "Or type here",
+    voiceFailed: "I could not hear that clearly. Please try again or type.",
   },
   hi: {
     name: "Mira",
-    subtitle: "AI है, सलाहकार नहीं",
+    subtitle: "AI, सलाहकार नहीं",
     testSubtitle: "AI, परीक्षण संस्करण",
     panelAriaLabel: "Mira पैनल",
     closeAriaLabel: "Mira बंद कीजिए",
@@ -486,6 +518,22 @@ export const MIRA_COPY: Record<Lang, {
     promiseAddFileBtn: "फ़ोटो या PDF जोड़िए",
     promiseSayItBtn: "बोलकर बताइए",
     promiseDraftTitle: "बीमा कंपनी को संदेश",
+    languageLabel: "भाषा",
+    languageEnglish: "English",
+    languageHindi: "हिन्दी",
+    talkAriaLabel: "बोलने के लिए दबाएँ",
+    talkRecordingAriaLabel: "रिकॉर्ड हो रहा है। रोकने के लिए छोड़ें या दबाएँ",
+    talkPlaceholder: "लिखिए, या बोलने के लिए दबाएँ",
+    micDeniedText: "माइक्रोफ़ोन बंद है। नीचे लिखकर पूछिए।",
+    heardHint: "मैंने यह सुना। ठीक करने के लिए शब्द दबाएँ।",
+    readAloud: "सुनाइए",
+    stopSpeaking: "बोलना रोकिए",
+    voiceChatBanner: "आवाज़ चालू है। Mira बोलकर जवाब देगी।",
+    voiceChatListening: "सुन रही हूँ। तैयार हों तो अगला सवाल पूछिए।",
+    voiceChatDeletedNote: "लिखने के बाद आवाज़ मिटा दी गई।",
+    endVoiceChat: "आवाज़ वाली बातचीत बंद कीजिए",
+    voiceChatInputPlaceholder: "या यहाँ लिखिए",
+    voiceFailed: "मैं साफ़ नहीं सुन पाई। कृपया फिर कोशिश कीजिए या लिखिए।",
   },
 };
 

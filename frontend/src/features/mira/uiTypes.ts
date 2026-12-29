@@ -2,7 +2,7 @@
 import type { PointsIn } from "./miraApi";
 import type { PitchStaticData } from "./pitch/PitchCheck";
 import type { PromiseBookStaticData } from "./promises/PromiseBook";
-import type { Do, Row, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
+import type { Do, Lang, Row, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
 
 export type Mark = { kind: "lit" | "pointer" | "circle" | "fill"; box: [number, number, number, number]; label?: string };
 export interface ToastItem { text: string; onUndo?: () => void }
@@ -65,6 +65,19 @@ export interface GalleryCase {
   greetingName?: string;
   suggestions?: string[];
   placeholder?: string;
+  language?: Lang;
+  languageMenuOpen?: boolean;
+  heard?: { text: string; chips: Chip[] };
+  talkButton?: boolean;
+  liveLang?: {
+    lang: Lang;
+    lookingAt: string;
+    question: string;
+    lead: string;
+    rows: { label: string; value: string }[];
+    check: string;
+    buttons: string[];
+  };
   highlightBox?: [number, number, number, number];
   fills?: { box: [number, number]; text: string }[];
   popup?: boolean;
@@ -128,4 +141,5 @@ export interface UseMiraValue {
   circleRange?: { chart: string; series: string; fromIndex: number; toIndex: number } | null;
   setCircleRange?: (range: { chart: string; series: string; fromIndex: number; toIndex: number } | null) => void;
   registerCircleChart?: (reg: CircleChartRegistration | null) => void;
+  setLanguage?: (language: Lang) => Promise<void>;
 }

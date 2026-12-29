@@ -18,7 +18,7 @@ import { BriefingPopup } from "./BriefingPopup";
 import { pickBiggestMove } from "./circle/pick";
 import { MIRA_COPY } from "./copy";
 import type { SendReact } from "./KnowsAboutYou";
-import { askMira, getBriefing, getMiraStatus, postPoints, sendReaction, changeMemory, type PointsIn } from "./miraApi";
+import { askMira, getBriefing, getMiraStatus, postPoints, sendReaction, changeMemory, setPreferences, type PointsIn } from "./miraApi";
 import { createJob, listJobs, undoJob } from "./jobsApi";
 import { DropAnywhere } from "./jobs/DropAnywhere";
 import { Toast } from "./Toast";
@@ -116,6 +116,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [lastCircle, setLastCircle] = useState<{ body: PointsIn; dates: string[]; turnId: string } | null>(null);
   const [circleRange, setCircleRange] = useState<{ chart: string; series: string; fromIndex: number; toIndex: number } | null>(null);
   const [activeJob, setActiveJob] = useState<Job | null>(null);
+  const [languageBusy, setLanguageBusy] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const lastAskRef = useRef<
@@ -317,7 +318,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [overridePage, location.pathname, viewMode, memberId, whoLabel]);
 
   const runAsk = useCallback(
-    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain) => {
+    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain & { language?: Lang }) => {
       lastAskRef.current = { kind: "ask", args: [text, pagePatch, again] };
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -346,7 +347,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           thread_id: threadId,
           chips: currentChips,
           page,
-          language: status?.language ?? "en",
+          language: again?.language ?? status?.language ?? "en",
           source: again ? "button" : "typed",
           ...(again?.sliders ? { sliders: again.sliders } : {}),
         },
@@ -602,6 +603,29 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     );
   }, [runPoints, viewMode, memberId]);
 
+  const handleChangeLanguage = useCallback(
+    async (nextLang: Lang) => {
+      if (!status || status.language === nextLang || languageBusy) return;
+      const prevStatus = status;
+      setLanguageBusy(true);
+      setStatus({ ...status, language: nextLang });
+      try {
+        const updated = await setPreferences({ language: nextLang });
+        setStatus(updated);
+        const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
+        if (lastTurn) {
+          runAsk(lastTurn.question, undefined, { replace: lastTurn.id, language: nextLang });
+        }
+      } catch (err) {
+        setStatus(prevStatus);
+        showToast(failedWords(err));
+      } finally {
+        setLanguageBusy(false);
+      }
+    },
+    [status, languageBusy, turns, runAsk, showToast, failedWords],
+  );
+
   const value = useMemo<UseMiraValue>(
     () => ({
       status,
@@ -616,8 +640,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       circleRange,
       setCircleRange,
       registerCircleChart,
+      setLanguage: handleChangeLanguage,
     }),
-    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart],
+    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage],
   );
 
   const popupPortal =
@@ -706,6 +731,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
               close();
               void navigate("/profile/data-privacy");
             }}
+            onChangeLanguage={handleChangeLanguage}
+            languageBusy={languageBusy}
+            onShowToast={text => showToast(text)}
           />
         </Suspense>
       )}

@@ -53,6 +53,10 @@ import { n1 } from "../fixtures/n1";
 import { n2 } from "../fixtures/n2";
 import { n3 } from "../fixtures/n3";
 import { livePitchResult } from "../fixtures/livePitchResult";
+import { j12 } from "../fixtures/j12";
+import { liveLangEnglish } from "../fixtures/live-lang-english";
+import { liveLangHindi } from "../fixtures/live-lang-hindi";
+import { n5 } from "../fixtures/n5";
 import type { GalleryCase } from "../uiTypes";
 
 export const GALLERY_CASES: GalleryCase[] = [
@@ -111,6 +115,10 @@ export const GALLERY_CASES: GalleryCase[] = [
   n2,
   n3,
   livePitchResult,
+  j12,
+  liveLangEnglish,
+  liveLangHindi,
+  n5,
 ];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {
