@@ -1,4 +1,4 @@
-export type ReportKind = "tax" | "journal" | "what_if";
+export type ReportKind = "tax" | "journal" | "what_if" | "mira_receipt";
 
 export interface PrintKvItem {
   key: string;

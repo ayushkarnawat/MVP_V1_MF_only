@@ -9,7 +9,7 @@ from app.services.vault.documents import _no_pan, _owned
 
 def _report(db, user_id, document_id) -> VaultDocument:
     doc = _owned(db, user_id, document_id)
-    if doc.kind != 'report' or doc.report_kind not in ('tax', 'journal', 'what_if'):
+    if doc.kind != 'report' or doc.report_kind not in ('tax', 'journal', 'what_if', 'mira_receipt'):
         raise ObjectNotFound('Report not found')
     return doc
 

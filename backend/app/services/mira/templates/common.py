@@ -60,6 +60,8 @@ TEXTS = {
     "error.bad_file": {"en": ("I can't read this file. PDF, JPG and PNG work, up to 20 MB.",), "hi": ("यह फ़ाइल मैं नहीं पढ़ सकती। 20 MB तक की PDF, JPG और PNG चलती हैं।",)},
     "error.changed": {"en": ("Something changed since. Please look again.",), "hi": ("इस बीच कुछ बदल गया है। कृपया फिर से देखिए।",)},
     "error.expired": {"en": ("This waited too long, so I dropped it. Nothing was saved.",), "hi": ("इसे बहुत देर हो गई, इसलिए इसे हटा दिया। कुछ भी सेव नहीं हुआ।",)},
+    "error.report_busy": {"en": ("Another report is being made. Please try again in a minute.",), "hi": ("एक रिपोर्ट अभी बन रही है। एक मिनट बाद फिर कोशिश कीजिए।",)},
+    "error.pack_off": {"en": ("This part of Mira is switched off for now.",), "hi": ("Mira का यह हिस्सा अभी बंद है।",)},
     "error.failed": {"en": ("I couldn't finish that. Please try again.",), "hi": ("यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",)},
     "error.figure_check": {"en": ("I couldn't check every figure, so here are only the ones I could.",), "hi": ("मैं हर आँकड़ा नहीं जाँच सकी, इसलिए सिर्फ़ जाँचे हुए आँकड़े ये हैं।",)},
     "step.reading_portfolio": {"en": ("Reading your portfolio",), "hi": ("आपका पोर्टफोलियो देख रही हूँ",)},

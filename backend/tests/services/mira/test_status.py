@@ -1,0 +1,118 @@
+from datetime import date, datetime, timezone
+
+import pytest
+from sqlalchemy import select
+
+from app.models.admin import AdminUser
+from app.models.admin_modules import ContentVersion
+from app.models.mira import MiraBriefing, MiraFeedback, MiraInvestigation, MiraJob, MiraMemory, MiraPreference, MiraReceipt, MiraThread, MiraTurn, MiraUsageDaily
+from app.models.user import User
+from app.services.legal.consent import ConsentEvidence
+from app.services.mira.errors import MiraError
+from app.services.mira.status import CONSENT_KEYS, load_status, set_consent, set_preferences
+
+EVIDENCE = ConsentEvidence(None, None, None, None)
+
+
+def make_user(db):
+    user = User(phone_number="+919000000011", created_at=datetime.now(timezone.utc))
+    db.add(user)
+    db.flush()
+    return user
+
+
+def publish(db, keys=CONSENT_KEYS, version=1):
+    admin = db.scalar(select(AdminUser))
+    if admin is None:
+        admin = AdminUser(name="Invented Publisher", email="publisher@example.test", role="owner", status="active")
+        db.add(admin)
+        db.flush()
+    for key in keys:
+        db.add(ContentVersion(kind="consent", key=key, version=version, body={"text": "Synthetic published notice"}, status="published", effective_from=date(2020, 1, 1), created_by=admin.id, approved_by=admin.id))
+    db.flush()
+
+
+def test_status_off_when_flag_off(db_session):
+    assert load_status(db_session, make_user(db_session)).enabled is False
+
+
+def test_unpublished_consent_cannot_be_given_but_can_be_withdrawn(db_session):
+    user = make_user(db_session)
+    with pytest.raises(MiraError, match="consent_needed"):
+        set_consent(db_session, user, "mira", True, EVIDENCE)
+    assert set_consent(db_session, user, "mira", False, EVIDENCE).consent == dict.fromkeys(CONSENT_KEYS)
+
+
+def test_withdrawing_mira_withdraws_the_rest(db_session):
+    from test_tables import seed_owned
+    user = make_user(db_session)
+    publish(db_session)
+    for key in CONSENT_KEYS:
+        assert set_consent(db_session, user, key, True, EVIDENCE).consent[key] is not None
+    seed_owned(db_session, user)
+    done = MiraJob(user_id=user.id, kind="note", status="done")
+    db_session.add(done)
+    db_session.flush()
+    done_id = done.id
+    result = set_consent(db_session, user, "mira", False, EVIDENCE)
+    assert result.consent == dict.fromkeys(CONSENT_KEYS)
+    for cls in (MiraThread, MiraTurn, MiraMemory, MiraReceipt, MiraBriefing, MiraFeedback, MiraInvestigation):
+        assert db_session.scalar(select(cls)) is None
+    assert [j.id for j in db_session.scalars(select(MiraJob))] == [done_id]
+
+
+def test_current_published_version_is_required(db_session):
+    user = make_user(db_session)
+    publish(db_session, ("mira",))
+    assert set_consent(db_session, user, "mira", True, EVIDENCE).consent["mira"]
+    publish(db_session, ("mira",), version=2)
+    assert load_status(db_session, user).consent["mira"] is None
+
+
+def test_preferences_and_daily_usage(db_session):
+    from app.services.mira.dates import today_ist
+    user = make_user(db_session)
+    db_session.add(MiraUsageDaily(user_id=user.id, day=today_ist(), questions=59))
+    db_session.flush()
+    status = set_preferences(db_session, user, language="hi", popup=False)
+    assert (status.language, status.popup, status.questions_left) == ("hi", False, 1)
+    assert db_session.get(MiraPreference, user.id).language == "hi"
+
+
+def test_questions_left_stops_at_zero_and_uses_indian_day(db_session, monkeypatch):
+    from datetime import timedelta
+    import app.services.mira.status as status_module
+    day = date(2026, 12, 29)
+    monkeypatch.setattr(status_module, 'today_ist', lambda: day)
+    user = make_user(db_session)
+    db_session.add_all([MiraUsageDaily(user_id=user.id, day=day, questions=65),
+                       MiraUsageDaily(user_id=user.id, day=day - timedelta(days=1), questions=1)])
+    db_session.flush()
+    assert load_status(db_session, user).questions_left == 0
+
+
+def test_mira_error_uses_approved_language():
+    from app.services.mira.templates.common import TEXTS
+    error = MiraError('consent_needed', 'hi')
+    assert error.status_code == 403
+    assert error.message == TEXTS['error.consent_needed']['hi'][0]
+
+
+def test_sheet_registry_and_member_access(db_session, monkeypatch):
+    from uuid import uuid4
+    import app.services.mira as mira
+    from app.services.mira import load_sheet, sheet
+    from app.services.mira.schemas import WideSheet
+    monkeypatch.setattr(mira, '_sheets', {})
+    user = make_user(db_session)
+
+    @sheet('drawer')
+    def drawer(db, owner, **params):
+        assert owner.id == user.id
+        return WideSheet(sheet='drawer', id='synthetic', title='', subtitle='', left=[], right=[])
+
+    assert load_sheet(db_session, user, 'drawer').id == 'synthetic'
+    with pytest.raises(MiraError, match='not_found'):
+        load_sheet(db_session, user, 'drawer', member_id=str(uuid4()))
+    with pytest.raises(MiraError, match='not_found'):
+        load_sheet(db_session, user, 'order')

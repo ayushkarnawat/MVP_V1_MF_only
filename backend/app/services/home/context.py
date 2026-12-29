@@ -9,6 +9,7 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from app.core.decimal_utils import quantize_amount
 from app.models.enums import SchemeSource
 from app.models.reference import Scheme
 from app.models.user import User
@@ -84,6 +85,21 @@ def resolve_scope(
         members=members,
         member_name=member.name,
     )
+
+
+def valued_amounts_by_scheme(holdings) -> dict[str, Decimal]:
+    """Per-scheme sum of the per-row quantized current values (rows repeat per member/plan).
+
+    The single source of Home's total: Home, the news weight_pct and Mira all use it.
+    """
+    amounts: dict[str, Decimal] = {}
+    for row in holdings:
+        if row.nav_unavailable or row.current_value is None:
+            continue
+        amounts[row.scheme_id] = amounts.get(row.scheme_id, Decimal("0.00")) + quantize_amount(
+            Decimal(row.current_value)
+        )
+    return amounts
 
 
 def _calendar_days(start: date, end: date) -> list[date]:

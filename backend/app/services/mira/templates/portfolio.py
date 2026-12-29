@@ -32,5 +32,12 @@ TEXTS = {
         "hi": ("{since} से **{put_in}** लगाए गए और **{taken_out}** निकाले गए।", "{since} के बाद **{put_in}** का निवेश हुआ और **{taken_out}** निकले।", "{since} से आया पैसा: **{put_in}**। निकला पैसा: **{taken_out}**।")},
     "portfolio.benchmark_gap.ahead": {"en": ("{who:S} money did better than {benchmark} by **{gap}** a year since {since}.",), "hi": ("{since} से {who:ke} पैसे का रिटर्न {benchmark} से सालाना **{gap}** ज़्यादा रहा।",)},
     "portfolio.benchmark_gap.behind": {"en": ("{who:S} money did less well than {benchmark}, by **{gap}** a year since {since}.",), "hi": ("{since} से {who:ke} पैसे का रिटर्न {benchmark} से सालाना **{gap}** कम रहा।",)},
+    "portfolio.not_counted": {"en": ("Not counted, because there is no price: {items}.",), "hi": ("दाम नहीं मिला, इसलिए नहीं गिना गया: {items}।",)},
+    "portfolio.early_history": {"en": ("Older transactions of folio {folio} are missing, so its figures may be off.",), "hi": ("फ़ोलियो {folio} के पुराने लेन-देन नहीं मिले, इसलिए इसके आँकड़े थोड़े अलग हो सकते हैं।",)},
+    "portfolio.no_prices": {"en": ("There are not two days of prices to compare yet.",), "hi": ("तुलना के लिए अभी दो दिन के दाम नहीं हैं।",)},
+    "portfolio.no_return": {"en": ("There is not enough history for a yearly return yet.",), "hi": ("सालाना रिटर्न के लिए अभी पूरा इतिहास नहीं है।",)},
+    "portfolio.returns.young": {"en": ("Most of this money has been in for less than a year, so the yearly rate can swing a lot.",), "hi": ("इसमें से ज़्यादातर पैसा एक साल से कम समय से लगा है, इसलिए सालाना दर काफ़ी बदल सकती है।",)},
+    "portfolio.returns.one_purchase": {"en": ("One purchase only, so this is the yearly rate of a single investment.",), "hi": ("सिर्फ़ एक बार निवेश हुआ है, इसलिए यह एक ही निवेश की सालाना दर है।",)},
+    "portfolio.returns.opening": {"en": ("Part of this money was there before the first statement, so its real buying date is not known.",), "hi": ("इसमें से कुछ पैसा पहले स्टेटमेंट से पहले का है, इसलिए उसकी असली खरीद की तारीख़ पता नहीं है।",)},
     "portfolio.missing": {"en": ("Folio {folio} is counted only up to {date}. A newer statement will fill the gap.",), "hi": ("फ़ोलियो {folio} का हिसाब सिर्फ़ {date} तक का है। नया स्टेटमेंट यह कमी पूरी कर देगा।",)},
 }

@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ReportKind = Literal['tax', 'journal', 'what_if']
+ReportKind = Literal['tax', 'journal', 'what_if', 'mira_receipt']
 
 
 class Block(BaseModel):

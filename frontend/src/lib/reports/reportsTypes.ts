@@ -1,4 +1,4 @@
-export type ReportKind = "tax" | "journal" | "what_if";
+export type ReportKind = "tax" | "journal" | "what_if" | "mira_receipt";
 export type ReportStage = "choose" | "creating" | "saved" | "failed";
 
 export interface ReportJob {

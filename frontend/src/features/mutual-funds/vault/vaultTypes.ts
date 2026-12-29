@@ -5,7 +5,7 @@ export interface VaultFilters { member: string; type: string; fund: string; year
 export interface VaultDocument {
   id: string; kind: VaultKind; title: string; folio_masked: string | null; member_id: string | null;
   member_label: string; issuer: string; period_label: string; how_it_came: "Forwarded" | "Upload" | "Request" | "Created";
-  added_on: string; report_kind: "tax" | "journal" | "what_if" | null; status: "filed" | "needs_password" | "needs_owner";
+  added_on: string; report_kind: "tax" | "journal" | "what_if" | "mira_receipt" | null; status: "filed" | "needs_password" | "needs_owner";
 }
 export interface VaultFolio {
   latest_document_id?: string | null;

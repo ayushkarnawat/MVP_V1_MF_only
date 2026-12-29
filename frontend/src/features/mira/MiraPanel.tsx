@@ -143,9 +143,7 @@ export function MiraPanel({
   const handleSavePdf = (id: string) => {
     setReceiptState(prev => (prev && prev.id === id ? { ...prev, savingPdf: true } : prev));
     void saveReceiptPdf(id)
-      .then(file => {
-        if (file instanceof Blob) download(file, "mira-working.pdf");
-      })
+      .then(file => download(file, "mira-working.pdf"))
       .catch(() => setReceiptState(prev => (prev && prev.id === id ? { ...prev, error: copy.receiptFailed } : prev)))
       .finally(() => setReceiptState(prev => (prev && prev.id === id ? { ...prev, savingPdf: false } : prev)));
   };

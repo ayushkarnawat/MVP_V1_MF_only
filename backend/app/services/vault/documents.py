@@ -85,9 +85,9 @@ def file_document(db: Session, *, user_id, data: bytes, name: str, mime: str, ki
     return doc
 
 
-def save_report(db: Session, *, user_id: uuid.UUID, member_ids: Sequence[uuid.UUID], kind: Literal["tax", "journal", "what_if"],
+def save_report(db: Session, *, user_id: uuid.UUID, member_ids: Sequence[uuid.UUID], kind: Literal["tax", "journal", "what_if", "mira_receipt"],
                 params: dict[str, Any], pdf: bytes, title: str) -> VaultDocument:
-    if kind not in ("tax", "journal", "what_if"):
+    if kind not in ("tax", "journal", "what_if", "mira_receipt"):
         raise ValueError("Invalid report kind")
     _no_pan(params)
     ids = list(dict.fromkeys(member_ids))
