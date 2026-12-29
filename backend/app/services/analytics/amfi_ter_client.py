@@ -38,6 +38,7 @@ import re
 import uuid
 import time
 import zipfile
+import zlib
 from dataclasses import dataclass
 from functools import lru_cache
 from datetime import date, datetime, timezone
@@ -150,8 +151,13 @@ def _read_workbook(content: bytes) -> list[dict]:
     page, a truncated file or a renamed column must not look like "no ratios"."""
     try:
         book = openpyxl.load_workbook(io.BytesIO(content), read_only=True)
-    except (zipfile.BadZipFile, InvalidFileException, KeyError, OSError) as exc:
-        raise ValueError('The TER download is not an Excel file') from exc
+        return _read_rows(book)
+    # Rows are read lazily, so damage can show up there too (SyntaxError covers the XML parser's).
+    except (zipfile.BadZipFile, InvalidFileException, KeyError, OSError, SyntaxError, zlib.error) as exc:
+        raise ValueError('The TER download is not a readable Excel file') from exc
+
+
+def _read_rows(book) -> list[dict]:
     try:
         sheet = book.worksheets[0]
         sheet.reset_dimensions()  # AMFI's file understates its own size
