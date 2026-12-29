@@ -14,23 +14,54 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../lib/apiClient";
 import { useScope } from "../../shell/scope/ScopeContext";
+import { BriefingPopup } from "./BriefingPopup";
 import { MIRA_COPY } from "./copy";
-import { askMira, getBriefing, getMiraStatus } from "./miraApi";
+import type { SendReact } from "./KnowsAboutYou";
+import { askMira, getBriefing, getMiraStatus, sendReaction, changeMemory } from "./miraApi";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
-import type { Briefing, Chip, MiraStatus, PageContext, Sheet, Turn } from "./types";
+import type { Briefing, Chip, Do, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
 import type { ToastItem, UseMiraValue } from "./uiTypes";
 
 const LazyMiraPanel = lazy(() =>
   import("./MiraPanel").then(m => ({ default: m.MiraPanel })),
 );
+const LazySheetHost = lazy(() => import("./SheetHost").then(m => ({ default: m.SheetHost })));
 
 const DEFAULT_MIRA: UseMiraValue = {
   status: null,
+  briefing: null,
   openMira: () => {},
   close: () => {},
   isOpen: false,
+  activeSheet: null,
+  closeSheet: () => {},
 };
+
+const BRIEFING_SEEN_KEY = "mira:briefing:shown";
+
+function isHomePath(pathname: string): boolean {
+  return pathname === "/" || pathname === "/home";
+}
+
+function briefingToTurn(briefing: Briefing, language: Lang, title: string): Turn {
+  return {
+    id: "briefing",
+    thread_id: "briefing",
+    language,
+    question: title,
+    route: "button",
+    chips: [],
+    highlight: null,
+    test_version: false,
+    blocks: [
+      { type: "sentence", text: briefing.sentence, plain: briefing.sentence },
+      ...(briefing.rows.length > 0
+        ? [{ type: "rows" as const, style: "lines" as const, rows: briefing.rows, plain: briefing.rows.map(r => `${r.label} ${r.value ?? ""}`).join(" ") }]
+        : []),
+    ],
+  };
+}
 
 const MiraContext = createContext<UseMiraValue>(DEFAULT_MIRA);
 
@@ -54,7 +85,8 @@ function suggestionsFor(route: string, copy: (typeof MIRA_COPY)["en"]): readonly
   return page ? copy.pageSuggestions[page] : copy.defaultSuggestions;
 }
 
-export function MiraProvider({ children }: { children: ReactNode }) {
+/** `phone`: the phone app has no addresses. It says itself, with `showHome`, when its first page is on screen. */
+export function MiraProvider({ children, phone = false }: { children: ReactNode; phone?: boolean }) {
   const { viewMode, memberId, scopeKey, selectedMember } = useScope();
   const location = useLocation();
   const navigate = useNavigate();
@@ -64,6 +96,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const [notEnabled, setNotEnabled] = useState(false);
   const [consentNeeded, setConsentNeeded] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [popupOpen, setPopupOpen] = useState(false);
   const [toast, setToast] = useState<ToastItem | null>(null);
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -75,6 +108,8 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const [scopeNotice, setScopeNotice] = useState<string | null>(null);
   const [overridePage, setOverridePage] = useState<Partial<PageContext> | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<string | null>(null);
+  const [activeSheet, setActiveSheet] = useState<Sheet | null>(null);
+  const [sheetId, setSheetId] = useState<string | undefined>(undefined);
 
   const abortRef = useRef<AbortController | null>(null);
   const lastAskRef = useRef<[string, Partial<PageContext>?, AskAgain?] | null>(null);
@@ -106,14 +141,45 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   // Another page: the page Mira was opened with no longer counts.
   useEffect(() => setOverridePage(null), [location.pathname]);
 
+  const [phoneHome, setPhoneHome] = useState(false);
+  const onHome = phone ? phoneHome : isHomePath(location.pathname);
+
+  // The pop-up belongs to Home, and opening Mira answers it.
+  useEffect(() => { if (!onHome || isOpen) setPopupOpen(false); }, [onHome, isOpen]);
+  // The 1,000 lives lie on Home. Leaving Home closes them, or Mira would stay open with nothing to see.
+  const wasOnHome = useRef(onHome);
   useEffect(() => {
-    if (!isOpen || !status?.enabled || consentNeeded) return;
+    if (wasOnHome.current && !onHome && activeSheet === "lives") { setActiveSheet(null); setIsOpen(false); }
+    wasOnHome.current = onHome;
+  }, [onHome, activeSheet]);
+
+  useEffect(() => {
+    if ((!isOpen && !onHome) || !status?.enabled || consentNeeded) return;
     const controller = new AbortController();
     getBriefing(controller.signal)
-      .then(b => setBriefing(b))
+      .then(b => setBriefing(old => b ?? old))
       .catch(() => {});
     return () => controller.abort();
-  }, [isOpen, status?.enabled, consentNeeded]);
+  }, [isOpen, onHome, status?.enabled, consentNeeded]);
+
+  useEffect(() => {
+    if (!onHome || !status?.enabled || consentNeeded || !status.popup || !briefing || isOpen) return;
+    try {
+      if (sessionStorage.getItem(BRIEFING_SEEN_KEY)) return;
+    } catch {
+      // sessionStorage unavailable
+    }
+    const timer = setTimeout(() => {
+      if (document.querySelector('[role="dialog"]')) return;
+      try {
+        sessionStorage.setItem(BRIEFING_SEEN_KEY, briefing.id);
+      } catch {
+        // ignore
+      }
+      setPopupOpen(true);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [onHome, status?.enabled, status?.popup, consentNeeded, briefing, isOpen]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -235,11 +301,18 @@ export function MiraProvider({ children }: { children: ReactNode }) {
     [overridePage, location.pathname, viewMode, memberId, threadId, currentChips, status?.language, copy],
   );
 
+  const openSheet = useCallback((sheet: Sheet | null, id?: string) => {
+    setActiveSheet(sheet);
+    setSheetId(id);
+    if (sheet === "lives" && !phone && !isHomePath(location.pathname)) void navigate("/home");
+  }, [phone, location.pathname, navigate]);
+
   const openMira = useCallback(
     (o?: { ask?: string; page?: Partial<PageContext>; sheet?: Sheet; id?: string }) => {
       const open = () => {
         triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setOverridePage(o?.page ?? null);
+        openSheet(o?.sheet ?? null, o?.id);
         setIsOpen(true);
         if (o?.ask) runAsk(o.ask, o.page);
       };
@@ -255,12 +328,19 @@ export function MiraProvider({ children }: { children: ReactNode }) {
         else showToast(copy.streamFailedText);
       });
     },
-    [notEnabled, status, showToast, runAsk, loadStatus, copy],
+    [notEnabled, status, showToast, runAsk, loadStatus, openSheet, copy],
   );
+
+  // The 1,000 lives take the panel's place, so Mira closes with them. Every other sheet lies over the panel.
+  const closeSheet = useCallback(() => {
+    if (activeSheet === "lives") setIsOpen(false);
+    setActiveSheet(null);
+  }, [activeSheet]);
 
   const close = useCallback(() => {
     abortRef.current?.abort();
     setIsOpen(false);
+    setActiveSheet(null);
     setStreaming(false);
     setPendingQuestion(null);
     setActiveHighlight(null);
@@ -288,10 +368,79 @@ export function MiraProvider({ children }: { children: ReactNode }) {
     setActiveHighlight(null);
   }, []);
 
+  const failedWords = useCallback((err: unknown) =>
+    (err instanceof ApiError ? (err.payload as { message?: string } | null)?.message : undefined) ?? copy.streamFailedText, [copy]);
+
+  // "Noted" is said only once the server has it. Undo is a reaction too: "undo" takes the last one back.
+  const handleReact = useCallback<SendReact>(async (d, onUndone) => {
+    try {
+      await sendReaction({ target: d.target, id: d.id, value: d.value });
+    } catch (err) {
+      showToast(failedWords(err));
+      return false;
+    }
+    const undo = () => {
+      sendReaction({ target: d.target, id: d.id, value: "undo" })
+        .then(() => { onUndone?.(); showToast(copy.undone); })
+        .catch(err => showToast(failedWords(err)));
+    };
+    if (d.target === "memory") showToast(d.value === "forget" || d.value === "no" ? copy.memoryForgottenToast : copy.memoryConfirmedToast, undo);
+    else if (d.target === "suggestion") showToast(copy.suggestionNotedToast);
+    else if (d.value === "not_useful") showToast(copy.notUsefulToast);
+    return true;
+  }, [copy, failedWords, showToast]);
+
+  const handleChangeMemory = useCallback(async (id: string, text: string) => {
+    try {
+      await changeMemory(id, text);
+      showToast(copy.memoryUpdatedToast);
+      return true;
+    } catch (err) {
+      showToast(failedWords(err));
+      return false;
+    }
+  }, [copy, failedWords, showToast]);
+
+  const goTo = useCallback((href: string, card?: string) => {
+    void navigate(href);
+    if (card) setActiveHighlight(card);
+  }, [navigate]);
+
+  /** A button on the pop-up or on the Home card. The panel opens with the briefing on top. */
+  const fromBriefing = useCallback((d: Do) => {
+    setPopupOpen(false);
+    if (d.kind === "react") { void handleReact(d); return; }
+    if (d.kind === "open") { goTo(d.href, d.card); return; }
+    if (briefing) {
+      const turn = briefingToTurn(briefing, status?.language ?? "en", copy.briefingTitle);
+      setTurns(prev => (prev.some(t => t.id === "briefing") ? prev : [turn, ...prev]));
+    }
+    if (d.kind === "ask") openMira({ ask: d.text });
+    else if (d.kind === "sheet") openMira({ sheet: d.sheet, id: d.id });
+    else openMira();
+  }, [briefing, copy.briefingTitle, goTo, handleReact, openMira, status?.language]);
+
   const value = useMemo<UseMiraValue>(
-    () => ({ status, openMira, close, isOpen }),
-    [status, openMira, close, isOpen],
+    () => ({ status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, showHome: setPhoneHome }),
+    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing],
   );
+
+  const popupPortal =
+    popupOpen && briefing && !isOpen
+      ? createPortal(
+          <div className="mira-shot mira-app">
+            <div className="mira-stage">
+              <BriefingPopup
+                briefing={briefing}
+                language={status?.language ?? "en"}
+                onAction={fromBriefing}
+                onClose={() => setPopupOpen(false)}
+              />
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
 
   const toastPortal = toast
     ? createPortal(
@@ -307,8 +456,9 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   return (
     <MiraContext.Provider value={value}>
       {children}
+      {popupPortal}
       {toastPortal}
-      {isOpen && (
+      {isOpen && activeSheet !== "lives" && (
         <Suspense fallback={null}>
           <LazyMiraPanel
             status={status}
@@ -335,13 +485,31 @@ export function MiraProvider({ children }: { children: ReactNode }) {
             onRetry={() => {
               if (lastAskRef.current) runAsk(...lastAskRef.current);
             }}
-            onNavigate={(href, card) => {
-              void navigate(href);
-              if (card) setActiveHighlight(card);
-            }}
+            onReact={handleReact}
+            onChangeMemory={handleChangeMemory}
+            onNavigate={goTo}
+            onOpenSheet={openSheet}
             onOpenPrivacy={() => {
               close();
               void navigate("/profile/data-privacy");
+            }}
+          />
+        </Suspense>
+      )}
+      {isOpen && activeSheet && activeSheet !== "lives" && (
+        <Suspense fallback={null}>
+          <LazySheetHost
+            sheet={activeSheet}
+            id={sheetId}
+            memberId={viewMode === "member" ? memberId : null}
+            language={status?.language ?? "en"}
+            onClose={closeSheet}
+            onDo={d => {
+              if (d.kind === "react") { void handleReact(d); return; }
+              if (d.kind === "sheet") { openSheet(d.sheet, d.id); return; }
+              closeSheet();
+              if (d.kind === "ask") runAsk(d.text);
+              else if (d.kind === "open") goTo(d.href, d.card);
             }}
           />
         </Suspense>

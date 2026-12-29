@@ -124,6 +124,7 @@ export type Do =
   | { kind: "job"; id: string; act: "confirm" | "undo" | "cancel" }
   | { kind: "react"; target: "briefing" | "suggestion" | "turn" | "memory"; id: string; value: string }
   | { kind: "sheet"; sheet: Sheet; id?: string }
+  | { kind: "draft"; title: string; text: string }               // a text to copy; Mira sends nothing
   | { kind: "focus" };                                          // put the cursor in the message box
 export interface Next { label: string; primary?: boolean; do: Do }
 
@@ -135,7 +136,7 @@ export interface Row {
 }
 export type RowStyle = "facts" | "lines" | "bars" | "overlap" | "table" | "checks" | "steps" | "timeline" | "cards" | "fields" | "opposite";
 export interface Point { x: string; y: string; y2?: string; label?: string; tone?: Tone; amount?: string }
-export interface Slider { key: string; label: string; min: string; max: string; step: string; value: string; shown: string }
+export interface Slider { key: string; label: string; min: string; max: string; step: string; value: string; shown: string; unit?: "inr" | "years" }
 
 export type Block = { plain: string } & (                       // plain = the same thing as text, for screen readers and old tabs
   | { type: "sentence"; text: string; small?: boolean }        // **bold** is the only markup
@@ -178,12 +179,29 @@ export interface WideSheet { sheet: Sheet; id: string; title: string; subtitle: 
 
 export type GoalKind = "college" | "home" | "car" | "wedding" | "trip" | "business" | "own" | "retirement" | "career_break" | "job_loss" | "parents";
 export interface Goal { id: string; kind: GoalKind; name: string; amount_today: string | null; target_date: string | null; movable: boolean; on: boolean }
-export interface LivesIn { mode: "save" | "spend" | "all"; goal_ids: string[]; pot: string; monthly: string; amount?: string; target_date?: string; spend_monthly?: string; years?: number }
+export interface LivesIn { mode: "save" | "spend" | "all"; goal_ids: string[]; pot: string; monthly: string; amount?: string; target_date?: string; spend_monthly?: string; years?: number; moves?: Record<string, number>; member_id: string | null }
 export interface LivesOut {
   total: 1000; reached: number; columns: { from: string; to: string; ok: boolean; life_ids: number[] }[]; markers: { label: string; at: string }[];
-  tiles: Row[]; per_goal: { goal_id: string; name: string; alone: number; together: number }[]; sentence: string; help: string | null; months_of_history: number;
+  tiles: Row[]; per_goal: { goal_id: string; name: string; when: string; note: string; alone: number; together: number; on: boolean; movable: boolean; can_sooner: boolean; can_later: boolean }[];
+  sentence: string; help: string | null; try_that: { monthly?: string; move?: string } | null; sliders: Slider[]; note: string | null; missing: Block | null; months_of_history: number;
 }
-export interface OneLife { life: number; reached: boolean; sentence: string; points: Point[] }
+export interface OneLife { life: number; reached: boolean; sentence: string; big: string; tail: string | null; target: string | null; points: Point[] }
+/** One goal in the 1,000 lives view. All words and amounts come from the server, in the user's language. */
+export interface LivesGoal {
+  goal_id: string; label: string; mode: "save" | "spend"; movable: boolean; on: boolean;
+  looking_at: string; title: string; question: string; subtitle: string; note: string | null;
+  pot: string; sliders: Slider[]; ask: GoalAsk | null;          // ask: something is still missing, so ask before drawing
+}
+export interface GoalAsk { text: string; options: string[] }
+export interface LivesSetup {
+  goals: LivesGoal[]; all: Omit<LivesGoal, "goal_id" | "ask" | "mode"> | null;   // all: only with two goals or more
+  examples: string[]; missing: Block | null;                    // missing: too little history, so no lives at all
+}
+/** A goal read from the user's own words. Nothing is saved until PUT /goals. */
+export interface GoalDraft {
+  kind: GoalKind; name: string; amount_today: string | null; target_date: string | null;
+  rows: Row[]; ask: GoalAsk | null;                             // rows: cost today, when, cost by then
+}
 ```
 
 | Route (all under `/mira`, signed in) | Body | Reply | Task |
@@ -196,8 +214,9 @@ export interface OneLife { life: number; reached: boolean; sentence: string; poi
 | `POST /turns/{id}/feedback` | `{helpful, reason?}` | 204 | A7 |
 | `GET, DELETE /threads`, `GET, POST, PATCH, DELETE /memories`, `/watches` | | A12's shapes | A12 |
 | `GET /briefing` | | `Briefing` or 204 | B3 |
-| `POST /reactions` | `{target, id, value}` | 204 | B3 |
+| `POST /reactions` | `{target, id, value}`; `value: "undo"` takes the last one back | 204 | B3 |
 | `GET, PUT /goals`, `POST /lives`, `POST /lives/one` | `Goal[]`; `LivesIn`; `LivesIn & {life}` | `Goal[]`; `LivesOut`; `OneLife` | B5, B6 |
+| `GET /lives/setup?member_id=`, `POST /goals/read` | `{text, draft?: GoalDraft}` | `LivesSetup`; `GoalDraft` | B6, B5 |
 | `GET /sheets/{sheet}?id=&month=&member_id=` | | `WideSheet` | A2, filled by C5, C6, C7, B7 |
 | `POST /jobs` (multipart: `files[]`, `text`, `rows`, `kind`), `GET /jobs`, `GET /jobs/{id}` | | `Job`, `Job[]` | C1 |
 | `PATCH /jobs/{id}` | `{fields?, password?, person?, paper_id?}` | `Job` | C1 |
@@ -206,7 +225,7 @@ export interface OneLife { life: number; reached: boolean; sentence: string; poi
 | `GET /outgoings?month=2027-01`, `POST, DELETE /outgoings` | | `WideSheet` | C7 |
 | `POST /pitches`, `PATCH /pitches/{id}` | `{text, source, sliders?}` | `WideSheet` | C8 |
 | `GET, POST, PATCH, DELETE /promises` | | C8's shape | C8 |
-| `POST /points` | `{chart, series, member_id, from, to}` | `Turn` | C9 |
+| `POST /points` | `{chart, series, member_id, from, to, scheme_id?}`, dates as `YYYY-MM-DD` or `YYYY-MM` | `Turn` | C9 |
 | `POST /voice`, `POST /speak` | sound up to 30 s; `{turn_id}` | `{text, language, chips}`; sound | C10 |
 
 **Errors:** `{ "code": …, "message": … }` with codes `not_enabled` 404, `consent_needed` 403, `not_found` 404, `limit_reached` 429, `busy` 409, `too_long` 422, `bad_file` 422, `changed` 409, `expired` 410. `message` is ready to show in the user's language.

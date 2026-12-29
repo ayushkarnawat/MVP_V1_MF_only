@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { BriefingCard } from "@/shell";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -599,6 +600,8 @@ function MobileDashboardViewContent({
           </span>
         </motion.div>
       )}
+
+      <BriefingCard />
 
       {/* 1. Editorial Portfolio Hero Card */}
       <motion.section

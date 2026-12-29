@@ -41,6 +41,47 @@ export const MIRA_COPY: Record<Lang, {
   undo: string;
   loading: string;
   receiptFailed: string;
+  bothRightNoted: string;
+  copyFailed: string;
+  memoryChangeLabel: string;
+  memorySave: string;
+  undone: string;
+  draftTitle: string;
+  copyDraft: string;
+  copiedDraft: string;
+  draftNote: string;
+  briefingTitle: string;
+  closePopupAriaLabel: string;
+  notUsefulToast: string;
+  memoryConfirmedToast: string;
+  memoryForgottenToast: string;
+  memoryUpdatedToast: string;
+  suggestionNotedToast: string;
+  openItAgain: string;
+  livesScenarioAriaLabel: string;
+  livesNew: string;
+  livesSavingEachMonth: string;
+  livesTryThat: string;
+  livesPickDot: string;
+  livesSparkAriaLabel: string;
+  livesUnlucky: string;
+  livesMiddling: string;
+  livesLucky: string;
+  livesYesShowMe: string;
+  livesStartAgain: string;
+  livesInputPlaceholder: string;
+  livesCanvasAria: string;
+  livesOwnAddedToast: string;
+  livesKeepOneGoalToast: string;
+  livesOpenAgain: string;
+  livesYears: string;
+  livesYourGoals: string;
+  livesSooner: string;
+  livesLater: string;
+  livesOwnQuestion: string;
+  livesOwnSub: string;
+  livesOwnCheck: string;
+  livesRetry: string;
 }> = {
   en: {
     name: "Mira",
@@ -93,6 +134,47 @@ export const MIRA_COPY: Record<Lang, {
     undo: "Undo",
     loading: "Loading…",
     receiptFailed: "I couldn't finish that. Please try again.",
+    copyFailed: "I could not copy it. Select the text and copy it yourself.",
+    memoryChangeLabel: "What should I remember?",
+    memorySave: "Save",
+    undone: "Undone.",
+    bothRightNoted: "Noted — you are both right.",
+    draftTitle: "Draft to copy",
+    copyDraft: "Copy",
+    copiedDraft: "Copied",
+    draftNote: "Mira sends nothing. Paste this if you want to send it yourself.",
+    briefingTitle: "While you were away",
+    closePopupAriaLabel: "Close the pop-up",
+    notUsefulToast: "Noted. Less like this.",
+    memoryConfirmedToast: "Got it. Saved.",
+    memoryForgottenToast: "Forgotten.",
+    memoryUpdatedToast: "Updated.",
+    suggestionNotedToast: "Noted.",
+    openItAgain: "Open it again",
+    livesScenarioAriaLabel: "Choose a scenario",
+    livesNew: "+ Your own",
+    livesSavingEachMonth: "Saving each month",
+    livesTryThat: "Try that",
+    livesPickDot: "Every dot has its own story. Pick one, or start here.",
+    livesSparkAriaLabel: "How the money went in this life",
+    livesUnlucky: "An unlucky life",
+    livesMiddling: "A middling life",
+    livesLucky: "A lucky life",
+    livesYesShowMe: "Yes, show me",
+    livesStartAgain: "Start again",
+    livesInputPlaceholder: "Type your own goal, cost and year",
+    livesCanvasAria: "1,000 dots, one for each possible future. {reached} are green, which means the plan works. Totals are written below.",
+    livesOwnAddedToast: "Added. It is in “All together” too.",
+    livesKeepOneGoalToast: "Keep at least one goal ticked.",
+    livesYears: "{n} years",
+    livesYourGoals: "your goals",
+    livesSooner: "{goal}: one year sooner",
+    livesLater: "{goal}: one year later",
+    livesOwnQuestion: "What are you saving for?",
+    livesOwnSub: "Say it in your own words, with a rough cost and when.",
+    livesOwnCheck: "Did I get this right?",
+    livesRetry: "Try again",
+    livesOpenAgain: "Open it again",
   },
   hi: {
     name: "Mira",
@@ -141,6 +223,47 @@ export const MIRA_COPY: Record<Lang, {
     undo: "वापस लीजिए",
     loading: "खुल रहा है…",
     receiptFailed: "यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",
+    copyFailed: "कॉपी नहीं हो सका। टेक्स्ट चुनकर ख़ुद कॉपी कीजिए।",
+    memoryChangeLabel: "मुझे क्या याद रखना चाहिए?",
+    memorySave: "सेव कीजिए",
+    undone: "वापस ले लिया।",
+    bothRightNoted: "नोट कर लिया — आप दोनों सही हैं।",
+    draftTitle: "कॉपी करने के लिए ड्राफ़्ट",
+    copyDraft: "कॉपी कीजिए",
+    copiedDraft: "कॉपी हो गया",
+    draftNote: "Mira कुछ नहीं भेजती। चाहें तो इसे ख़ुद भेजें।",
+    briefingTitle: "जब आप नहीं थे",
+    closePopupAriaLabel: "पॉप-अप बंद कीजिए",
+    notUsefulToast: "समझ गई। ऐसा कम दिखाऊँगी।",
+    memoryConfirmedToast: "समझ गई। याद रखूँगी।",
+    memoryForgottenToast: "भुला दिया गया।",
+    memoryUpdatedToast: "बदल दिया गया।",
+    suggestionNotedToast: "नोट कर लिया।",
+    openItAgain: "फिर से खोलिए",
+    livesScenarioAriaLabel: "कोई लक्ष्य चुनिए",
+    livesNew: "+ अपना लक्ष्य",
+    livesSavingEachMonth: "हर महीने बचत",
+    livesTryThat: "इसे आज़माइए",
+    livesPickDot: "हर बिंदु की अपनी कहानी है। कोई एक चुनिए, या यहाँ से शुरू कीजिए।",
+    livesSparkAriaLabel: "इस जीवन में पैसा कैसे चला",
+    livesUnlucky: "मुश्किल जीवन",
+    livesMiddling: "औसत जीवन",
+    livesLucky: "अच्छा जीवन",
+    livesYesShowMe: "हाँ, दिखाइए",
+    livesStartAgain: "फिर से शुरू कीजिए",
+    livesInputPlaceholder: "अपना लक्ष्य, लागत और साल लिखिए",
+    livesCanvasAria: "1,000 बिंदु, हर संभावित भविष्य के लिए एक। {reached} हरे हैं, यानी योजना काम करती है। कुल नीचे लिखे हैं।",
+    livesOwnAddedToast: "जोड़ दिया गया। यह “सब एक साथ” में भी है।",
+    livesKeepOneGoalToast: "कम से कम एक लक्ष्य चुना रहने दीजिए।",
+    livesYears: "{n} साल",
+    livesYourGoals: "आपके लक्ष्य",
+    livesSooner: "{goal}: एक साल पहले",
+    livesLater: "{goal}: एक साल बाद",
+    livesOwnQuestion: "आप किसके लिए बचत कर रहे हैं?",
+    livesOwnSub: "अपने शब्दों में बताइए, अंदाज़न ख़र्च और समय के साथ।",
+    livesOwnCheck: "क्या मैंने ठीक समझा?",
+    livesRetry: "फिर कोशिश कीजिए",
+    livesOpenAgain: "फिर से खोलिए",
   },
 };
 

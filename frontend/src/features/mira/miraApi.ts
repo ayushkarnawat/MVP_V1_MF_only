@@ -1,6 +1,6 @@
 import { API_BASE_URL, ApiError } from "../../lib/apiClient";
 import { getToken } from "../auth/session";
-import type { Briefing, MiraStatus, Receipt, Turn, TurnIn } from "./types";
+import type { Briefing, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
 
 export const STREAM_TIMEOUT_MS = 20_000;
 
@@ -10,7 +10,7 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, body?.code ? body : (body?.detail ?? `Request failed with status ${res.status}`));
 }
 
-async function miraFetch(path: string, options: RequestInit = {}): Promise<Response> {
+export async function miraFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const token = getToken();
   const headers = new Headers(options.headers);
   if (token) {
@@ -181,3 +181,37 @@ export const askMira = async (
     h.signal.removeEventListener("abort", onParentAbort);
   }
 };
+
+export async function getSheet(
+  sheet: Sheet,
+  params?: { id?: string; month?: string; member_id?: string },
+  signal?: AbortSignal,
+): Promise<WideSheet> {
+  const query = new URLSearchParams();
+  if (params?.id) query.set("id", params.id);
+  if (params?.month) query.set("month", params.month);
+  if (params?.member_id) query.set("member_id", params.member_id);
+  const qs = query.toString();
+  const res = await miraFetch(`/mira/sheets/${encodeURIComponent(sheet)}${qs ? `?${qs}` : ""}`, { signal });
+  return (await res.json()) as WideSheet;
+}
+
+export async function sendReaction(body: {
+  target: "briefing" | "suggestion" | "turn" | "memory";
+  id: string;
+  value: string;
+}): Promise<void> {
+  await miraFetch("/mira/reactions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function changeMemory(id: string, text: string): Promise<void> {
+  await miraFetch(`/mira/memories/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+}

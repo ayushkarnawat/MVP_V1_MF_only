@@ -7,9 +7,57 @@ import { m6 } from "../fixtures/m6";
 import { m7 } from "../fixtures/m7";
 import { m8 } from "../fixtures/m8";
 import { m9 } from "../fixtures/m9";
+import { x1 } from "../fixtures/x1";
+import { x2 } from "../fixtures/x2";
+import { k1 } from "../fixtures/k1";
+import { k2 } from "../fixtures/k2";
+import { k3 } from "../fixtures/k3";
+import { k4 } from "../fixtures/k4";
+import { k5 } from "../fixtures/k5";
+import { k6 } from "../fixtures/k6";
+import { k7 } from "../fixtures/k7";
+import { k8 } from "../fixtures/k8";
+import { liveOpenAwayLong } from "../fixtures/liveOpenAwayLong";
+import { liveOpenWhy } from "../fixtures/liveOpenWhy";
+import { liveOpenWhatToDo } from "../fixtures/liveOpenWhatToDo";
+import { liveLivesCollege } from "../fixtures/live-lives-college";
+import { liveLivesOneLife } from "../fixtures/live-lives-one-life";
+import { liveLivesRetirement } from "../fixtures/live-lives-retirement";
+import { liveLivesAll } from "../fixtures/live-lives-all";
+import { liveLivesOwnAsk } from "../fixtures/live-lives-own-ask";
+import { liveLivesOwnCard } from "../fixtures/live-lives-own-card";
 import type { GalleryCase } from "../uiTypes";
 
-export const GALLERY_CASES: GalleryCase[] = [m1, m2, m3, m4, m5, m6, m7, m8, m9];
+export const GALLERY_CASES: GalleryCase[] = [
+  m1,
+  m2,
+  m3,
+  m4,
+  m5,
+  m6,
+  m7,
+  m8,
+  m9,
+  x1,
+  x2,
+  k1,
+  k2,
+  k3,
+  k4,
+  k5,
+  k6,
+  k7,
+  k8,
+  liveOpenAwayLong,
+  liveOpenWhy,
+  liveOpenWhatToDo,
+  liveLivesCollege,
+  liveLivesOneLife,
+  liveLivesRetirement,
+  liveLivesAll,
+  liveLivesOwnAsk,
+  liveLivesOwnCard,
+];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {
   if (!name) return undefined;

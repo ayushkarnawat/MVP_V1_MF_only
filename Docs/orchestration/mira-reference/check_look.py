@@ -46,6 +46,8 @@ with sync_playwright() as p:
         print(ok, "of", len(names), "exact")
     else:
         g.goto(sys.argv[2]); g.wait_for_selector(".mira-stage"); g.wait_for_timeout(900)
+        if sys.argv[1] in ("live-open-why", "live-open-what-to-do"):   # their pictures were taken scrolled to the end
+            g.evaluate("document.querySelectorAll('.mira-body').forEach(e => { e.scrollTop = e.scrollHeight })"); g.wait_for_timeout(200)
         d = diff(g.evaluate(MEAS, ".mira-stage").split("\n"), (K / f"measures/{sys.argv[1]}.txt").read_text(encoding="utf-8").strip().split("\n"))
         print("\n".join(d[:12])); print(len(d), "differences")
     b.close()

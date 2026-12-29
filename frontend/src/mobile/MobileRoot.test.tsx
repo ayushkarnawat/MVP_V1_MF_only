@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { MobileRoot } from "./MobileRoot";
 import { MobileAppShell } from "./shell/MobileAppShell";
 import * as authContext from "../features/auth/AuthContext";
+import { ScopeContext, type ScopeValue } from "@/shell";
+
+const SCOPE = { viewMode: "aggregate", memberId: null, scopeKey: "aggregate", members: [], userId: "u1" } as unknown as ScopeValue;
+const root = () => <ScopeContext.Provider value={SCOPE}><MobileRoot /></ScopeContext.Provider>;
 
 vi.mock("../features/scenarios/ScenariosScreen", () => ({
   ScenariosScreen: () => <div data-testid="scenarios-view">Scenarios</div>,
@@ -63,7 +67,7 @@ describe("MobileAppShell & MobileRoot", () => {
       verifyContactChange: vi.fn(),
     });
 
-    render(<MobileRoot />);
+    render(root());
 
     expect(screen.getByText("Unifolio")).toBeInTheDocument();
     expect(screen.getByLabelText("Toggle theme")).toBeInTheDocument();
@@ -91,7 +95,7 @@ describe("MobileAppShell & MobileRoot", () => {
       verifyContactChange: vi.fn(),
     });
 
-    render(<MobileRoot />);
+    render(root());
 
     const analyticsTab = screen.getByRole("button", { name: "Analytics" });
     fireEvent.click(analyticsTab);
@@ -180,7 +184,7 @@ describe("MobileAppShell & MobileRoot", () => {
       verifyContactChange: vi.fn(),
     });
 
-    render(<MobileRoot />);
+    render(root());
 
     // Initially shell header and theme toggle are present
     expect(screen.getByText("Unifolio")).toBeInTheDocument();
@@ -226,7 +230,7 @@ describe("MobileAppShell & MobileRoot", () => {
       verifyContactChange: vi.fn(),
     });
 
-    render(<MobileRoot />);
+    render(root());
 
     const logoutBtn = screen.getByRole("button", { name: "Logout" });
     expect(logoutBtn).toBeInTheDocument();
@@ -240,7 +244,7 @@ describe("MobileAppShell & MobileRoot", () => {
 
  it("shows and dismisses the dashboard notice after a duplicate import closes", () => {
     vi.mocked(authContext.useAuth).mockReturnValue({ loading: false, logout: vi.fn() } as any);
-    render(<MobileRoot />);
+    render(root());
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
     fireEvent.click(screen.getByText("Close duplicate import"));
     expect(screen.getByText("This statement was already imported")).toBeVisible();
