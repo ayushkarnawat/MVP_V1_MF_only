@@ -24,6 +24,7 @@ def test_mira_voice_service_in_docker_compose():
     assert "8010" in [str(p) for p in voice["expose"]]
     assert voice["environment"]["HF_HUB_OFFLINE"] == "1"
     assert any(":/models:ro" in vol for vol in voice["volumes"])
+    assert any(str(t).startswith("/tmp") for t in voice["tmpfs"])
 
     networks = compose["networks"]
     assert networks["mira_internal"]["internal"] is True
@@ -32,6 +33,17 @@ def test_mira_voice_service_in_docker_compose():
     backend = services["backend"]
     assert set(backend["networks"]) == {"default", "mira_internal"}
     assert "mira-voice" not in backend.get("depends_on", {})
+
+
+def test_existing_services_reach_each_other_without_mira_profile():
+    compose = yaml.safe_load(COMPOSE_PATH.read_text(encoding="utf-8"))
+    services = compose["services"]
+    for name in ("postgres", "backend", "worker", "caddy"):
+        svc = services[name]
+        assert "profiles" not in svc
+        assert "mira-voice" not in svc.get("depends_on", {})
+        svc_networks = svc.get("networks")
+        assert svc_networks is None or "default" in svc_networks
 
 
 def test_voice_server_has_no_app_imports_and_dockerfile_offline():
@@ -43,3 +55,8 @@ def test_voice_server_has_no_app_imports_and_dockerfile_offline():
     assert "HF_HUB_OFFLINE=1" in dockerfile_src
     assert "voice_server.py" in dockerfile_src
     assert "8010" in dockerfile_src
+    assert "python -m pip install" in dockerfile_src
+    assert "sherpa-onnx==2.0.4" in dockerfile_src
+    assert "av==" in dockerfile_src
+    assert "USER voice" in dockerfile_src
+    assert "HEALTHCHECK " in dockerfile_src

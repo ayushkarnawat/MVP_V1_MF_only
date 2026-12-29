@@ -6,10 +6,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from rapidfuzz.fuzz import WRatio
+from rapidfuzz.distance import Levenshtein
 
 from app.services.mira.errors import MiraError
-from app.services.mira.resolve import FundOption, _ranked, read_amounts, read_people
+from app.services.mira.resolve import FundOption, read_amounts, read_people
 from app.services.mira.schemas import Chip, Lang, Option
 
 MAX_HEARD_CHARS = 500
@@ -69,28 +69,83 @@ def _safe_people(text: str, people: Sequence[Any]) -> list[Any]:
         return []
 
 
+_COMMON_WORDS: frozenset[str] = frozenset(
+    {
+        "a", "about", "am", "an", "and", "are", "as", "asking", "at", "be", "been",
+        "can", "could", "did", "do", "does", "doing", "for", "from", "fund", "funds",
+        "give", "had", "has", "have", "he", "her", "his", "how", "i", "in", "is",
+        "it", "its", "me", "my", "of", "on", "or", "our", "portfolio", "scheme",
+        "she", "should", "show", "sip", "tell", "that", "the", "their", "these",
+        "they", "this", "those", "to", "was", "we", "were", "what", "when", "where",
+        "which", "who", "will", "with", "would", "you", "your",
+        "direct", "regular", "growth", "plan", "idcw", "dividend", "mutual",
+        "का", "की", "के", "को", "में", "से", "पर", "है", "हैं", "था", "थी", "थे",
+        "क्या", "कैसे", "कहाँ", "कब", "कौन", "कितना", "कितनी", "कितने",
+        "मुझे", "मेरा", "मेरी", "मेरे", "हमारा", "हमारी", "हमारे", "दिखाओ", "बताओ",
+        "फंड", "रुपये", "लाख", "करोड़", "पोर्टफोलियो",
+    }
+)
+_AMC_FILLER: frozenset[str] = frozenset(
+    {"mutual", "fund", "asset", "management", "amc", "india", "private", "limited", "ltd"}
+)
+
+
+def _tokens(text: str) -> list[str]:
+    return [tok for tok in re.findall(r"[^\W_]+", text.casefold()) if tok]
+
+
+def _whole_word(text: str, word: str) -> bool:
+    return bool(re.search(r"(?<!\w)" + re.escape(word.casefold()) + r"(?!\w)", text.casefold()))
+
+
 def _fuzzy_people(text: str, people: Sequence[Any]) -> list[Any]:
     if not people:
         return []
-    tokens = [tok for tok in re.split(r"[\s,?.!।]+", text.casefold()) if len(tok) >= 2]
+    tokens = [tok for tok in _tokens(text) if tok not in _COMMON_WORDS]
     matches: list[Any] = []
     seen: set[str] = set()
     for member in people:
         member_name = str(getattr(member, "name", "")).strip()
         if not member_name:
             continue
-        score = max((WRatio(tok, member_name.casefold()) for tok in tokens), default=0)
-        if score >= 75 and str(member.id) not in seen:
+        name_parts = [part for part in _tokens(member_name) if part not in _COMMON_WORDS]
+        matched = any(
+            tok == part or (len(part) >= 5 and Levenshtein.distance(tok, part) == 1)
+            for tok in tokens
+            for part in name_parts
+        )
+        if matched and str(member.id) not in seen:
             seen.add(str(member.id))
             matches.append(member)
     return matches
 
 
+def _match_funds(text: str, funds: Sequence[Any]) -> list[FundOption]:
+    if not funds:
+        return []
+    text_tokens = set(_tokens(text)) - _COMMON_WORDS
+    plan = next((p for p in ("regular", "direct") if _whole_word(text, p)), None)
+    matched: list[FundOption] = []
+    for fund in funds:
+        name = str(getattr(fund, "name", "") or "").strip()
+        if not name:
+            continue
+        amc = str(getattr(fund, "amc_name", "") or "").strip()
+        house_words = {w for w in _tokens(amc) if w not in _AMC_FILLER and w not in _COMMON_WORDS}
+        name_words = {w for w in _tokens(name) if w not in _COMMON_WORDS}
+        house_hit = bool(house_words and (house_words & text_tokens))
+        word_hits = len(name_words & text_tokens)
+        if house_hit or word_hits >= 2:
+            matched.append(FundOption(str(fund.id), name))
+    if plan and any(_whole_word(opt.label, plan) for opt in matched):
+        matched = [opt for opt in matched if _whole_word(opt.label, plan)]
+    return matched
+
+
 def _score_transcript(text: str, funds: Sequence[Any], people: Sequence[Any]) -> int:
     if not text.strip():
         return -1
-    fund_candidates = [FundOption(str(f.id), str(f.name)) for f in funds]
-    matched_funds = _ranked(text, fund_candidates) if fund_candidates else []
+    matched_funds = _match_funds(text, funds)
     exact_people = _safe_people(text, people)
     fuzzy_people = [] if exact_people else _fuzzy_people(text, people)
     amounts = read_amounts(text)
@@ -128,8 +183,7 @@ def _build_chips(text: str, funds: Sequence[Any], people: Sequence[Any]) -> tupl
                 )
             )
 
-    fund_candidates = [FundOption(str(f.id), str(f.name)) for f in funds]
-    matched_funds = _ranked(text, fund_candidates) if fund_candidates else []
+    matched_funds = _match_funds(text, funds)
     if len(matched_funds) == 1:
         only = matched_funds[0]
         chips.append(Chip(kind="fund", key=only.key, label=only.label))

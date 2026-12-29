@@ -1,6 +1,7 @@
 """HTTP client and speakable-text formatter for the internal `mira-voice` container."""
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Sequence
 from typing import Any
@@ -18,7 +19,10 @@ MAX_SPEAK_CHARS = 600
 MAX_SPEAK_ROWS = 5
 VOICE_TIMEOUT_SECONDS = 20.0
 
-_RUPEE_RE = re.compile(r"₹\s*(\d[\d,]*(?:\.\d+)?)(?<!,)")
+_RUPEE_RE = re.compile(
+    r"₹\s*(\d[\d,]*(?:\.\d+)?)(?<!,)(?:\s*(lakhs?|crores?|लाख|करोड़)(?!\w))?",
+    re.IGNORECASE,
+)
 _PCT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 
 
@@ -51,9 +55,18 @@ def _figures_to_words(text: str, language: Lang) -> str:
     rupee_word = "रुपये" if language == "hi" else "rupees"
     minus_word = "माइनस " if language == "hi" else "minus "
     pct_word = " प्रतिशत" if language == "hi" else " percent"
+    unit_map_hi = {"lakh": "लाख", "lakhs": "लाख", "crore": "करोड़", "crores": "करोड़"}
+
+    def _replace_rupee(match: re.Match[str]) -> str:
+        num = match.group(1)
+        unit = match.group(2)
+        if not unit:
+            return f"{num} {rupee_word}"
+        spoken_unit = unit_map_hi.get(unit.lower(), unit) if language == "hi" else unit.lower()
+        return f"{num} {spoken_unit} {rupee_word}"
 
     out = text.replace("−", minus_word)
-    out = _RUPEE_RE.sub(lambda m: f"{m.group(1)} {rupee_word}", out)
+    out = _RUPEE_RE.sub(_replace_rupee, out)
     out = _PCT_RE.sub(lambda m: f"{m.group(1)}{pct_word}", out)
     return " ".join(out.split())
 
@@ -102,7 +115,7 @@ async def hear(
         try:
             response = await http.post(url, content=audio_bytes)
         except (httpx.TimeoutException, httpx.RequestError) as exc:
-            _record_unavailable(f"hear:{type(exc).__name__}")
+            await asyncio.to_thread(_record_unavailable, f"hear:{type(exc).__name__}")
             raise VoiceUnavailableError() from exc
     finally:
         if owns_client:
@@ -120,7 +133,7 @@ async def hear(
             raise VoiceTooLongError()
         raise VoiceBadFileError()
     if response.status_code >= 500:
-        _record_unavailable(f"hear:status_{response.status_code}")
+        await asyncio.to_thread(_record_unavailable, f"hear:status_{response.status_code}")
         raise VoiceUnavailableError()
     if response.status_code != 200:
         raise VoiceBadFileError()
@@ -151,7 +164,7 @@ async def say(
         try:
             response = await http.post(url, json={"text": text, "language": language})
         except (httpx.TimeoutException, httpx.RequestError) as exc:
-            _record_unavailable(f"say:{type(exc).__name__}")
+            await asyncio.to_thread(_record_unavailable, f"say:{type(exc).__name__}")
             raise VoiceUnavailableError() from exc
     finally:
         if owns_client:
@@ -160,7 +173,7 @@ async def say(
     if response.status_code == 409:
         raise VoiceBusyError()
     if response.status_code >= 500:
-        _record_unavailable(f"say:status_{response.status_code}")
+        await asyncio.to_thread(_record_unavailable, f"say:status_{response.status_code}")
         raise VoiceUnavailableError()
     if response.status_code != 200:
         raise VoiceUnavailableError()

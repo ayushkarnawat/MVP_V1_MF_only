@@ -9,8 +9,8 @@ from app.services.mira.heard import MAX_HEARD_CHARS, best_of
 
 def _family():
     funds = [
-        SimpleNamespace(id=uuid4(), name="Dawn Equity Direct Growth"),
-        SimpleNamespace(id=uuid4(), name="River Debt Regular Growth"),
+        SimpleNamespace(id=uuid4(), name="Dawn Equity Direct Growth", amc_name="Dawn Mutual Fund"),
+        SimpleNamespace(id=uuid4(), name="River Debt Regular Growth", amc_name="River Mutual Fund"),
     ]
     people = [
         SimpleNamespace(id=uuid4(), name="Asha", relationship="self"),
@@ -79,13 +79,45 @@ def test_long_transcript_is_cut_at_word_500():
 def test_misheard_name_becomes_chip_with_options_never_replaced():
     funds, people = _family()
     result = best_of(
-        {"en": "show Ashaa portfolio", "hi": ""},
+        {"en": "show Rohann portfolio", "hi": ""},
         funds=funds,
         people=people,
         menu_language="en",
     )
-    assert "Ashaa" in result.text
+    assert "Rohann" in result.text
     person_chips = [c for c in result.chips if c.kind == "person"]
     assert len(person_chips) == 1
     assert person_chips[0].options is not None
-    assert any(opt.label == "Asha" for opt in person_chips[0].options)
+    assert any(opt.label == "Rohan" for opt in person_chips[0].options)
+
+
+@pytest.mark.parametrize(
+    "utterance",
+    [
+        "I am asking about an SIP",
+        "how is my fund doing",
+        "मेरा कितना फंड है",
+    ],
+)
+def test_common_words_never_invent_chips(utterance):
+    funds, people = _family()
+    result = best_of({"en": utterance, "hi": ""}, funds=funds, people=people, menu_language="en")
+    assert result.chips == ()
+
+
+def test_short_name_not_matched_one_letter_off():
+    funds, people = _family()
+    result = best_of({"en": "show Ashaa portfolio", "hi": ""}, funds=funds, people=people, menu_language="en")
+    assert [c for c in result.chips if c.kind == "person"] == []
+
+
+def test_fund_needs_house_or_two_words():
+    funds, people = _family()
+    one_word = best_of({"en": "how is equity doing", "hi": ""}, funds=funds, people=people, menu_language="en")
+    assert [c for c in one_word.chips if c.kind == "fund"] == []
+
+    two_words = best_of({"en": "show Dawn Equity", "hi": ""}, funds=funds, people=people, menu_language="en")
+    assert any(c.kind == "fund" and c.label == "Dawn Equity Direct Growth" for c in two_words.chips)
+
+    house = best_of({"en": "show River", "hi": ""}, funds=funds, people=people, menu_language="en")
+    assert any(c.kind == "fund" and c.label == "River Debt Regular Growth" for c in house.chips)

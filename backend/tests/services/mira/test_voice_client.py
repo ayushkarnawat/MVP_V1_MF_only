@@ -52,3 +52,17 @@ def test_speakable_text_caps_rows_and_chars_and_speaks_figures():
     assert "Fund 5" in spoken
     assert "Fund 6" not in spoken
     assert len(spoken) <= MAX_SPEAK_CHARS
+
+
+def test_speakable_text_lakh_and_crore_en_and_hi():
+    en_spoken = speakable_text(
+        [{"type": "figure", "plain": "Total is ₹1.42 lakh and ₹2 crore"}],
+        "en",
+    )
+    assert en_spoken == "Total is 1.42 lakh rupees and 2 crore rupees"
+
+    hi_spoken = speakable_text(
+        [{"type": "figure", "plain": "कुल ₹1.42 लाख और ₹2 करोड़"}],
+        "hi",
+    )
+    assert hi_spoken == "कुल 1.42 लाख रुपये और 2 करोड़ रुपये"
