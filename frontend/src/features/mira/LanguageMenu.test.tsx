@@ -159,4 +159,78 @@ describe("Packet F11: LanguageMenu and copy.ts", () => {
     await waitFor(() => expect(askSpy).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("आपकी कुल रकम ₹84,000 बढ़ी है।", { selector: ".mira-aa *" })).toBeInTheDocument();
   });
+
+  it("the language change with sliders and with a member", async () => {
+    const CHART_TURN: Turn = {
+      id: "t-chart",
+      thread_id: "th-1",
+      language: "en",
+      question: "How is our money split?",
+      route: "pattern",
+      chips: [],
+      highlight: null,
+      test_version: false,
+      blocks: [
+        {
+          type: "chart",
+          chart: "split",
+          plain: "Split chart",
+          points: [{ x: "2026-12", y: "100" }],
+          tabs: [
+            { key: "family", label: "All", on: true },
+            { key: "m1", label: "Rohan", on: false },
+          ],
+          sliders: [
+            { key: "years", label: "Years", min: "1", max: "20", step: "1", value: "10", shown: "10" },
+          ],
+        },
+      ],
+    };
+
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(BASE_STATUS);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    const askSpy = vi.spyOn(miraApi, "askMira")
+      .mockResolvedValueOnce(CHART_TURN)
+      .mockResolvedValueOnce(CHART_TURN)
+      .mockResolvedValueOnce({ ...CHART_TURN, id: "t-chart-hi", language: "hi" });
+    vi.spyOn(miraApi, "setPreferences").mockResolvedValue({ ...BASE_STATUS, language: "hi" });
+
+    renderWithProvider();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("button", { name: "Rohan" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Rohan" }));
+    await waitFor(() => expect(askSpy).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByRole("button", { name: /English/i }));
+    fireEvent.click(screen.getByText("हिन्दी"));
+
+    await waitFor(() => expect(askSpy).toHaveBeenCalledTimes(3));
+    expect(askSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        language: "hi",
+        sliders: { years: "10" },
+        page: expect.objectContaining({ member_id: "m1" }),
+      }),
+      expect.any(Object),
+    );
+  });
+
+  it("Escape with the menu open leaves Mira open", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(BASE_STATUS);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    vi.spyOn(miraApi, "askMira").mockResolvedValue(EN_TURN);
+
+    renderWithProvider();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("complementary", { name: "Mira panel" })).toBeInTheDocument();
+
+    const trigger = screen.getByRole("button", { name: /English/i });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("complementary", { name: "Mira panel" })).toBeInTheDocument();
+  });
 });

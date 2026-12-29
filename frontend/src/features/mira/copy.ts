@@ -172,6 +172,13 @@ export const MIRA_COPY: Record<Lang, {
   endVoiceChat: string;
   voiceChatInputPlaceholder: string;
   voiceFailed: string;
+  pageHome: string;
+  pageOverview: string;
+  pageTax: string;
+  pageWhatIf: string;
+  pageOverlap: string;
+  pageVault: string;
+  pagePlanning: string;
 }> = {
   en: {
     name: "Mira",
@@ -355,6 +362,13 @@ export const MIRA_COPY: Record<Lang, {
     endVoiceChat: "End voice chat",
     voiceChatInputPlaceholder: "Or type here",
     voiceFailed: "I could not hear that clearly. Please try again or type.",
+    pageHome: "Home",
+    pageOverview: "Overview",
+    pageTax: "Tax & Gains",
+    pageWhatIf: "What-If",
+    pageOverlap: "Overlap",
+    pageVault: "Vault",
+    pagePlanning: "Planning",
   },
   hi: {
     name: "Mira",
@@ -534,6 +548,13 @@ export const MIRA_COPY: Record<Lang, {
     endVoiceChat: "आवाज़ वाली बातचीत बंद कीजिए",
     voiceChatInputPlaceholder: "या यहाँ लिखिए",
     voiceFailed: "मैं साफ़ नहीं सुन पाई। कृपया फिर कोशिश कीजिए या लिखिए।",
+    pageHome: "होम",
+    pageOverview: "ओवरव्यू",
+    pageTax: "टैक्स और मुनाफ़ा",
+    pageWhatIf: "क्या हो अगर",
+    pageOverlap: "ओवरलैप",
+    pageVault: "वॉल्ट",
+    pagePlanning: "प्लानिंग",
   },
 };
 
