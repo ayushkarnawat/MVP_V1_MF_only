@@ -1,0 +1,184 @@
+# Mira AI: handoff to the building chat
+
+Written 29 December 2026. Planning is finished and **nothing is built yet**. The planning chat stopped just before run 0a. This file holds what that chat knew and the plans do not say.
+
+## Start here
+
+1. Read `Docs/superpowers/plans/2026-12-29-mira-master-plan.md` whole. It decides everything: rules, runs, contracts.
+2. Read task T1 to T3 in `2026-12-29-mira-training-and-staging-plan.md`. Read other tasks only when their run comes.
+3. Read the usage meter (5-hour and weekly) and tell the owner the two numbers.
+4. Do run 0a in this order: **T1 → give the owner the wave 1 prompts → T2 → T3.** Wave 1 needs only T1, so Codex and Antigravity can work while Claude draws and writes.
+
+Do not reopen the planning, add ideas, or rewrite the plans. If a plan contradicts the code, stop that part and say so.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Six plans | `Docs/superpowers/plans/2026-12-29-mira-*-plan.md` |
+| The approved plan page, version 20 | `Docs/orchestration/2026-12-26-mira-ai-plan-v2.html` (2.3 MB with pictures inside: never print it). Live: "Mira AI Plan", https://claude.ai/artifact/YGzcLab6KxDZFKREfAWhP6 |
+| The approved look | `Docs/orchestration/mira-reference/` (start with its README) |
+| Packet cutter | `Docs/orchestration/lt-packets/cut.py --plan mira`; packets land in `Docs/orchestration/mira-packets/` |
+| The 300 tested questions, scores | `Docs/orchestration/2026-12-29-mira-accuracy-test/`. **Never for Codex or Antigravity, never for training** |
+| Where practice questions and voices come from | `Docs/orchestration/2026-12-29-mira-training-data-sources.md`, **on this laptop only**, not in git |
+| Both speed test prompts | `Docs/orchestration/2026-12-29-mira-speed-test*-prompt.txt`, on this laptop only. Both tests are done |
+
+Text of the plan page, when a task needs a detail (writes about 200 KB; search it, do not print it):
+
+```bash
+python -X utf8 -I -c "
+import sys,html.parser as h
+class P(h.HTMLParser):
+    o=[];k=0
+    def handle_starttag(s,t,a): s.k+=t in('script','style')
+    def handle_endtag(s,t):
+        s.k-=t in('script','style')
+        if t in('p','li','tr','h1','h2','h3','h4','div','summary'): s.o.append('\n')
+        if t in('td','th'): s.o.append(' | ')
+    def handle_data(s,d):
+        if not s.k: s.o.append(d)
+p=P();p.feed(open(sys.argv[1],encoding='utf-8').read());open(sys.argv[2],'w',encoding='utf-8').write('\n'.join(x for x in (' '.join(l.split()) for l in ''.join(p.o).split('\n')) if x))
+" Docs/orchestration/2026-12-26-mira-ai-plan-v2.html "<your scratchpad>/mira-plan.txt"
+```
+
+## Who works, and how
+
+- **The owner carries every prompt and report by hand** between this chat and Codex or Antigravity. Up to nine lanes at once: five Codex, four Antigravity.
+- Claude cuts packets, prepares lanes, runs tests, reviews, commits and merges. Codex: back end. Antigravity: all screens, file tools only. Claude Opus 5.6 on high: T-tasks. One Sonnet review per run. Opus for the final review of each wave.
+- Codex out of quota: Antigravity takes the packet, then Claude. See the memory note on worker fallback.
+
+**Every prompt to the owner has, above the code block:** worker, folder to open (full Windows path), branch, new or existing folder, new or same chat. Inside it: what to read in order, the folder and branch, the limits, and "reply with a report of at most 10 lines, all inside ONE fenced code block". Give prompts for every free lane that can start, without being asked, and say which reports are still owed.
+
+## Preparing a lane (before its prompt goes out)
+
+1. **A fresh clone per lane** from the repo folder, on its branch, with `origin` set to GitHub. Check `git log -1` equals the head of `leapswitch-redesign`.
+2. **Hide the tested questions** in every Codex and Antigravity clone. In Git Bash, inside the clone. (Tried on a small test repo: the folder is gone from disk and a later commit does not delete it.)
+
+```bash
+MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone '/*' '!/Docs/orchestration/2026-12-29-mira-accuracy-test/'
+ls Docs/orchestration/2026-12-29-mira-accuracy-test   # must say: No such file or directory
+```
+
+3. Create `backend/pytest_tmp` in Codex lanes.
+4. Cut the packet with `--copy`, commit it inside the lane, and check the file is there and not empty.
+5. **Codex lanes: run one existing test in Codex's own sandbox first**, with network off and on (two accounts are in use). `codex.exe` is under `(Get-AppxPackage OpenAI.Codex).InstallLocation`, `app\resources\codex.exe`. From the lane's `backend`:
+   `codex.exe sandbox -c 'sandbox_mode="workspace-write"' -c sandbox_workspace_write.network_access=false powershell -NoProfile -Command 'python -m pytest <file> -q -p no:cacheprovider --basetemp=pytest_tmp/$(Get-Random)'`
+6. Search existing tests for the rule a task changes and list the new values in the run note (`--note`).
+
+Codex cannot run API (TestClient) or Postgres tests: Claude runs the first, the manager's Claude the second. Screens are checked in WSL with `Docs/orchestration/wave-fe-check.sh`.
+
+## Where wave 1 stands (29 December 2026, evening)
+
+Both workers had been started twice in the same folder, and the two chats damaged each other's files. Claude repaired both. **One chat per folder: close the old one before a new one starts.**
+
+| Run | State |
+|---|---|
+| 1a, task A1 | Merged. 21 tables, migrations 0105 to 0110, consents, flags, `mira_explainer` and `mira_receipt` allowed. The Postgres tests (`test_mira_migrations_up_and_down_postgres`, `test_account_deletion_leaves_no_mira_row`) have not run: no Postgres on this laptop. They belong in the staging guide |
+| 1a, tasks A2 and A3 | Merged after one Sonnet review. Claude fixed its findings and Codex's three open points: `portfolio.total_value` (Home's own function, moved to `home/context.py`), `mira_receipt` in the Vault, the setting `mira.packs_off` |
+| 1f | Merged, `m1` to `m9` exact, Hindi replies of `m4`, `j4`, `n5` in Hindi script |
+| Wave 2 screens 2f, 2g, 2h (F3, F4, F5) | Merged after three reviews. The live part of the 1,000 lives view was written again by Claude: it takes everything from the server. New in the contract: `GET /lives/setup`, `POST /goals/read`, `Do` of the kind `draft`, reaction `undo`. Note `3b.md` tells Codex |
+| Wave 2 screen 2i (F6, F10) | Pictures exact, but not connected in the app. Back to Antigravity 4 with `mira-packets/2i2.md`. First correction round. Joined state: `batch/mira-fe4` |
+| Wave 2 back end (2a to 2e) | Packets cut, folders a to e brought up to date, prompts given to the owner. Workers list missing words; Claude writes them in `templates/working.py` at each merge |
+| Wave 2, T4 | Free to start, in its own chat |
+
+**Left over from 1f, for a later run**
+1. Done: "Save as PDF" waits for the report job and gives the file. Not yet tried with a real server.
+2. The phone app is one page without addresses. Mira's "Open …" buttons and the link to Data & privacy do nothing there yet, so permission cannot be given on a phone until F12's consent view.
+3. `TurnIn.sliders` is new in the contract: A7 must read it.
+4. Of the twelve card names, three are on pages. F10 adds the rest.
+5. `types.ts` holds only names that `schemas.py` has too (a back-end test compares them). At each screen merge, move names the server does not have to `uiTypes.ts` or the feature's own API file.
+
+**Prepared for later (29 December, evening)**
+- Codex folders `unifolio-mira-b` to `-e` exist, exam hidden, tested in Codex's own sandbox with the network off and on. Before their prompts go out: fetch, merge `leapswitch-redesign`, cut the packet.
+- Notes `3f.md` to `3i.md` for wave 3's screens are checked against the code. 3h and 3i need only 1f and can start as soon as an Antigravity folder is free. 3f and 3g wait for 2h.
+- Note `4a.md` holds the two Admin permissions, so 3i can be cut once `mira.view` is in the front end's list of permissions.
+- Picture reader (3f): the package takes own addresses and brings its own worker (read in its code, not run yet). When F8 comes back, Claude installs `@paddleocr/paddleocr-js` 0.4.2 and puts four things in `frontend/public/mira-reader/`: `det.tar` (`PP-OCRv5_mobile_det`, 4.8 MB), `rec-en.tar` (`en_PP-OCRv5_mobile_rec`, 7.9 MB), `rec-hi.tar` (`devanagari_PP-OCRv5_mobile_rec`, 7.9 MB) and `ort/` (the wasm files of the installed `onnxruntime-web`). Then it runs the 24 pictures and checks that no request leaves the site. Source of the three files: PaddleOCR's own address in the package.
+
+## The wave 1 prompts
+
+Send them only when T1 is done and the lane steps above have passed. Change a line only if T1 changed the fact behind it.
+
+**1a. Codex.** Folder `C:\Users\Dell\lanes\unifolio-mira-a` (new), branch `batch/mira-a`, new chat.
+
+```text
+You are the back-end worker for Unifolio (Codex). Read, in order:
+1. Docs/orchestration/ui-common-rules-codex.md
+2. Docs/orchestration/wave-common-rules.md (wins where they differ)
+3. Docs/orchestration/mira-reference/common-rules-codex.md (wins over both)
+4. Docs/orchestration/mira-packets/1a.md (your task: A1, then A2, then A3)
+Work only in C:\Users\Dell\lanes\unifolio-mira-a on branch batch/mira-a.
+Run no git commands; Claude commits. Do not change frontend/**; reading it is fine. No test may reach a real website.
+Run pytest from backend/ in PowerShell, always with "--basetemp=pytest_tmp/$(Get-Random)". Never reuse a folder name.
+Write the tests first, show they fail, then implement.
+Reply with the report from the rules file in point 3, at most 10 lines, all of it inside ONE fenced code block so I can copy it with one click. Nothing before or after the block.
+```
+
+**1f. Antigravity.** Folder `C:\Users\Dell\ag-mira-1` (new), branch `batch/mira-fe1`, new chat.
+
+```text
+You are the front-end worker for Unifolio's Mira, packets F1 and F2. Work only in this folder: C:\Users\Dell\ag-mira-1 (branch batch/mira-fe1, already checked out).
+
+Read these first, in this order:
+1. Docs/orchestration/ui-common-rules-antigravity.md
+2. Docs/orchestration/mira-reference/README.md
+3. Docs/orchestration/mira-packets/1f.md  (your task: F1 first, then F2)
+
+Before you write any code, open every picture listed at the end of the packet. The result must look exactly like them, in light and dark.
+
+Rules:
+- The notes at the top of the packet win over the task text.
+- Use the exact HTML in the packet: same tags, classes, order and texts, letter for letter. Do not redesign, add, rename or improve anything.
+- Copy mira.css and mira-app.css as they are.
+- File tools only: no shell, no npm, no tests, no git. Write the tests; Claude runs them.
+- Touch only the files the packet names.
+- When finished, compare your markup with the packet once more, line by line.
+
+Reply with a report of at most 10 lines, all inside ONE fenced code block so I can copy it with one click: files created and changed, tests written, what you compared, known differences, and what Claude must run. Nothing before or after the block.
+```
+
+## The end: two reviews of everything, then wait for the owner (owner, 29 December 2026)
+
+The same way as Rule Radar and the AMC pipelines. **This replaces "one Opus review per wave"** in the master plan (token rule 4) and in T7 step 1. One Sonnet review per run stays.
+
+1. Build everything that has to be built before staging: all runs of waves 1 to 4, T4, T5, T6.
+2. **First Opus review of the whole build.** Fix everything it finds.
+3. **Second Opus review: the fixes and the whole build again.** Fix what it finds.
+4. The rest of T7 (security review, full test suites, the record files) and everything else that staging needs.
+5. Tell the owner that everything is done. **Then stop.** Do not write, offer or start the staging guide.
+6. **Only on the owner's word:** write the guide (read `deploy-guide-standing-lessons.md` first), commit and push it with everything else the other laptop needs, and give the owner ONE copy-paste prompt in the chat for the manager's Claude.
+
+The manager stages from **another laptop**: whatever is only here does not exist for them. Before the prompt goes out, check from a fresh clone of GitHub that the guide, the tag, the scripts and the fingerprints are there. The model files are too big for git: they need a GitHub release, and **uploading to a release needs its own yes from the owner**. The files marked "on this laptop only" above stay here.
+
+## Decided, do not ask again
+
+- All 54 packages in one staging deploy. The first models: Gemma 4 E4B (Google's smaller file, one-letter answers, helper file, facts read at login, four cores with the app first) and our own small checker. Qwen3.5 4B is the backup. Today's server, no extra cost.
+- The picture reader for the browser (PaddleOCR's, free) is approved for F8. No other new package is.
+- Claude draws the five missing screens and shows one picture of all five. The owner said yes on 29 December.
+- Testers: the owner, the manager, the stakeholders. Suggestions are built, behind their own switch.
+- Hindi, distress message, consent texts and the 40 explainers: checked and approved by the owner (29 December).
+- Claude's questions are used to train the checker (owner, 29 December). They keep the label `claude`.
+- The manager is the second person who corrects the exam (29 December).
+- English and Hindi. Hindi typed in English letters is understood and answered in Hindi script. Silent unless a voice chat is open. No plans or prices. No AWS now.
+
+## Still open
+
+| What | Needed before |
+|---|---|
+| The lawyer's look at the public question sets | Training on those sets |
+
+**Ask the owner at the time, for each of these:** uploading the checker to a GitHub release (T5), writing the staging guide and deploying (T8), any pull request to `main`, anything that costs money, any other new package.
+
+## Care with this laptop and this owner
+
+- It is the owner's own laptop with 7.7 GB of memory. **Never load Gemma or another big model here.** Say before anything heavy, one test suite at a time, delete downloads the same day and say so.
+- Commands of about a minute, split into parts that run side by side. Never skip a check to save time.
+- Plain, short English. Tables and short lists. Say what is not done or not checked.
+- **QA round 4 is still open.** Its issues are written down only; do not fix them until the owner says so.
+- No bare `git stash`: other chats share it. Others push to `leapswitch-redesign`: fetch first, and merge forward.
+- Do not commit the two speed test prompts or the data sources list unless the owner asks.
+
+## What was checked, and what was not
+
+- Checked: every package has a task; every run starts after what it needs; packets of each kind cut without error; the saved look rebuilds 58 of 61 screens exactly (the other three are explained in the kit's README).
+- Not checked by a program: dark mode and phone layouts. They are compared with the pictures.
+- The plans have had no outside review, and the owner has not said that they read them in detail.

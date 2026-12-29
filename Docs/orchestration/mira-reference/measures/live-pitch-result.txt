@@ -1,0 +1,57 @@
+div.mira-dim  (box)  0 0 1440 900  15/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  15/400  rgb(75,75,75)  26px
+div.mira-n  "Pitch Check"  239 113 202 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Facts and questions, not a verdict"  239 135 202 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  15/400  rgb(75,75,75)  0px
+h5  "What you were told"  193 194 412 18  14/600  rgb(107,107,107)  0px
+textarea.mira-wa  "Sir, guaranteed plan. Pay ₹1 lakh a year for 10 ye"  193 222 412 128  15/500  rgb(17,17,17)  4px
+button.mira-go  "Check this pitch"  193 368 134 36  13.5/600  rgb(17,17,17)  99px
+label  "You pay each year"  193 416 412 56  14/400  rgb(75,75,75)  0px
+b  "₹1,00,000"  536 416 69 21  14/700  rgb(17,17,17)  0px
+label  "For"  193 476 412 56  14/400  rgb(75,75,75)  0px
+b  "10 years"  548 476 57 21  14/700  rgb(17,17,17)  0px
+label  "You get"  193 536 412 56  14/400  rgb(75,75,75)  0px
+b  "₹20,00,000"  527 536 78 21  14/700  rgb(17,17,17)  0px
+label  "At the end of"  193 596 412 56  14/400  rgb(75,75,75)  0px
+b  "year 20"  555 596 50 21  14/700  rgb(17,17,17)  0px
+label  "Compare with a rate you choose"  193 656 412 56  14/400  rgb(75,75,75)  0px
+b  "6.0%"  571 656 34 21  14/700  rgb(17,17,17)  0px
+p  "You pay ₹10,00,000 in all and get ₹20,00,000 at th"  655 194 586 47  15.5/400  rgb(75,75,75)  0px
+div.mira-big  "4.5% a year"  655 250 586 43  38/600  rgb(17,17,17)  0px
+span  "You pay"  655 305 74 21  14/400  rgb(17,17,17)  0px
+i  (box)  739 306 394 18  14/400  rgb(17,17,17)  6px
+u  (box)  739 306 157 18  14/400  rgb(17,17,17)  6px
+b  "₹10,00,000"  1143 305 98 21  14/700  rgb(17,17,17)  0px
+span  "Plan pays"  655 335 74 21  14/400  rgb(17,17,17)  0px
+i  (box)  739 336 394 18  14/400  rgb(17,17,17)  6px
+u  (box)  739 336 315 18  14/400  rgb(17,17,17)  6px
+b  "₹20,00,000"  1143 335 98 21  14/700  rgb(17,17,17)  0px
+span  "At 6.0%"  655 365 74 21  14/400  rgb(17,17,17)  0px
+i  (box)  739 366 394 18  14/400  rgb(17,17,17)  6px
+u  (box)  739 366 394 18  14/400  rgb(17,17,17)  6px
+b  "₹25,02,108"  1143 365 98 21  14/700  rgb(17,17,17)  0px
+div.mira-cl  (box)  655 400 586 68  15/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "✓"  655 412 30 30  13/700  rgb(21,128,61)  10px
+b  "The return"  698 412 77 21  15/700  rgb(17,17,17)  0px
+p  "Worked out above from the amounts and years in the"  698 435 403 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 467 586 68  15/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "?"  655 479 30 30  13/700  rgb(138,82,0)  10px
+b  "Guaranteed"  698 479 86 21  15/700  rgb(17,17,17)  0px
+p  "Ask which page of the policy or offer document say"  698 503 463 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 535 586 68  15/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "?"  655 547 30 30  13/700  rgb(138,82,0)  10px
+b  "Doubles your money"  698 547 148 21  15/700  rgb(17,17,17)  0px
+p  "A total, not a yearly return. Look at the yearly f"  698 570 371 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 602 586 68  15/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "?"  655 614 30 30  13/700  rgb(138,82,0)  10px
+b  "Tax free"  698 614 58 21  15/700  rgb(17,17,17)  0px
+p  "It depends on the product, the premium and the cov"  698 638 495 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 670 586 68  15/400  rgb(75,75,75)  0px
+span.mira-ck.mira-q  "?"  655 682 30 30  13/700  rgb(138,82,0)  10px
+b  "Limited time"  698 682 90 21  15/700  rgb(17,17,17)  0px
+p  "Ask for the closing date in writing."  698 705 216 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 737 586 68  15/400  rgb(75,75,75)  0px
+span.mira-ck.mira-nn  "–"  655 749 30 30  13/700  rgb(107,107,107)  10px
+b  "The seller"  698 749 71 21  15/700  rgb(17,17,17)  0px
+p  "No registration number in the message. Ask for one"  698 773 331 21  14/400  rgb(75,75,75)  0px

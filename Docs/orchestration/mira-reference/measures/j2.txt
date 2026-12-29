@@ -1,0 +1,28 @@
+div.mira-toast.mira-nw  (box)  300 822 334 53  15/400  rgb(252,252,252)  16px
+b  "14 transactions added for Rohan"  320 837 230 23  15/600  rgb(252,252,252)  0px
+span  "Undo"  576 837 39 23  15/700  rgb(34,197,94)  0px
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at your new statement for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "Rohan"  1231 83 43 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Add these 14"  1009 142 398 26  20/600  rgb(17,17,17)  0px
+div.mira-num  "Done"  1009 180 398 46  44/600  rgb(17,17,17)  0px
+p  "Your statement now runs to 24 December."  1009 233 398 23  15/400  rgb(75,75,75)  0px
+span  "SIPs that went through"  1009 275 153 22  14.5/400  rgb(75,75,75)  0px
+span  "9 of 9"  1369 275 38 22  14.5/600  rgb(17,17,17)  0px
+span  "New fund"  1009 314 63 22  14.5/400  rgb(75,75,75)  0px
+span  "Crest Mid Cap"  1310 314 97 22  14.5/600  rgb(17,17,17)  0px
+span  "Old gap now closed"  1009 353 129 22  14.5/400  rgb(75,75,75)  0px
+span  "June 2025"  1335 353 72 22  14.5/600  rgb(17,17,17)  0px
+span  "Still missing a nominee"  1009 391 161 22  14.5/700  rgb(17,17,17)  0px
+span  "1 folio"  1365 391 42 22  14.5/600  rgb(17,17,17)  0px
+p  "Want me to file the PDF in your Vault too?"  1009 433 398 23  15/400  rgb(75,75,75)  0px
+span.mira-chk  "You can undo this from Activity at any time."  1009 470 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "File it"  1009 497 63 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Undo"  1080 497 64 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

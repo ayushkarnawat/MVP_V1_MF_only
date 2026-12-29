@@ -1319,3 +1319,22 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - Before staging: an Opus review of the whole Rule Radar build, fixes, a second Opus review of the fixes. Both done on 26 Dec. The guide is written when the owner asks for it.
 - **Kept as planned after the review:** an upload whose layout we do not recognise raises an alert, even if it was a wrong file.
 - **Life Cycle** is an eighth group in Explore. **Matching words:** "RTA", "SIP" and "SWP" count only at the start of a word, so 70 of the 200 past circulars match.
+
+## 2026-12-29: Mira, before wave 2 (owner)
+
+- **Five new screens approved** (`co1`, `act1`, `vc1`, `sc1`, `ci1`), as in `Docs/orchestration/mira-reference/pictures/new-five-light.jpg`. F6, F7, F11 and F12 may use them.
+- **Hindi typed in English letters:** Mira understands it and replies in Hindi script. There is no third language. The replies shown in `m4`, `j4` and `n5` are rewritten in Hindi script; the layout stays.
+- **Exam:** the second person who corrects it is the manager.
+- **Wording:** the owner checked and approved all of T3: the Hindi, the distress message and its two numbers, the consent texts and the 40 explainers. Mira speaks as a woman in Hindi. The lawyer's look at the working version on staging, before customers, stays as planned.
+- **Settings card (`m10`):** the overlap with the card below is fixed when F12 is built.
+- **Training the checker:** Claude's questions are used. This is the owner's decision, not an answer from Anthropic. They keep the label `claude`, so they can be left out with one flag, and scores are always shown by source.
+- **Mira, reviews and staging:** after everything is built, two Opus reviews of the whole build, with fixes after each. Then the owner is told. The staging guide and the prompt for the manager are written only on the owner's word. Replaces one Opus review per wave.
+- **Sharing files from Android to Mira:** needs a very small service worker. It handles only shared files and stores no page.
+- **Mira, new words:** the owner approved the 84 lines in `Docs/orchestration/mira-new-words.md`, and has told the manager about correcting the exam.
+- **1,000 lives, where its data comes from:** the first build showed the invented family of the pictures in the app. The contract now has `GET /mira/lives/setup` and `POST /mira/goals/read`, so every goal, name, amount and sentence comes from the server. Rule for all runs: names and amounts from a picture stay in fixtures.
+- **Mira in dark mode:** in the approved dark pictures the bold words of some sentences are black on black. In the app they are light. Light mode is exactly as approved.
+- **Worker reports:** the first line is the title (run, tasks, worker, folder, branch, result), so the owner can paste a report without typing which one it is.
+- **Mira, change in value:** Home's "new money" also counts a switch that left one fund before the period and arrived inside it. Mira shows that as its own line, "switches still on the way", and gifts, bonus units and price differences as "other", so that the lines always add up to the total change. Home itself is unchanged.
+- **Mira, taking permission back:** it works even when Mira is switched off. It deletes what the approved text names: chats, their working, memories, briefings and unfinished jobs. Watches, goals, suggestions and records of finished jobs stay, unused.
+- **Mira, switching off one group of answers:** a setting, `mira.packs_off`, not one flag per group.
+

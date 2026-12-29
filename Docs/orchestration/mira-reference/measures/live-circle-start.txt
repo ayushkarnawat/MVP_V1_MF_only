@@ -1,0 +1,30 @@
+div.mira-crd  (box)  249 237 714 508  15/400  rgb(17,17,17)  16px
+h4  "Your funds, week by week"  272 258 668 22  17/600  rgb(17,17,17)  0px
+p  "Draw a circle around any fall or rise"  272 282 632 21  14/400  rgb(107,107,107)  0px
+button  "Alpha Flexi Cap"  272 653 138 36  13.5/600  rgb(17,17,17)  99px
+span  "●"  287 661 8 18  13.5/600  rgb(22,163,74)  0px
+button  "Beacon Large Cap"  418 653 156 36  13.5/600  rgb(17,17,17)  99px
+span  "●"  433 661 8 18  13.5/600  rgb(37,99,235)  0px
+button  "Foxtrot Gold"  582 653 120 36  13.5/600  rgb(17,17,17)  99px
+span  "●"  597 661 8 18  13.5/600  rgb(194,65,12)  0px
+aside.mira-mp.mira-nw  (box)  988 12 440 876  15/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  15/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at a circle on your funds for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "all"  1238 83 15 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "What happened here?"  1009 142 398 26  20/600  rgb(17,17,17)  0px
+p  "Alpha Flexi Cap, 25 May 2026 to 13 Jul 2026"  1009 180 398 23  15.5/400  rgb(75,75,75)  0px
+div.mira-big  "−₹33,290"  1009 214 398 43  38/600  rgb(193,39,45)  0px
+span  "(−12.1%)"  1183 230 61 24  18/600  rgb(193,39,45)  0px
+p  "It went from ₹2,74,812 to ₹2,41,522. It was back t"  1009 266 398 47  15.5/400  rgb(75,75,75)  0px
+h5  "Not what you meant? Move either end."  1009 329 398 18  14/600  rgb(107,107,107)  0px
+label  "From"  1009 347 398 61  14/400  rgb(75,75,75)  0px
+b  "25 May 2026"  1322 347 85 21  14/700  rgb(17,17,17)  0px
+label  "To"  1009 412 398 61  14/400  rgb(75,75,75)  0px
+b  "13 Jul 2026"  1330 412 77 21  14/700  rgb(17,17,17)  0px
+button.mira-go  "Circle one for me"  1009 485 138 36  13.5/600  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  15/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  15/400  rgb(17,17,17)  13px

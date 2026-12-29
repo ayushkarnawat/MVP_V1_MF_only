@@ -1,0 +1,30 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Mutual funds for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "the whole family"  1187 83 109 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Nobody asked. I noticed."  1009 142 398 26  20/600  rgb(17,17,17)  0px
+p  "You and Papa are on opposite sides of the same fun"  1009 180 398 23  15/400  rgb(75,75,75)  0px
+div  (box)  1009 224 154 63  14.5/400  rgb(75,75,75)  13px
+small  "Rohan, 3 November"  1022 235 128 19  12.5/400  rgb(107,107,107)  0px
+b  "Sold ₹1,50,000"  1022 255 105 19  14.5/700  rgb(17,17,17)  0px
+span  "Bharat Bluechip"  1173 237 70 38  12.5/400  rgb(107,107,107)  0px
+div  (box)  1253 215 154 81  14.5/400  rgb(75,75,75)  13px
+small  "Suresh, on the 7th of every month"  1266 226 128 38  12.5/400  rgb(107,107,107)  0px
+b  "Buys ₹10,000"  1266 264 95 19  14.5/700  rgb(17,17,17)  0px
+p  "So the family still owns it. It only paid to move "  1009 310 398 45  15/400  rgb(75,75,75)  0px
+span  "Exit load on your sale"  1009 375 140 22  14.5/400  rgb(75,75,75)  0px
+span  "₹1,500"  1358 375 49 22  14.5/600  rgb(17,17,17)  0px
+span  "Tax on your sale"  1009 414 107 22  14.5/400  rgb(75,75,75)  0px
+span  "₹3,744"  1358 414 49 22  14.5/600  rgb(17,17,17)  0px
+span  "What the family paid for no change"  1009 453 243 22  14.5/700  rgb(17,17,17)  0px
+span  "₹5,244"  1358 453 49 22  14.5/600  rgb(17,17,17)  0px
+p  "If you sold because you had lost faith in it, tell"  1009 494 398 45  15/400  rgb(75,75,75)  0px
+span.mira-chk  "Uses only what each adult has shared with you."  1009 553 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "Write to Papa"  1009 581 117 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "You are both right"  1134 581 146 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

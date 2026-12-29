@@ -20,7 +20,7 @@ from app.config import settings
 from app.api.admin import page_speed as admin_page_speed
 from app.services.admin import page_speed
 from app.api import export as report_export
-from app.api import reports
+from app.api import reports, mira
 from app.api.admin import auth as admin_auth, admins as admin_admins, audit as admin_audit, jobs as admin_jobs, me as admin_me, settings_flags, today as admin_today
 from app.api.admin import email as admin_email, content as admin_content
 from app.api.admin import scorer_v2 as admin_scorer_v2
@@ -279,6 +279,7 @@ app.include_router(fund_xray.router)
 app.include_router(analytics.router)
 app.include_router(report_export.router)
 app.include_router(reports.router)
+app.include_router(mira.router)
 app.include_router(scenarios.router)
 app.include_router(legal.router)
 app.include_router(notifications.router)

@@ -22,7 +22,7 @@ class VaultDocument(Base):
         CheckConstraint("source IN ('forward','request','upload','created')", name="ck_vault_document_source"),
         CheckConstraint("status IN ('filed','needs_password','needs_owner','rejected')", name="ck_vault_document_status"),
         CheckConstraint("scope = 'mf'", name="ck_vault_document_scope"),
-        CheckConstraint("report_kind IS NULL OR report_kind IN ('tax','journal','what_if')", name="ck_vault_report_kind"),
+        CheckConstraint("report_kind IS NULL OR report_kind IN ('tax','journal','what_if','mira_receipt')", name="ck_vault_report_kind"),
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

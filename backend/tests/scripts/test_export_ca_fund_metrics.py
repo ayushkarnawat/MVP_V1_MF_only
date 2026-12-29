@@ -423,7 +423,7 @@ def test_live_nav_warming_is_switched_off_for_the_export(monkeypatch):
     from scripts import export_ca_fund_metrics as script
     called = []
 
-    async def live(db, schemes):
+    async def live(db, schemes, **_):
         called.append(1)
 
     monkeypatch.setattr(category, "warm_nav_history", live)

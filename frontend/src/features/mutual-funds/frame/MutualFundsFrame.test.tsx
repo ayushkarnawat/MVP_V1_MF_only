@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellRoutes } from "../../../shell/ShellRoot";
 import { buildRegistry, withAssetFlags } from "../../../shell/registry/buildRegistry";
@@ -8,6 +8,17 @@ import { useLocation } from "react-router";
 import { useScope } from "../../../shell/scope/ScopeContext";
 import { SectionCard } from "../common/SectionCard";
 import { MutualFundsFrame, TAB_DEFS, useMfFrame } from "./MutualFundsFrame";
+import { MiraProvider } from "../../../shell";
+import { ApiError } from "../../../lib/apiClient";
+
+vi.mock("@/features/mira/miraApi", () => ({
+  getMiraStatus: () => Promise.reject(new ApiError(404, { code: "not_enabled" })),
+  getBriefing: () => Promise.resolve(null),
+  askMira: vi.fn(),
+  getReceipt: vi.fn(),
+  saveReceiptPdf: vi.fn(),
+  sendTurnFeedback: vi.fn(),
+}));
 
 import { useFreshness } from "@/lib/freshness/useFreshness";
 import { fxAllCurrent, fxAshaFiftySeven } from "@/lib/freshness/fixtures";
@@ -48,7 +59,7 @@ describe("TAB_DEFS", () => {
 
 describe("MutualFundsFrame", () => {
   const mount = (tab: Parameters<typeof MutualFundsFrame>[0]["tab"], children: React.ReactNode = <p>body</p>, opts: Parameters<typeof renderInShell>[1] = {}) =>
-    renderInShell(<MutualFundsFrame tab={tab}>{children}</MutualFundsFrame>, { path: "/portfolio/mutual-funds", scope: { members }, ...opts });
+    renderInShell(<MiraProvider><MutualFundsFrame tab={tab}>{children}</MutualFundsFrame></MiraProvider>, { path: "/portfolio/mutual-funds", scope: { members }, ...opts });
 
   it("renders the Overview header and Add Investment menu opens the import flow for the family", () => {
     const openImport = vi.fn();
@@ -148,14 +159,12 @@ describe("MutualFundsFrame", () => {
     await screen.findByRole("heading", { name: "Analytics stub" });
     expect(screen.getByTestId("probe")).toHaveTextContent("/portfolio/mutual-funds/analytics|member|b");
   });
-  it("opens the Mira coming-soon dialog from any child through useMfFrame", () => {
+  it("opens the Mira coming-soon dialog from any child through useMfFrame", async () => {
     function Child() { const { openMira } = useMfFrame(); return <button onClick={openMira}>Analyse with Mira</button>; }
     mount("overview", <Child />);
     expect(screen.queryByText(/Mira is coming soon/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Analyse with Mira" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Mira is coming soon");
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    return waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await screen.findByRole("status")).toHaveTextContent("Mira is coming soon. Your portfolio assistant will be here to help.");
   });
   it("keeps the tab strip when a section inside has failed", () => {
     mount("overview", <SectionCard title="Returns" state="failed" onRetry={() => {}}>x</SectionCard>);

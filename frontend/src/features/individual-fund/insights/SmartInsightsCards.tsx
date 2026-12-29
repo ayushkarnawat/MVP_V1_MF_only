@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronRight, Lightbulb, MessageCircle } from "lucide-react";
 import { CLICK_CARD } from "@/lib/clickable";
-import { MiraComingSoonDialog } from "@/shell/mira/MiraComingSoonDialog";
+import { useMira } from "@/shell";
 import { SectionState } from "../components/SectionState";
 import {
   NO_INSIGHTS_TEXT,
@@ -16,11 +16,12 @@ import { ToneIcon } from "./FactRow";
 
 export interface SmartInsightsCardsProps {
   insights: FundSection<InsightsResponse>;
+  schemeId?: string;
 }
 
-export function SmartInsightsCards({ insights }: SmartInsightsCardsProps) {
+export function SmartInsightsCards({ insights, schemeId }: SmartInsightsCardsProps) {
   const [fact, setFact] = useState<Fact | null>(null);
-  const [miraOpen, setMiraOpen] = useState(false);
+  const { openMira } = useMira();
 
   const topThree = insights.data?.top_three ?? [];
 
@@ -57,7 +58,7 @@ export function SmartInsightsCards({ insights }: SmartInsightsCardsProps) {
         </div>
         <button
           type="button"
-          onClick={() => setMiraOpen(true)}
+          onClick={() => openMira({ page: { scheme_id: schemeId, card: "fund-returns" } })}
           className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-1.5 text-xs font-semibold text-[var(--ui-text)] hover:bg-[var(--ui-hover)]"
         >
           <MessageCircle size={14} aria-hidden="true" />
@@ -131,7 +132,6 @@ export function SmartInsightsCards({ insights }: SmartInsightsCardsProps) {
       </SectionState>
 
       <EvidenceDialog fact={fact} onClose={() => setFact(null)} />
-      <MiraComingSoonDialog open={miraOpen} onOpenChange={setMiraOpen} />
     </section>
   );
 }

@@ -1,0 +1,27 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Compare funds for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "the whole family"  1201 83 109 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Which of these repeats more of what we already own"  1009 142 398 52  20/600  rgb(17,17,17)  0px
+p  "shares more stocks with your family’s funds."  1009 206 398 45  15/400  rgb(75,75,75)  0px
+b  "Orbit Flexi Cap"  1009 206 105 21  15/700  rgb(17,17,17)  0px
+span  "Orbit"  1009 263 104 22  14.5/600  rgb(17,17,17)  0px
+span.mira-t  (box)  1125 267 224 14  14.5/600  rgb(17,17,17)  7px
+i  (box)  1125 267 103 14  14.5/600  rgb(17,17,17)  7px
+span  "46%"  1361 263 46 22  14.5/600  rgb(17,17,17)  0px
+span  "Nova"  1009 295 104 22  14.5/600  rgb(17,17,17)  0px
+span.mira-t  (box)  1125 299 224 14  14.5/600  rgb(17,17,17)  7px
+i  (box)  1125 299 69 14  14.5/600  rgb(17,17,17)  7px
+span  "31%"  1361 295 46 22  14.5/600  rgb(17,17,17)  0px
+p  "The two funds also share with each other."  1009 331 398 23  15/400  rgb(75,75,75)  0px
+b  "55%"  1184 331 31 21  15/700  rgb(17,17,17)  0px
+p  "Overlap only shows shared stocks. It does not say "  1009 365 398 45  15/400  rgb(75,75,75)  0px
+span.mira-chk  "From holdings files of 31 Oct 2026."  1009 424 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "Show the shared stocks"  1009 452 187 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Compare costs"  1204 452 130 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

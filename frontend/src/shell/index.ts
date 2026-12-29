@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import "./theme/shell-tokens.css";
 
 export { ShellRoot, ShellRoutes } from "./ShellRoot";
@@ -23,4 +24,5 @@ export { PageState } from "./layout/PageState";
 export type { PageStateProps } from "./layout/PageState";
 export { default as PlaceholderPage } from "./layout/PlaceholderPage";
 export { default as NotFoundPage } from "./layout/NotFoundPage";
-export { MiraComingSoonDialog } from "./mira/MiraComingSoonDialog";
+export { MiraProvider, useMira, BriefingCard } from "../features/mira";
+export const LivesView = lazy(() => import("../features/mira/lives/LivesView").then(m => ({ default: m.LivesView })));

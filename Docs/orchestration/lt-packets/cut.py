@@ -7,7 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 PLANS = ROOT / "Docs/superpowers/plans"
-PREFIX = {"lt": "2026-12-23-load-times-sips", "rr": "2026-12-26-rule-radar"}
+PREFIX = {"lt": "2026-12-23-load-times-sips", "rr": "2026-12-26-rule-radar", "mira": "2026-12-29-mira"}
+MIRA = {"A": "backend-core", "B": "backend-thinking", "C": "backend-doing", "F": "frontend-packets"}
+KIT = "Docs/orchestration/mira-reference"
 
 
 def section(lines: list[str], start: str) -> str:
@@ -40,15 +42,26 @@ def main() -> None:
     p.add_argument("--copy", action="store_true")
     a = p.parse_args()
     front = a.ids[0].startswith("F")
-    lines = (PLANS / f"{PREFIX[a.plan]}-{'frontend-packets' if front else 'backend'}-plan.md").read_text(encoding="utf8").splitlines()
-    tasks = [section(lines, f"## Packet {i}:" if front else f"### Task {i}:") for i in a.ids]
+    part = MIRA[a.ids[0][0]] if a.plan == "mira" else "frontend-packets" if front else "backend"
+    lines = (PLANS / f"{PREFIX[a.plan]}-{part}-plan.md").read_text(encoding="utf8").splitlines()
+    plans = {i: (PLANS / f"{PREFIX['mira']}-{MIRA[i[0]]}-plan.md").read_text(encoding="utf8").splitlines() if a.plan == "mira" else lines for i in a.ids}
+    tasks = [section(plans[i], f"## Packet {i}:" if front else f"### Task {i}:") for i in a.ids]
     worker = "Antigravity (front end only)" if front else "Codex (back end only)"
     parts = [f"# Packet {' + '.join(a.ids)}\n\n**Worker:** {worker}. **Folder:** `{a.lane}`. **Branch:** `{a.branch}`.\n"
              "Everything you need is in this file. Commits, reviews and steps marked (Claude) are not yours.\n"]
     if a.note:
         parts.append("## Notes for this run (they win over the task text)\n\n" + Path(a.note).read_text(encoding="utf8").strip() + "\n")
-    parts += [section(lines, "## Global Constraints"), *tasks]
+    parts += dict.fromkeys(section(x, "## Global Constraints") for x in plans.values())
     pictures = []
+    if a.plan == "mira":
+        master = (PLANS / f"{PREFIX['mira']}-master-plan.md").read_text(encoding="utf8").splitlines()
+        parts += [section(master, "## Global Constraints").replace("## ", "## Whole project: ", 1), section(master, "## Review Focus"), section(master, "## Contracts")]
+    parts += tasks
+    for name in dict.fromkeys(n.strip() for t in tasks for m in re.findall(r"^\*\*Screens:\*\* (.+)$", t, re.M) for n in m.split(",")):
+        parts.append(f"## Screen {name}\n\nMeasurements: `{KIT}/measures/{name}.txt`\n\n````html\n{(ROOT / KIT / f'markup/{name}.html').read_text(encoding='utf8').rstrip()}\n````\n")
+        pictures += [f"{KIT}/pictures/{name}-{x}.jpg" for x in ("light", "dark")]
+    for name in dict.fromkeys(n.strip() for t in tasks for m in re.findall(r"^\*\*Pictures:\*\* (.+)$", t, re.M) for n in m.split(",")):
+        pictures += [f for x in ("light", "dark") if (ROOT / (f := f"{KIT}/pictures/{name}-{x}.jpg")).is_file()]
     for name in dict.fromkeys(n.strip() for t in tasks for m in re.findall(r"^\*\*Attach:\*\* (.+)$", t, re.M) for n in m.split(",")):
         f = ROOT / name
         if not f.is_file():

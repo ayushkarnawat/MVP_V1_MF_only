@@ -1,0 +1,49 @@
+div.mira-dim  (box)  0 0 1440 900  14.5/400  rgb(75,75,75)  0px
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at a screenshot you added for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "Rohan"  1257 83 43 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Add these to my portfolio."  1009 142 398 26  20/600  rgb(17,17,17)  0px
+p  "I read . One figure is unclear, so please check it"  1009 180 398 23  15/400  rgb(75,75,75)  0px
+b  "3 funds"  1050 180 53 21  15/700  rgb(17,17,17)  0px
+div.mira-tb  (box)  1009 215 398 166  13.5/400  rgb(75,75,75)  14px
+div.mira-h  (box)  1010 216 396 40  13.5/400  rgb(107,107,107)  0px
+span  "Fund"  1023 226 188 20  13.5/400  rgb(107,107,107)  0px
+span  "Units"  1219 226 84 20  13.5/400  rgb(107,107,107)  0px
+span  "Value"  1311 226 82 20  13.5/400  rgb(107,107,107)  0px
+div  (box)  1010 256 396 41  13.5/400  rgb(17,17,17)  0px
+span  "Orbit Flexi Cap, Direct"  1023 267 188 20  13.5/400  rgb(17,17,17)  0px
+span  "412.306"  1219 267 84 20  13.5/400  rgb(17,17,17)  0px
+span  "₹84,120"  1311 267 82 20  13.5/400  rgb(17,17,17)  0px
+div  (box)  1010 297 396 41  13.5/400  rgb(17,17,17)  0px
+span  "Nova Flexi Cap, Regular"  1023 308 188 20  13.5/400  rgb(17,17,17)  0px
+span  "1,020.550"  1219 308 84 20  13.5/400  rgb(17,17,17)  0px
+span  "₹1,12,400"  1311 308 82 20  13.5/400  rgb(17,17,17)  0px
+div.mira-w  (box)  1010 339 396 41  13.5/400  rgb(17,17,17)  0px
+span  "Sigma Index Fund, Direct"  1023 350 188 20  13.5/400  rgb(17,17,17)  0px
+span.mira-ed  "88_.140"  1219 350 84 20  13.5/400  rgb(17,17,17)  3px
+span  "₹52,900"  1311 350 82 20  13.5/400  rgb(17,17,17)  0px
+div.mira-miss  "Sigma Index Fund, units. The value suggests 881.14"  1009 393 398 78  14.5/400  rgb(138,82,0)  18px
+b  "One digit is hard to read"  1027 409 362 22  17/600  rgb(138,82,0)  0px
+p  "This picture shows totals only. For tax and yearly"  1009 483 398 45  15/400  rgb(75,75,75)  0px
+button.mira-pl.mira-s  "Check in the import page"  1009 542 195 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Get my statement"  1212 542 148 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px
+div.mira-shotp  (box)  413 144 351 327  14.5/400  rgb(17,17,17)  30px
+div.mira-sb  (box)  538 169 90 10  14.5/400  rgb(17,17,17)  9px
+h5  "My holdings"  436 190 297 38  21/600  rgb(17,17,17)  0px
+div.mira-rr  (box)  438 230 298 66  15/400  rgb(17,17,17)  0px
+span  "Orbit Flexi Cap"  438 254 100 26  15/400  rgb(17,17,17)  0px
+b  "₹84,120"  679 247 56 24  15/700  rgb(17,17,17)  0px
+div.mira-rr  (box)  439 285 298 66  15/400  rgb(17,17,17)  0px
+span  "Nova Flexi Cap"  440 309 100 26  15/400  rgb(17,17,17)  0px
+b  "₹1,12,400"  669 302 68 25  15/700  rgb(17,17,17)  0px
+div.mira-rr  (box)  441 341 298 66  15/400  rgb(17,17,17)  0px
+span  "Sigma Index Fund"  442 364 121 27  15/400  rgb(17,17,17)  0px
+b  "₹52,900"  678 358 61 25  15/700  rgb(17,17,17)  0px
+small  "Read on this device"  444 412 134 33  12.0833/600  rgb(21,128,61)  99px

@@ -1,0 +1,30 @@
+div.mira-dim  (box)  0 0 1440 900  14.5/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  14.5/400  rgb(75,75,75)  26px
+div.mira-n  "The you who did nothing"  239 113 235 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Rohan, 14 decisions since 2019"  239 135 235 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  14.5/400  rgb(75,75,75)  0px
+span  "Did nothing, ₹22,84,000"  193 445 174 20  13.5/400  rgb(75,75,75)  0px
+span  "You, ₹21,60,000"  385 445 123 20  13.5/400  rgb(75,75,75)  0px
+i  (box)  385 455 18 3  13.5/400  rgb(75,75,75)  3px
+p.mira-sm  "Money you did not invest is counted as cash in you"  193 479 412 41  13.5/400  rgb(107,107,107)  0px
+p.mira-sm  "Your decisions so far have cost you"  655 194 586 20  13.5/400  rgb(107,107,107)  0px
+div.mira-num  "₹1,24,000"  655 216 586 46  44/600  rgb(17,17,17)  0px
+div.mira-cl  (box)  655 268 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-nn  "−86k"  655 280 30 30  13/700  rgb(107,107,107)  10px
+b  "You stopped the SIP, April to September 2020"  698 280 326 21  15/700  rgb(17,17,17)  0px
+p  "₹15,000 a month, six times. The market was already"  698 303 356 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 335 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-nn  "−61k"  655 347 30 30  13/700  rgb(107,107,107)  10px
+b  "You left Beacon Large Cap after one bad year, 2022"  698 347 364 21  15/700  rgb(17,17,17)  0px
+p  "The fund you moved to did worse."  698 371 364 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 403 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "+23k"  655 415 30 30  13/700  rgb(21,128,61)  10px
+b  "The other 12 decisions"  698 415 162 21  15/700  rgb(17,17,17)  0px
+p  "Most did almost nothing. Two were good."  698 438 262 21  14/400  rgb(75,75,75)  0px
+div.mira-sg  (box)  655 484 586 93  14.5/400  rgb(75,75,75)  14px
+b  "Two decisions did nearly all the damage"  670 497 556 22  14.5/600  rgb(17,17,17)  0px
+p  "Both came right after a fall. In January 2025 you "  670 522 556 42  14/400  rgb(75,75,75)  0px
+span.mira-chk  "Your own transactions and daily prices"  655 591 586 20  13/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "Show all 14"  655 619 102 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Remind me next time"  765 619 164 33  13.5/600  rgb(17,17,17)  99px

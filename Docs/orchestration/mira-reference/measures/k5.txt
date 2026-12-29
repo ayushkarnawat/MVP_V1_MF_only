@@ -1,0 +1,23 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Explore for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "all"  1150 83 15 26  14/600  rgb(17,17,17)  0px
+p.mira-me  "top 3 large cap funds?"  1233 142 174 40  14.5/400  rgb(17,17,17)  16px
+p.mira-mi  "Top by what? Pick what matters to you and I will s"  1009 192 350 44  14.5/400  rgb(75,75,75)  0px
+button.mira-pl.mira-s  "5-year return"  1009 250 116 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Lowest cost"  1133 250 109 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Smaller falls"  1250 250 108 40  14.5/400  rgb(17,17,17)  99px
+span  "1. Cedar Large Cap"  1009 311 123 22  14.5/400  rgb(75,75,75)  0px
+span  "16.9% a year"  1319 311 88 22  14.5/600  rgb(17,17,17)  0px
+span  "2. Bharat Bluechip"  1009 350 120 22  14.5/400  rgb(75,75,75)  0px
+span  "16.1% a year"  1319 350 88 22  14.5/600  rgb(17,17,17)  0px
+span  "3. Orbit Large Cap"  1009 389 118 22  14.5/400  rgb(75,75,75)  0px
+span  "15.8% a year"  1319 389 88 22  14.5/600  rgb(17,17,17)  0px
+p.mira-mi  "Suresh already holds the second one. Cedar shares "  1009 434 398 65  14.5/400  rgb(75,75,75)  0px
+span.mira-chk  "Sorted by past return on 25 Dec. Not a recommendat"  1009 513 398 20  13/400  rgb(107,107,107)  0px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

@@ -1,0 +1,20 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  15/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  15/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Folio health for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "all"  1176 83 15 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Where do I change Papa's nominee?"  1009 142 398 26  20/600  rgb(17,17,17)  0px
+b  "Opened Folio health."  1009 180 154 22  15.5/700  rgb(17,17,17)  0px
+p  "In Folio health, tap the folio with no nominee. I "  1009 214 398 47  15.5/400  rgb(75,75,75)  0px
+h5  "Or try one of these"  1009 288 398 18  14/600  rgb(107,107,107)  0px
+button  "This is my statement, upload it"  1009 318 226 36  13.5/600  rgb(17,17,17)  99px
+button  "Kal Mummy ke liye 10 gram gold liya 1.42 lakh mein"  1009 362 346 36  13.5/600  rgb(17,17,17)  99px
+button  "Remind me 5 days before my SIP date"  1009 405 267 36  13.5/600  rgb(17,17,17)  99px
+button  "Where do I change Papa's nominee?"  1009 449 259 36  13.5/600  rgb(17,17,17)  99px
+button  "Note: Alpha Flexi Cap is for Aarav's college"  1009 493 298 36  13.5/600  rgb(17,17,17)  99px
+button  "Sell my gold fund"  1009 536 139 36  13.5/600  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  15/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  15/400  rgb(17,17,17)  13px

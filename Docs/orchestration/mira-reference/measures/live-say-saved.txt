@@ -1,0 +1,23 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  15/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  15/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  15/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Home for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "all"  1140 83 15 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "I bought 10 grams of gold for Mummy yesterday for "  1009 142 398 52  20/600  rgb(17,17,17)  0px
+div.mira-big  "Done"  1009 206 398 43  38/600  rgb(17,17,17)  0px
+p  "In the real app this would now be saved."  1009 259 398 23  15.5/400  rgb(75,75,75)  0px
+h5  "Or try one of these"  1009 310 398 18  14/600  rgb(107,107,107)  0px
+button  "This is my statement, upload it"  1009 340 226 36  13.5/600  rgb(17,17,17)  99px
+button  "Kal Mummy ke liye 10 gram gold liya 1.42 lakh mein"  1009 384 346 36  13.5/600  rgb(17,17,17)  99px
+button  "Remind me 5 days before my SIP date"  1009 427 267 36  13.5/600  rgb(17,17,17)  99px
+button  "Where do I change Papa's nominee?"  1009 471 259 36  13.5/600  rgb(17,17,17)  99px
+button  "Note: Alpha Flexi Cap is for Aarav's college"  1009 515 298 36  13.5/600  rgb(17,17,17)  99px
+button  "Sell my gold fund"  1009 558 139 36  13.5/600  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  15/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  15/400  rgb(17,17,17)  13px
+div.mira-toast  (box)  300 822 148 53  15/400  rgb(252,252,252)  16px
+b  "Saved"  320 837 44 23  15/600  rgb(252,252,252)  0px
+button  "Undo"  390 837 39 23  15/700  rgb(34,197,94)  0px

@@ -1,0 +1,75 @@
+div.mira-dim  (box)  0 0 1440 900  14.5/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  14.5/400  rgb(75,75,75)  26px
+div.mira-n  "What leaves in January"  239 113 222 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "The whole family"  239 135 222 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  14.5/400  rgb(75,75,75)  0px
+div.mira-num  "₹1,04,400"  193 194 412 46  44/600  rgb(17,17,17)  0px
+p.mira-sm  "across 6 payments"  193 246 412 20  13.5/400  rgb(107,107,107)  0px
+b  "M"  193 282 55 21  12/600  rgb(107,107,107)  0px
+b  "T"  253 282 55 21  12/600  rgb(107,107,107)  0px
+b  "W"  312 282 55 21  12/600  rgb(107,107,107)  0px
+b  "T"  372 282 55 21  12/600  rgb(107,107,107)  0px
+b  "F"  431 282 55 21  12/600  rgb(107,107,107)  0px
+b  "S"  491 282 55 21  12/600  rgb(107,107,107)  0px
+b  "S"  550 282 55 21  12/600  rgb(107,107,107)  0px
+span  "1"  431 308 55 56  13/400  rgb(107,107,107)  10px
+span  "2"  491 308 55 56  13/400  rgb(107,107,107)  10px
+span  "3"  550 308 55 56  13/400  rgb(107,107,107)  10px
+span  "4"  193 369 55 56  13/400  rgb(107,107,107)  10px
+span.mira-hv  "5"  253 369 55 56  13/400  rgb(138,82,0)  10px
+small  "65,300"  257 401 51 17  12/600  rgb(138,82,0)  0px
+span  "6"  312 369 55 56  13/400  rgb(107,107,107)  10px
+span  "7"  372 369 55 56  13/400  rgb(107,107,107)  10px
+span  "8"  431 369 55 56  13/400  rgb(107,107,107)  10px
+span  "9"  491 369 55 56  13/400  rgb(107,107,107)  10px
+span  "10"  550 369 55 56  13/400  rgb(107,107,107)  10px
+span.mira-on  "11"  193 430 55 56  13/400  rgb(17,17,17)  10px
+small  "10,000"  197 462 51 17  12/600  rgb(17,17,17)  0px
+span.mira-on  "12"  253 430 55 56  13/400  rgb(17,17,17)  10px
+small  "24,600"  257 462 51 17  12/600  rgb(17,17,17)  0px
+span  "13"  312 430 55 56  13/400  rgb(107,107,107)  10px
+span  "14"  372 430 55 56  13/400  rgb(107,107,107)  10px
+span.mira-on  "15"  431 430 55 56  13/400  rgb(17,17,17)  10px
+small  "4,500"  435 462 51 17  12/600  rgb(17,17,17)  0px
+span  "16"  491 430 55 56  13/400  rgb(107,107,107)  10px
+span  "17"  550 430 55 56  13/400  rgb(107,107,107)  10px
+span  "18"  193 491 55 56  13/400  rgb(107,107,107)  10px
+span  "19"  253 491 55 56  13/400  rgb(107,107,107)  10px
+span  "20"  312 491 55 56  13/400  rgb(107,107,107)  10px
+span  "21"  372 491 55 56  13/400  rgb(107,107,107)  10px
+span  "22"  431 491 55 56  13/400  rgb(107,107,107)  10px
+span  "23"  491 491 55 56  13/400  rgb(107,107,107)  10px
+span  "24"  550 491 55 56  13/400  rgb(107,107,107)  10px
+span  "25"  193 552 55 56  13/400  rgb(107,107,107)  10px
+span  "26"  253 552 55 56  13/400  rgb(107,107,107)  10px
+span  "27"  312 552 55 56  13/400  rgb(107,107,107)  10px
+span  "28"  372 552 55 56  13/400  rgb(107,107,107)  10px
+span  "29"  431 552 55 56  13/400  rgb(107,107,107)  10px
+span  "30"  491 552 55 56  13/400  rgb(107,107,107)  10px
+span  "31"  550 552 55 56  13/400  rgb(107,107,107)  10px
+div.mira-miss  "₹65,300 leaves on one day, for Rohan and Meera."  655 194 586 78  14.5/400  rgb(138,82,0)  18px
+b  "5 January is the heavy day"  673 210 550 22  17/600  rgb(138,82,0)  0px
+div.mira-cl  (box)  655 283 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "3"  655 293 30 30  13/700  rgb(21,128,61)  10px
+b  "5 Jan: ₹65,300"  698 293 106 21  15/700  rgb(17,17,17)  0px
+p  "Home loan EMI ₹42,300, Rohan’s SIP ₹15,000, Meera’"  698 317 412 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 347 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "1"  655 357 30 30  13/700  rgb(21,128,61)  10px
+b  "11 Jan: ₹10,000"  698 357 110 21  15/700  rgb(17,17,17)  0px
+p  "Rohan’s SIP. The 10th is a Sunday, so it is likely"  698 380 401 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 410 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "1"  655 420 30 30  13/700  rgb(21,128,61)  10px
+b  "12 Jan: ₹24,600"  698 420 113 21  15/700  rgb(17,17,17)  0px
+p  "Suresh’s LIC premium. You told me this one."  698 444 276 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 474 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "1"  655 484 30 30  13/700  rgb(21,128,61)  10px
+b  "15 Jan: ₹4,500"  698 484 103 21  15/700  rgb(17,17,17)  0px
+p  "Maintenance for the Whitefield flat"  698 507 224 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 537 586 64  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-nn  "–"  655 547 30 30  13/700  rgb(107,107,107)  10px
+b  "Not included"  698 547 93 21  15/700  rgb(17,17,17)  0px
+p  "Card bills and anything else only your bank knows"  698 571 316 21  14/400  rgb(75,75,75)  0px
+button.mira-pl.mira-s  "Remind me 2 days before"  655 615 192 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Add a payment"  855 615 125 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "See February"  987 615 114 33  13.5/600  rgb(17,17,17)  99px

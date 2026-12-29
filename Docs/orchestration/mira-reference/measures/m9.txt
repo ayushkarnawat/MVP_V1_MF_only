@@ -1,0 +1,29 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Vault for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "the whole family"  1135 83 109 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "How many Alpha units did the October statement sho"  1009 142 398 52  20/600  rgb(17,17,17)  0px
+p  "On 31 October 2026"  1009 206 398 23  15/400  rgb(75,75,75)  0px
+div.mira-num  "1,842.315"  1009 231 398 46  44/600  rgb(17,17,17)  0px
+div.mira-docu  (box)  1009 283 398 225  14.5/400  rgb(75,75,75)  16px
+span  "Statement from CAMS, October 2026, page 1"  1024 296 276 42  13.5/400  rgb(107,107,107)  0px
+b  "Alpha Flexi Cap ••••2210"  1024 296 276 22  14.5/700  rgb(17,17,17)  0px
+div.mira-pgx  (box)  1010 351 396 156  12.5/400  rgb(51,51,51)  0px
+div.mira-fa  (box)  1032 374 167 7  12.5/400  rgb(51,51,51)  4px
+span  "Opening units"  1032 392 81 19  12.5/400  rgb(51,51,51)  0px
+span  "1,813.041"  1334 392 50 19  12.5/400  rgb(51,51,51)  0px
+span  "SIP, 5 Oct 2026"  1032 419 85 19  12.5/400  rgb(51,51,51)  0px
+span  "29.274"  1346 419 38 19  12.5/400  rgb(51,51,51)  0px
+div.mira-hl  (box)  1026 442 364 27  12.5/700  rgb(17,17,17)  5px
+span  "Closing units"  1032 446 80 19  12.5/700  rgb(17,17,17)  0px
+span  "1,842.315"  1329 446 55 19  12.5/700  rgb(17,17,17)  0px
+div.mira-fa  (box)  1032 475 262 7  12.5/400  rgb(51,51,51)  4px
+span.mira-chk  "Read from the document in your Vault."  1009 522 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "Open the statement"  1009 550 163 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Compare with today"  1180 550 162 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

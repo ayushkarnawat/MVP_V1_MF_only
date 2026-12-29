@@ -95,7 +95,7 @@ class _SnapshotUniverse(scheme_universe.SchemeUniverseClient):
         return list(result.values())
 
 
-async def _no_warming(db: Session, schemes: list[Scheme]) -> None:
+async def _no_warming(db: Session, schemes: list[Scheme], **_) -> None:
     """Ranking reads existing prices, without the app's network/cache fill step."""
 
 

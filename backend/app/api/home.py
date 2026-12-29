@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.core.decimal_utils import quantize_amount
 from app.db.session import get_db
 from app.models.enums import BenchmarkIndex, Relationship
 from app.models.user import HouseholdMember, User
@@ -19,7 +18,7 @@ from app.services.home.allocation import Allocation, load_allocation
 from app.services.dashboard.household_wealth import household_wealth
 from app.schemas.qa_fixes import ContractBWealth
 from app.services.home.benchmarks import HOME_BENCHMARKS, load_cap_mix, recommend_benchmark
-from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs, resolve_scope
+from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs, resolve_scope, valued_amounts_by_scheme
 from app.services.home.movers import compute_all_mover_rows
 from app.services.home.series import MAX_CUSTOM_YEARS
 from app.services.home.schemas import (
@@ -99,21 +98,6 @@ def _envelope(ctx: ScopeContext, inputs: HomeInputs, now_ist: datetime) -> dict:
         "not_counted": list(inputs.not_counted),
         "computed_at": now_ist.astimezone(timezone.utc),
     }
-
-
-def valued_amounts_by_scheme(holdings) -> dict[str, Decimal]:
-    """Per-scheme sum of the per-row quantized current values (rows repeat per member/plan).
-
-    The single source of Home's total: `_total_value` and the news weight_pct both use it.
-    """
-    amounts: dict[str, Decimal] = {}
-    for row in holdings:
-        if row.nav_unavailable or row.current_value is None:
-            continue
-        amounts[row.scheme_id] = amounts.get(row.scheme_id, Decimal("0.00")) + quantize_amount(
-            Decimal(row.current_value)
-        )
-    return amounts
 
 
 def _total_value(inputs: HomeInputs) -> Decimal:

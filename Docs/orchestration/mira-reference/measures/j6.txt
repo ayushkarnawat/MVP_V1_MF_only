@@ -1,0 +1,33 @@
+div.mira-dim  (box)  0 0 1440 900  14.5/400  rgb(75,75,75)  0px
+section.mira-ws.mira-nw  (box)  170 96 1100 704  14.5/400  rgb(75,75,75)  26px
+div.mira-n  "Why they do not match"  239 113 226 22  20/600  rgb(17,17,17)  0px
+div.mira-d  "Rohan’s mutual funds, 24 December"  239 135 226 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1209 115 38 38  13.3333/400  rgb(107,107,107)  12px
+div.mira-wl  (box)  171 172 456 628  14.5/400  rgb(75,75,75)  0px
+h5  "The other app, from your screenshot"  193 194 412 18  14/600  rgb(107,107,107)  0px
+div.mira-wa  (box)  193 222 412 100  16/400  rgb(17,17,17)  4px
+b  "₹24,76,000"  211 237 177 42  32/600  rgb(17,17,17)  0px
+p  "7 funds"  211 283 376 24  16/400  rgb(17,17,17)  0px
+h5  "Unifolio"  193 344 412 18  14/600  rgb(107,107,107)  0px
+div.mira-wa  (box)  193 372 412 100  16/400  rgb(17,17,17)  4px
+b  "₹25,20,600"  211 387 177 42  32/600  rgb(17,17,17)  0px
+p  "8 funds"  211 433 376 24  16/400  rgb(17,17,17)  0px
+p.mira-sm  "The picture was read on this device."  193 490 412 20  13.5/400  rgb(107,107,107)  0px
+p.mira-sm  "Unifolio is higher by"  655 194 586 20  13.5/400  rgb(107,107,107)  0px
+div.mira-num  "₹44,600"  655 216 586 46  44/600  rgb(17,17,17)  0px
+div.mira-cl  (box)  655 268 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "1"  655 280 30 30  13/700  rgb(21,128,61)  10px
+b  "₹41,200: a fund the other app cannot see"  698 280 296 21  15/700  rgb(17,17,17)  0px
+p  "Crest Mid Cap was bought through your bank, not th"  698 303 434 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 335 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "2"  655 347 30 30  13/700  rgb(21,128,61)  10px
+b  "₹2,600: a different day’s price"  698 347 215 21  15/700  rgb(17,17,17)  0px
+p  "It shows prices of 23 December. Unifolio has 24 De"  698 371 371 21  14/400  rgb(75,75,75)  0px
+div.mira-cl  (box)  655 403 586 68  14.5/400  rgb(75,75,75)  0px
+span.mira-ck.mira-ok  "3"  655 415 30 30  13/700  rgb(21,128,61)  10px
+b  "₹800: units not yet allotted"  698 415 198 21  15/700  rgb(17,17,17)  0px
+p  "Your 23 December SIP is in your statement. The oth"  698 438 477 21  14/400  rgb(75,75,75)  0px
+div.mira-miss  "Nothing is wrong in either app."  655 474 586 78  14.5/400  rgb(17,17,17)  18px
+b  "All ₹44,600 is explained"  673 490 550 22  17/600  rgb(17,17,17)  0px
+button.mira-pl.mira-s  "Show the working"  655 566 144 33  13.5/600  rgb(17,17,17)  99px
+button.mira-pl  "Save this check"  807 566 129 33  13.5/600  rgb(17,17,17)  99px

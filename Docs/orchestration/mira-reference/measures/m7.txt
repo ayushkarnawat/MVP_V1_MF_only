@@ -1,0 +1,25 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Alpha Flexi Cap for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "the whole family"  1199 83 109 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Why did I keep this after the manager changed?"  1009 142 398 52  20/600  rgb(17,17,17)  0px
+p  "You wrote this on 2 July 2026:"  1009 206 398 23  15/400  rgb(75,75,75)  0px
+div.mira-qt  "“Will review after 6 months instead of exiting now"  1009 241 398 114  18/500  rgb(17,17,17)  18px
+small  "Journal note, linked to Alpha Flexi Cap Fund"  1027 319 362 18  13/500  rgb(107,107,107)  0px
+p  "Since that note:"  1009 369 398 23  15/400  rgb(75,75,75)  0px
+div.mira-fact  (box)  1009 404 398 73  14.5/400  rgb(75,75,75)  18px
+div  "This fund"  1010 405 198 71  13.5/400  rgb(107,107,107)  0px
+b  "+19.1%"  1025 438 168 25  19/600  rgb(21,128,61)  0px
+div  "Its category"  1209 405 198 71  13.5/400  rgb(107,107,107)  0px
+b  "+16.4%"  1224 438 168 25  19/600  rgb(17,17,17)  0px
+p  "The review date you set is , next Saturday."  1009 491 398 23  15/400  rgb(75,75,75)  0px
+b  "2 January 2027"  1190 491 108 21  15/700  rgb(17,17,17)  0px
+span.mira-chk  "Your note is quoted, never rewritten."  1009 527 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "Open the note"  1009 555 124 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Remind me on 2 January"  1141 555 189 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

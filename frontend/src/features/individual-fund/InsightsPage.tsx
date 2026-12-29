@@ -37,7 +37,7 @@ export function InsightsPage({ schemeId }: InsightsPageProps) {
               data-testid="slot-smart"
               className="min-w-0 min-[1100px]:col-span-2"
             >
-              <SmartInsightsCards insights={insights} />
+              <SmartInsightsCards insights={insights} schemeId={schemeId} />
             </div>
             <div data-testid="slot-key" className="min-w-0">
               <InsightList insights={insights} schemeId={schemeId} />

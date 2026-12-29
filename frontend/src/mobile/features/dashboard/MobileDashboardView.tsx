@@ -1,5 +1,6 @@
 import { sumDecimalStrings, toPercentString } from "@/lib/decimal";
-import { useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
+import { useState, useContext, useEffect, useMemo, useCallback, type ReactNode } from "react";
+import { ScopeContext } from "@/shell/scope/ScopeContext";
 import {
   getAggregateHoldings,
   getAggregateAllocation,
@@ -46,6 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { BriefingCard } from "@/shell";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -90,6 +92,12 @@ function MobileDashboardViewContent({
   const [viewMode, setViewMode] = useState<"aggregate" | "member">("aggregate");
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [members, setMembers] = useState<HouseholdMember[]>([]);
+  // This view keeps its own picker. Mira reads the shared one, so pass the choice on.
+  const { setMember, setAggregate } = useContext(ScopeContext) ?? {};
+  useEffect(() => {
+    if (viewMode === "member" && selectedMemberId) setMember?.(selectedMemberId);
+    else setAggregate?.();
+  }, [viewMode, selectedMemberId, setMember, setAggregate]);
   const { me } = useAuth();
   const [profileFor, setProfileFor] = useState<string | null>(null);
   const [holdings, setHoldings] = useState<HoldingRow[]>([]);
@@ -592,6 +600,8 @@ function MobileDashboardViewContent({
           </span>
         </motion.div>
       )}
+
+      <BriefingCard />
 
       {/* 1. Editorial Portfolio Hero Card */}
       <motion.section

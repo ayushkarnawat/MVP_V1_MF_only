@@ -292,13 +292,15 @@ function OverviewBody({
   return (
     <div className="flex flex-col gap-[18px]">
       <CoverageGapGate gaps={dash.coverageGaps} onResolved={refreshAfterOpeningBalance} />
-      <SummaryStrip
-        holdings={dash.holdings}
-        xirr={dash.xirr}
-        realized={dash.realized}
-        history={dash.history}
-        navAsOf={navAsOf}
-      />
+      <div data-mira-card="mf-overview-glance">
+        <SummaryStrip
+          holdings={dash.holdings}
+          xirr={dash.xirr}
+          realized={dash.realized}
+          history={dash.history}
+          navAsOf={navAsOf}
+        />
+      </div>
       <SynopsisBand
         data={synopsisLoad.data?.synopsis ?? null}
         status={synopsisLoad.status}

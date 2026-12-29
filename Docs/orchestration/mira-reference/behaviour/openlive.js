@@ -1,0 +1,20 @@
+var U=window.MUI,i=1,asked={},still=matchMedia("(prefers-reduced-motion:reduce)").matches,T=[],mp=document.querySelector("#lv-open .mp"),body=mp.querySelector(".body");
+var RX=[[/headline|news|what were/i,/price|when|tonight|nav/i],[/should i do|what (now|next|should)|\bdo\b|stop|sell|sip|invest/i,/worr|scare|nervous|panic|safe|afraid/i,/why.*(buy|bought)|bought|remind/i,/if\b|10 ?%|more|crash/i],[/5th|heavy|pay|leav/i,/bank/i]],KN="How do you know?";
+function row(x){return '<li class="'+x[0]+'"><b>'+x[1]+'</b><span>'+x[2]+'</span></li>'}
+function pill(t,s,a){return '<button type="button" class="pl'+(s?" s":"")+'" '+a+'>'+t+'</button>'}
+function left(){var w=W[i],o=w.q.map(function(x){return x[0]}).concat([KN]).filter(function(t){return !asked[t]});return '<div class="lgb nx">'+o.map(function(t){return pill(t,0,'data-ask="'+t+'"')}).join("")+'</div>'}
+function shut(){mp.classList.add("off")}
+function draw(){T.forEach(clearTimeout);T=[];asked={};var w=W[i];U.toast("open","");$("opq").innerHTML=W.map(function(x,k){return '<button type="button" data-w="'+k+'" aria-pressed="'+(k===i)+'">'+x.n+'</button>'}).join("");shut();$("opt").innerHTML="";
+ $("opa").innerHTML=i===0?'<div class="qt"><span>All quiet since 5:10 am. New prices tonight.</span>'+pill("Details",0,"data-talk")+'</div>':
+ '<div class="wb1"><div class="wbh">'+U.ring+'<div><div class="n">'+w.h+'</div><div class="d">'+w.s+'</div></div><button class="ib" type="button" data-x aria-label="Close the pop-up"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><p class="sayx">'+w.t+'</p>'+U.ln(w.l)+'<div class="lgb" style="margin-top:12px">'+pill(w.q[0][0],1,'data-ask="'+w.q[0][0]+'"')+pill(KN,0,'data-ask="'+KN+'"')+pill("Talk about it",0,"data-talk")+pill("Not useful",0,"data-no")+'</div><div class="d2">Prices of 25 Dec. News checked at 7:15 am.</div></div>'}
+function open(){mp.classList.remove("off");$("opa").innerHTML="";if(!$("opt").children.length)$("opt").innerHTML=U.qa(W[i].h,'<p>'+W[i].t+'</p>'+U.ln(W[i].l))+left()}
+function end(){var n=$("opt").querySelector(".nx");if(n)n.remove()}
+function ask(t,k){open();end();if(k===KN)asked[KN]=1;else if(k)asked[k]=1;var d=document.createElement("div");d.className="turn";d.innerHTML='<div class="qq"></div><div class="aa"><p class="dots" aria-label="Mira is thinking"><i></i><i></i><i></i></p></div>';d.firstChild.textContent=t;$("opt").appendChild(d);var a=d.lastChild,w=W[i];body.scrollTop=body.scrollHeight;
+ function fin(){$("opt").insertAdjacentHTML("beforeend",left());body.scrollTop=d.offsetTop-body.offsetTop-10}
+ T.push(setTimeout(function(){if(k===KN){a.innerHTML='<ol class="tl"></ol>';var u=a.firstChild;w.w.forEach(function(x,j){T.push(setTimeout(function(){u.insertAdjacentHTML("beforeend",row(x));body.scrollTop=body.scrollHeight;if(j===w.w.length-1)fin()},still?0:j*380))})}
+  else{var h=w.q.filter(function(x){return x[0]===k})[0];a.innerHTML='<p>'+(h?h[1]:"This demo knows only a few questions. Tap one below. The real Mira would answer you.")+'</p>'+(h&&k==="What should I do?"?U.sg("Before 5 January","Point the ₹5,000 SIP at Maple Value Fund. Keep what you hold in Nova. No tax and no exit load, because nothing is sold."):"");fin()}},still?0:650))}
+$("opq").onclick=function(e){var b=e.target.closest("[data-w]");if(b){i=+b.dataset.w;draw();$("opq").children[i].focus()}};
+document.querySelector("#lv-open .stage").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;var d=b.dataset;if(d.ask)ask(d.ask,d.ask);else if("talk" in d||b.id==="opb")open();else if("x" in d)$("opa").innerHTML="";else if("no" in d){$("opa").innerHTML="";U.toast("open","Noted. Less like this.")}});
+mp.querySelector("[data-shut]").addEventListener("click",function(e){e.stopPropagation();shut()});
+$("opg").onclick=function(){var t=$("opi").value.trim();if(!t)return;$("opi").value="";var w=W[i],o=i===1?[1,2,3,0]:[0,1],k="";o.forEach(function(j){if(!k&&RX[i][j].test(t))k=w.q[j][0]});if(!k&&/how|know|sure|why/i.test(t))k=KN;ask(t,k)};
+draw()})();

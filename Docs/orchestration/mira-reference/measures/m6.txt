@@ -1,0 +1,30 @@
+span.mira-fill.mira-on.mira-nw  "Alpha Flexi Cap Fund"  283 421 144 15  15/500  rgb(17,17,17)  0px
+span.mira-fill.mira-on.mira-nw  "2,00,000"  297 594 64 15  15/500  rgb(17,17,17)  0px
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at What-If for"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "Rohan"  1151 83 43 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "If I take out ₹2 lakh from my flexi cap, what tax?"  1009 142 398 52  20/600  rgb(17,17,17)  0px
+p  "You would receive about"  1009 206 398 23  15/400  rgb(75,75,75)  0px
+div.mira-num  "₹1,98,867"  1009 231 398 46  44/600  rgb(17,17,17)  0px
+span  "Amount taken out"  1009 286 120 22  14.5/400  rgb(75,75,75)  0px
+b  "₹2,00,000"  1310 283 97 25  19/600  rgb(17,17,17)  0px
+i.mira-o  "Bought 2023"  1009 358 315 34  13/600  rgb(17,17,17)  0px
+i.mira-y  "2026"  1326 358 81 34  13/600  rgb(17,17,17)  0px
+span  "Long-term gain, within the ₹1.25 lakh allowance"  1009 408 313 22  14.5/400  rgb(75,75,75)  0px
+span  "₹52,000"  1349 408 58 22  14.5/600  rgb(17,17,17)  0px
+span  "Tax on short-term gain"  1009 447 151 22  14.5/400  rgb(75,75,75)  0px
+span  "₹753"  1371 447 36 22  14.5/600  rgb(17,17,17)  0px
+span  "Exit load"  1009 486 57 22  14.5/400  rgb(75,75,75)  0px
+span  "₹380"  1371 486 36 22  14.5/600  rgb(17,17,17)  0px
+p  "Up to comes from units bought in 2023. Above that,"  1009 528 398 68  15/400  rgb(75,75,75)  0px
+b  "₹1,62,000"  1049 528 72 21  15/700  rgb(17,17,17)  0px
+span.mira-chk  "A calculator, not a recommendation."  1009 610 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl.mira-s  "Fill in What-If"  1009 637 114 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "Show the working"  1131 637 146 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px

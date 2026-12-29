@@ -3,6 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderInShell } from "@/shell/testing";
 import { getScenarioResult, listScenarios } from "./api";
 import PlanningPage from "./PlanningPage";
+import { MiraProvider } from "@/shell";
+import { ApiError } from "@/lib/apiClient";
+
+vi.mock("../mira/miraApi", () => ({
+  getMiraStatus: () => Promise.reject(new ApiError(404, { code: "not_enabled" })),
+  getBriefing: () => Promise.resolve(null),
+  askMira: vi.fn(),
+  getReceipt: vi.fn(),
+  saveReceiptPdf: vi.fn(),
+  sendTurnFeedback: vi.fn(),
+}));
 import { readPlanningState } from "./planningHistory";
 import { DEV_ID, curatedList, memberDevResult, noHoldingsResult, standardResult } from "./testData";
 
@@ -12,7 +23,7 @@ const A = "44eed64c-8dde-52f4-98d7-344b76762d11";
 const B = "30891762-ed34-5787-b5f1-2e9281cc5371";
 const openImport = vi.fn();
 
-const mount = () => renderInShell(<PlanningPage />, { path: "/planning", openImport });
+const mount = () => renderInShell(<MiraProvider><PlanningPage /></MiraProvider>, { path: "/planning", openImport });
 const planButton = () => screen.getByRole("button", { name: /Plan your future/ });
 const exploreButton = () => screen.getByRole("button", { name: /Explore market scenarios/ });
 const backButton = () => screen.getByRole("button", { name: "Back to Planning" });
@@ -205,10 +216,7 @@ describe("PlanningPage: Mira and import", () => {
     await explore();
     fireEvent.click(screen.getByTestId(`card-${A}`));
     fireEvent.click(await screen.findByRole("button", { name: "Learn more" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Ask Mira")).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText("Mira is coming soon. Your portfolio assistant will be here to help.")).toBeInTheDocument();
   });
 
   it("starts the import from the no-holdings button", async () => {

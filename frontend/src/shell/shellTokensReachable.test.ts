@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "fs";
+import { existsSync, readFileSync, statSync } from "fs";
 import { dirname, resolve } from "path";
 import { describe, expect, it } from "vitest";
 
@@ -9,7 +9,7 @@ function resolveImport(fromFile: string, importPath: string): string | null {
   if (!importPath.startsWith(".")) return null;
   const base = resolve(dirname(fromFile), importPath);
   for (const candidate of [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]) {
-    if (existsSync(candidate)) return candidate;
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
   }
   return null;
 }

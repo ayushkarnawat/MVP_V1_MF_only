@@ -1,0 +1,39 @@
+aside.mira-mp.mira-nw  (box)  988 12 440 876  14.5/400  rgb(75,75,75)  24px
+div.mira-n  "Mira"  1055 31 102 21  19/600  rgb(17,17,17)  0px
+div.mira-d  "AI, not an adviser"  1055 52 102 20  13/400  rgb(107,107,107)  0px
+button.mira-ib  (box)  1271 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1321 32 38 38  14.5/400  rgb(107,107,107)  12px
+button.mira-ib  (box)  1371 32 38 38  14.5/400  rgb(107,107,107)  12px
+div.mira-look  "Looking at Home for , this month"  1009 83 398 41  14/400  rgb(107,107,107)  0px
+button  "the whole family"  1140 83 109 26  14/600  rgb(17,17,17)  0px
+div.mira-qq  "Why did my total change this month?"  1009 138 398 26  20/600  rgb(17,17,17)  0px
+p  "Up since 30 November"  1009 176 398 23  15/400  rgb(75,75,75)  0px
+div.mira-num.mira-p  "+₹84,000"  1009 201 398 46  44/600  rgb(21,128,61)  0px
+div.mira-seg  (box)  1009 261 398 40  14.5/400  rgb(75,75,75)  12px
+button  "Family"  1012 264 98 34  13.5/600  rgb(17,17,17)  10px
+button  "Rohan"  1110 264 98 34  13.5/600  rgb(107,107,107)  10px
+button  "Papa"  1208 264 98 34  13.5/600  rgb(107,107,107)  10px
+button  "Meera"  1306 264 98 34  13.5/600  rgb(107,107,107)  10px
+p  "was new money. The market added , split like this:"  1009 490 398 45  15/400  rgb(75,75,75)  0px
+b  "₹33,000"  1009 490 61 21  15/700  rgb(17,17,17)  0px
+b  "₹51,000"  1315 490 58 21  15/700  rgb(17,17,17)  0px
+span  "Flexi Cap"  1009 550 126 21  14/400  rgb(17,17,17)  0px
+i  (box)  1206 556 110 10  14/400  rgb(75,75,75)  3px
+span  "+₹38,200"  1333 550 74 21  14/600  rgb(21,128,61)  0px
+span  "Gold"  1009 577 126 21  14/400  rgb(17,17,17)  0px
+i  (box)  1206 583 43 10  14/400  rgb(75,75,75)  3px
+span  "+₹14,600"  1333 577 74 21  14/600  rgb(21,128,61)  0px
+span  "Short Duration"  1009 604 126 21  14/400  rgb(17,17,17)  0px
+i  (box)  1206 610 11 10  14/400  rgb(75,75,75)  3px
+span  "+₹3,400"  1333 604 74 21  14/600  rgb(21,128,61)  0px
+span  "Large Cap"  1009 631 126 21  14/400  rgb(17,17,17)  0px
+i  (box)  1206 637 7 10  14/400  rgb(75,75,75)  3px
+span  "+₹2,500"  1333 631 74 21  14/600  rgb(21,128,61)  0px
+span  "Mid Cap"  1009 658 126 21  14/400  rgb(17,17,17)  0px
+i  (box)  1182 664 23 10  14/400  rgb(75,75,75)  3px
+span  "−₹7,700"  1333 658 74 21  14/600  rgb(193,39,45)  0px
+span.mira-chk  "Figures checked. Prices of 24 Dec."  1009 690 398 20  13/400  rgb(107,107,107)  0px
+button.mira-pl  "Show the working"  1009 718 146 40  14.5/400  rgb(17,17,17)  99px
+button.mira-pl  "See it on the page"  1163 718 148 40  14.5/400  rgb(17,17,17)  99px
+div.mira-cmp  (box)  1003 811 410 62  14.5/400  rgb(75,75,75)  18px
+button.mira-send  (box)  1362 822 40 40  14.5/400  rgb(17,17,17)  13px
