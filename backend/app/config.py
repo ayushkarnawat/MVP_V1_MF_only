@@ -129,5 +129,8 @@ class Settings(BaseSettings):
     nse_symbol_fill_enabled: bool = False
     nse_symbol_fill_url: str = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"
 
+    # Mira voice container (C10). Internal-only LeapSwitch service; 20s timeout, no retry.
+    mira_voice_url: str = "http://mira-voice:8010"
+
 
 settings = Settings()

@@ -1,0 +1,185 @@
+"""Pure transcript selection and cleanup for Mira voice input."""
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from rapidfuzz.fuzz import WRatio
+
+from app.services.mira.errors import MiraError
+from app.services.mira.resolve import FundOption, _ranked, read_amounts, read_people
+from app.services.mira.schemas import Chip, Lang, Option
+
+MAX_HEARD_CHARS = 500
+
+# Only "SIP" and its common speech-to-text mishearings are corrected silently.
+SIP_MISHEARINGS: tuple[str, ...] = (
+    "s.i.p.",
+    "s.i.p",
+    "s i p",
+    "sipe",
+    "sip",
+    "एसआईपी",
+    "एस आई पी",
+    "सिप",
+)
+_SIP_PATTERN = re.compile(
+    r"(?<!\w)(?:" + "|".join(re.escape(item) for item in SIP_MISHEARINGS) + r")(?!\w)",
+    re.IGNORECASE,
+)
+
+_MONEY_WORDS = re.compile(
+    r"(?<!\w)(?:sip|nav|xirr|elss|swp|stp|lumpsum|folio|fund|tax|returns?|rupees?|lakhs?|crores?"
+    r"|फंड|रिटर्न|टैक्स|फ़ोलियो|निवेश|लाख|करोड़|रुपये)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class Heard:
+    text: str
+    language: Lang
+    chips: tuple[Chip, ...] = ()
+
+
+def normalize_sip(text: str) -> str:
+    """Replace 'SIP' and its known mishearings with 'SIP'."""
+    return _SIP_PATTERN.sub("SIP", text)
+
+
+def truncate_at_word(text: str, limit: int = MAX_HEARD_CHARS) -> str:
+    """Cut text at a word boundary without exceeding `limit` characters."""
+    cleaned = " ".join(text.split())
+    if len(cleaned) <= limit:
+        return cleaned
+    cut = cleaned[:limit]
+    if limit < len(cleaned) and not cleaned[limit].isspace() and " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip()
+
+
+def _safe_people(text: str, people: Sequence[Any]) -> list[Any]:
+    if not people:
+        return []
+    try:
+        return read_people(text, people, {})
+    except MiraError:
+        return []
+
+
+def _fuzzy_people(text: str, people: Sequence[Any]) -> list[Any]:
+    if not people:
+        return []
+    tokens = [tok for tok in re.split(r"[\s,?.!।]+", text.casefold()) if len(tok) >= 2]
+    matches: list[Any] = []
+    seen: set[str] = set()
+    for member in people:
+        member_name = str(getattr(member, "name", "")).strip()
+        if not member_name:
+            continue
+        score = max((WRatio(tok, member_name.casefold()) for tok in tokens), default=0)
+        if score >= 75 and str(member.id) not in seen:
+            seen.add(str(member.id))
+            matches.append(member)
+    return matches
+
+
+def _score_transcript(text: str, funds: Sequence[Any], people: Sequence[Any]) -> int:
+    if not text.strip():
+        return -1
+    fund_candidates = [FundOption(str(f.id), str(f.name)) for f in funds]
+    matched_funds = _ranked(text, fund_candidates) if fund_candidates else []
+    exact_people = _safe_people(text, people)
+    fuzzy_people = [] if exact_people else _fuzzy_people(text, people)
+    amounts = read_amounts(text)
+    money_words = _MONEY_WORDS.findall(text)
+    fund_score = (2 if any(o.label.casefold() in text.casefold() for o in matched_funds) else 1) if matched_funds else 0
+    people_score = len(exact_people) * 2 + len(fuzzy_people)
+    return fund_score + people_score + len(amounts) + len(money_words)
+
+
+def _build_chips(text: str, funds: Sequence[Any], people: Sequence[Any]) -> tuple[Chip, ...]:
+    chips: list[Chip] = []
+    exact_people = _safe_people(text, people)
+    if exact_people:
+        if len(exact_people) == 1:
+            p = exact_people[0]
+            chips.append(Chip(kind="person", key=str(p.member_id), label=p.name))
+        else:
+            chips.append(
+                Chip(
+                    kind="person",
+                    key=str(exact_people[0].member_id),
+                    label=exact_people[0].name,
+                    options=[Option(key=str(p.member_id), label=p.name) for p in exact_people],
+                )
+            )
+    else:
+        fuzzy = _fuzzy_people(text, people)
+        if fuzzy:
+            chips.append(
+                Chip(
+                    kind="person",
+                    key=str(fuzzy[0].id),
+                    label=str(fuzzy[0].name),
+                    options=[Option(key=str(m.id), label=str(m.name)) for m in fuzzy],
+                )
+            )
+
+    fund_candidates = [FundOption(str(f.id), str(f.name)) for f in funds]
+    matched_funds = _ranked(text, fund_candidates) if fund_candidates else []
+    if len(matched_funds) == 1:
+        only = matched_funds[0]
+        chips.append(Chip(kind="fund", key=only.key, label=only.label))
+    elif len(matched_funds) > 1:
+        chips.append(
+            Chip(
+                kind="fund",
+                key=matched_funds[0].key,
+                label=matched_funds[0].label,
+                options=[Option(key=o.key, label=o.label) for o in matched_funds],
+            )
+        )
+    return tuple(chips)
+
+
+def best_of(
+    two_texts: Mapping[Lang, str] | tuple[str, str],
+    funds: Sequence[Any],
+    people: Sequence[Any],
+    menu_language: Lang = "en",
+) -> Heard:
+    """Pick the better transcript between Hindi and English without touching the database.
+
+    The language of the menu is evaluated first and wins ties; an empty text never beats a non-empty one.
+    Only 'SIP' and its mishearings are normalized; names are never silently replaced.
+    """
+    if isinstance(two_texts, Mapping):
+        texts: dict[Lang, str] = {
+            "en": normalize_sip(str(two_texts.get("en", "") or "").strip()),
+            "hi": normalize_sip(str(two_texts.get("hi", "") or "").strip()),
+        }
+    else:
+        first, second = two_texts
+        texts = {
+            "en": normalize_sip(str(first or "").strip()),
+            "hi": normalize_sip(str(second or "").strip()),
+        }
+
+    order: tuple[Lang, Lang] = ("hi", "en") if menu_language == "hi" else ("en", "hi")
+    non_empty = [lang for lang in order if texts[lang]]
+    if not non_empty:
+        return Heard(text="", language=menu_language, chips=())
+    if len(non_empty) == 1:
+        winner = non_empty[0]
+    else:
+        first_lang, second_lang = order
+        first_score = _score_transcript(texts[first_lang], funds, people)
+        second_score = _score_transcript(texts[second_lang], funds, people)
+        winner = first_lang if first_score >= second_score else second_lang
+
+    final_text = truncate_at_word(texts[winner], MAX_HEARD_CHARS)
+    chips = _build_chips(final_text, funds, people)
+    return Heard(text=final_text, language=winner, chips=chips)
