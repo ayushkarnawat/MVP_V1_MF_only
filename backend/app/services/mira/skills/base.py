@@ -1,0 +1,64 @@
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from app.models.user import User
+from app.services.dashboard.member_details import require_member
+from app.services.home.context import ScopeContext
+from app.services.mira.errors import MiraError
+from app.services.mira.schemas import Lang, Strict
+
+
+@dataclass(frozen=True)
+class Figure:
+    key: str
+    value: Decimal | date | str
+    unit: Literal['inr', 'pct', 'units', 'count', 'date', 'text']
+    owner: str
+    period: str | None
+    as_of: date | None
+
+
+@dataclass(frozen=True)
+class SkillResult:
+    figures: tuple[Figure, ...]
+    rows: Mapping[str, tuple[Mapping[str, Figure], ...]]
+    missing: tuple[str, ...]
+    formula: str
+    data_dates: Mapping[str, date]
+    card: str | None
+
+
+@dataclass(frozen=True)
+class SkillContext:
+    db: Session
+    user: User
+    member_ids: list[UUID]
+    member_label: str
+    today: date
+    language: Lang
+
+
+class MemberIn(Strict):
+    member_id: UUID | None = None
+
+
+def scope_for(ctx: SkillContext, q: MemberIn) -> ScopeContext:
+    try:
+        for member_id in ctx.member_ids:
+            require_member(ctx.db, ctx.user.id, member_id)
+        if q.member_id is not None:
+            require_member(ctx.db, ctx.user.id, q.member_id)
+            if q.member_id not in ctx.member_ids:
+                raise MiraError('not_found', ctx.language)
+    except HTTPException:
+        raise MiraError('not_found', ctx.language) from None
+    ids = (q.member_id,) if q.member_id else tuple(ctx.member_ids)
+    member_id = ids[0] if len(ids) == 1 else None
+    return ScopeContext('member' if member_id else 'aggregate', member_id, ids, (), ctx.member_label)

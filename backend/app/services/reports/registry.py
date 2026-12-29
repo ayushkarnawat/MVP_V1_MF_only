@@ -24,7 +24,7 @@ _KINDS: dict[ReportKind, ReportRegistration] = {}
 
 
 def register_report_kind(kind: ReportKind, *, validate, build: ReportBuilder, member_ids) -> None:
-    if kind not in ('tax', 'journal', 'what_if'):
+    if kind not in ('tax', 'journal', 'what_if', 'mira_receipt'):
         raise ValueError('Invalid report kind')
     _KINDS[kind] = ReportRegistration(validate, build, member_ids)
 
@@ -37,6 +37,9 @@ def report_kind(kind: ReportKind) -> ReportRegistration:
         elif kind == 'journal':
             from app.services.reports.journal_doc import journal_params, build_journal_document, report_member_ids
             register_report_kind(kind, validate=journal_params, build=build_journal_document, member_ids=report_member_ids)
+        elif kind == 'mira_receipt':
+            from app.services.reports.mira_receipt_doc import receipt_params, build_receipt_document, report_member_ids
+            register_report_kind(kind, validate=receipt_params, build=build_receipt_document, member_ids=report_member_ids)
         else:
             raise HTTPException(503, 'report_kind_unavailable')
     return _KINDS[kind]
