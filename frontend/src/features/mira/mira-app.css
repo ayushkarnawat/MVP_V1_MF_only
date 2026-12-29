@@ -1,5 +1,9 @@
 /* Mira in the real app. mira.css holds the approved look; this file only says where things sit. Copy as it is. */
 .mira-app { position: static; }
+/* In the pictures .mira-stage is the whole 1440 x 900 page. In the app it only carries the colours, or it would cover the page. */
+.mira-app .mira-stage { position: static; width: auto; height: auto; min-height: 0; background: none; overflow: visible; }
+.mira-app .mira-wb1 { left: min(248px, calc(100vw - 584px)); max-width: calc(100vw - 24px); animation: mira-drop .45s cubic-bezier(.2,.9,.25,1) both; }
+.mira-app .mira-home { background: var(--mira-pn); border: 1px solid var(--mira-ln); border-radius: 16px; padding: 18px 20px 16px; color: var(--mira-tb); }
 .mira-app .mira-mp, .mira-app .mira-ws, .mira-app .mira-dim, .mira-app .mira-toast, .mira-app .mira-wb1, .mira-app .mira-lit, .mira-app .mira-ptr, .mira-app .mira-las, .mira-app .mira-tipx, .mira-app .mira-micb { position: fixed; z-index: 60; }
 .mira-app .mira-ws { z-index: 62; }
 .mira-app .mira-dim { z-index: 61; }

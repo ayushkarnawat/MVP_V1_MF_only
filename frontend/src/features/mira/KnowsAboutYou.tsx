@@ -1,84 +1,88 @@
 import { useState } from "react";
 import { MIRA_COPY } from "./copy";
-import type { Do, Lang, Next } from "./types";
+import type { Do, Lang, Row } from "./types";
 
-export interface MemoryItem {
-  id: string;
-  label: string;
-  sub?: string;
-  actions: Next[];
-}
+export type ReactDo = Extract<Do, { kind: "react" }>;
+/** Sends a reaction. True once the server has it. `onUndone` runs when the person takes it back from the toast. */
+export type SendReact = (d: ReactDo, onUndone?: () => void) => Promise<boolean>;
 
-export interface KnowsAboutYouProps {
-  items: MemoryItem[];
-  footer?: string;
+export const isMemoryRow = (row: Row) => row.actions?.some(a => a.do.kind === "react" && a.do.target === "memory") ?? false;
+
+export function KnowsAboutYou({ rows, language = "en", onReact, onChange }: {
+  rows: Row[];
   language?: Lang;
-  staticMode?: boolean;
-  onReact?: (id: string, value: string) => void;
-  onToast?: (text: string, onUndo?: () => void) => void;
-  onAction?: (d: Do) => void;
-}
-
-export function KnowsAboutYou({
-  items,
-  footer,
-  language = "en",
-  staticMode = false,
-  onReact,
-  onToast,
-  onAction,
-}: KnowsAboutYouProps) {
+  onReact: SendReact;
+  onChange: (id: string, text: string) => Promise<boolean>;
+}) {
   const copy = MIRA_COPY[language];
-  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [sending, setSending] = useState<string | null>(null);
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
 
-  const visibleItems = items.filter(item => !hiddenIds.includes(item.id));
-
-  const handlePress = (item: MemoryItem, d: Do) => {
-    if (d.kind === "react") {
-      onReact?.(item.id, d.value);
-      if (d.value === "forget") {
-        setHiddenIds(prev => [...prev, item.id]);
-        onToast?.(copy.memoryForgottenToast, () => {
-          setHiddenIds(prev => prev.filter(id => id !== item.id));
-        });
-      } else if (d.value === "change") {
-        onToast?.(copy.memoryUpdatedToast, () => {});
-      } else {
-        onToast?.(copy.memoryConfirmedToast, () => {});
-      }
+  const press = async (d: ReactDo, label: string) => {
+    if (sending) return;
+    if (d.value === "change") {
+      setEditing({ id: d.id, text: label });
       return;
     }
-    onAction?.(d);
+    setSending(d.id);
+    const goes = d.value === "forget" || d.value === "no";
+    const done = await onReact(d, goes ? () => setHidden(prev => prev.filter(id => id !== d.id)) : undefined);
+    if (done && goes) setHidden(prev => [...prev, d.id]);
+    setSending(null);
+  };
+  const save = async () => {
+    const text = editing?.text.trim();
+    if (!editing || !text || sending) return;
+    setSending(editing.id);
+    if (await onChange(editing.id, text)) {
+      setTexts(prev => ({ ...prev, [editing.id]: text }));
+      setEditing(null);
+    }
+    setSending(null);
   };
 
-  return (
-    <div className="mira-aa">
-      {visibleItems.map(item => (
-        <div key={item.id} className="mira-sg">
-          <b>{item.label}</b>
-          {item.sub && <p>{item.sub}</p>}
-          {item.actions.length > 0 && (
+  return rows.map((row, i) => {
+    const id = row.actions?.flatMap(a => (a.do.kind === "react" ? [a.do.id] : []))[0] ?? String(i);
+    if (hidden.includes(id)) return null;
+    const label = texts[id] ?? row.label;
+    return (
+      <div key={id} className="mira-sg" aria-busy={sending === id}>
+        {editing?.id === id ? (
+          <form onSubmit={e => { e.preventDefault(); void save(); }}>
+            <input
+              autoFocus
+              aria-label={copy.memoryChangeLabel}
+              value={editing.text}
+              maxLength={200}
+              style={{ width: "100%", font: "inherit", color: "inherit", background: "transparent", border: "1px solid var(--mira-ln2)", borderRadius: 10, padding: "8px 10px" }}
+              onChange={e => setEditing({ id, text: e.target.value })}
+            />
             <div className="mira-lgb">
-              {item.actions.map((action, j) => (
+              <button type="submit" className="mira-pl mira-s">{copy.memorySave}</button>
+              <button type="button" className="mira-pl" onClick={() => setEditing(null)}>{copy.receiptClose}</button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <b>{label}</b>
+            {row.sub && <p>{row.sub}</p>}
+            <div className="mira-lgb">
+              {row.actions?.map((action, j) => (
                 <button
                   key={j}
                   className={action.primary ? "mira-pl mira-s" : "mira-pl"}
                   type="button"
-                  tabIndex={staticMode ? -1 : undefined}
-                  onClick={() => handlePress(item, action.do)}
+                  onClick={() => { if (action.do.kind === "react") void press(action.do, label); }}
                 >
                   {action.label}
                 </button>
               ))}
             </div>
-          )}
-        </div>
-      ))}
-      {footer && (
-        <div className="mira-foot">
-          <span className="mira-chk">{footer}</span>
-        </div>
-      )}
-    </div>
-  );
+          </>
+        )}
+      </div>
+    );
+  });
 }

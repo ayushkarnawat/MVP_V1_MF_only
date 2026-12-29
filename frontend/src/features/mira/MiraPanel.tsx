@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnswerBlocks } from "./AnswerBlocks";
+import { DraftCard } from "./DraftCard";
+import type { SendReact } from "./KnowsAboutYou";
 import type { Again } from "./blocks/Chart";
 import { Composer } from "./Composer";
 import { ContextChips } from "./ContextChips";
@@ -13,7 +15,7 @@ import { ReceiptSheet } from "./ReceiptSheet";
 import { StartView } from "./StartView";
 import { StepsLine } from "./StepsLine";
 import { Talk } from "./Talk";
-import type { Briefing, Chip, Do, Lang, MiraStatus, Receipt, Turn } from "./types";
+import type { Briefing, Chip, Do, Lang, MiraStatus, Receipt, Turn, Sheet } from "./types";
 
 /** The same question once more, for another person or another slider value. The new answer takes the old one's place. */
 export interface AskAgain extends Again { replace: string }
@@ -37,9 +39,10 @@ export interface MiraPanelProps {
   onAsk: (text: string, again?: AskAgain) => void;
   onStop: () => void;
   onRetry: () => void;
-  onReact?: (d: Extract<Do, { kind: "react" }>) => void;
+  onReact: SendReact;
+  onChangeMemory: (id: string, text: string) => Promise<boolean>;
   onNavigate?: (href: string, card?: string) => void;
-  onOpenSheet?: (sheet: import("./types").Sheet) => void;
+  onOpenSheet?: (sheet: Sheet, id?: string) => void;
   onOpenPrivacy?: () => void;
 }
 
@@ -71,6 +74,7 @@ export function MiraPanel({
   onStop,
   onRetry,
   onReact,
+  onChangeMemory,
   onNavigate,
   onOpenSheet,
   onOpenPrivacy,
@@ -85,6 +89,9 @@ export function MiraPanel({
     error: string | null;
     savingPdf: boolean;
   } | null>(null);
+
+  const [folded, setFolded] = useState<string[]>([]);
+  const [draftCard, setDraftCard] = useState<{ at: number; title: string; text: string } | null>(null);
 
   // Before the panel is painted, so that an Escape right after opening is not missed.
   useLayoutEffect(() => {
@@ -109,7 +116,7 @@ export function MiraPanel({
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const liveAnnouncement = latestTurn ? latestTurn.blocks.map(b => b.plain).join(" ") : "";
 
-  const handleAction = (d: Do) => {
+  const handleAction = (d: Do, at?: number) => {
     if (d.kind === "ask") {
       onAsk(d.text);
     } else if (d.kind === "focus") {
@@ -117,9 +124,14 @@ export function MiraPanel({
     } else if (d.kind === "open") {
       onNavigate?.(d.href, d.card);
     } else if (d.kind === "react") {
-      onReact?.(d);
+      const turn = at === undefined ? undefined : turns[at];
+      void onReact(d).then(done => {
+        if (done && turn && d.target === "turn" && d.value === "both_right") setFolded(prev => [...prev, turn.id]);
+      });
+    } else if (d.kind === "draft") {
+      setDraftCard({ at: at ?? turns.length - 1, title: d.title, text: d.text });
     } else if (d.kind === "sheet") {
-      onOpenSheet?.(d.sheet);
+      onOpenSheet?.(d.sheet, d.id);
     } else if (d.kind === "receipt") {
       setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
       void getReceipt(d.id)
@@ -180,23 +192,41 @@ export function MiraPanel({
               />
             ) : (
               <>
-                {turns.map((turn, index) => (
-                  turn.route === "model" ? (
-                    <Talk key={index} turns={[turn]} onAction={handleAction} />
-                  ) : (
+                {turns.map((turn, index) => {
+                  const act = (d: Do) => handleAction(d, index);
+                  const busy = streaming && pendingQuestion !== null;
+                  const again = (chosen: Again) => onAsk(turn.question, { ...chosen, replace: turn.id });
+                  return (
                     // By place, not by id: an answer that replaces another keeps its slider and its focus.
                     <div key={index} className="mira-turn">
-                      <div className="mira-qq">{turn.question}</div>
-                      <AnswerBlocks
-                        blocks={turn.blocks}
-                        onAction={handleAction}
-                        busy={streaming && pendingQuestion !== null}
-                        onAgain={again => onAsk(turn.question, { ...again, replace: turn.id })}
-                      />
-                      {turn.id !== "briefing" && <Feedback key={turn.id} turnId={turn.id} language={language} />}
+                      {folded.includes(turn.id) ? (
+                        <>
+                          <div className="mira-qq">{turn.question}</div>
+                          <p className="mira-sm">{copy.bothRightNoted}</p>
+                        </>
+                      ) : turn.route === "model" ? (
+                        <Talk turns={[turn]} busy={busy} onAgain={again} onAction={act} />
+                      ) : (
+                        <>
+                          <div className="mira-qq">{turn.question}</div>
+                          <AnswerBlocks
+                            blocks={turn.blocks}
+                            language={language}
+                            onAction={act}
+                            busy={busy}
+                            onAgain={again}
+                            onReact={onReact}
+                            onChangeMemory={onChangeMemory}
+                          />
+                        </>
+                      )}
+                      {draftCard?.at === index && (
+                        <DraftCard title={draftCard.title} text={draftCard.text} language={language} onClose={() => setDraftCard(null)} />
+                      )}
+                      {turn.id !== "briefing" && !folded.includes(turn.id) && <Feedback key={turn.id} turnId={turn.id} language={language} />}
                     </div>
-                  )
-                ))}
+                  );
+                })}
                 {(streaming || streamError) && pendingQuestion && (
                   <div className="mira-turn">
                     <div className="mira-qq">{pendingQuestion}</div>

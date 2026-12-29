@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useMira } from "@/shell";
 import { useAuth } from "../features/auth/AuthContext";
 import { MobileAppShell } from "./shell/MobileAppShell";
 import type { MobileTab } from "./shell/MobileBottomNav";
@@ -17,6 +18,10 @@ export function MobileRoot() {
   const [activeTab, setActiveTab] = useState<MobileTab>("dashboard");
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [importTargetMemberId, setImportTargetMemberId] = useState<string | undefined>(undefined);
+
+  const { showHome } = useMira();
+  const homeShown = !loading && activeTab === "dashboard" && !isDetailOpen;
+  useEffect(() => showHome?.(homeShown), [homeShown, showHome]);
 
   const headerAction = (
     <div className="flex items-center gap-1">

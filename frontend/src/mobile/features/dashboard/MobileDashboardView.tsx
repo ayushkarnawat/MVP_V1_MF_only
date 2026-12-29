@@ -600,6 +600,8 @@ function MobileDashboardViewContent({
         </motion.div>
       )}
 
+      <BriefingCard />
+
       {/* 1. Editorial Portfolio Hero Card */}
       <motion.section
         variants={staggerItemVariants}

@@ -1,17 +1,15 @@
 import { Fragment, useEffect, useState } from "react";
 import { BoldText } from "./BoldText";
-import { Chart } from "./blocks/Chart";
-import { Figure } from "./blocks/Figure";
+import { AnswerBlocks } from "./AnswerBlocks";
+import type { Again } from "./blocks/Chart";
 import { NextRow } from "./blocks/NextRow";
-import { Quote } from "./blocks/Quote";
-import { Rows } from "./blocks/Rows";
 import type { Block, Do, Turn } from "./types";
 
 export interface TalkProps {
   turns: Turn[];
   staticMode?: boolean;
-  checked?: boolean;
-  checkFailed?: boolean;
+  busy?: boolean;
+  onAgain?: (again: Again) => void;
   onAction?: (d: Do) => void;
 }
 
@@ -33,49 +31,28 @@ function TalkText({ text }: { text: string }) {
   );
 }
 
-function isDataBlock(block: Block): boolean {
-  return block.type === "figure" || block.type === "rows" || block.type === "chart" || block.type === "quote";
-}
-
-function renderDataBlock(block: Block, key: number, staticMode: boolean, onAction?: (d: Do) => void) {
-  switch (block.type) {
-    case "figure":
-      return <Figure key={key} value={block.value} tone={block.tone} caption={block.caption} />;
-    case "rows":
-      return <Rows key={key} style={block.style} head={block.head} rows={block.rows} staticMode={staticMode} onAction={onAction} />;
-    case "chart":
-      return <Chart key={key} chart={block.chart} points={block.points} plain={block.plain} tabs={block.tabs} sliders={block.sliders} staticMode={staticMode} />;
-    case "quote":
-      return <Quote key={key} kind={block.kind} text={block.text} small={block.small} rows={block.rows} />;
-    default:
-      return null;
-  }
-}
+const isWords = (block: Block) => block.type === "sentence" || block.type === "next";
 
 export function Talk({
   turns,
   staticMode = false,
-  checked = true,
-  checkFailed = false,
+  busy,
+  onAgain,
   onAction,
 }: TalkProps) {
   const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const [wordsReady, setWordsReady] = useState(staticMode || reducedMotion || (checked && !checkFailed));
-
+  // An answer comes only after the server has checked its words; if they failed, it has figures and no words.
+  const [showWords, setShowWords] = useState(staticMode || reducedMotion);
   useEffect(() => {
-    if (checkFailed || !checked) {
-      setWordsReady(false);
-      return;
-    }
-    if (staticMode || reducedMotion) {
-      setWordsReady(true);
-      return;
-    }
-    const timer = setTimeout(() => setWordsReady(true), 120);
+    if (showWords) return;
+    const timer = setTimeout(() => setShowWords(true), 120);   // figures first, then the words
     return () => clearTimeout(timer);
-  }, [checked, checkFailed, staticMode, reducedMotion]);
+  }, [showWords]);
 
-  const showWords = checked && !checkFailed && wordsReady;
+  const data = (block: Block, key: number) => (
+    <AnswerBlocks key={key} bare blocks={[block]} staticMode={staticMode} busy={busy} onAgain={onAgain} onAction={onAction} />
+  );
+
   const hasStructuredList = turns.some(t => t.blocks.some(b => b.type === "rows" || (b.type === "next" && b.style === "foot")));
 
   if (hasStructuredList && turns.length === 1) {
@@ -95,9 +72,7 @@ export function Talk({
           )}
         </div>
         {afterBlocks.map((block, i) => {
-          if (isDataBlock(block)) {
-            return renderDataBlock(block, i, staticMode, onAction);
-          }
+          if (!isWords(block)) return data(block, i);
           if (!showWords) return null;
           if (block.type === "sentence") {
             return (
@@ -135,16 +110,14 @@ export function Talk({
   return (
     <div className="mira-cv">
       {turns.map((turn, tIndex) => {
-        const dataBlocks = turn.blocks.filter(isDataBlock);
-        const wordBlocks = showWords ? turn.blocks.filter(b => !isDataBlock(b)) : [];
+        const dataBlocks = turn.blocks.filter(b => !isWords(b));
+        const wordBlocks = showWords ? turn.blocks.filter(isWords) : [];
         const ordered = [...dataBlocks, ...wordBlocks];
         return (
           <Fragment key={turn.id || tIndex}>
             <p className="mira-me">{turn.question}</p>
             {ordered.map((block, bIndex) => {
-              if (isDataBlock(block)) {
-                return renderDataBlock(block, bIndex, staticMode, onAction);
-              }
+              if (!isWords(block)) return data(block, bIndex);
               if (block.type === "sentence") {
                 return (
                   <p key={bIndex} className="mira-mi">

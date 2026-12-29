@@ -4,44 +4,30 @@ import { Rows } from "./blocks/Rows";
 import { MIRA_COPY } from "./copy";
 import { MiraRingSvg } from "./Icons";
 import { useMira } from "./MiraProvider";
-import type { Do } from "./types";
 
+/** The last briefing, on Home for the rest of the day. The server decides how long. */
 export function BriefingCard() {
-  const { status, briefing, openMira } = useMira();
+  const { status, briefing, fromBriefing } = useMira();
+  if (!status?.enabled || !status.consent?.mira || !briefing) return null;
 
-  if (!status?.enabled || !status.consent?.mira || !briefing) {
-    return null;
-  }
-
-  const copy = MIRA_COPY[status.language ?? "en"];
-  const handleAction = (d: Do) => {
-    if (d.kind === "ask") {
-      openMira({ ask: d.text });
-    } else if (d.kind === "focus") {
-      openMira();
-    } else if (d.kind === "open") {
-      openMira({ page: { route: d.href, card: d.card } });
-    }
-  };
-
-  const cardItems = briefing.items.filter(item => item.do.kind !== "react");
-
+  const copy = MIRA_COPY[status.language];
+  const items = briefing.items.filter(item => item.do.kind !== "react");
   return (
-    <div className="mira-shot" data-testid="mira-briefing-card">
-      <div className="mira-sg">
-        <div className="mira-wbh">
-          <MiraRingSvg />
-          <div>
-            <div className="mira-n">{copy.briefingTitle}</div>
-            <div className="mira-d">{briefing.since}</div>
+    <div className="mira-shot mira-app" data-testid="mira-briefing-card">
+      <div className="mira-stage">
+        <section className="mira-home" aria-label={copy.briefingTitle}>
+          <div className="mira-wbh">
+            <MiraRingSvg />
+            <div>
+              <div className="mira-n">{copy.briefingTitle}</div>
+              <div className="mira-d">{briefing.since}</div>
+            </div>
           </div>
-        </div>
-        <p className="mira-sayx">
-          <BoldText text={briefing.sentence} />
-        </p>
-        <Rows style="lines" rows={briefing.rows} />
-        {cardItems.length > 0 && <NextRow style="pills" items={cardItems} onAction={handleAction} />}
-        {briefing.footer && <div className="mira-d2">{briefing.footer}</div>}
+          <p className="mira-sayx"><BoldText text={briefing.sentence} /></p>
+          <Rows style="lines" rows={briefing.rows} />
+          {items.length > 0 && <NextRow style="pills" items={items} onAction={fromBriefing} />}
+          {briefing.footer && <div className="mira-d2">{briefing.footer}</div>}
+        </section>
       </div>
     </div>
   );

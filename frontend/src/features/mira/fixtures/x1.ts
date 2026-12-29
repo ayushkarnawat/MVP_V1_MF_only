@@ -94,7 +94,7 @@ export const x1: GalleryCase = {
         check: "Your own transactions and daily prices",
         plain: "Show all 14. Remind me next time.",
         items: [
-          { label: "Show all 14", primary: true, do: { kind: "ask", text: "Show all 14 decisions" } },
+          { label: "Show all 14", primary: true, do: { kind: "sheet", sheet: "second_you", id: "all" } },
           { label: "Remind me next time", do: { kind: "ask", text: "Remind me next time" } },
         ],
       },

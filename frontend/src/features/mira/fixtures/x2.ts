@@ -59,7 +59,7 @@ export const x2: GalleryCase = {
           check: "Uses only what each adult has shared with you.",
           plain: "Write to Papa. You are both right.",
           items: [
-            { label: "Write to Papa", primary: true, do: { kind: "ask", text: "Write to Papa" } },
+            { label: "Write to Papa", primary: true, do: { kind: "draft", title: "To Papa", text: "Papa, we both changed our Bharat Bluechip plan this month. Shall we look at it together on Sunday?" } },
             { label: "You are both right", do: { kind: "react", target: "turn", id: "t-x2", value: "both_right" } },
           ],
         },

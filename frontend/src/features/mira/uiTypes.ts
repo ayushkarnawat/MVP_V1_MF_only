@@ -1,5 +1,5 @@
 // Types only the screens need. types.ts is the contract with the server: a back-end test compares its names.
-import type { Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
+import type { Do, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
 
 export type Mark = { kind: "lit" | "pointer" | "circle" | "fill"; box: [number, number, number, number]; label?: string };
 export interface ToastItem { text: string; onUndo?: () => void }
@@ -81,4 +81,8 @@ export interface UseMiraValue {
   isOpen: boolean;
   activeSheet?: Sheet | null;
   closeSheet?: () => void;
+  /** A button that came with the briefing. */
+  fromBriefing?: (d: Do) => void;
+  /** The phone app says when its first page is on screen. */
+  showHome?: (on: boolean) => void;
 }

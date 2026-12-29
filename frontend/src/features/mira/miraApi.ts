@@ -207,3 +207,11 @@ export async function sendReaction(body: {
     body: JSON.stringify(body),
   });
 }
+
+export async function changeMemory(id: string, text: string): Promise<void> {
+  await miraFetch(`/mira/memories/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+}

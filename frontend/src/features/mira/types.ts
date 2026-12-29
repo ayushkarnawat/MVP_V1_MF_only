@@ -9,6 +9,7 @@ export type Do =
   | { kind: "job"; id: string; act: "confirm" | "undo" | "cancel" }
   | { kind: "react"; target: "briefing" | "suggestion" | "turn" | "memory"; id: string; value: string }
   | { kind: "sheet"; sheet: Sheet; id?: string }
+  | { kind: "draft"; title: string; text: string }               // a text to copy; Mira sends nothing
   | { kind: "focus" };
 export interface Next { label: string; primary?: boolean; do: Do }
 

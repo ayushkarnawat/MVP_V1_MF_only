@@ -5,7 +5,8 @@ import { NextRow } from "./blocks/NextRow";
 import { Quote } from "./blocks/Quote";
 import { Rows } from "./blocks/Rows";
 import { Sentence } from "./blocks/Sentence";
-import type { Block, Do } from "./types";
+import { isMemoryRow, KnowsAboutYou, type SendReact } from "./KnowsAboutYou";
+import type { Block, Do, Lang } from "./types";
 
 export interface AnswerBlocksProps {
   blocks: Block[];
@@ -14,6 +15,9 @@ export interface AnswerBlocksProps {
   onAction?: (d: Do) => void;
   busy?: boolean;
   onAgain?: (again: Again) => void;
+  language?: Lang;
+  onReact?: SendReact;
+  onChangeMemory?: (id: string, text: string) => Promise<boolean>;
 }
 
 /** A sentence under a list of figures stands a little apart (12 or 14 px in the approved screens, so 13). */
@@ -27,6 +31,9 @@ export function AnswerBlocks({
   onAction,
   busy,
   onAgain,
+  language,
+  onReact,
+  onChangeMemory,
 }: AnswerBlocksProps) {
   const items = blocks.map((block, index) => {
     const prev = blocks[index - 1];
@@ -60,6 +67,9 @@ export function AnswerBlocks({
           />
         );
       case "rows":
+        if (onReact && onChangeMemory && block.style === "cards" && block.rows.some(isMemoryRow)) {
+          return <KnowsAboutYou key={index} rows={block.rows} language={language} onReact={onReact} onChange={onChangeMemory} />;
+        }
         return (
           <Rows
             key={index}

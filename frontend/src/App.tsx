@@ -124,7 +124,7 @@ function MainApp() {
     return (
       <ReconsentGate>
         {/* Mira needs the family selection and a page. The phone app stays outside the browser router, so its page lives in memory. */}
-        <MemoryRouter initialEntries={["/home"]}><ScopeProvider><MiraProvider><MobileRoot /></MiraProvider></ScopeProvider></MemoryRouter>
+        <MemoryRouter initialEntries={["/home"]}><ScopeProvider><MiraProvider phone><MobileRoot /></MiraProvider></ScopeProvider></MemoryRouter>
       </ReconsentGate>
     );
   }

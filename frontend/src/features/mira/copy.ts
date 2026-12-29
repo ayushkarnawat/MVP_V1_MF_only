@@ -42,6 +42,10 @@ export const MIRA_COPY: Record<Lang, {
   loading: string;
   receiptFailed: string;
   bothRightNoted: string;
+  copyFailed: string;
+  memoryChangeLabel: string;
+  memorySave: string;
+  undone: string;
   draftTitle: string;
   copyDraft: string;
   copiedDraft: string;
@@ -133,6 +137,10 @@ export const MIRA_COPY: Record<Lang, {
     undo: "Undo",
     loading: "Loading…",
     receiptFailed: "I couldn't finish that. Please try again.",
+    copyFailed: "I could not copy it. Select the text and copy it yourself.",
+    memoryChangeLabel: "What should I remember?",
+    memorySave: "Save",
+    undone: "Undone.",
     bothRightNoted: "Noted — you are both right.",
     draftTitle: "Draft to copy",
     copyDraft: "Copy",
@@ -225,6 +233,10 @@ export const MIRA_COPY: Record<Lang, {
     undo: "वापस लीजिए",
     loading: "खुल रहा है…",
     receiptFailed: "यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",
+    copyFailed: "कॉपी नहीं हो सका। टेक्स्ट चुनकर ख़ुद कॉपी कीजिए।",
+    memoryChangeLabel: "मुझे क्या याद रखना चाहिए?",
+    memorySave: "सेव कीजिए",
+    undone: "वापस ले लिया।",
     bothRightNoted: "नोट कर लिया — आप दोनों सही हैं।",
     draftTitle: "कॉपी करने के लिए ड्राफ़्ट",
     copyDraft: "कॉपी कीजिए",

@@ -1,84 +1,71 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { type CSSProperties, Fragment, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { AnswerBlocks } from "./AnswerBlocks";
+import type { Again } from "./blocks/Chart";
 import { MIRA_COPY } from "./copy";
 import { CloseIcon, MiraRingSvg } from "./Icons";
+import { SliderRows } from "./SliderRows";
 import type { Do, Lang, WideSheet } from "./types";
+import { useSliders } from "./useSliders";
 
 export interface WideSheetViewProps {
   sheet: WideSheet;
   language?: Lang;
   staticMode?: boolean;
+  /** A request is running: sliders, tabs and buttons wait. */
+  busy?: boolean;
+  /** A sentence that is ready to show. The sheet stays as it was. */
+  error?: string | null;
   onDo?: (d: Do) => void;
+  /** For sheets that bring their own markup for fields. Here a field is only label and value. */
   onField?: (key: string, value: string) => void;
-  onSlider?: (key: string, value: string) => void;
+  /** All values, 300 ms after the last move. */
+  onSlider?: (values: Record<string, string>) => void;
+  /** A tab or slider of a chart inside the sheet. */
+  onAgain?: (again: Again) => void;
   onClose: () => void;
+  /** Below the right side, for example a text to copy. */
+  children?: ReactNode;
 }
 
 export function WideSheetView({
   sheet,
   language = "en",
   staticMode = false,
+  busy = false,
+  error = null,
   onDo,
-  onField,
   onSlider,
+  onAgain,
   onClose,
+  children,
 }: WideSheetViewProps) {
   const copy = MIRA_COPY[language];
-  const [sliderValues, setSliderValues] = useState<Record<string, string>>({});
+  const { valueOf, move } = useSliders(sheet.sliders, onSlider);
+  // Radix gives focus back to its own trigger button. There is none here, so remember who had it.
+  const [cameFrom] = useState(() => (typeof document === "undefined" ? null : document.activeElement as HTMLElement | null));
+  const handleDo = (d: Do) => { if (!busy) onDo?.(d); };
 
   const body = (
     <>
       <div className="mira-wl">
-        <AnswerBlocks blocks={sheet.left} bare staticMode={staticMode} onAction={onDo} />
+        <AnswerBlocks blocks={sheet.left} bare staticMode={staticMode} busy={busy} onAction={handleDo} onAgain={onAgain} />
       </div>
       <div className="mira-wr">
-        <AnswerBlocks blocks={sheet.right} bare staticMode={staticMode} onAction={onDo} />
+        {error && <div className="mira-miss" role="alert">{error}</div>}
+        <AnswerBlocks blocks={sheet.right} bare staticMode={staticMode} busy={busy} onAction={handleDo} onAgain={onAgain} />
         {sheet.fields && sheet.fields.length > 0 && (
           <div className="mira-edt">
             {sheet.fields.map(f => (
-              <div
-                key={f.key}
-                className={f.unsure ? "mira-w" : undefined}
-                onClick={onField ? () => onField(f.key, f.value ?? "") : undefined}
-              >
+              <div key={f.key} className={f.unsure ? "mira-w" : undefined}>
                 <small>{f.label}</small>
                 <b>{f.value ?? ""}</b>
               </div>
             ))}
           </div>
         )}
-        {sheet.sliders &&
-          sheet.sliders.map(s => {
-            const val = sliderValues[s.key] ?? s.value;
-            const minN = Number(s.min) || 0;
-            const maxN = Number(s.max) || 100;
-            const curN = Number(val) || minN;
-            const pct = maxN > minN ? Math.round(((curN - minN) / (maxN - minN)) * 100) : 0;
-            return (
-              <Fragment key={s.key}>
-                <div className="mira-amt">
-                  <span>{s.label}</span>
-                  <b>{s.shown}</b>
-                </div>
-                <input
-                  type="range"
-                  tabIndex={staticMode ? -1 : undefined}
-                  min={s.min}
-                  max={s.max}
-                  step={s.step}
-                  value={val}
-                  aria-label={s.label}
-                  style={{ "--mira-f": `${pct}%`, "--f": `${pct}%` } as CSSProperties}
-                  onChange={e => {
-                    const next = e.target.value;
-                    setSliderValues(prev => ({ ...prev, [s.key]: next }));
-                    onSlider?.(s.key, next);
-                  }}
-                />
-              </Fragment>
-            );
-          })}
+        {sheet.sliders && <SliderRows sliders={sheet.sliders} valueOf={valueOf} onMove={move} staticMode={staticMode} busy={busy} />}
+        {children}
       </div>
     </>
   );
@@ -118,8 +105,14 @@ export function WideSheetView({
             <Dialog.Overlay asChild>
               <div className="mira-dim" />
             </Dialog.Overlay>
-            <Dialog.Content asChild>
-              <section className="mira-ws mira-nw" aria-label={sheet.title}>
+            <Dialog.Content
+              asChild
+              onCloseAutoFocus={e => {
+                e.preventDefault();
+                if (cameFrom?.isConnected) cameFrom.focus();
+              }}
+            >
+              <section className="mira-ws mira-nw" aria-label={sheet.title} aria-busy={busy}>
                 <header>
                   <MiraRingSvg />
                   <div>
