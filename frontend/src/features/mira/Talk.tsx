@@ -10,7 +10,7 @@ export interface TalkProps {
   staticMode?: boolean;
   busy?: boolean;
   onAgain?: (again: Again) => void;
-  onAction?: (d: Do) => void;
+  onAction?: (d: Do, label?: string) => void;
 }
 
 function TalkText({ text }: { text: string }) {

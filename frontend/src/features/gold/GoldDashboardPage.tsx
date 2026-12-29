@@ -88,7 +88,7 @@ export function GoldDashboardPage({
   }
 
   const addGoldAction = (
-    <Button type="button" variant="primary" onClick={onAddGold}>
+    <Button type="button" variant="primary" data-mira-card="gold-add" onClick={onAddGold}>
       <Plus aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
       {goldCopy.add}
     </Button>

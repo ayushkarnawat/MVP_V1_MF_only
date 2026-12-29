@@ -223,3 +223,46 @@ export async function changeMemory(id: string, text: string): Promise<void> {
     body: JSON.stringify({ text }),
   });
 }
+
+export interface PointsIn {
+  chart: string;
+  series: string;
+  member_id: string | null;
+  from: string;
+  to: string;
+  scheme_id?: string;
+}
+
+export async function postPoints(body: PointsIn, signal?: AbortSignal): Promise<Turn> {
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  if (signal?.aborted) {
+    controller.abort();
+  } else {
+    signal?.addEventListener("abort", onParentAbort, { once: true });
+  }
+
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, STREAM_TIMEOUT_MS);
+
+  try {
+    const res = await miraFetch("/mira/points", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    return (await res.json()) as Turn;
+  } catch (error) {
+    if (timedOut) {
+      throw new Error("Timed out waiting for Mira");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onParentAbort);
+  }
+}

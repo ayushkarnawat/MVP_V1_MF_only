@@ -30,6 +30,7 @@ export function RealEstateDashboardPage({
   const addButton = (
     <button
       type="button"
+      data-mira-card="property-add"
       onClick={onAddProperty}
       className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--pos)] px-4 py-2 font-heading text-sm font-semibold text-[var(--ui-on-green)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-focus)]"
     >

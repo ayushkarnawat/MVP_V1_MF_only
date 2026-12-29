@@ -11,6 +11,7 @@ import { Toast } from "../Toast";
 import { WideSheetView } from "../WideSheet";
 import type { GalleryCase, Mark } from "../uiTypes";
 import { getGalleryCase } from "./cases";
+import { LiveCircleDemo, LiveSayDemo } from "./LiveDemos";
 import "../mira.css";
 import "../mira-app.css";
 
@@ -22,6 +23,12 @@ const NO_LIVES = { per_goal: [], help: null, try_that: null, sliders: [], note: 
 
 /** One approved screen, drawn with the real components. The look check compares it with the picture. */
 export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: string }) {
+  if (item.name === "live-circle-start" || item.name === "live-circle-circled" || item.name === "live-circle-handles") {
+    return <LiveCircleDemo item={item} theme={theme} />;
+  }
+  if (item.name === "live-say-take-me-there") {
+    return <LiveSayDemo item={item} theme={theme} />;
+  }
   if (item.lives) {
     const l = item.lives;
     return (
@@ -133,6 +140,24 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
     >
       <div className="mira-stage">
         {item.highlightBox && <div className="mira-lit" style={place(item.highlightBox)} />}
+        {item.lasso && (
+          <svg className="mira-las" viewBox="0 0 988 900">
+            <path
+              style={item.lasso.dashed ? { fill: "none", strokeDasharray: "3 11" } : undefined}
+              d={item.lasso.d}
+            />
+          </svg>
+        )}
+        {item.pointer && (
+          <svg className="mira-ptr" style={{ left: item.pointer.left, top: item.pointer.top }} viewBox="0 0 24 24">
+            <path d={item.pointer.d ?? "M4 2l15 11-7 1-4 7z"} />
+          </svg>
+        )}
+        {item.tip && (
+          <span className="mira-tipx" style={{ left: item.tip.left, top: item.tip.top }}>
+            {item.tip.text}
+          </span>
+        )}
         {item.fills?.map(fill => (
           <span key={fill.text} className="mira-fill mira-on mira-nw" style={{ left: fill.box[0], top: fill.box[1] }}>
             {fill.text}

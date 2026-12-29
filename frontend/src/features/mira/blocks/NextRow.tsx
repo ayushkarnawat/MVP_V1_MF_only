@@ -11,7 +11,7 @@ export function NextRow({
   check?: string;
   items: Next[];
   staticMode?: boolean;
-  onAction?: (d: Do) => void;
+  onAction?: (d: Do, label?: string) => void;
 }) {
   return (
     <div className={style === "foot" ? "mira-foot" : "mira-lgb"}>
@@ -22,7 +22,7 @@ export function NextRow({
           className={item.primary ? "mira-pl mira-s" : "mira-pl"}
           type="button"
           tabIndex={staticMode ? -1 : undefined}
-          onClick={() => onAction?.(item.do)}
+          onClick={() => onAction?.(item.do, item.label)}
         >
           {item.label}
         </button>

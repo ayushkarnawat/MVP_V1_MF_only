@@ -12,7 +12,7 @@ export interface AnswerBlocksProps {
   blocks: Block[];
   bare?: boolean;
   staticMode?: boolean;
-  onAction?: (d: Do) => void;
+  onAction?: (d: Do, label?: string) => void;
   busy?: boolean;
   onAgain?: (again: Again) => void;
   language?: Lang;
