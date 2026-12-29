@@ -86,6 +86,13 @@ export const MIRA_COPY: Record<Lang, {
   circleOutside: string;
   circleWhichLine: string;
   pointerMissingCard: string;
+  circleAsked: string;
+  circleMoveEnds: string;
+  circleFrom: string;
+  circleTo: string;
+  circleOneForMe: string;
+  pointerGo: string;
+  pointerPressItYourself: string;
 }> = {
   en: {
     name: "Mira",
@@ -183,6 +190,13 @@ export const MIRA_COPY: Record<Lang, {
     circleOutside: "That circle was outside the lines. Try circling a line, or use the sliders.",
     circleWhichLine: "Two lines are close here. Which one did you mean?",
     pointerMissingCard: "I could not find that section on this page. Look in the main cards or tabs above.",
+    circleAsked: "What happened here?",
+    circleMoveEnds: "Not what you meant? Move either end.",
+    circleFrom: "From",
+    circleTo: "To",
+    circleOneForMe: "Circle one for me",
+    pointerGo: "Go",
+    pointerPressItYourself: "Please press that button yourself.",
   },
   hi: {
     name: "Mira",
@@ -276,6 +290,13 @@ export const MIRA_COPY: Record<Lang, {
     circleOutside: "यह घेरा लाइनों से बाहर था। किसी लाइन पर घेरा बनाइए, या स्लाइडर चलाइए।",
     circleWhichLine: "यहाँ दो लाइनें पास हैं। आप किसके बारे में पूछ रहे हैं?",
     pointerMissingCard: "यह हिस्सा अभी इस पेज पर नहीं दिखा। ऊपर दिए कार्ड या टैब में देखिए।",
+    circleAsked: "यहाँ क्या हुआ?",
+    circleMoveEnds: "यह नहीं पूछना था? दोनों सिरे खिसकाएँ।",
+    circleFrom: "कब से",
+    circleTo: "कब तक",
+    circleOneForMe: "मेरे लिए एक घेरा बनाएँ",
+    pointerGo: "चलो",
+    pointerPressItYourself: "कृपया यह बटन खुद दबाएँ।",
   },
 };
 

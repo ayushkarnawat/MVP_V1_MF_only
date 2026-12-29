@@ -367,8 +367,9 @@ export function GrowthChart({ schemeId }: GrowthChartProps) {
         <>
           <figure
             data-testid="ex-perf-growth-figure"
-            style={{ margin: 0, display: "grid", gap: "var(--space-2)", position: "relative" }}
+            style={{ margin: 0, display: "grid", gap: "var(--space-2)" }}
           >
+            <div style={{ position: "relative" }}>
             <svg
               viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
               role="img"
@@ -411,6 +412,7 @@ export function GrowthChart({ schemeId }: GrowthChartProps) {
             </svg>
             <CircleLayer
               chart="explore_growth"
+              scheme_id={schemeId}
               series={[
                 {
                   key: "fund",
@@ -446,6 +448,7 @@ export function GrowthChart({ schemeId }: GrowthChartProps) {
               top={PAD_Y}
               bottom={PAD_Y}
             />
+            </div>
             <figcaption style={captionStyle}>{captionText}</figcaption>
           </figure>
 

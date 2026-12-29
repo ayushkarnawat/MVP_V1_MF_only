@@ -34,6 +34,9 @@ export function canMiraGo(el: HTMLElement | null): boolean {
 export function findGoTarget(container: HTMLElement | null): HTMLElement | null {
   if (!container) return null;
   if (canMiraGo(container)) return container;
-  const candidate = container.querySelector<HTMLElement>('a, [role="tab"], button');
-  return canMiraGo(candidate) ? candidate : null;
+  const candidates = container.querySelectorAll<HTMLElement>('a, [role="tab"], [data-tab], button');
+  for (const el of candidates) {
+    if (canMiraGo(el)) return el;
+  }
+  return null;
 }

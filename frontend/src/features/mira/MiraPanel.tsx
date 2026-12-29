@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { AnswerBlocks } from "./AnswerBlocks";
 import { DraftCard } from "./DraftCard";
@@ -8,8 +8,9 @@ import { Composer } from "./Composer";
 import { ContextChips } from "./ContextChips";
 import { MIRA_COPY } from "./copy";
 import { Feedback } from "./Feedback";
+import { canMiraGo, findGoTarget } from "./pointer/path";
 import { Pointer } from "./pointer/Pointer";
-import { getReceipt, saveReceiptPdf } from "./miraApi";
+import { getReceipt, saveReceiptPdf, type PointsIn } from "./miraApi";
 import { PanelHeader } from "./PanelHeader";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { StartView } from "./StartView";
@@ -34,6 +35,12 @@ export interface MiraPanelProps {
   scopeNotice: string | null;
   consentNeeded: boolean;
   highlight: string | null;
+  lastCircle?: { body: PointsIn; dates: string[]; turnId: string } | null;
+  onCircleSliderPreview?: (fromIndex: number, toIndex: number) => void;
+  onCircleSliderCommit?: (fromIndex: number, toIndex: number) => void;
+  onCircleBiggest?: () => void;
+  onDismissHighlight?: () => void;
+  onMissingHighlight?: () => void;
   onClose: () => void;
   onNewChat: () => void;
   onAsk: (text: string, again?: AskAgain) => void;
@@ -68,6 +75,12 @@ export function MiraPanel({
   scopeNotice,
   consentNeeded,
   highlight,
+  lastCircle,
+  onCircleSliderPreview,
+  onCircleSliderCommit,
+  onCircleBiggest,
+  onDismissHighlight,
+  onMissingHighlight,
   onClose,
   onNewChat,
   onAsk,
@@ -92,6 +105,27 @@ export function MiraPanel({
 
   const [folded, setFolded] = useState<string[]>([]);
   const [draftCard, setDraftCard] = useState<{ at: number; title: string; text: string } | null>(null);
+  const [goNotice, setGoNotice] = useState<string | null>(null);
+  const [circleDraft, setCircleDraft] = useState<{ turnId: string; from: number; to: number } | null>(null);
+  const circleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (circleTimerRef.current) clearTimeout(circleTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!highlight) setGoNotice(null);
+  }, [highlight]);
+
+  useEffect(() => {
+    if (!lastCircle) {
+      setCircleDraft(null);
+      return;
+    }
+    const fIdx = Math.max(0, lastCircle.dates.indexOf(lastCircle.body.from));
+    const tIdx = Math.max(fIdx, lastCircle.dates.indexOf(lastCircle.body.to));
+    setCircleDraft({ turnId: lastCircle.turnId, from: fIdx, to: tIdx });
+  }, [lastCircle]);
 
   // Before the panel is painted, so that an Escape right after opening is not missed.
   useLayoutEffect(() => {
@@ -116,7 +150,28 @@ export function MiraPanel({
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const liveAnnouncement = latestTurn ? latestTurn.blocks.map(b => b.plain).join(" ") : "";
 
-  const handleAction = (d: Do, at?: number) => {
+  const tryMiraGo = () => {
+    if (!highlight) return false;
+    const cardEl =
+      [...document.querySelectorAll<HTMLElement>("[data-mira-card]")].find(
+        el => el.dataset.miraCard === highlight,
+      ) ?? null;
+    const target = findGoTarget(cardEl);
+    if (target && canMiraGo(target)) {
+      setGoNotice(null);
+      onDismissHighlight?.();
+      target.click();
+      return true;
+    }
+    setGoNotice(copy.pointerPressItYourself);
+    return true;
+  };
+
+  const handleAction = (d: Do, at?: number, label?: string) => {
+    if (highlight && (label?.trim().toLowerCase() === "go" || label?.trim() === "चलो")) {
+      tryMiraGo();
+      return;
+    }
     if (d.kind === "ask") {
       onAsk(d.text);
     } else if (d.kind === "focus") {
@@ -151,14 +206,41 @@ export function MiraPanel({
   };
 
   const handleSend = (text: string) => {
+    const trimmed = text.trim();
+    const lower = trimmed.toLowerCase();
+    if (highlight && (lower === "go" || lower === "open it" || trimmed === "चलो")) {
+      setDraft("");
+      tryMiraGo();
+      return;
+    }
     setDraft("");
     onAsk(text);
+  };
+
+  const handleCircleSlider = (which: "from" | "to", val: number) => {
+    if (!lastCircle || lastCircle.dates.length === 0) return;
+    const maxIdx = lastCircle.dates.length - 1;
+    const curFrom = circleDraft?.turnId === lastCircle.turnId
+      ? circleDraft.from
+      : Math.max(0, lastCircle.dates.indexOf(lastCircle.body.from));
+    const curTo = circleDraft?.turnId === lastCircle.turnId
+      ? circleDraft.to
+      : Math.max(curFrom, lastCircle.dates.indexOf(lastCircle.body.to));
+    const nextFrom = which === "from" ? Math.max(0, Math.min(val, curTo)) : curFrom;
+    const nextTo = which === "to" ? Math.min(maxIdx, Math.max(val, curFrom)) : curTo;
+    setCircleDraft({ turnId: lastCircle.turnId, from: nextFrom, to: nextTo });
+    onCircleSliderPreview?.(nextFrom, nextTo);
+    if (circleTimerRef.current) clearTimeout(circleTimerRef.current);
+    circleTimerRef.current = setTimeout(() => {
+      circleTimerRef.current = null;
+      onCircleSliderCommit?.(nextFrom, nextTo);
+    }, 300);
   };
 
   const content = (
     <div className="mira-shot mira-app">
       <div className="mira-stage">
-        <Pointer card={highlight} />
+        <Pointer card={highlight} onDismiss={onDismissHighlight} onMissing={onMissingHighlight} />
         <aside className="mira-mp mira-nw" aria-label={copy.panelAriaLabel}>
           <PanelHeader
             language={language}
@@ -193,9 +275,20 @@ export function MiraPanel({
             ) : (
               <>
                 {turns.map((turn, index) => {
-                  const act = (d: Do) => handleAction(d, index);
+                  const act = (d: Do, label?: string) => handleAction(d, index, label);
                   const busy = streaming && pendingQuestion !== null;
                   const again = (chosen: Again) => onAsk(turn.question, { ...chosen, replace: turn.id });
+                  const showCircleSliders = Boolean(lastCircle && turn.id === lastCircle.turnId && lastCircle.dates.length > 0);
+                  const circleDates = showCircleSliders && lastCircle ? lastCircle.dates : [];
+                  const maxIdx = Math.max(0, circleDates.length - 1);
+                  const fromIdx = showCircleSliders && lastCircle
+                    ? (circleDraft?.turnId === lastCircle.turnId ? circleDraft.from : Math.max(0, circleDates.indexOf(lastCircle.body.from)))
+                    : 0;
+                  const toIdx = showCircleSliders && lastCircle
+                    ? (circleDraft?.turnId === lastCircle.turnId ? circleDraft.to : Math.max(fromIdx, circleDates.indexOf(lastCircle.body.to)))
+                    : 0;
+                  const fromPct = maxIdx > 0 ? (fromIdx / maxIdx) * 100 : 0;
+                  const toPct = maxIdx > 0 ? (toIdx / maxIdx) * 100 : 0;
                   return (
                     // By place, not by id: an answer that replaces another keeps its slider and its focus.
                     <div key={index} className="mira-turn">
@@ -223,10 +316,47 @@ export function MiraPanel({
                       {draftCard?.at === index && (
                         <DraftCard title={draftCard.title} text={draftCard.text} language={language} onClose={() => setDraftCard(null)} />
                       )}
+                      {showCircleSliders && (
+                        <>
+                          <h5 style={{ marginTop: 16 }}>{copy.circleMoveEnds}</h5>
+                          <div className="mira-grid2">
+                            <label>
+                              {copy.circleFrom} <b>{circleDates[fromIdx]}</b>
+                              <input
+                                type="range"
+                                min={0}
+                                max={maxIdx}
+                                value={fromIdx}
+                                style={{ "--f": `${fromPct}%`, "--mira-f": `${fromPct}%` } as CSSProperties}
+                                onChange={e => handleCircleSlider("from", Number(e.target.value))}
+                              />
+                            </label>
+                            <label>
+                              {copy.circleTo} <b>{circleDates[toIdx]}</b>
+                              <input
+                                type="range"
+                                min={0}
+                                max={maxIdx}
+                                value={toIdx}
+                                style={{ "--f": `${toPct}%`, "--mira-f": `${toPct}%` } as CSSProperties}
+                                onChange={e => handleCircleSlider("to", Number(e.target.value))}
+                              />
+                            </label>
+                          </div>
+                          {onCircleBiggest && (
+                            <div className="mira-bt">
+                              <button type="button" className="mira-go" onClick={onCircleBiggest}>
+                                {copy.circleOneForMe}
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
                       {turn.id !== "briefing" && !folded.includes(turn.id) && <Feedback key={turn.id} turnId={turn.id} language={language} />}
                     </div>
                   );
                 })}
+                {goNotice && <p className="mira-sm" role="status">{goNotice}</p>}
                 {(streaming || streamError) && pendingQuestion && (
                   <div className="mira-turn">
                     <div className="mira-qq">{pendingQuestion}</div>

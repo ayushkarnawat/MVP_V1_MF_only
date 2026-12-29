@@ -7,7 +7,10 @@ export interface RangeHandlesProps {
   top: number;
   plotHeight: number;
   color: string;
+  fromLabel?: string;
+  toLabel?: string;
   onChange: (fromIndex: number, toIndex: number) => void;
+  onCommit?: () => void;
 }
 
 export function RangeHandles({
@@ -17,7 +20,10 @@ export function RangeHandles({
   top,
   plotHeight,
   color,
+  fromLabel = "From",
+  toLabel = "To",
   onChange,
+  onCommit,
 }: RangeHandlesProps) {
   if (points.length === 0) return null;
   const lo = Math.max(0, Math.min(fromIndex, toIndex, points.length - 1));
@@ -67,6 +73,7 @@ export function RangeHandles({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
+      onCommit?.();
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -102,7 +109,7 @@ export function RangeHandles({
         fill={color}
         tabIndex={0}
         role="slider"
-        aria-label="From"
+        aria-label={fromLabel}
         aria-valuemin={0}
         aria-valuemax={points.length - 1}
         aria-valuenow={lo}
@@ -118,7 +125,7 @@ export function RangeHandles({
         fill={color}
         tabIndex={0}
         role="slider"
-        aria-label="To"
+        aria-label={toLabel}
         aria-valuemin={0}
         aria-valuemax={points.length - 1}
         aria-valuenow={hi}

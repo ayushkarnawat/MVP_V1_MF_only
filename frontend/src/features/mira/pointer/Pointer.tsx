@@ -13,6 +13,10 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
   const [box, setBox] = useState<Box | null>(null);
   const [progress, setProgress] = useState(0);
   const [reduced, setReduced] = useState(false);
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 1440,
+    h: typeof window !== "undefined" ? window.innerHeight : 900,
+  }));
 
   useEffect(() => {
     if (!card) return;
@@ -28,6 +32,11 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
     const attach = (target: HTMLElement) => {
       target.scrollIntoView?.({ behavior: isReduced ? "auto" : "smooth", block: "nearest" });
       const update = () => {
+        if (!target.isConnected) {
+          onDismiss?.();
+          return;
+        }
+        setViewport({ w: window.innerWidth, h: window.innerHeight });
         const rect = target.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
           setBox([rect.left, rect.top, rect.width, rect.height]);
@@ -36,6 +45,16 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
       update();
       window.addEventListener("resize", update);
       window.addEventListener("scroll", update, true);
+
+      let observer: MutationObserver | undefined;
+      if (typeof MutationObserver !== "undefined" && document.body) {
+        observer = new MutationObserver(() => {
+          if (!target.isConnected) {
+            onDismiss?.();
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
 
       if (!isReduced) {
         const start = performance.now();
@@ -50,12 +69,20 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
       }
 
       const dismissOnClick = () => onDismiss?.();
+      const dismissOnEsc = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          onDismiss?.();
+        }
+      };
       window.addEventListener("pointerdown", dismissOnClick, { once: true });
+      window.addEventListener("keydown", dismissOnEsc);
 
       undo = () => {
         window.removeEventListener("resize", update);
         window.removeEventListener("scroll", update, true);
         window.removeEventListener("pointerdown", dismissOnClick);
+        window.removeEventListener("keydown", dismissOnEsc);
+        observer?.disconnect();
         if (rafId !== undefined) cancelAnimationFrame(rafId);
       };
     };
@@ -85,8 +112,8 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
 
   if (!box) return null;
 
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1440;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 900;
+  const vw = viewport.w;
+  const vh = viewport.h;
   const startPt = { x: Math.max(0, vw - 460), y: Math.max(0, vh * 0.7) };
   const endPt = { x: box[0] + box[2] / 2, y: box[1] + box[3] / 2 };
   const ptrX = startPt.x + (endPt.x - startPt.x) * progress;
@@ -107,7 +134,12 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
       />
       {!reduced && (
         <>
-          <svg className="mira-las" viewBox={`0 0 ${vw} ${vh}`} aria-hidden="true">
+          <svg
+            className="mira-las"
+            style={{ width: `${vw}px`, height: `${vh}px` }}
+            viewBox={`0 0 ${vw} ${vh}`}
+            aria-hidden="true"
+          >
             <path style={{ fill: "none", strokeDasharray: "3 11" }} d={pathD} />
           </svg>
           <svg

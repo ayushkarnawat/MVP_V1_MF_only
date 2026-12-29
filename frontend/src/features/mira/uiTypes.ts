@@ -1,4 +1,5 @@
 // Types only the screens need. types.ts is the contract with the server: a back-end test compares its names.
+import type { PointsIn } from "./miraApi";
 import type { Do, Row, Sheet, Chip, PageContext, Turn, MiraStatus, Briefing, Job, WideSheet, Next, LivesOut, Point, Slider } from "./types";
 
 export type Mark = { kind: "lit" | "pointer" | "circle" | "fill"; box: [number, number, number, number]; label?: string };
@@ -69,10 +70,26 @@ export interface GalleryCase {
   tip?: { left: number; top: number; text: string };
 }
 
+export interface CircleChartRegistration {
+  chart: string;
+  schemeId?: string;
+  dates: string[];
+  series: { key: string; points: { x: number; y: number; at: string; value?: number }[] }[];
+  onSelectRange: (seriesKey: string, fromIndex: number, toIndex: number) => void;
+}
+
 export interface UseMiraValue {
   status: MiraStatus | null;
   briefing?: Briefing | null;
-  openMira(o?: { ask?: string; page?: Partial<PageContext>; sheet?: Sheet; id?: string }): void;
+  openMira(o?: {
+    ask?: string;
+    page?: Partial<PageContext>;
+    sheet?: Sheet;
+    id?: string;
+    points?: PointsIn;
+    dates?: string[];
+    replace?: boolean;
+  }): void;
   close(): void;
   isOpen: boolean;
   activeSheet?: Sheet | null;
@@ -81,4 +98,7 @@ export interface UseMiraValue {
   fromBriefing?: (d: Do) => void;
   /** The phone app says when its first page is on screen. */
   showHome?: (on: boolean) => void;
+  circleRange?: { chart: string; series: string; fromIndex: number; toIndex: number } | null;
+  setCircleRange?: (range: { chart: string; series: string; fromIndex: number; toIndex: number } | null) => void;
+  registerCircleChart?: (reg: CircleChartRegistration | null) => void;
 }

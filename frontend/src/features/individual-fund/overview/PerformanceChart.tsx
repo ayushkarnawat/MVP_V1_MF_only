@@ -344,6 +344,7 @@ export function PerformanceChart({ schemeId, fundName, toggleSlot }: Performance
             overlay={g => (
               <CircleLayer
                 chart="fund_growth"
+                scheme_id={schemeId}
                 dates={data.fund.map(point => point.date)}
                 {...g}
               />

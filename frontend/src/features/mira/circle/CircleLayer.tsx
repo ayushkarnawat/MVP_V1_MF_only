@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { MIRA_COPY } from "../copy";
 import { useMira } from "../MiraProvider";
 import { pickRange, type PickSeries } from "./pick";
@@ -14,6 +14,7 @@ export interface CircleLayerSeries {
 
 export interface CircleLayerProps {
   chart: string;
+  scheme_id?: string;
   series: CircleLayerSeries[];
   toX: (index: number) => number;
   toY: (value: number) => number;
@@ -27,6 +28,7 @@ export interface CircleLayerProps {
 
 export function CircleLayer({
   chart,
+  scheme_id,
   series,
   toX,
   toY,
@@ -37,7 +39,7 @@ export function CircleLayer({
   bottom = 24,
   onRange,
 }: CircleLayerProps) {
-  const { status, openMira } = useMira();
+  const { status, openMira, circleRange, setCircleRange, registerCircleChart } = useMira();
   const lang = status?.language ?? "en";
   const copy = MIRA_COPY[lang];
 
@@ -49,9 +51,15 @@ export function CircleLayer({
   const [ambiguous, setAmbiguous] = useState<string[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchOrigin = useRef<{ x: number; y: number } | null>(null);
+  const handleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingHandleRef = useRef<{ seriesKey: string; fromIndex: number; toIndex: number } | null>(null);
+
+  const hasDates = (dates !== undefined && dates.length > 0) || series.some(s => (s.points?.length ?? 0) > 0);
 
   const resolvedSeries = useMemo<(PickSeries & { name: string; color: string })[]>(() => {
     return series.map(s => {
@@ -82,6 +90,39 @@ export function CircleLayer({
     });
   }, [series, toX, toY, dates]);
 
+  const resolvedDates = useMemo(
+    () => (dates && dates.length > 0 ? dates : (resolvedSeries[0]?.points.map(p => p.at) ?? [])),
+    [dates, resolvedSeries],
+  );
+
+  useEffect(() => {
+    if (circleRange && circleRange.chart === chart) {
+      setSelected({
+        seriesKey: circleRange.series,
+        fromIndex: circleRange.fromIndex,
+        toIndex: circleRange.toIndex,
+      });
+    }
+  }, [circleRange, chart]);
+
+  useEffect(() => {
+    if (!status?.enabled || !hasDates || !registerCircleChart) return;
+    registerCircleChart({
+      chart,
+      schemeId: scheme_id,
+      dates: resolvedDates,
+      series: resolvedSeries,
+      onSelectRange: (seriesKey, fromIndex, toIndex) => {
+        setSelected({ seriesKey, fromIndex, toIndex });
+      },
+    });
+    return () => registerCircleChart(null);
+  }, [status?.enabled, hasDates, registerCircleChart, chart, scheme_id, resolvedDates, resolvedSeries]);
+
+  useEffect(() => () => {
+    if (handleTimerRef.current) clearTimeout(handleTimerRef.current);
+  }, []);
+
   const toSvgCoords = useCallback(
     (clientX: number, clientY: number): [number, number] => {
       const el = svgRef.current;
@@ -94,7 +135,7 @@ export function CircleLayer({
   );
 
   const commitRange = useCallback(
-    (seriesKey: string, fromIndex: number, toIndex: number) => {
+    (seriesKey: string, fromIndex: number, toIndex: number, replace = false) => {
       const found = resolvedSeries.find(s => s.key === seriesKey);
       if (!found || found.points.length === 0) return;
       const lo = Math.max(0, Math.min(fromIndex, toIndex, found.points.length - 1));
@@ -102,16 +143,56 @@ export function CircleLayer({
       const from = found.points[lo].at;
       const to = found.points[hi].at;
       setSelected({ seriesKey, fromIndex: lo, toIndex: hi });
+      setCircleRange?.({ chart, series: seriesKey, fromIndex: lo, toIndex: hi });
       setAmbiguous(null);
       setMessage(null);
+      setActive(false);
       onRange?.({ series: seriesKey, from, to });
       openMira({
-        ask: `${from} to ${to}`,
-        page: { card: chart, period: `${from}..${to}` },
+        points: {
+          chart,
+          series: seriesKey,
+          member_id: null,
+          from,
+          to,
+          ...(scheme_id ? { scheme_id } : {}),
+        },
+        dates: found.points.map(p => p.at),
+        replace,
       });
     },
-    [resolvedSeries, onRange, openMira, chart],
+    [resolvedSeries, onRange, openMira, chart, scheme_id, setCircleRange],
   );
+
+  const scheduleHandleAsk = useCallback(
+    (seriesKey: string, fromIdx: number, toIdx: number) => {
+      setSelected({ seriesKey, fromIndex: fromIdx, toIndex: toIdx });
+      setCircleRange?.({ chart, series: seriesKey, fromIndex: fromIdx, toIndex: toIdx });
+      pendingHandleRef.current = { seriesKey, fromIndex: fromIdx, toIndex: toIdx };
+      if (handleTimerRef.current) clearTimeout(handleTimerRef.current);
+      handleTimerRef.current = setTimeout(() => {
+        handleTimerRef.current = null;
+        const pending = pendingHandleRef.current;
+        pendingHandleRef.current = null;
+        if (pending) {
+          commitRange(pending.seriesKey, pending.fromIndex, pending.toIndex, true);
+        }
+      }, 300);
+    },
+    [chart, commitRange, setCircleRange],
+  );
+
+  const flushHandleAsk = useCallback(() => {
+    if (handleTimerRef.current) {
+      clearTimeout(handleTimerRef.current);
+      handleTimerRef.current = null;
+    }
+    const pending = pendingHandleRef.current;
+    pendingHandleRef.current = null;
+    if (pending) {
+      commitRange(pending.seriesKey, pending.fromIndex, pending.toIndex, true);
+    }
+  }, [commitRange]);
 
   const finishShape = useCallback(
     (pts: [number, number][]) => {
@@ -187,74 +268,40 @@ export function CircleLayer({
     finishShape(shape);
   };
 
-  const handleContainerKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!active && (e.key === "c" || e.key === "C")) {
-      e.preventDefault();
-      setActive(true);
-      const primary = resolvedSeries[0];
-      if (primary && primary.points.length >= 2) {
-        const mid = Math.floor(primary.points.length / 2);
-        setSelected({
-          seriesKey: primary.key,
-          fromIndex: Math.max(0, mid - 1),
-          toIndex: Math.min(primary.points.length - 1, mid + 1),
-        });
-      }
-      return;
-    }
-
-    if (!active) return;
-
-    if (e.key === "Escape") {
-      e.preventDefault();
-      setActive(false);
-      setShape([]);
-      setSelected(null);
-      setAmbiguous(null);
-      setMessage(null);
-      return;
-    }
-
-    const primary = resolvedSeries.find(s => s.key === selected?.seriesKey) ?? resolvedSeries[0];
-    if (!primary || primary.points.length === 0) return;
-
-    const curFrom = selected?.fromIndex ?? 0;
-    const curTo = selected?.toIndex ?? Math.min(primary.points.length - 1, 1);
-
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      e.preventDefault();
-      const delta = e.key === "ArrowLeft" ? -1 : 1;
-      if (e.shiftKey) {
-        const nextTo = Math.max(curFrom, Math.min(primary.points.length - 1, curTo + delta));
-        setSelected({ seriesKey: primary.key, fromIndex: curFrom, toIndex: nextTo });
-      } else {
-        const span = curTo - curFrom;
-        const nextFrom = Math.max(0, Math.min(primary.points.length - 1 - span, curFrom + delta));
-        setSelected({ seriesKey: primary.key, fromIndex: nextFrom, toIndex: nextFrom + span });
-      }
-    } else if (e.key === "Enter" && selected) {
-      e.preventDefault();
-      commitRange(primary.key, curFrom, curTo);
-    }
-  };
-
-  // Long press on touch wakes the layer without blocking normal scroll when asleep.
+  // Esc from anywhere puts the layer back to sleep.
   useEffect(() => {
-    const parent = svgRef.current?.parentElement ?? null;
-    if (!parent || active) return;
+    if (!active) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setActive(false);
+        setShape([]);
+        setAmbiguous(null);
+        setMessage(null);
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [active]);
+
+  // Long press (500 ms without moving > 10 px) and key C work on the whole chart via parentElement.
+  useEffect(() => {
+    const parent = containerRef.current?.parentElement ?? null;
+    if (!parent || !status?.enabled || !hasDates) return;
 
     const onTouchStart = (e: globalThis.PointerEvent) => {
-      if (e.pointerType !== "touch") return;
+      if (active || e.pointerType !== "touch") return;
       touchOrigin.current = { x: e.clientX, y: e.clientY };
       longPressTimer.current = setTimeout(() => {
+        longPressTimer.current = null;
         setActive(true);
-      }, 450);
+      }, 500);
     };
     const onTouchMove = (e: globalThis.PointerEvent) => {
       if (!touchOrigin.current || !longPressTimer.current) return;
       if (
-        Math.abs(e.clientX - touchOrigin.current.x) > 8 ||
-        Math.abs(e.clientY - touchOrigin.current.y) > 8
+        Math.abs(e.clientX - touchOrigin.current.x) > 10 ||
+        Math.abs(e.clientY - touchOrigin.current.y) > 10
       ) {
         clearTimeout(longPressTimer.current);
         longPressTimer.current = null;
@@ -268,19 +315,71 @@ export function CircleLayer({
       touchOrigin.current = null;
     };
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      const targetEl = e.target as HTMLElement | null;
+      if (!active && (e.key === "c" || e.key === "C")) {
+        if (targetEl && /^(INPUT|TEXTAREA|SELECT)$/.test(targetEl.tagName)) return;
+        e.preventDefault();
+        setActive(true);
+        const primary = resolvedSeries[0];
+        if (primary && primary.points.length >= 2) {
+          const mid = Math.floor(primary.points.length / 2);
+          setSelected({
+            seriesKey: primary.key,
+            fromIndex: Math.max(0, mid - 1),
+            toIndex: Math.min(primary.points.length - 1, mid + 1),
+          });
+        }
+        return;
+      }
+
+      if (!active) return;
+
+      const primary = resolvedSeries.find(s => s.key === selected?.seriesKey) ?? resolvedSeries[0];
+      if (!primary || primary.points.length === 0) return;
+
+      const curFrom = selected?.fromIndex ?? 0;
+      const curTo = selected?.toIndex ?? Math.min(primary.points.length - 1, 1);
+
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const delta = e.key === "ArrowLeft" ? -1 : 1;
+        if (e.shiftKey) {
+          const nextTo = Math.max(curFrom, Math.min(primary.points.length - 1, curTo + delta));
+          setSelected({ seriesKey: primary.key, fromIndex: curFrom, toIndex: nextTo });
+        } else {
+          const span = curTo - curFrom;
+          const nextFrom = Math.max(0, Math.min(primary.points.length - 1 - span, curFrom + delta));
+          setSelected({ seriesKey: primary.key, fromIndex: nextFrom, toIndex: nextFrom + span });
+        }
+      } else if (e.key === "Enter" && selected) {
+        if (buttonRef.current && (e.target === buttonRef.current || buttonRef.current.contains(e.target as Node))) {
+          return;
+        }
+        e.preventDefault();
+        commitRange(primary.key, curFrom, curTo);
+      }
+    };
+
     parent.addEventListener("pointerdown", onTouchStart);
     parent.addEventListener("pointermove", onTouchMove);
     parent.addEventListener("pointerup", onTouchEnd);
     parent.addEventListener("pointercancel", onTouchEnd);
+    parent.addEventListener("keydown", onKeyDown);
     return () => {
+      if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+        longPressTimer.current = null;
+      }
       parent.removeEventListener("pointerdown", onTouchStart);
       parent.removeEventListener("pointermove", onTouchMove);
       parent.removeEventListener("pointerup", onTouchEnd);
       parent.removeEventListener("pointercancel", onTouchEnd);
+      parent.removeEventListener("keydown", onKeyDown);
     };
-  }, [active]);
+  }, [active, status?.enabled, hasDates, resolvedSeries, selected, commitRange]);
 
-  if (!status?.enabled) return null;
+  if (!status?.enabled || !hasDates) return null;
 
   const activeSeries = selected ? resolvedSeries.find(s => s.key === selected.seriesKey) : null;
   const pathD =
@@ -288,107 +387,133 @@ export function CircleLayer({
 
   return (
     <div
+      ref={containerRef}
       data-mira-circle={chart}
-      tabIndex={0}
-      onKeyDown={handleContainerKeyDown}
+      className="mira-shot mira-app"
       style={{ position: "static" }}
     >
-      <button
-        className="mira-pl"
-        type="button"
-        aria-pressed={active}
-        onClick={() => {
-          setActive(prev => !prev);
-          setMessage(null);
-          setAmbiguous(null);
-        }}
-        style={{ position: "absolute", right: 22, top: 20, font: "600 13.5px/1.3 var(--mira-b)" }}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="15"
-          height="15"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden="true"
-          style={{ verticalAlign: -2, marginRight: 7 }}
-        >
-          <ellipse cx="12" cy="12" rx="9" ry="7" strokeDasharray="40 9" transform="rotate(-18 12 12)" />
-        </svg>
-        {copy.circleToAsk}
-      </button>
-
-      {active && (
-        <svg
-          ref={svgRef}
-          data-testid="mira-circle-overlay"
-          viewBox={`0 0 ${width} ${height}`}
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            touchAction: "none",
-            cursor: "crosshair",
-            zIndex: 3,
+      <div className="mira-stage">
+        <button
+          ref={buttonRef}
+          className="mira-pl"
+          type="button"
+          aria-pressed={active}
+          onClick={() => {
+            setActive(prev => !prev);
+            setMessage(null);
+            setAmbiguous(null);
           }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          style={{ position: "absolute", right: 22, top: 20, zIndex: 4, font: "600 13.5px/1.3 var(--mira-b)" }}
         >
-          {activeSeries && selected && (
-            <RangeHandles
-              points={activeSeries.points}
-              fromIndex={selected.fromIndex}
-              toIndex={selected.toIndex}
-              top={top}
-              plotHeight={Math.max(0, height - top - bottom)}
-              color={activeSeries.color}
-              onChange={(fromIdx, toIdx) => commitRange(activeSeries.key, fromIdx, toIdx)}
-            />
-          )}
-          {pathD && (
-            <path
-              id="mira-czl"
-              fill="rgba(34,197,94,.14)"
-              stroke="#22C55E"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              d={pathD}
-            />
-          )}
-        </svg>
-      )}
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+            style={{ verticalAlign: -2, marginRight: 7 }}
+          >
+            <ellipse cx="12" cy="12" rx="9" ry="7" strokeDasharray="40 9" transform="rotate(-18 12 12)" />
+          </svg>
+          {copy.circleToAsk}
+        </button>
 
-      {active && ambiguous && ambiguous.length > 1 && (
-        <div className="mira-bt" role="group" aria-label={copy.circleWhichLine}>
-          {ambiguous.map(key => {
-            const s = resolvedSeries.find(item => item.key === key);
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  const range = pickRange(shape, s ? [s] : []);
-                  if ("series" in range && s) {
-                    const fromIdx = Math.max(0, s.points.findIndex(p => p.at === range.from));
-                    const toIdx = Math.max(fromIdx, s.points.findIndex(p => p.at === range.to));
-                    commitRange(key, fromIdx, toIdx);
-                  }
-                }}
-              >
-                {s?.name ?? key}
-              </button>
-            );
-          })}
+        {active && (
+          <svg
+            ref={svgRef}
+            data-testid="mira-circle-overlay"
+            viewBox={`0 0 ${width} ${height}`}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              touchAction: "none",
+              cursor: "crosshair",
+              zIndex: 3,
+            }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+          >
+            {activeSeries && selected && (
+              <RangeHandles
+                points={activeSeries.points}
+                fromIndex={selected.fromIndex}
+                toIndex={selected.toIndex}
+                top={top}
+                plotHeight={Math.max(0, height - top - bottom)}
+                color={activeSeries.color}
+                fromLabel={copy.circleFrom}
+                toLabel={copy.circleTo}
+                onChange={(fromIdx, toIdx) => scheduleHandleAsk(activeSeries.key, fromIdx, toIdx)}
+                onCommit={flushHandleAsk}
+              />
+            )}
+            {pathD && (
+              <path
+                id="mira-czl"
+                fill="rgba(34,197,94,.14)"
+                stroke="#22C55E"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                d={pathD}
+              />
+            )}
+          </svg>
+        )}
+
+        {active && (message || (ambiguous && ambiguous.length > 1)) && (
+          <div
+            style={{
+              position: "absolute",
+              left: 12,
+              bottom: 12,
+              zIndex: 4,
+              background: "var(--mira-pn)",
+              border: "1px solid var(--mira-ln2)",
+              borderRadius: 12,
+              padding: "10px 14px",
+              color: "var(--mira-tx)",
+              font: "500 13.5px/1.4 var(--mira-b)",
+              maxWidth: "calc(100% - 24px)",
+            }}
+          >
+            {message && <div>{message}</div>}
+            {ambiguous && ambiguous.length > 1 && (
+              <div className="mira-bt" role="group" aria-label={copy.circleWhichLine} style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                {ambiguous.map(key => {
+                  const s = resolvedSeries.find(item => item.key === key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className="mira-pl"
+                      onClick={() => {
+                        const range = pickRange(shape, s ? [s] : []);
+                        if ("series" in range && s) {
+                          const fromIdx = Math.max(0, s.points.findIndex(p => p.at === range.from));
+                          const toIdx = Math.max(fromIdx, s.points.findIndex(p => p.at === range.to));
+                          commitRange(key, fromIdx, toIdx);
+                        }
+                      }}
+                    >
+                      {s?.name ?? key}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div aria-live="polite" className="mira-vh">
+          {message ?? ""}
         </div>
-      )}
-
-      <div aria-live="polite" className="mira-vh">
-        {message ?? ""}
       </div>
     </div>
   );
