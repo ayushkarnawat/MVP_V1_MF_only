@@ -5,6 +5,8 @@ A new skill needs its lines here; tests/services/mira/test_receipts.py lists wha
 """
 
 TEXTS = {
+    "circle.points.title": {"en": ("Part of the chart",), "hi": ("चार्ट का हिस्सा",)},
+    "circle.points.formula": {"en": ("Value on the last day − value on the first day. Money added or taken out is shown apart. For a fund line: growth between the two days",), "hi": ("आख़िरी दिन की रकम − पहले दिन की रकम। डाला या निकाला गया पैसा अलग दिखाया है। फंड की लाइन में: दोनों दिनों के बीच की बढ़त",)},
     "portfolio.total_value.title": {"en": ("Total value",), "hi": ("कुल रकम",)},
     "portfolio.total_value.formula": {
         "en": ("Units of every fund times its latest price, added up. This is the total on Home.",),

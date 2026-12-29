@@ -9,7 +9,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.real_estate import property_view
@@ -26,7 +26,7 @@ from app.models.assets import (
 from app.models.enums import BenchmarkIndex, Relationship, TransactionType
 from app.models.folio import Folio
 from app.models.mira import MiraThread, MiraTurn
-from app.models.reference import Scheme
+from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember
 from app.services.dashboard.snapshots import _prepare_months, _walk_months
@@ -37,12 +37,11 @@ from app.services.fund_page.performance import period_series
 from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs
 from app.services.home.movers import load_sector_weights
 from app.services.home.series import build_value_series
-from app.services.home.wealth import build_wealth_series
+from app.services.home.wealth import _period_flows, build_wealth_series
 from app.services.mira.errors import MiraError
 from app.services.mira.money_map import build_map, touches
 from app.services.mira.money_text import day, percent, rupees
 from app.services.mira.receipts import save_receipt
-from app.services.mira.registry import skill
 from app.services.mira.schemas import (
     ChartBlock,
     Chip,
@@ -73,32 +72,6 @@ _HOME_PERIODS = ('1D', '1W', '1M', '1Y', 'custom')
 _ALL_PERIODS = ('all', 'All')
 _FUND_PERIODS = ('1M', '3M', '6M', '1Y', '3Y', '5Y', 'All')
 _EXPLORE_PERIODS = ('1M', '3M', '6M', '1Y', '3Y', '5Y', '10Y', 'max')
-
-
-class CirclePointsIn(MemberIn):
-    chart: str
-    series: str
-    from_date: str
-    to_date: str
-    period: str
-    scheme_id: UUID | None = None
-
-
-@skill(
-    key='circle.points',
-    pack='circle',
-    version=1,
-    inputs=CirclePointsIn,
-    consent='mira',
-    card=None,
-    examples=(
-        ('en', 'Explain this range on the chart'),
-        ('hi-en', 'Chart ke is hisse ke baare mein batao'),
-    ),
-    covers='Explains a circled range on a time-series chart using the chart line values, flows and matching events.',
-)
-def _circle_points_skill(ctx: SkillContext, q: CirclePointsIn) -> SkillResult:
-    return SkillResult((), {}, (), 'circle.points', {}, None)
 
 
 @dataclass(frozen=True)
@@ -404,19 +377,26 @@ def _load_performance(
     elif _has_unknown_mf_flows(ctx.db, scope, s_pt[0], e_pt[0]):
         flows = None
     else:
-        rows = ctx.db.scalars(
-            select(Transaction)
+        rows = [tuple(row) for row in ctx.db.execute(
+            select(Transaction, Folio.scheme_id)
             .join(Folio, Folio.id == Transaction.folio_id)
             .where(
                 Folio.household_member_id.in_(scope.member_ids),
-                Transaction.type.in_(_FUND_RELEVANT_TYPES),
+                Transaction.type.in_(_FUND_RELEVANT_TYPES | {TransactionType.OPENING_BALANCE}),
                 Transaction.date > s_pt[0],
                 Transaction.date <= e_pt[0],
             )
-        ).all()
-        flows = quantize_amount(
-            -sum((signed for _, signed in net_signed_flows(list(rows), frozenset({TransactionType.SWITCH_IN}))), Decimal('0'))
-        )
+        )]
+        # An opening balance comes in at that day's price, by the same rule as Home, never at its old cost.
+        opening = {scheme for row, scheme in rows if row.type == TransactionType.OPENING_BALANCE}
+        prices: dict[UUID, list[tuple[date, Decimal]]] = {}
+        for scheme, on, nav in ctx.db.execute(
+            select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav)
+            .where(NavHistory.scheme_id.in_(opening), NavHistory.date <= e_pt[0])
+            .order_by(NavHistory.date)
+        ):
+            prices.setdefault(scheme, []).append((on, nav))
+        flows = quantize_amount(sum((amount for _, amount in _period_flows(rows, prices)), Decimal('0')))
 
     total_change = quantize_amount(e_pt[1] - s_pt[1])
     s_funds = fund_month_vals.get(s_pt[0], {})
@@ -506,6 +486,9 @@ def _load_property_growth(
     if s_pt[0] == e_pt[0]:
         flows: Decimal | None = Decimal('0')
     elif asset.cost_basis_kind == 'unknown' or asset.entry_precision != 'exact':
+        flows = None
+    elif series == 'net' and ctx.db.scalar(select(AssetLiability.id).where(AssetLiability.asset_id == asset.id).limit(1)):
+        # Paying back a loan raises this line without any movement of the price.
         flows = None
     else:
         owner_fraction = (
@@ -638,8 +621,8 @@ def _load_explore_growth(
     )
 
 
-def _has_child_holding(ctx: SkillContext, scope: ScopeContext, data: _SeriesData) -> bool:
-    if scope.member_id is not None or not data.is_own_money:
+def _has_child_holding(ctx: SkillContext, whole_family: bool, data: _SeriesData) -> bool:
+    if not whole_family or not data.is_own_money:
         return False
     child_ids = ctx.db.scalars(
         select(HouseholdMember.id).where(
@@ -694,9 +677,10 @@ def _matching_events(
                     if len(matched) == 2:
                         break
             return matched
-        money_map = build_map(ctx.db, ctx.user, scope.member_id, ctx.today)
+        # One map per adult: the map of the whole family would count the children too.
+        money_maps = [build_map(ctx.db, ctx.user, mid, ctx.today) for mid in scope.member_ids]
         for ev in candidates:
-            if touches(ev, money_map) is not None:
+            if any(touches(ev, money_map) is not None for money_map in money_maps):
                 matched.append(ev)
                 if len(matched) == 2:
                     break
@@ -728,6 +712,7 @@ def explain_range(
     period: str | None = None,
     member_id: UUID | None = None,
     scheme_id: UUID | None = None,
+    thread_id: UUID | None = None,
 ) -> Turn:
     if period is None:
         raise MiraError('failed', ctx.language)
@@ -753,7 +738,13 @@ def explain_range(
     point_map = dict(data.points)
     start_val = point_map[s_pt]
     end_val = point_map[e_pt]
-    if data.unit == 'inr':
+    if chart == 'explore_growth':
+        # This line is the growth of ₹10,000, so rupees would look like the reader's own money.
+        change = ((end_val / start_val - Decimal('1')) * Decimal('100')).quantize(
+            Decimal('0.1'), rounding=ROUND_HALF_UP) if start_val > 0 else Decimal('0')
+        fig_text = percent(change)
+        share_pct = change
+    elif data.unit == 'inr':
         change = quantize_amount(end_val - start_val)
         fig_text = rupees(change)
         denom = max(abs(start_val), abs(end_val))
@@ -840,7 +831,7 @@ def explain_range(
         chart_note = _text(ctx, 'circle.not_own_money', start=s_label, end=e_label)
         blocks.append(SentenceBlock(plain=chart_note, type='sentence', text=chart_note))
 
-    if _has_child_holding(ctx, scope, data):
+    if _has_child_holding(ctx, member_id is None, data):
         child_text = _text(ctx, 'circle.child_left_out')
         blocks.append(SentenceBlock(plain=child_text, type='sentence', text=child_text))
 
@@ -849,13 +840,17 @@ def explain_range(
         blocks.append(SentenceBlock(plain=ev_text, type='sentence', text=ev_text))
 
     now_dt = datetime.now(timezone.utc)
-    thread = MiraThread(
-        user_id=ctx.user.id,
-        saved=False,
-        expires_at=now_dt + timedelta(hours=24),
-        last_turn_at=now_dt,
-    )
-    ctx.db.add(thread)
+    thread = ctx.db.scalar(
+        select(MiraThread).where(
+            MiraThread.id == thread_id,
+            MiraThread.user_id == ctx.user.id,
+            or_(MiraThread.expires_at.is_(None), MiraThread.expires_at > now_dt),
+        )
+    ) if thread_id is not None else None
+    if thread is None:
+        thread = MiraThread(user_id=ctx.user.id, saved=False, expires_at=now_dt + timedelta(hours=24))
+        ctx.db.add(thread)
+    thread.last_turn_at = now_dt
     ctx.db.flush()
 
     db_turn = MiraTurn(
@@ -875,7 +870,10 @@ def explain_range(
         if scope.member_id is None
         else scope.member_name
     )
-    receipt_figures = [Figure('moved', change, data.unit, owner_label, period, e_pt)]
+    if not data.is_own_money:
+        shown = ctx.db.get(Scheme, data.scheme_id)
+        owner_label = shown.base_name or shown.name
+    receipt_figures = [Figure('moved', change, 'inr' if data.is_own_money else 'pct', owner_label, period, e_pt)]
     if data.is_own_money and data.flows is not None:
         receipt_figures.append(Figure('new_money', data.flows, 'inr', owner_label, period, e_pt))
     receipt_result = SkillResult(
@@ -902,14 +900,13 @@ def explain_range(
     db_turn.blocks = [b.model_dump() for b in blocks]
     ctx.db.flush()
 
-    chips = [
-        Chip(kind='page', key=chart, label=_text(ctx, f'circle.chip.{chart}')),
-        Chip(
+    chips = [Chip(kind='page', key=chart, label=_text(ctx, f'circle.chip.{chart}'))]
+    if data.is_own_money:
+        chips.append(Chip(
             kind='person',
             key='family' if scope.member_id is None else str(scope.member_id),
             label=owner_label,
-        ),
-    ]
+        ))
 
     return Turn(
         id=str(db_turn.id),

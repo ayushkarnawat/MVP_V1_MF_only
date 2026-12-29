@@ -79,27 +79,19 @@ def _pdf_lines(data: bytes) -> list[str]:
         document.close()
 
 
-def _masked_line(text: str) -> str:
-    # Masking turns Hindi digits into Latin ones; the sorter must still see that they were Hindi, to ask.
-    masked = mask_sensitive_digits(text)
-    return text if masked == normalize_indian_digits(text) else masked
-
-
-def _lines_for_upload(upload: Upload, file_index: int, source_rows: list[dict], total_files: int, reading: Reading | None) -> list[str]:
-    matched = [
-        _masked_line(str(row.get('text', '')).strip())
-        for row in source_rows
-        if (
-            row.get('picture') == file_index
-            or row.get('name') == upload.name
-            or row.get('paper') == upload.name
-            or (total_files == 1 and row.get('picture') is None)
-        )
-        and str(row.get('text', '')).strip()
-    ]
-    if upload.mime == 'application/pdf' and (reading is None or not reading.locked):
-        return [mask_sensitive_digits(ln) for ln in _pdf_lines(upload.data)] + matched
-    return matched
+def _masked_lines(texts) -> list[str]:
+    """Hide private numbers. An account number often stands on the line after its label."""
+    out: list[str] = []
+    before: str | None = None
+    for raw in texts:
+        text = str(raw).strip()
+        if not text:
+            continue
+        masked = mask_sensitive_digits(text, before)
+        # Masking turns Hindi digits into Latin ones; the sorter must still see that they were Hindi, to ask.
+        out.append(text if masked == normalize_indian_digits(text) else masked)
+        before = text
+    return out
 
 
 def _already_in_vault(db, user_id: UUID, data: bytes) -> bool:
@@ -185,7 +177,7 @@ def _read_one(
                     'note_key': 'papers.left_out.unreadable', 'member_id': None, 'sure': False}, data
 
     if upload.mime == 'application/pdf' and (reading is None or not reading.locked):
-        lines = [mask_sensitive_digits(ln) for ln in _pdf_lines(data)] + matched_lines
+        lines = _masked_lines(_pdf_lines(data)) + matched_lines
     else:
         lines = list(matched_lines)
 
@@ -279,25 +271,17 @@ class Papers:
         seen_hashes: set[str] = set()
         documents: list[dict] = []
         total_files = len(source.files)
-        used_picture_indices: set[int] = set()
 
         for idx, upload in enumerate(source.files):
             digest = hashlib.sha256(upload.data).hexdigest()
             key = uuid4().hex
             masked_name = mask_sensitive_digits(upload.name)
-            matched_lines = [
-                _masked_line(str(row.get('text', '')).strip())
-                for row in source.rows
-                if (
-                    row.get('picture') == idx
-                    or row.get('name') == upload.name
-                    or row.get('paper') == upload.name
-                    or (total_files == 1 and row.get('picture') is None)
-                )
-                and str(row.get('text', '')).strip()
-            ]
-            if any(row.get('picture') == idx for row in source.rows):
-                used_picture_indices.add(idx)
+            # `picture` counts the pictures only, never the files: such a line belongs to a paper of its own.
+            matched_lines = _masked_lines(
+                row.get('text', '') for row in source.rows
+                if row.get('picture') is None
+                and (row.get('name') == upload.name or row.get('paper') == upload.name or total_files == 1)
+            )
 
             if digest in seen_hashes:
                 documents.append({
@@ -318,26 +302,18 @@ class Papers:
             if total_files > 0 and pic_val is None:
                 continue
             pic_idx = int(pic_val) if pic_val is not None else 0
-            if pic_idx in used_picture_indices and pic_idx < total_files:
-                continue
-            if pic_val is None and total_files == 0:
-                pic_idx = 0
-            text_val = _masked_line(str(row.get('text', '')).strip())
-            if text_val:
-                fileless_groups.setdefault(pic_idx, []).append(text_val)
-            elif pic_idx not in fileless_groups:
-                fileless_groups[pic_idx] = []
+            fileless_groups.setdefault(pic_idx, []).append(str(row.get('text', '')))
 
         if len(documents) + len(fileless_groups) > _MAX_FILES:
             raise MiraError('bad_file', ctx.language)
 
         for pic_idx in sorted(fileless_groups):
-            lines = fileless_groups[pic_idx]
+            lines = _masked_lines(fileless_groups[pic_idx])
             sorted_paper = sort_paper(None, lines)
             key = uuid4().hex
             documents.append({
                 'id': key,
-                'name': f'Picture {pic_idx + 1}',
+                'name': line(ctx, TEXTS, 'papers.picture_name', n=pic_idx + 1),
                 'mime': 'text/plain',
                 'has_file': False,
                 'size': 0,
@@ -353,7 +329,8 @@ class Papers:
             })
 
         source.rows.clear()
-        return {'documents': documents}
+        # Two jobs of one person must never look alike: `do` finds its files by this.
+        return {'documents': documents, 'key': uuid4().hex}
 
     def unlock(self, ctx: Context, draft: Draft, source: dict, password: str, paper_id: str | None) -> Draft:
         documents = list(draft['documents'])
@@ -412,7 +389,7 @@ class Papers:
         member_names = {str(m.id): m.name for m in members}
         person_options = [Option(key=str(m.id), label=m.name) for m in members]
 
-        preview = Preview(draft=dict(draft), fingerprint=_fingerprint(ctx))
+        preview = Preview(draft=dict(draft), fingerprint=hashlib.sha256(f"{draft.get('key')}:{_fingerprint(ctx)}".encode()).hexdigest())
         member_ids: set[str] = set()
         has_statement = False
         has_permission = _has_vault_permission(ctx.db, ctx.user.id)
@@ -473,7 +450,7 @@ class Papers:
                 continue
 
             if not doc.get('has_file', True):
-                note_text = TEXTS['papers.note_only'][ctx.language][0] if 'papers.note_only' in TEXTS else 'papers.note_only'
+                note_text = line(ctx, TEXTS, 'papers.note_only')
             else:
                 note_text = line(ctx, TEXTS, 'job.nothing_saved')
             preview.papers.append(Paper(id=doc['id'], name=doc['name'], kind=doc['kind'], place='vault',
@@ -515,6 +492,8 @@ class Papers:
         )
         if running_job is not None and running_job.preview_encrypted:
             source_files = store.unseal(running_job.preview_encrypted).get('source', {}).get('files', [])
+        elif any(doc.get('has_file', True) and doc.get('place') == 'vault' for doc in preview.draft['documents']):
+            raise MiraError('failed', ctx.language)  # never a quiet "0 papers saved"
 
         steps: list[StepDone] = []
         for doc in preview.draft['documents']:

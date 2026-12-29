@@ -60,7 +60,9 @@ _AMOUNT_SPAN_RE = re.compile(
     re.I,
 )
 _OTP_TEXT_RE = re.compile(r'(?i)(\b(?:otp|pin|mpin|cvv|cvc|कोड|ओटीपी)\b[^\d\n]{0,12})\d{4,8}\b')
-_UPI_TEXT_RE = re.compile(r'\b[A-Za-z0-9._-]+@[A-Za-z]{2,}(?![A-Za-z0-9]*\.)')
+_OTP_AFTER_RE = re.compile(r'(?i)\b\d{4,8}(?=\s+(?:is\s+)?(?:your|the|आपका)?\s*(?:otp|pin|mpin|code|ओटीपी|कोड)\b)')
+# A full stop at the end of the sentence is no web domain.
+_UPI_TEXT_RE = re.compile(r'\b[A-Za-z0-9._-]+@[A-Za-z]{2,}(?![A-Za-z0-9])(?!\.[A-Za-z])')
 _MAX_SLIDER_AMOUNT = Decimal('1000000000')  # 100 crore
 
 _TITLES = {
@@ -88,7 +90,7 @@ class PitchContext:
 
 def _mask_pitch_text(text: str) -> str:
     masked = mask_sensitive_digits(text)
-    masked = _OTP_TEXT_RE.sub(r'\1••••', masked)
+    masked = _OTP_AFTER_RE.sub('••••', _OTP_TEXT_RE.sub(r'\1••••', masked))
     return _UPI_TEXT_RE.sub('••••@upi', masked)
 
 
@@ -136,7 +138,10 @@ def _parse_double_inputs(
     language: Lang = 'en',
 ) -> tuple[Decimal, int, Decimal, int, bool] | None:
     if sliders is not None:
-        return _validate_sliders(sliders, language)
+        checked = _validate_sliders(sliders, language)
+        # The sliders do not say "a month"; the pitch does.
+        said = _parse_double_inputs(text, None, language)
+        return (*checked[:4], said[4]) if checked is not None and said is not None else checked
 
     norm = text.translate(_HINDI_DIGITS)
     years_matches = [int(m.group(1) or m.group(2)) for m in _YEARS_RE.finditer(norm)]
@@ -172,7 +177,7 @@ def _parse_double_inputs(
     years = years_matches[0]
     at_match = _AT_YEAR_RE.search(norm)
     end_year = int(at_match.group(1) or at_match.group(2)) if at_match else (
-        years_matches[1] if len(years_matches) > 1 else years * 2
+        years_matches[1] if len(years_matches) > 1 else years  # nothing said: at the end of the payments, and the slider shows it
     )
     if end_year >= years > 0:
         return pay, years, get, end_year, is_monthly
@@ -357,9 +362,9 @@ def _build_sheet(
     sliders: list[Slider] | None = None
     parsed = _parse_double_inputs(text, sliders_in, language)
     if parsed is not None:
-        pay, years, get, end_year, _ = parsed
+        pay, years, get, end_year, is_monthly = parsed
         sliders = [
-            Slider(key='pay', label=say('pitch.slider.pay', language), min='1', max='1000000000', step='10000',
+            Slider(key='pay', label=say('pitch.slider.pay_month' if is_monthly else 'pitch.slider.pay', language), min='1', max='1000000000', step='10000',
                    value=str(int(pay)), shown=rupees(pay), unit='inr'),
             Slider(key='years', label=say('pitch.slider.years', language), min='1', max='40', step='1',
                    value=str(years), shown=say('pitch.years', language, n=years), unit='years'),
@@ -404,7 +409,7 @@ def create_pitch(
         source_kind=source,
         text_encrypted=encrypt_bytes(safe_text.encode('utf-8')),
         claims=[{'kind': c.kind, 'start': c.start, 'end': c.end} for c in claims],
-        checks=[{'mark': chk.mark, 'title': chk.title, 'text': chk.text} for chk in checks],
+        checks=[{'mark': chk.mark, 'text': chk.text} for chk in checks],
         rule_version='1',
     )
     db.add(row)
@@ -444,7 +449,7 @@ def update_pitch(
     ctx = PitchContext(db=db, user=user, language=language, today=today, full_text=current_text, sliders=sliders)
     checks = [check(c, ctx) for c in claims]
     row.claims = [{'kind': c.kind, 'start': c.start, 'end': c.end} for c in claims]
-    row.checks = [{'mark': chk.mark, 'title': chk.title, 'text': chk.text} for chk in checks]
+    row.checks = [{'mark': chk.mark, 'text': chk.text} for chk in checks]
     db.flush()
     return _build_sheet(str(row.id), current_text, claims, checks, language, sliders)
 
@@ -473,5 +478,5 @@ def pitch_sheet(db: Session, user: User, **params) -> WideSheet:
         raise MiraError('not_found', language)
     text = decrypt_bytes(row.text_encrypted).decode('utf-8')
     claims = [Claim(c['kind'], _slice_utf16(text, c['start'], c['end']), c['start'], c['end']) for c in (row.claims or [])]
-    checks = [Check(chk['mark'], chk['title'], chk['text']) for chk in (row.checks or [])]
+    checks = [Check(chk['mark'], claim.words, chk['text']) for chk, claim in zip(row.checks or [], claims)]
     return _build_sheet(str(row.id), text, claims, checks, language, None)

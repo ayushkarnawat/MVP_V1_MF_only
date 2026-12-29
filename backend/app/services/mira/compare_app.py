@@ -10,16 +10,18 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from app.models.enums import PlanType, SchemePlanType
+from app.models.enums import PlanType, Relationship, SchemePlanType
 from app.models.journal import JournalNote
-from app.models.mira import MiraJobStep, MiraPreference
+from app.models.mira import MiraJob, MiraJobStep, MiraPreference
 from app.models.reference import NavHistory, Scheme
 from app.models.user import HouseholdMember
 from app.services.dashboard.holdings import compute_holdings
 from app.services.mira import sheet
+from app.services.mira.errors import MiraError
 from app.services.mira.jobs import store
 from app.services.mira.jobs.recipe import Context as JobContext
 from app.services.mira.money_text import day, rupees
+from app.services.mira.picture_rows import _parse_amount
 from app.services.mira.schemas import FigureBlock, MissingBlock, Row, RowsBlock, SentenceBlock, WideSheet
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.common import TEXTS as COMMON
@@ -82,7 +84,35 @@ def _sibling_regular_nav(db, scheme_id: UUID, target_date: date) -> Decimal | No
 def _member_ids_for(ctx) -> list[UUID]:
     if hasattr(ctx, 'member_ids') and ctx.member_ids:
         return list(ctx.member_ids)
-    return list(ctx.db.scalars(select(HouseholdMember.id).where(HouseholdMember.user_id == ctx.user.id)))
+    return list(ctx.db.scalars(select(HouseholdMember.id).where(
+        HouseholdMember.user_id == ctx.user.id, HouseholdMember.relationship != Relationship.CHILD)))
+
+
+def _plan_and_option(name: str, plan_type) -> str:
+    lowered = name.lower()
+    plan = 'regular' if 'regular' in lowered or plan_type == PlanType.REGULAR else 'direct'
+    return f"{plan} {'idcw' if re.search(r'idcw|dividend', lowered) else 'growth'}"
+
+
+def _key(name: str, plan_type, split: set[str]) -> str:
+    norm = _norm_name(name)
+    return f'{norm} {_plan_and_option(name, plan_type)}' if norm in split else norm
+
+
+def _several_plans(active, other: list[Line]) -> tuple[set[str], set[str]]:
+    """Names held in more than one plan: kept apart if the other app names the plan, else not explained."""
+    schemes: dict[str, set[str]] = {}
+    for h in active:
+        schemes.setdefault(_norm_name(h.scheme_name), set()).add(str(h.scheme_id))
+    several = {norm for norm, ids in schemes.items() if len(ids) > 1}
+    unnamed = {_norm_name(ln.fund) for ln in other if not re.search(r'direct|regular', ln.fund, re.I)}
+    return several - unnamed, several & unnamed
+
+
+def _read_number(text: str) -> Decimal | None:
+    # The saved table is an ordinary note, so the person may have typed "₹10,000" in it.
+    value, _, unclear = _parse_amount(text)
+    return None if unclear else value
 
 
 def explain_gap(ctx, other: list[Line]) -> list[Cause]:
@@ -95,9 +125,10 @@ def explain_gap(ctx, other: list[Line]) -> list[Cause]:
     other_total = _q(sum((Decimal(ln.value) for ln in other), Decimal('0')))
     total_gap = _q(unifolio_total - other_total)
 
+    split, mixed = _several_plans(active, other)
     other_by_norm: dict[str, Line] = {}
     for ln in other:
-        key = _norm_name(ln.fund)
+        key = _key(ln.fund, None, split)
         existing = other_by_norm.get(key)
         if existing is None:
             other_by_norm[key] = ln
@@ -118,7 +149,7 @@ def explain_gap(ctx, other: list[Line]) -> list[Cause]:
 
     grouped_active: dict[str, dict] = {}
     for h in active:
-        key = _norm_name(h.scheme_name)
+        key = _key(h.scheme_name, h.plan_type, split)
         entry = grouped_active.get(key)
         if entry is None:
             grouped_active[key] = {
@@ -145,6 +176,9 @@ def explain_gap(ctx, other: list[Line]) -> list[Cause]:
         if match is None:
             missing_causes.append(Cause(u_val, line(ctx, TEXTS, 'gap.fund_missing', fund=h['scheme_name'])))
             continue
+
+        if key in mixed:
+            continue  # two plans under one name on the other side: their difference stays unexplained, and is said
 
         u_units = h['units_held']
         u_nav = h['current_nav']
@@ -224,12 +258,13 @@ def _lines_from_note(note: JournalNote) -> list[Line]:
             value_txt = _cell_text(cells[2]) if len(cells) > 2 else ''
             if fund.lower() in ('total', 'grand total', 'कुल') or fund.lower().startswith('total '):
                 continue
-            if not value_txt or value_txt == '-':
+            value = _read_number(value_txt) if value_txt else None
+            if value is None:
                 continue
             out.append(Line(
                 fund=fund,
-                value=Decimal(value_txt),
-                units=Decimal(units_txt) if units_txt and units_txt != '-' else None,
+                value=value,
+                units=_read_number(units_txt) if units_txt else None,
             ))
     return out
 
@@ -243,6 +278,14 @@ def compare_sheet(db, user, id: str | None = None, month: str | None = None, mem
         ctx.member_ids = [UUID(str(member_id))]  # type: ignore[attr-defined]
 
     other: list[Line] = []
+    if id is None:
+        # The button on the job card carries no number of its job: it means the newest picture.
+        newest = db.scalar(select(MiraJob.id).where(
+            MiraJob.user_id == user.id, MiraJob.kind == 'holdings', MiraJob.status.in_(('needs', 'ready', 'done')),
+        ).order_by(MiraJob.created_at.desc(), MiraJob.id).limit(1))
+        if newest is None:
+            raise MiraError('not_found', lang)
+        id = str(newest)
     if id:
         job_row = store.owned(db, user, id)
         if job_row.status == 'done':

@@ -32,6 +32,9 @@ TEXTS = {
     "papers.left_out.twice": {"en": ("The same paper is here twice",), "hi": ("यही काग़ज़ दो बार है",)},
     "papers.left_out.other": {"en": ("This doesn't look like a money paper",), "hi": ("यह पैसों से जुड़ा काग़ज़ नहीं लगता",)},
     "papers.left_out.unreadable": {"en": ("I couldn't read this one",), "hi": ("यह पढ़ा नहीं गया",)},
+    "papers.picture_name": {"en": ("Picture {n}",), "hi": ("तस्वीर {n}",)},
+    "papers.note_only": {"en": ("The picture stays with you. I’ll save the words as a note in your Journal.",), "hi": ("तस्वीर आपके पास ही रहेगी। मैं उसके शब्द आपके जर्नल में नोट बनाकर रखूँगी।",)},
+    "picture.holdings_title": {"en": ("Investments from a picture",), "hi": ("तस्वीर से पढ़े गए निवेश",)},
     "papers.whose": {"en": ("Whose is this?",), "hi": ("यह किसका है?",)},
     "papers.too_many": {"en": ("20 papers at a time, please.",), "hi": ("एक बार में 20 काग़ज़ ही दीजिए।",)},
     # Just say it (screen j4).
@@ -112,6 +115,7 @@ TEXTS = {
     "order.locked": {"en": ("{value} is locked in until {date}.",), "hi": ("{value} पर {date} तक लॉक-इन है।",)},
     "order.pledged": {"en": ("{value} is pledged, so it can’t be sold now.",), "hi": ("{value} गिरवी है, इसलिए अभी नहीं बेचा जा सकता।",)},
     "pitch.seller.not_active": {"en": ("{name} is in the register of {date}, but not as active: {text}.",), "hi": ("{name} {date} के रजिस्टर में है, पर सक्रिय नहीं लिखा है: {text}।",)},
+    "pitch.slider.pay_month": {"en": ("You pay a month",), "hi": ("महीने में देना है",)},
     "pitch.slider.pay": {"en": ("You pay a year",), "hi": ("साल में देना है",)},
     "pitch.slider.years": {"en": ("For how many years",), "hi": ("कितने साल तक",)},
     "pitch.slider.get": {"en": ("You get back",), "hi": ("वापस मिलेगा",)},

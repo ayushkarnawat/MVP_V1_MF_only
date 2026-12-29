@@ -23,14 +23,17 @@ _NUMBER_RE = re.compile(r'^([0-9][0-9,]*(?:\.[0-9]+)?)\s*(lakh|lac|cr|crore|l|k|
 _VALID_WESTERN_COMMA_RE = re.compile(r'^\d{1,3}(?:,\d{3})+$')
 _VALID_INDIAN_COMMA_RE = re.compile(r'^\d{1,2}(?:,\d{2})*,\d{3}$')
 
-_HEADING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ('value', ('current value', 'market value', 'वर्तमान मूल्य', 'मौजूदा कीमत', 'current', 'value', 'मूल्य', 'कीमत')),
-    ('invested', ('invested', 'investment', 'cost', 'निवेशित', 'निवेश')),
-    ('pnl', ('p&l', 'pnl', 'gain', 'profit', 'return', 'लाभ', 'मुनाफ़ा', 'रिटर्न')),
-    ('units', ('units', 'unit', 'यूनिट्स', 'यूनिट')),
-    ('nav', ('nav', 'price', 'एनएवी', 'दाम')),
-    ('fund', ('scheme name', 'fund name', 'scheme', 'fund', 'फंड', 'स्कीम')),
+# Tried in this order: "Invested value" and "Current NAV" are not the value of today.
+_HEADING_RULES: tuple[tuple[str, frozenset[str]], ...] = (
+    ('invested', frozenset({'invested', 'investment', 'cost', 'निवेशित', 'निवेश'})),
+    ('pnl', frozenset({'p&l', 'pnl', 'gain', 'gains', 'profit', 'loss', 'return', 'returns', 'लाभ', 'मुनाफ़ा', 'रिटर्न'})),
+    ('nav', frozenset({'nav', 'price', 'एनएवी', 'दाम'})),
+    ('units', frozenset({'units', 'unit', 'यूनिट्स', 'यूनिट'})),
+    ('value', frozenset({'current', 'market', 'value', 'मूल्य', 'कीमत'})),
+    ('fund', frozenset({'scheme', 'fund', 'funds', 'name', 'फंड', 'स्कीम'})),
 )
+_HEADING_EXTRA = frozenset({'amount', 'total', 'inr', 'rs', 'in', 'of', 'the', 'वर्तमान', 'मौजूदा', 'का', 'की', 'नाम', 'रकम', 'कुल'})
+_HEADING_WORDS = _HEADING_EXTRA.union(*(words for _, words in _HEADING_RULES))
 _NUMERIC_COLS = frozenset({'units', 'nav', 'invested', 'value', 'pnl'})
 
 
@@ -168,17 +171,15 @@ def _parse_amount(text: str) -> tuple[Decimal | None, bool, bool]:
 
 
 def _heading_kind(text: str) -> str | None:
-    lowered = text.strip().lower()
-    for col, keywords in _HEADING_RULES:
-        if any(kw in lowered for kw in keywords):
-            return col
-    return None
+    """A heading is made of heading words only. "Alpha Flexi Cap Fund" and "Navi Nifty 50" are names."""
+    words = set(re.sub(r'[()₹%:./*|-]', ' ', text.casefold()).split())
+    if not words or words - _HEADING_WORDS:
+        return None
+    return next((col for col, own in _HEADING_RULES if words & own), None)
 
 
 def _is_header(cells: list[OcrBoxLine]) -> bool:
-    if any(_parse_amount(c.text)[0] is not None for c in cells):
-        return False
-    return any(_heading_kind(c.text) is not None for c in cells)
+    return bool(cells) and all(_heading_kind(c.text) is not None for c in cells)
 
 
 def _x_center(cell: OcrBoxLine) -> float:
@@ -222,7 +223,8 @@ def _picture_rows(pic_lines: Sequence[Mapping]) -> list[dict]:
                 col = _heading_kind(cell.text)
                 if col in _NUMERIC_COLS:
                     found.append((col, _x_center(cell)))
-            if found:
+            # One heading alone may be a label on a card; only a row of them says what the columns are.
+            if found and len(row_cells) >= 2:
                 numeric_headers = found
             continue
 

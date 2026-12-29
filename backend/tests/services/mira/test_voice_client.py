@@ -66,3 +66,8 @@ def test_speakable_text_lakh_and_crore_en_and_hi():
         "hi",
     )
     assert hi_spoken == "कुल 1.42 लाख रुपये और 2 करोड़ रुपये"
+
+
+def test_hindi_plural_amount_is_one_word():
+    from app.services.mira.voice_client import _figures_to_words
+    assert _figures_to_words("₹2 लाखों का", "hi") == "2 लाख रुपये का"

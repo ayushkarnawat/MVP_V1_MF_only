@@ -158,7 +158,7 @@ class Holdings:
             user_id=ctx.user.id,
             member_id=None,
             type_key='free_note',
-            title='Holdings check',
+            title=line(ctx, TEXTS, 'picture.holdings_title'),
             body_doc=_table_doc(columns, rows),
             links=[],
         )

@@ -635,6 +635,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       const resolvedBody: PointsIn = {
         ...body,
         member_id: body.member_id ?? (viewMode === "member" ? memberId : null),
+        ...(threadId ? { thread_id: threadId } : {}),
       };
       lastAskRef.current = { kind: "points", body: resolvedBody, dates, replaceTurnId };
       abortRef.current?.abort();
@@ -676,7 +677,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             : { text: copy.streamFailedText, retry: true });
         });
     },
-    [viewMode, memberId, copy],
+    [viewMode, memberId, threadId, copy],
   );
 
   const openSheet = useCallback((sheet: Sheet | null, id?: string) => {

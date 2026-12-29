@@ -162,6 +162,8 @@ services:
     cpus: "2.0"
     environment:
       HF_HUB_OFFLINE: "1"
+      # Which of the ten voices speaks. Empty: Mira does not speak from the server.
+      MIRA_SPEAK_SID: "${MIRA_SPEAK_SID:-}"
     volumes:
       - ${MIRA_MODELS_DIR:-/srv/data/mira-models}:/models:ro
     expose:

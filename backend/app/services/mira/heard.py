@@ -85,17 +85,35 @@ _COMMON_WORDS: frozenset[str] = frozenset(
         "फंड", "रुपये", "लाख", "करोड़", "पोर्टफोलियो",
     }
 )
+# One letter away from a family name, but an everyday word.
+_NEVER_A_NAME: frozenset[str] = frozenset(
+    {"money", "month", "months", "monthly", "today", "total", "value", "years", "year", "bought", "names", "stock",
+     "stocks", "invest", "return", "returns", "share", "shares", "union", "their", "there", "these", "after", "since"}
+)
+# Words that say what kind of fund or firm it is, not which one.
+_KIND_WORDS: frozenset[str] = frozenset(
+    {"large", "mid", "small", "cap", "midcap", "smallcap", "largecap", "flexi", "multi", "multicap", "focused", "index",
+     "nifty", "sensex", "50", "100", "500", "next", "equity", "debt", "liquid", "hybrid", "balanced", "advantage",
+     "elss", "tax", "saver", "gold", "silver", "etf", "bond", "short", "long", "term", "duration", "overnight",
+     "opportunities", "value", "india", "bank", "banking", "life", "sun", "insurance", "financial", "services",
+     "capital", "trust", "global", "union", "one", "new", "money", "market", "investment", "investments", "managers",
+     "sector", "pharma", "technology", "infrastructure", "consumption", "option", "savings", "income"}
+)
 _AMC_FILLER: frozenset[str] = frozenset(
     {"mutual", "fund", "asset", "management", "amc", "india", "private", "limited", "ltd"}
 )
 
 
+_HINDI_SIGNS = "[\u0900-\u0963\u0966-\u097f]"
+
+
 def _tokens(text: str) -> list[str]:
-    return [tok for tok in re.findall(r"[^\W_]+", text.casefold()) if tok]
+    # \w leaves out the Hindi vowel signs and would cut one word into several.
+    return re.findall(rf"(?:[^\W_]|{_HINDI_SIGNS})+", text.casefold())
 
 
 def _whole_word(text: str, word: str) -> bool:
-    return bool(re.search(r"(?<!\w)" + re.escape(word.casefold()) + r"(?!\w)", text.casefold()))
+    return bool(re.search(rf"(?<!\w)(?<!{_HINDI_SIGNS})" + re.escape(word.casefold()) + rf"(?!\w)(?!{_HINDI_SIGNS})", text.casefold()))
 
 
 def _fuzzy_people(text: str, people: Sequence[Any]) -> list[Any]:
@@ -110,7 +128,8 @@ def _fuzzy_people(text: str, people: Sequence[Any]) -> list[Any]:
             continue
         name_parts = [part for part in _tokens(member_name) if part not in _COMMON_WORDS]
         matched = any(
-            tok == part or (len(part) >= 5 and Levenshtein.distance(tok, part) == 1)
+            tok == part
+            or (len(part) >= 5 and len(tok) >= 5 and tok not in _NEVER_A_NAME and Levenshtein.distance(tok, part) == 1)
             for tok in tokens
             for part in name_parts
         )
@@ -133,9 +152,10 @@ def _match_funds(text: str, funds: Sequence[Any]) -> list[FundOption]:
         amc = str(getattr(fund, "amc_name", "") or "").strip()
         house_words = {w for w in _tokens(amc) if w not in _AMC_FILLER and w not in _COMMON_WORDS}
         name_words = {w for w in _tokens(name) if w not in _COMMON_WORDS}
-        house_hit = bool(house_words and (house_words & text_tokens))
-        word_hits = len(name_words & text_tokens)
-        if house_hit or word_hits >= 2:
+        house_hit = bool((house_words - _KIND_WORDS) & text_tokens)
+        words_hit = name_words & text_tokens
+        own_words = bool(words_hit - _KIND_WORDS) or (amc and _whole_word(text, amc.casefold().replace(" mutual fund", "")))
+        if house_hit or (len(words_hit) >= 2 and own_words):
             matched.append(FundOption(str(fund.id), name))
     if plan and any(_whole_word(opt.label, plan) for opt in matched):
         matched = [opt for opt in matched if _whole_word(opt.label, plan)]

@@ -121,3 +121,29 @@ def test_fund_needs_house_or_two_words():
 
     house = best_of({"en": "show River", "hi": ""}, funds=funds, people=people, menu_language="en")
     assert any(c.kind == "fund" and c.label == "River Debt Regular Growth" for c in house.chips)
+
+
+@pytest.mark.parametrize(
+    "text,language",
+    [
+        ("मेरा रिटर्न क्या है", "hi"),
+        ("how many funds do I hold", "en"),
+        ("money in my bank", "en"),
+        ("my life insurance", "en"),
+        ("how are my large cap funds doing", "en"),
+    ],
+)
+def test_everyday_words_make_no_chip(text, language):
+    funds = [
+        SimpleNamespace(id=uuid4(), name="Bank of India Large Cap Fund", amc_name="Bank of India Mutual Fund"),
+        SimpleNamespace(id=uuid4(), name="Aditya Birla Sun Life Large Cap Fund", amc_name="Aditya Birla Sun Life Mutual Fund"),
+    ]
+    people = [SimpleNamespace(id=uuid4(), name=name, relationship="spouse") for name in ("राम", "Manya", "Monet")]
+    result = best_of({"en": "", "hi": "", language: text}, funds=funds, people=people, menu_language="en")
+    assert not [c for c in result.chips if c.kind in ("person", "fund")]
+
+
+def test_a_house_made_of_everyday_words_is_still_found():
+    funds = [SimpleNamespace(id=uuid4(), name="Bank of India Large Cap Fund", amc_name="Bank of India Mutual Fund")]
+    result = best_of({"en": "show my bank of india fund", "hi": ""}, funds=funds, people=[], menu_language="en")
+    assert [c.label for c in result.chips if c.kind == "fund"] == ["Bank of India Large Cap Fund"]

@@ -27,7 +27,7 @@ from app.services.mira.sorter import choose_kind, sort_paper
 from app.services.settings import clear_settings_cache
 from app.services.stored_objects import storage as vault_storage
 from app.services.vault import consent as vault_consent
-from app.services.vault.documents import file_document
+from app.services.vault.documents import file_document, stream_document
 
 
 def _pdf(*lines: str, password: str | None = None) -> bytes:
@@ -348,3 +348,42 @@ def test_choose_kind():
     assert choose_kind([Upload('locked.pdf', _pdf('Secret', password='pw'))], []) == 'statement'
     assert choose_kind([Upload('cas.pdf', _pdf('Consolidated Account Statement', 'CAMS'))], []) == 'statement'
     assert choose_kind([Upload('policy.pdf', _pdf('Life Insurance Policy'))], []) == 'papers'
+
+
+def test_two_open_jobs_never_mix_their_files(world):
+    from app.models.mira import MiraJob
+    db, user, me, _ = world
+    first = engine.start(db, user, Source('papers', [Upload('first.pdf', _pdf('Life Insurance Policy', 'PAN: ABCDE1234K'))]))
+    second = engine.start(db, user, Source('papers', [Upload('second.pdf', _pdf('Rent Agreement', 'Monthly Rent', 'PAN: ABCDE1234K'))]))
+    # The first one is stuck half way, as after a crash.
+    db.query(MiraJob).filter(MiraJob.id == UUID(first.id)).update({'status': 'running'})
+    db.commit()
+    done = engine.confirm(db, user, second.id)
+    assert done.status == 'done'
+    filed = db.query(VaultDocument).filter(VaultDocument.user_id == user.id, VaultDocument.deleted_at.is_(None)).one()
+    data, _, _ = stream_document(db, user_id=user.id, document_id=filed.id)
+    assert filed.title == 'second.pdf'
+    assert data == _pdf('Rent Agreement', 'Monthly Rent', 'PAN: ABCDE1234K')
+
+
+def test_a_picture_beside_a_file_is_a_paper_of_its_own(world):
+    db, user, me, _ = world
+    job = engine.start(db, user, Source('papers', [Upload('deed.pdf', _pdf('Sale Deed', 'PAN: ABCDE1234K'))],
+                                        rows=[{'picture': 0, 'text': 'Life Insurance Policy'}]))
+    assert [p.kind for p in job.papers] == ['sale deed', 'policy']
+    assert job.papers[1].name == 'Picture 1'
+
+
+def test_account_number_on_the_next_line_is_hidden(world):
+    from app.services.mira.jobs.papers import _masked_lines
+    assert '123456789012' not in ' '.join(_masked_lines(['Bank account number', '123456789012']))
+
+
+@pytest.mark.parametrize('text,kind', [
+    ('Tanishq invoice 22K gold Exchange policy: 30 days', 'jewellery bill'),
+    ('Rent Agreement monthly rent, pet policy applies', 'rent agreement'),
+    ('Policy number 5512, sum assured', 'policy'),
+])
+def test_the_word_policy_alone_is_no_insurance(text, kind):
+    from app.services.mira.sorter import sort_paper
+    assert sort_paper(None, [text]).kind == kind

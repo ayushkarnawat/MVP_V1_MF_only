@@ -444,3 +444,37 @@ def test_folio_must_be_of_this_fund_and_two_adults_ask_whose(db_session):
     assert {o.label for o in (person_field.options or [])} == {'Asha', 'Vikram'}
     rows_ask = next(b for b in ask_person_sheet.right if b.type == 'rows')
     assert any('whose folio' in r.label.lower() for r in rows_ask.rows)
+
+
+@pytest.mark.parametrize('lines,amount,units', [
+    (['Redeem', 'Dawn Equity Direct Growth', 'Units to redeem: 25.5'], None, Decimal('25.5')),
+    (['Redeem 50 units', 'Dawn Equity Direct Growth'], None, Decimal('50')),
+    (['Dawn Equity Direct Growth', 'Current value', '₹2,50,000', 'NAV', '₹45.23', 'Amount', '10,000'], Decimal('10000'), None),
+])
+def test_only_the_number_of_the_order_is_read(lines, amount, units):
+    order = read_order(lines)
+    assert (order.amount, order.units, order.unsure) == (amount, units, ())
+
+
+def test_a_code_far_from_its_words_is_still_a_payment_screen():
+    assert read_order(['Verify', 'Enter the 6 digit code we sent', 'Code', '482913']).kind == 'payment'
+
+
+def test_nothing_is_worked_out_from_an_unsure_amount(db_session, monkeypatch):
+    user, member = _make_family(db_session, phone='+919000000081', name='Asha')
+    scheme = _make_scheme(db_session, amfi=880081)
+    _add_holding(db_session, member, scheme, folio_number='98765432', units=Decimal('200.000'))
+    monkeypatch.setattr(order_mod, 'run_whatif', lambda *a: pytest.fail('must not run'))
+    sheet = check_order(db_session, user, lines=['Redeem', scheme.name, 'Folio 98765432', '10,000'], today=date(2026, 12, 29))
+    assert not [b for b in sheet.right if b.type == 'figure']
+
+
+def test_a_chosen_folio_with_the_same_ending_is_kept(db_session):
+    user, member = _make_family(db_session, phone='+919000000082', name='Asha')
+    scheme = _make_scheme(db_session, amfi=880082)
+    for number in ('11111234', '22221234'):
+        _add_holding(db_session, member, scheme, folio_number=number, units=Decimal('200.000'))
+    fields = {'action': 'Sell', 'fund': scheme.name, 'amount': '1000', 'folio': '22221234'}
+    sheet = check_order(db_session, user, fields=fields, today=date(2026, 12, 29))
+    folio = next(f for f in sheet.fields if f.key == 'folio')
+    assert (folio.value, folio.unsure) == ('22221234', False)

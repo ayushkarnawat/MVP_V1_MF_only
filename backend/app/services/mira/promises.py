@@ -127,7 +127,7 @@ def _compare_with_vault(
                 sent = _extract_sentence_around(page_text, neg.group(0))
                 return {'text': sent, 'page': page_num}, 'differs'
         for c in find_claims(page_text):
-            if c.kind == claim_key:
+            if c.kind == claim_key and (claim_key != 'seller' or c.words.casefold() in promised_text.casefold()):
                 sent = _extract_sentence_around(page_text, c.words)
                 found_nums = _NUM_RE.findall(sent)
                 status: PromiseStatus = 'differs' if (promised_nums and found_nums and promised_nums != found_nums) else 'matches'
@@ -237,7 +237,12 @@ def save_promise(
     pitch_text = decrypt_bytes(pitch.text_encrypted).decode('utf-8')
     first_claim = (non_payment_claims or [{}])[0]
     claim_about = about or first_claim.get('kind') or 'pitch'
-    promised_text = _one_sentence_masked(promised if promised is not None else pitch_text)
+    if promised is None:
+        # The sentence that makes this promise, not the greeting at the top.
+        told = next((c for c in find_claims(pitch_text) if c.kind == claim_about), None)
+        promised_text = _extract_sentence_around(pitch_text, told.words) if told else _one_sentence_masked(pitch_text)
+    else:
+        promised_text = _one_sentence_masked(promised)
     found_payload = {'text': _one_sentence_masked(found), 'page': page} if found is not None else None
     resolved_status: PromiseStatus = status or ('differs' if found is not None else 'waiting')
 

@@ -340,3 +340,42 @@ def test_compare_sums_same_fund_across_people_and_folios(portfolio_world):
     ]
     causes = explain_gap(ctx, other)
     assert causes == []
+
+
+def _cell(text, x, y, w=100):
+    return {'picture': 0, 'text': text, 'x': x, 'y': y, 'w': w, 'h': 15, 'sure': True}
+
+
+def test_a_fund_name_is_never_a_heading():
+    from app.services.mira.picture_rows import rows_to_table
+    table = rows_to_table([
+        _cell('Fund', 10, 0), _cell('Current Value', 200, 0),
+        _cell('Alpha Flexi Cap Fund', 10, 30), _cell('₹10,000', 200, 60, 80),
+        _cell('Navi Nifty 50 Index', 10, 90), _cell('₹5,000', 200, 90, 80),
+    ])
+    assert [(r['fund'], r['value']) for r in table.rows] == [('Alpha Flexi Cap Fund', '10000.00'), ('Navi Nifty 50 Index', '5000.00')]
+
+
+def test_invested_and_nav_columns_are_not_the_value():
+    from app.services.mira.picture_rows import rows_to_table
+    table = rows_to_table([
+        _cell('Scheme name', 10, 0), _cell('Invested value', 200, 0), _cell('Current NAV', 400, 0), _cell('Current value', 600, 0),
+        _cell('Alpha Fund', 10, 30), _cell('9,000', 200, 30), _cell('98.50', 400, 30), _cell('12,000', 600, 30),
+    ])
+    assert [(r['fund'], r['value']) for r in table.rows] == [('Alpha Fund', '12000.00')]
+
+
+def test_a_number_typed_into_the_saved_table_is_read():
+    from app.services.mira.compare_app import _read_number
+    assert _read_number('₹10,000') == Decimal('10000')
+    assert _read_number('about ten') is None
+    assert _read_number('-') is None
+
+
+def test_direct_and_regular_of_one_fund_stay_apart_only_when_the_other_app_names_them():
+    from types import SimpleNamespace
+    from app.services.mira.compare_app import Line, _several_plans
+    held = [SimpleNamespace(scheme_name='Alpha Fund Direct Growth', scheme_id='1', plan_type=None),
+            SimpleNamespace(scheme_name='Alpha Fund Regular Growth', scheme_id='2', plan_type=None)]
+    assert _several_plans(held, [Line('Alpha Fund Direct', Decimal('1'))]) == ({'alpha'}, set())
+    assert _several_plans(held, [Line('Alpha Fund', Decimal('1'))]) == (set(), {'alpha'})

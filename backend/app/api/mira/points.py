@@ -29,6 +29,7 @@ class PointsIn(Strict):
     to_date: str = PField(alias='to')
     period: str
     scheme_id: str | None = None
+    thread_id: str | None = None
 
 
 def _parse_uuid(raw: str | None, language: str) -> UUID | None:
@@ -78,6 +79,7 @@ def post_points(
         period=body.period,
         member_id=member_uuid,
         scheme_id=scheme_uuid,
+        thread_id=_parse_uuid(body.thread_id, lang),
     )
     db.commit()
     return turn

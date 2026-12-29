@@ -169,7 +169,7 @@ def test_all_five_charts_match_real_routes_over_three_years(chart_family):
     ])
     ctx.db.flush()
     exp_route = explore_growth_route(ctx.db, unheld.id, "3Y", now=datetime.combine(ctx.today, datetime.min.time(), tzinfo=timezone.utc))
-    expected_exp = rupees(Decimal(exp_route.points[-1].fund) - Decimal(exp_route.points[0].fund))
+    expected_exp = percent((Decimal(exp_route.points[-1].fund) / Decimal(exp_route.points[0].fund) - 1) * 100)
     t_exp = explain_range(ctx, "explore_growth", "fund", exp_route.points[0].date, exp_route.points[-1].date, period="3Y", scheme_id=unheld.id)
     assert next(b for b in t_exp.blocks if b.type == "figure").value == expected_exp
 
@@ -377,6 +377,9 @@ def test_property_gate_required_id_and_unknown_loan(chart_family, monkeypatch):
     turn_net = explain_range(ctx, "property_growth", "net", date(2023, 10, 1), date(2026, 12, 29), period="all", scheme_id=info["prop"].id)
     # 2023-10-01 left out; starts on 2025-10-01 (55L - 10L = 45L) -> 2026-12-29 (60L - 8L = 52L) = ₹7,00,000
     assert next(b for b in turn_net.blocks if b.type == "figure").value == "₹7,00,000"
+    # Paying back the loan is no movement of the market, and the answer must not say so.
+    said = " ".join(b.plain for b in turn_net.blocks)
+    assert "how much of this is new money" in said and "No money went in" not in said
 
     # Flag off -> not_found
     monkeypatch.setattr("app.services.mira.points.flag_enabled", lambda db, key, account_id=None: False)
@@ -409,3 +412,40 @@ def test_hindi_no_english_words_and_no_circle_keys_and_missing_key_raises(chart_
     assert "Family" not in dumped
     with pytest.raises(KeyError):
         _text(hi_ctx, "circle.does_not_exist")
+
+
+def test_a_second_circle_stays_in_the_same_chat(chart_family):
+    from uuid import UUID, uuid4
+    ctx, _ = chart_family
+    ask = lambda thread: explain_range(ctx, "home_wealth", "value", date(2026, 12, 27), date(2026, 12, 29), period="1M", thread_id=thread)
+    first = ask(None)
+    assert ask(UUID(first.thread_id)).thread_id == first.thread_id
+    stranger = User(phone_number="+919000000999", created_at=datetime.now(timezone.utc))
+    ctx.db.add(stranger)
+    ctx.db.flush()
+    other = MiraThread(user_id=stranger.id, saved=False, last_turn_at=datetime.now(timezone.utc))
+    ctx.db.add(other)
+    ctx.db.flush()
+    assert ask(other.id).thread_id != str(other.id)
+    assert ask(uuid4()).thread_id != first.thread_id
+
+
+def test_the_explore_line_answers_in_percent_and_names_no_person(chart_family):
+    ctx, info = chart_family
+    turn = explain_range(ctx, "explore_growth", "fund", date(2023, 10, 31), date(2026, 12, 29), period="3Y", scheme_id=info["s1"].id)
+    assert next(b for b in turn.blocks if b.type == "figure").value.endswith("%")
+    assert [chip.kind for chip in turn.chips] == ["page"]
+    receipt = open_receipt(ctx.db, ctx.user, next(b for b in turn.blocks if b.type == "next").items[0].do.id)
+    assert "Family" not in receipt.model_dump_json()
+
+
+def test_history_equals_the_stored_months_of_the_chart(chart_family):
+    from app.services.dashboard.snapshots import _compute_member_months
+    ctx, info = chart_family
+    by_month = {}
+    for member in (info["m1"], info["m2"]):
+        for row in asyncio.run(_compute_member_months(ctx.db, member.id)):
+            by_month[row.snapshot_month] = by_month.get(row.snapshot_month, Decimal("0")) + row.total_value
+    first, last = date(2023, 10, 31), date(2026, 11, 30)
+    turn = explain_range(ctx, "performance", "value", "2023-10", "2026-11", period="all")
+    assert next(b for b in turn.blocks if b.type == "figure").value == rupees(by_month[last] - by_month[first])

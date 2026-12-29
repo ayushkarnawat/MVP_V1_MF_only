@@ -23,6 +23,7 @@ def test_mira_voice_service_in_docker_compose():
     assert "ports" not in voice
     assert "8010" in [str(p) for p in voice["expose"]]
     assert voice["environment"]["HF_HUB_OFFLINE"] == "1"
+    assert voice["environment"]["MIRA_SPEAK_SID"] == "${MIRA_SPEAK_SID:-}"
     assert any(":/models:ro" in vol for vol in voice["volumes"])
     assert any(str(t).startswith("/tmp") for t in voice["tmpfs"])
 

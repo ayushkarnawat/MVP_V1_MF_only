@@ -159,7 +159,7 @@ def select_lots(db: Session, *, member_id: UUID, sell: SellInput, sale_date: dat
     requested = (sell.value * nav if sell.by == 'units' else
                  usable_value * sell.value / 100 if sell.by == 'pct' else sell.value)
     if requested > usable_value or (sell.by == 'pct' and sell.value > 100):
-        raise WhatIfInputError('sale_over_holding', usable_value=usable_value)
+        raise WhatIfInputError('sale_over_holding', usable_value=usable_value, blocked=blocked)
     load_rule = exit_load_for(db, sell.scheme_id, sale_date)
     selected, remaining = [], requested
     for lot, rule, gf in usable:

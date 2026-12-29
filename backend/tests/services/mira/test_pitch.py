@@ -471,3 +471,26 @@ def test_promise_title_payment_id_idempotent_and_vault_comparison(db_session, mo
     p_diff = save_promise(db_session, user, pitch_id=s_consent.id, vault_document_id=str(doc.id))
     assert p_diff.status == 'differs'
     assert p_diff.found and 'not guaranteed' in p_diff.found.lower()
+
+
+def test_private_codes_are_hidden_wherever_they_stand():
+    from app.services.mira.pitch.checks import _mask_pitch_text
+    hidden = _mask_pitch_text('Send it to rahul@okhdfcbank. 482913 is your OTP')
+    assert 'rahul' not in hidden and '482913' not in hidden
+    assert _mask_pitch_text('Write to help@example.com') == 'Write to help@example.com'
+
+
+def test_a_monthly_payment_stays_monthly_when_a_slider_moves():
+    from app.services.mira.pitch.checks import _parse_double_inputs
+    text = 'Double your money! Pay ₹5,000 a month for 10 years and get ₹12 lakh'
+    assert _parse_double_inputs(text, None) == (Decimal('5000'), 10, Decimal('1200000'), 10, True)
+    moved = _parse_double_inputs(text, {'pay': '5000', 'years': '10', 'get': '1300000', 'end': '10'})
+    assert moved == (Decimal('5000'), 10, Decimal('1300000'), 10, True)
+
+
+@pytest.mark.parametrize('text,found', [
+    ('Returns: guaranteed', True), ('Offer - guaranteed returns', True), ('not guaranteed', False), ('not tax free', False), ('tax free', True),
+])
+def test_only_a_real_no_removes_a_claim(text, found):
+    from app.services.mira.pitch.claims import find_claims
+    assert bool([c for c in find_claims(text) if c.kind in ('guaranteed', 'tax_free')]) is found

@@ -213,7 +213,8 @@ async def voice(
         if not raw_body:
             raise MiraError("bad_file", language)
 
-        audio_bytes = _parse_sound_multipart(request.headers.get("content-type", ""), raw_body, language)
+        audio_bytes = await asyncio.to_thread(
+            _parse_sound_multipart, request.headers.get("content-type", ""), raw_body, language)
         del raw_body
         if len(audio_bytes) > MAX_AUDIO_BYTES:
             return JSONResponse(

@@ -45,7 +45,7 @@ _RULES: tuple[tuple[ClaimKind, re.Pattern[str]], ...] = (
         re.I,
     )),
 )
-_NEGATED_GUARANTEE_PREFIX_RE = re.compile(r'(?:\b(?:not|no|without|never|non)\s*(?:a\s+)?|[-:]\s*|\b(?:not|no|non)[-\s]+|कोई\s+|नहीं\s+)$', re.I)
+_NEGATED_GUARANTEE_PREFIX_RE = re.compile(r'(?:\b(?:not|no|without|never|non)\s*(?:a\s+)?|\b(?:not|no|non)[-\s]+|कोई\s+|नहीं\s+)$', re.I)
 _NEGATED_GUARANTEE_SUFFIX_RE = re.compile(r'^\s*(?:नहीं|nahi\b|not\b)', re.I)
 
 
@@ -70,7 +70,7 @@ def find_claims(text: str) -> list[Claim]:
     raw_matches: list[tuple[int, int, ClaimKind]] = []
     for kind, pattern in _RULES:
         for match in pattern.finditer(normalized):
-            if kind == 'guaranteed':
+            if kind in ('guaranteed', 'tax_free'):
                 prefix = normalized[max(0, match.start() - 25):match.start()]
                 suffix = normalized[match.end():min(len(normalized), match.end() + 15)]
                 if _NEGATED_GUARANTEE_PREFIX_RE.search(prefix) or _NEGATED_GUARANTEE_SUFFIX_RE.match(suffix):

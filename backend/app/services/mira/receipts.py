@@ -44,9 +44,13 @@ def _data_mark(db, user_id) -> dict:
     return {'price': price.isoformat() if price else None, 'imports': imported}
 
 
+# Answers that start from a gesture on the screen. They are no skills, so no question can choose them.
+_SCREEN_ANSWERS = {'circle.points': 1}
+
+
 def save_receipt(db, turn, skill_key: str, result: 'SkillResult') -> str:
     from app.services.mira.registry import all_skills
-    version = next(entry.version for entry in all_skills() if entry.key == skill_key)
+    version = _SCREEN_ANSWERS.get(skill_key) or next(entry.version for entry in all_skills() if entry.key == skill_key)
     receipt = MiraReceipt(
         user_id=turn.user_id, turn_id=turn.id, skill_key=skill_key, skill_version=version,
         inputs={'rows': {group: [{name: _stored(figure) for name, figure in row.items()} for row in rows]

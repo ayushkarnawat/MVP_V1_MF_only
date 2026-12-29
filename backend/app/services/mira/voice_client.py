@@ -20,7 +20,7 @@ MAX_SPEAK_ROWS = 5
 VOICE_TIMEOUT_SECONDS = 20.0
 
 _RUPEE_RE = re.compile(
-    r"₹\s*(\d[\d,]*(?:\.\d+)?)(?<!,)(?:\s*(lakhs?|crores?|लाख|करोड़)(?!\w))?",
+    r"₹\s*(\d[\d,]*(?:\.\d+)?)(?<!,)(?:\s*(lakhs?|crores?|लाख(?:ों)?|करोड़(?:ों)?)(?![\w\u0900-\u0963]))?",
     re.IGNORECASE,
 )
 _PCT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
@@ -55,7 +55,7 @@ def _figures_to_words(text: str, language: Lang) -> str:
     rupee_word = "रुपये" if language == "hi" else "rupees"
     minus_word = "माइनस " if language == "hi" else "minus "
     pct_word = " प्रतिशत" if language == "hi" else " percent"
-    unit_map_hi = {"lakh": "लाख", "lakhs": "लाख", "crore": "करोड़", "crores": "करोड़"}
+    unit_map_hi = {"lakh": "लाख", "lakhs": "लाख", "crore": "करोड़", "crores": "करोड़", "लाखों": "लाख", "करोड़ों": "करोड़"}
 
     def _replace_rupee(match: re.Match[str]) -> str:
         num = match.group(1)

@@ -232,6 +232,7 @@ export interface PointsIn {
   to: string;
   period: string;
   scheme_id?: string;
+  thread_id?: string;
 }
 
 export async function postPoints(body: PointsIn, signal?: AbortSignal): Promise<Turn> {

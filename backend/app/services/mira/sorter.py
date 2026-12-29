@@ -21,7 +21,7 @@ _INDIAN_AMOUNT_RE = re.compile(
 _KIND_RULES: tuple[tuple[str, PaperPlace, tuple[str, ...]], ...] = (
     ('demat statement', 'vault', ('demat', 'depository', 'nsdl', 'cdsl', 'dp id', 'boid')),
     ('gains report', 'vault', ('capital gain', 'capital gains', 'stcg', 'ltcg', 'realised gain', 'realized gain')),
-    ('policy', 'vault', ('policy', 'insurance', 'sum assured', 'policyholder', 'insurance premium', 'premium due', 'premium receipt', 'premium paid', 'term plan', 'endowment', 'lic')),
+    ('policy', 'vault', ('insurance', 'policy number', 'policy no', 'policy schedule', 'life policy', 'health policy', 'motor policy', 'sum assured', 'policyholder', 'policy holder', 'insurance premium', 'premium due', 'premium receipt', 'premium paid', 'term plan', 'endowment', 'lic')),
     ('nominee letter', 'vault', ('nominee', 'nomination', 'nomination registration')),
     ('jewellery bill', 'vault', ('jewellery', 'jewelry', 'hallmark', 'huid', 'making charges', 'tanishq', 'malabar', 'kalyan', 'bullion', '22k', '24k', 'karat', 'carat')),
     ('sale deed', 'vault', ('sale deed', 'conveyance', 'stamp duty', 'sub-registrar', 'immovable property', 'title deed', 'vendee')),

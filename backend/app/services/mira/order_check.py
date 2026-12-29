@@ -73,6 +73,9 @@ _AMOUNT_LABEL_RE = re.compile(
     r'\b(?:amount|redeem(?:\s+amount)?|investment(?:\s+amount)?|sip\s+amount|order\s+amount)\b|रकम|राशि',
     re.I,
 )
+_ORDER_WORD_RE = re.compile(r'\b(?:sell|redeem|withdraw|buy|purchase|invest|sip|lump\s*sum)\b|निवेश|किस्त|रिडीम|एसआईपी', re.I)
+_CODE_HINT_RE = re.compile(r'\benter\b.*\bcode\b|^\s*(?:security\s+|verification\s+)?code\s*:?\s*$|कोड\s+(?:डालें|दर्ज)', re.I)
+_LONE_CODE_RE = re.compile(r'\s*\d{4,8}\s*')
 _UNITS_LABEL_RE = re.compile(r'\b(?:units?\s+to\s+redeem|redeem\s+units?|units?)\b|यूनिट', re.I)
 _BARE_NUM_RE = re.compile(r'(?<![\w./-])(\d+(?:,\d+)*(?:\.\d+)?)(?![\w./-])')
 _FOLIO_RE = re.compile(
@@ -134,6 +137,7 @@ class Order:
     day: int | None = None
     cta: str | None = None
     person: str | None = None
+    folio_full: str | None = None  # all digits, when the number was not hidden
 
 
 def _norm(text: str) -> str:
@@ -151,6 +155,8 @@ def _is_payment(lines: Sequence[str]) -> bool:
                     continue
                 if _OTP_CODE_RE.search(adj):
                     return True
+        if _CODE_HINT_RE.search(line) and any(_LONE_CODE_RE.fullmatch(near) for near in norm_lines[max(0, i - 3):i + 4]):
+            return True
     return False
 
 
@@ -160,45 +166,43 @@ def _extract_amounts_and_units(
     amount_candidates: list[Decimal] = []
     unit_candidates: list[Decimal] = []
     unlabelled_numbers: list[str] = []
+    rupees_alone: list[Decimal] = []
+    # A label often stands on its own line, with its value on the next one.
+    waiting: str | None = None
 
     for line in norm_lines:
-        if _IGNORE_VALUE_LINE_RE.search(line) or _FOLIO_RE.search(line) or _CTA_RE.match(line):
+        if _CTA_RE.match(line) and not _AMOUNT_LABEL_RE.fullmatch(line):
+            waiting = None
             continue
-
-        matched_units = False
-        if _UNITS_LABEL_RE.search(line):
-            for um in _UNITS_RE.finditer(line):
-                raw_u = (um.group(1) or um.group(2)).replace(',', '')
-                try:
-                    val = Decimal(raw_u)
-                    if val > 0:
-                        unit_candidates.append(val)
-                        matched_units = True
-                except InvalidOperation:
-                    pass
-            if not matched_units:
-                for bm in _BARE_NUM_RE.finditer(line):
-                    try:
-                        val = Decimal(bm.group(1).replace(',', ''))
-                        if val > 0:
-                            unit_candidates.append(val)
-                            matched_units = True
-                    except InvalidOperation:
-                        pass
-
-        line_amounts = [a.value for a in read_amounts(line) if a.value > 0]
-        if line_amounts:
-            amount_candidates.extend(line_amounts)
+        if _IGNORE_VALUE_LINE_RE.search(line) or _FOLIO_RE.search(line):
+            label = 'ignore'
+        elif _UNITS_LABEL_RE.search(line):
+            label = 'units'
         elif _AMOUNT_LABEL_RE.search(line):
-            for bm in _BARE_NUM_RE.finditer(line):
-                try:
-                    val = Decimal(bm.group(1).replace(',', ''))
-                    if val > 0:
-                        amount_candidates.append(val)
-                except InvalidOperation:
-                    pass
-        elif not matched_units and not _DAY_RE.search(line) and re.fullmatch(r'\s*\d+(?:,\d+)*(?:\.\d+)?\s*', line):
+            label = 'amount'
+        else:
+            label = None
+        numbers = [Decimal(m.group(1).replace(',', '')) for m in _BARE_NUM_RE.finditer(line)]
+        scaled = [a.value for a in read_amounts(line) if a.value > 0]
+        if not numbers and not scaled:
+            waiting = label
+            continue
+        meaning, waiting = label or waiting, None
+        if meaning == 'ignore':
+            continue
+        if meaning == 'units':
+            found = [Decimal((m.group(1) or m.group(2)).replace(',', '')) for m in _UNITS_RE.finditer(line)] or numbers
+            unit_candidates.extend(value for value in found if value > 0)
+        elif meaning == 'amount' or (scaled and _ORDER_WORD_RE.search(line)):
+            amount_candidates.extend(scaled or [value for value in numbers if value > 0])
+        elif scaled:
+            rupees_alone.extend(scaled)
+        elif not _DAY_RE.search(line) and re.fullmatch(r'\s*\d+(?:,\d+)*(?:\.\d+)?\s*', line):
             unlabelled_numbers.append(line.strip())
+
+    if rupees_alone and not amount_candidates and not unit_candidates:
+        # Many apps show the order as one large "₹10,000". Two of them, and Mira asks.
+        amount_candidates = rupees_alone
 
     unsure: list[str] = []
     amount: Decimal | None = None
@@ -245,12 +249,8 @@ def read_order(lines: Sequence[str]) -> Order:
     elif re.search(r'\bregular\b|रेगुलर', joined, re.I):
         plan = 'regular'
 
-    folio_tail: str | None = None
     folio_match = _FOLIO_RE.search(joined)
-    if folio_match:
-        digits = re.sub(r'\D', '', folio_match.group(1))
-        if len(digits) >= 3:
-            folio_tail = digits[-4:]
+    folio_tail, folio_full = _folio_parts(folio_match.group(1) if folio_match else '')
 
     sip_day: int | None = None
     if kind == 'sip':
@@ -295,7 +295,16 @@ def read_order(lines: Sequence[str]) -> Order:
         unsure=tuple(unsure),
         day=sip_day,
         cta=cta,
+        folio_full=folio_full,
     )
+
+
+def _folio_parts(raw: str) -> tuple[str | None, str | None]:
+    digits = re.sub(r'\D', '', raw)
+    if len(digits) < 3:
+        return None, None
+    hidden = re.search(r'[*xX•]', raw) is not None
+    return digits[-4:], digits if len(digits) >= 6 and not hidden else None
 
 
 def _order_from_fields(fields: dict[str, str]) -> Order:
@@ -315,8 +324,7 @@ def _order_from_fields(fields: dict[str, str]) -> Order:
         'direct' if 'direct' in plan_raw else 'regular' if 'regular' in plan_raw else None
     )
 
-    folio_digits = re.sub(r'\D', '', _norm(fields.get('folio', '')))
-    folio_tail = folio_digits[-4:] if len(folio_digits) >= 3 else None
+    folio_tail, folio_full = _folio_parts(_norm(fields.get('folio', '')))
 
     amount: Decimal | None = None
     raw_amount = _norm(fields.get('amount', '')).replace(',', '').replace('₹', '').strip()
@@ -364,6 +372,7 @@ def _order_from_fields(fields: dict[str, str]) -> Order:
         day=sip_day,
         cta=fields.get('cta', '').strip() or None,
         person=fields.get('person', '').strip() or None,
+        folio_full=folio_full,
     )
 
 
@@ -448,6 +457,19 @@ def _holds_direct_sibling(db: Session, adult_member_ids: list[UUID], scheme: Sch
     return False
 
 
+def _held_back_rows(blocked, language: Lang) -> list[Row]:
+    rows: list[Row] = []
+    for item in blocked:
+        amount = _units(Decimal(item.units), language)
+        if item.reason == 'elss_lock_in' and item.until:
+            rows.append(Row(label=say('order.locked', language, value=amount, date=format_day(item.until, language)), mark='x'))
+        elif item.reason == 'pledged':
+            rows.append(Row(label=say('order.pledged', language, value=amount), mark='x'))
+        else:
+            rows.append(Row(label=say('order.tax_unknown', language), mark='q'))
+    return rows
+
+
 def check_order(
     db: Session,
     user: User,
@@ -493,6 +515,13 @@ def check_order(
         if order.folio_tail
         else []
     )
+    same_ending = len(folio_matches)
+    if order.folio_full:
+        # A number shown in full must fit in full; a screen may leave out the part after the slash.
+        folio_matches = [f for f in folio_matches if re.sub(r'\D', '', f.folio_number or '').endswith(order.folio_full)] or [
+            f for f in _match_user_folios(db, adult_ids, '', scheme_id=scheme.id if scheme else None)
+            if re.sub(r'\D', '', f.folio_number or '').startswith(order.folio_full)
+        ]
     folio_foreign = bool(order.folio_tail and not folio_matches)
     folio_ambiguous = len(folio_matches) > 1
     matched_folio = folio_matches[0] if len(folio_matches) == 1 else None
@@ -578,14 +607,16 @@ def check_order(
                 lots = [lot for lot in lots if lot.folio_id == matched_folio.id]
             held_units = sum((lot.units for lot in lots), Decimal('0'))
 
-            if order.units is not None and order.units > held_units:
+            units_known = order.units is not None and 'units' not in order.unsure
+            amount_known = order.amount is not None and not {'amount', 'units'} & set(order.unsure)
+            if units_known and order.units > held_units:
                 checks.append(
                     Row(
                         label=f"{target_name}: {say('order.not_enough', language, value=_units(held_units, language))}",
                         mark='x',
                     )
                 )
-            elif order.amount is not None or order.units is not None:
+            elif units_known or amount_known:  # nothing is worked out from a number Mira is not sure of
                 sell_req = SellIn(
                     scheme_id=scheme.id,
                     folio_id=matched_folio.id if matched_folio else None,
@@ -600,7 +631,10 @@ def check_order(
                 except NoTaxRule:
                     checks.append(Row(label=say('order.tax_unknown', language), mark='q'))
                 except WhatIfInputError as exc:
-                    if exc.code == 'sale_over_holding':
+                    held_back = exc.ctx.get('blocked') or []
+                    if exc.code == 'sale_over_holding' and held_back:
+                        checks.extend(_held_back_rows(held_back, language))
+                    elif exc.code == 'sale_over_holding':
                         checks.append(
                             Row(
                                 label=f"{target_name}: {say('order.not_enough', language, value=_units(held_units, language))}",
@@ -612,24 +646,7 @@ def check_order(
                     else:
                         checks.append(Row(label=say('error.figure_check', language), mark='q'))
                 else:
-                    for blk in (whatif.blocked or []):
-                        if blk.reason == 'elss_lock_in':
-                            date_str = format_day(blk.until, language) if blk.until else ''
-                            checks.append(
-                                Row(
-                                    label=say('order.locked', language, value=_units(Decimal(blk.units), language), date=date_str),
-                                    mark='x',
-                                )
-                            )
-                        elif blk.reason == 'pledged':
-                            checks.append(
-                                Row(
-                                    label=say('order.pledged', language, value=_units(Decimal(blk.units), language)),
-                                    mark='x',
-                                )
-                            )
-                        else:
-                            checks.append(Row(label=say('order.tax_unknown', language), mark='q'))
+                    checks.extend(_held_back_rows(whatif.blocked or [], language))
 
                     if whatif.withheld is not None:
                         reason = whatif.withheld.reason
@@ -668,7 +685,8 @@ def check_order(
                                 )
                             else:
                                 _ = exit_load_for(db, scheme.id, today)
-                            checks.append(Row(label=f"{target_name}: {say('order.folio_ok', language)}", mark='ok'))
+                            if matched_folio is not None:
+                                checks.append(Row(label=f"{target_name}: {say('order.folio_ok', language)}", mark='ok'))
 
     if scheme is not None and not folio_foreign:
         notes = search_notes(db, user_id=user.id, link=NoteLinkIn('scheme', str(scheme.id)), today=today)
@@ -734,7 +752,11 @@ def check_order(
                 )
             )
         else:
-            out_fields.append(Field(key='folio', label=labels['folio'], value=f'****{order.folio_tail}', kind='text', unsure=folio_foreign))
+            out_fields.append(Field(
+                key='folio', label=labels['folio'], kind='text', unsure=folio_foreign,
+                # Two folios with the same ending: only the whole number keeps the choice that was made.
+                value=matched_folio.folio_number if matched_folio is not None and same_ending > 1 else f'****{order.folio_tail}',
+            ))
     if person_field is not None:
         out_fields.append(person_field)
     if order.amount is not None or 'amount' in order.unsure:
