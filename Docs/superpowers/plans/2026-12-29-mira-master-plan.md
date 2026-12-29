@@ -214,7 +214,7 @@ export interface GoalDraft {
 | `POST /turns/{id}/feedback` | `{helpful, reason?}` | 204 | A7 |
 | `GET, DELETE /threads`, `GET, POST, PATCH, DELETE /memories`, `/watches` | | A12's shapes | A12 |
 | `GET /briefing` | | `Briefing` or 204 | B3 |
-| `POST /reactions` | `{target, id, value}` | 204 | B3 |
+| `POST /reactions` | `{target, id, value}`; `value: "undo"` takes the last one back | 204 | B3 |
 | `GET, PUT /goals`, `POST /lives`, `POST /lives/one` | `Goal[]`; `LivesIn`; `LivesIn & {life}` | `Goal[]`; `LivesOut`; `OneLife` | B5, B6 |
 | `GET /lives/setup?member_id=`, `POST /goals/read` | `{text, draft?: GoalDraft}` | `LivesSetup`; `GoalDraft` | B6, B5 |
 | `GET /sheets/{sheet}?id=&month=&member_id=` | | `WideSheet` | A2, filled by C5, C6, C7, B7 |
