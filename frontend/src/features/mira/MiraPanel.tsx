@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnswerBlocks } from "./AnswerBlocks";
+import type { Again } from "./blocks/Chart";
 import { Composer } from "./Composer";
 import { ContextChips } from "./ContextChips";
 import { MIRA_COPY } from "./copy";
@@ -14,7 +15,7 @@ import { StepsLine } from "./StepsLine";
 import type { Briefing, Chip, Do, Lang, MiraStatus, Receipt, Turn } from "./types";
 
 /** The same question once more, for another person or another slider value. The new answer takes the old one's place. */
-export interface AskAgain { replace: string; memberKey?: string; sliders?: Record<string, string> }
+export interface AskAgain extends Again { replace: string }
 
 export interface MiraPanelProps {
   status: MiraStatus | null;
@@ -25,7 +26,8 @@ export interface MiraPanelProps {
   streaming: boolean;
   steps: string[];
   pendingQuestion: string | null;
-  streamError: string | null;
+  streamError: { text: string; retry: boolean } | null;
+  suggestions?: readonly string[];
   scopeNotice: string | null;
   consentNeeded: boolean;
   highlight: string | null;
@@ -56,6 +58,7 @@ export function MiraPanel({
   steps,
   pendingQuestion,
   streamError,
+  suggestions,
   scopeNotice,
   consentNeeded,
   highlight,
@@ -80,7 +83,9 @@ export function MiraPanel({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !receiptState) {
+      // A dialog or menu of the page beside Mira closes first.
+      const elsewhere = document.activeElement?.closest('[role="dialog"], [role="menu"], [role="listbox"]');
+      if (e.key === "Escape" && !receiptState && !e.defaultPrevented && !elsewhere) {
         e.preventDefault();
         onClose();
       }
@@ -159,7 +164,9 @@ export function MiraPanel({
                 language={language}
                 userName={status?.name || "there"}
                 briefing={briefing}
+                suggestions={suggestions}
                 onAsk={q => onAsk(q)}
+                onBriefingRow={row => handleAction(row.actions?.[0]?.do ?? { kind: "ask", text: row.label })}
               />
             ) : (
               <>
@@ -170,8 +177,8 @@ export function MiraPanel({
                     <AnswerBlocks
                       blocks={turn.blocks}
                       onAction={handleAction}
-                      onTabChange={key => onAsk(turn.question, { replace: turn.id, memberKey: key })}
-                      onSliderChange={(key, value) => onAsk(turn.question, { replace: turn.id, sliders: { [key]: value } })}
+                      busy={streaming && pendingQuestion !== null}
+                      onAgain={again => onAsk(turn.question, { ...again, replace: turn.id })}
                     />
                     <Feedback key={turn.id} turnId={turn.id} language={language} />
                   </div>
@@ -182,12 +189,12 @@ export function MiraPanel({
                     {streaming && <StepsLine steps={steps} />}
                     {streamError && (
                       <>
-                        <div className="mira-miss">{copy.streamFailedText}</div>
-                        <div className="mira-lgb">
+                        <div className="mira-miss">{streamError.text}</div>
+                        {streamError.retry && <div className="mira-lgb">
                           <button type="button" className="mira-pl mira-s" onClick={onRetry}>
                             {copy.tryAgain}
                           </button>
-                        </div>
+                        </div>}
                       </>
                     )}
                   </div>

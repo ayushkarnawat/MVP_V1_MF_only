@@ -35,6 +35,7 @@ export const MIRA_COPY: Record<Lang, {
   feedbackThanks: string;
   feedbackReasons: readonly string[];
   defaultSuggestions: readonly string[];
+  pageSuggestions: Record<"tax" | "overlap" | "vault" | "planning" | "mutual-funds", readonly string[]>;
   wholeFamily: string;
   weekTitle: string;
   undo: string;
@@ -80,6 +81,13 @@ export const MIRA_COPY: Record<Lang, {
       "How is our money split?",
       "Which fund moved the most today?",
     ],
+    pageSuggestions: {
+      tax: ["How much tax would I pay this year?", "Which gains turn long term soon?", "How much of my tax-free limit is left?"],
+      overlap: ["Which of our funds hold the same stocks?", "Which stock do we own the most of?", "How is our money split?"],
+      vault: ["Which documents are missing?", "Which folios have no nominee?", "Where is my latest statement?"],
+      planning: ["What if the market falls like in 2020?", "How much do our SIPs add each month?", "How is our money split?"],
+      "mutual-funds": ["Which fund grew the most?", "Which SIPs are running?", "What do our funds cost us in a year?"],
+    },
     wholeFamily: "the whole family",
     weekTitle: "Your week",
     undo: "Undo",
@@ -121,6 +129,13 @@ export const MIRA_COPY: Record<Lang, {
     feedbackThanks: "बताने के लिए धन्यवाद।",
     feedbackReasons: ["आँकड़े ग़लत हैं", "मेरे सवाल का जवाब नहीं मिला", "जवाब बहुत लंबा है", "कुछ और"],
     defaultSuggestions: ["इस महीने मेरा कुल क्यों बदला?", "हमारा पैसा कहाँ-कहाँ लगा है?", "आज सबसे ज़्यादा कौन सा फंड बदला?"],
+    pageSuggestions: {
+      tax: ["इस साल मेरा कितना टैक्स बनेगा?", "कौन सा मुनाफ़ा जल्द लॉन्ग टर्म होगा?", "मेरी टैक्स-फ़्री सीमा कितनी बची है?"],
+      overlap: ["हमारे किन फंड में एक जैसे शेयर हैं?", "हमारे पास सबसे ज़्यादा कौन सा शेयर है?", "हमारा पैसा कहाँ-कहाँ लगा है?"],
+      vault: ["कौन से काग़ज़ कम हैं?", "किन फोलियो में नॉमिनी नहीं है?", "मेरा नया स्टेटमेंट कहाँ है?"],
+      planning: ["बाज़ार 2020 की तरह गिरे तो क्या होगा?", "हमारी SIP हर महीने कितना जोड़ती हैं?", "हमारा पैसा कहाँ-कहाँ लगा है?"],
+      "mutual-funds": ["कौन सा फंड सबसे ज़्यादा बढ़ा?", "कौन सी SIP चल रही हैं?", "हमारे फंड का साल का ख़र्च कितना है?"],
+    },
     wholeFamily: "पूरे परिवार",
     weekTitle: "आपका हफ़्ता",
     undo: "वापस लीजिए",

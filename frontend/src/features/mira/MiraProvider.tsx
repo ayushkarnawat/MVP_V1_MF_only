@@ -57,6 +57,11 @@ function pageLabelFromRoute(route: string): string {
   return "Home";
 }
 
+function suggestionsFor(route: string, copy: (typeof MIRA_COPY)["en"]): readonly string[] {
+  const page = (["tax", "overlap", "vault", "planning", "mutual-funds"] as const).find(key => route.includes(key));
+  return page ? copy.pageSuggestions[page] : copy.defaultSuggestions;
+}
+
 export function MiraProvider({ children }: { children: ReactNode }) {
   const { viewMode, memberId, scopeKey, selectedMember } = useScope();
   const location = useLocation();
@@ -74,7 +79,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const [streaming, setStreaming] = useState(false);
   const [steps, setSteps] = useState<string[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const [streamError, setStreamError] = useState<{ text: string; retry: boolean } | null>(null);
   const [scopeNotice, setScopeNotice] = useState<string | null>(null);
   const [overridePage, setOverridePage] = useState<Partial<PageContext> | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<string | null>(null);
@@ -228,7 +233,11 @@ export function MiraProvider({ children }: { children: ReactNode }) {
             return;
           }
           setPendingQuestion(text);
-          setStreamError(copy.streamFailedText);
+          // The server's own sentence is ready to show. Asking again cannot help with a daily limit or a long question.
+          const said = err instanceof ApiError ? (err.payload as { code?: string; message?: string } | null) : null;
+          setStreamError(said?.code && said.message
+            ? { text: said.message, retry: said.code !== "limit_reached" && said.code !== "too_long" }
+            : { text: copy.streamFailedText, retry: true });
         });
     },
     [overridePage, location.pathname, viewMode, memberId, threadId, currentChips, status?.language, copy],
@@ -243,7 +252,10 @@ export function MiraProvider({ children }: { children: ReactNode }) {
         if (o?.ask) runAsk(o.ask, o.page);
       };
       if (notEnabled) showToast(copy.notEnabledToast);
-      else if (status) open();
+      else if (status) {
+        open();
+        void loadStatus();   // permission, language and quick mode may have changed since
+      }
       // Still loading, or the first try failed: ask once more before saying anything.
       else void loadStatus().then(found => {
         if (found === "off") showToast(copy.notEnabledToast);
@@ -292,7 +304,9 @@ export function MiraProvider({ children }: { children: ReactNode }) {
   const toastPortal = toast
     ? createPortal(
         <div className="mira-shot mira-app">
-          <Toast toast={toast} language={status?.language} />
+          <div className="mira-stage">
+            <Toast toast={toast} language={status?.language} />
+          </div>
         </div>,
         document.body,
       )
@@ -311,6 +325,7 @@ export function MiraProvider({ children }: { children: ReactNode }) {
             briefing={briefing}
             turns={turns}
             streaming={streaming}
+            suggestions={suggestionsFor(currentChips[0].key, copy)}
             steps={steps}
             pendingQuestion={pendingQuestion}
             streamError={streamError}

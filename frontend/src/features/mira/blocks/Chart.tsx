@@ -7,6 +7,9 @@ import { Split } from "./charts/Split";
 import { Sure } from "./charts/Sure";
 import { Waterfall } from "./charts/Waterfall";
 
+/** What is chosen on a chart: the person, and every slider's value. */
+export interface Again { memberKey?: string; sliders?: Record<string, string> }
+
 export interface ChartBlockProps {
   chart: "waterfall" | "split" | "lots" | "compare" | "line" | "month" | "sure";
   points: Point[];
@@ -14,8 +17,8 @@ export interface ChartBlockProps {
   tabs?: { key: string; label: string; on: boolean }[];
   sliders?: Slider[];
   staticMode?: boolean;
-  onTabChange?: (key: string) => void;
-  onSliderChange?: (key: string, value: string) => void;
+  busy?: boolean;
+  onAgain?: (again: Again) => void;
 }
 
 export function Chart({
@@ -25,8 +28,8 @@ export function Chart({
   tabs,
   sliders,
   staticMode = false,
-  onTabChange,
-  onSliderChange,
+  busy = false,
+  onAgain,
 }: ChartBlockProps) {
   const [sliderValues, setSliderValues] = useState<Record<string, string>>({});
   const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -38,13 +41,24 @@ export function Chart({
     };
   }, []);
 
+  // A new answer brings its own values. Keep only what is still being moved.
+  useEffect(() => {
+    setSliderValues(moved => Object.fromEntries(Object.entries(moved).filter(([key]) => timersRef.current[key])));
+  }, [sliders]);
+
+  const again = (memberKey?: string, moved?: Record<string, string>): Again => ({
+    memberKey: memberKey ?? tabs?.find(t => t.on)?.key,
+    sliders: sliders?.length ? Object.fromEntries(sliders.map(s => [s.key, moved?.[s.key] ?? sliderValues[s.key] ?? s.value])) : undefined,
+  });
+
   const handleSliderInput = (s: Slider, nextValue: string) => {
     setSliderValues(prev => ({ ...prev, [s.key]: nextValue }));
     if (timersRef.current[s.key]) {
       clearTimeout(timersRef.current[s.key]);
     }
     timersRef.current[s.key] = setTimeout(() => {
-      onSliderChange?.(s.key, nextValue);
+      delete timersRef.current[s.key];
+      onAgain?.(again(undefined, { [s.key]: nextValue }));
     }, 300);
   };
 
@@ -58,7 +72,8 @@ export function Chart({
               type="button"
               tabIndex={staticMode ? -1 : undefined}
               aria-pressed={t.on}
-              onClick={() => onTabChange?.(t.key)}
+              disabled={busy}
+              onClick={() => onAgain?.(again(t.key))}
             >
               {t.label}
             </button>
@@ -85,6 +100,7 @@ export function Chart({
                 max={s.max}
                 step={s.step}
                 value={val}
+                disabled={busy}
                 aria-label={s.label}
                 style={{ "--mira-f": `${pct}%`, "--f": `${pct}%` } as CSSProperties}
                 onChange={e => handleSliderInput(s, e.target.value)}

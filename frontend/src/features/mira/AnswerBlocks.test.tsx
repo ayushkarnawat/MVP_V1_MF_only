@@ -117,7 +117,7 @@ describe("Packet F2: AnswerBlocks and ReceiptSheet", () => {
 
   it("only the last slider move is shown", () => {
     vi.useFakeTimers();
-    const onSliderChange = vi.fn();
+    const onAgain = vi.fn();
     render(
       <Chart
         chart="lots"
@@ -134,7 +134,7 @@ describe("Packet F2: AnswerBlocks and ReceiptSheet", () => {
             shown: "₹2,00,000",
           },
         ]}
-        onSliderChange={onSliderChange}
+        onAgain={onAgain}
       />,
     );
 
@@ -148,8 +148,8 @@ describe("Packet F2: AnswerBlocks and ReceiptSheet", () => {
       vi.advanceTimersByTime(300);
     });
 
-    expect(onSliderChange).toHaveBeenCalledTimes(1);
-    expect(onSliderChange).toHaveBeenCalledWith("amount", "250000");
+    expect(onAgain).toHaveBeenCalledTimes(1);
+    expect(onAgain).toHaveBeenCalledWith({ memberKey: undefined, sliders: { amount: "250000" } });
   });
 
   it("server text with <b> shows as text", () => {

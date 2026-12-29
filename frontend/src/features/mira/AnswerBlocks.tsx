@@ -1,4 +1,4 @@
-import { Chart } from "./blocks/Chart";
+import { type Again, Chart } from "./blocks/Chart";
 import { Figure } from "./blocks/Figure";
 import { Missing } from "./blocks/Missing";
 import { NextRow } from "./blocks/NextRow";
@@ -11,8 +11,8 @@ export interface AnswerBlocksProps {
   blocks: Block[];
   staticMode?: boolean;
   onAction?: (d: Do) => void;
-  onTabChange?: (key: string) => void;
-  onSliderChange?: (key: string, value: string) => void;
+  busy?: boolean;
+  onAgain?: (again: Again) => void;
 }
 
 /** A sentence under a list of figures stands a little apart (12 or 14 px in the approved screens, so 13). */
@@ -23,8 +23,8 @@ export function AnswerBlocks({
   blocks,
   staticMode = false,
   onAction,
-  onTabChange,
-  onSliderChange,
+  busy,
+  onAgain,
 }: AnswerBlocksProps) {
   return (
     <div className="mira-aa">
@@ -62,8 +62,8 @@ export function AnswerBlocks({
                 tabs={block.tabs}
                 sliders={block.sliders}
                 staticMode={staticMode}
-                onTabChange={onTabChange}
-                onSliderChange={onSliderChange}
+                busy={busy}
+                onAgain={onAgain}
               />
             );
           case "quote":

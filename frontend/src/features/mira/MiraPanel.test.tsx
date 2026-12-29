@@ -303,7 +303,8 @@ describe("Packet F1: MiraPanel and doors", () => {
     expect(ask.mock.calls[2][0].page.member_id).toBeNull();
     fireEvent.change(screen.getByRole("slider", { name: "Amount" }), { target: { value: "70" } });
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(4));
-    expect(ask.mock.calls[3][0]).toMatchObject({ text: "Why did my total change?", sliders: { amount: "70" }, source: "button" });
+    expect(ask.mock.calls[3][0]).toMatchObject({ text: "Why did my total change?", sliders: { amount: "70" }, source: "button", page: { member_id: null } });
+    expect(ask.mock.calls[1][0].sliders).toEqual({ amount: "50" });
     expect(ask.mock.calls[2][1].signal.aborted).toBe(true);
   });
 
@@ -316,6 +317,16 @@ describe("Packet F1: MiraPanel and doors", () => {
     vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(ENABLED_STATUS);
     fireEvent.click(screen.getByRole("button", { name: /Ask Mira/ }));
     expect(await screen.findByRole("complementary", { name: "Mira panel" })).toBeInTheDocument();
+  });
+
+  it("the server's own words are shown, and a daily limit has no Try again", async () => {
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(ENABLED_STATUS);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ code: "limit_reached", message: "That was your last question for today." }), { status: 429 }));
+    render(<TestHarness />);
+    fireEvent.click(await screen.findByRole("button", { name: "Door Wealth" }));
+    expect(await screen.findByText("That was your last question for today.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   // [RF]

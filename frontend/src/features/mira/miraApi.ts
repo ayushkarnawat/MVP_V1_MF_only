@@ -1,8 +1,14 @@
-import { API_BASE_URL, ApiError, parseErrorDetail } from "../../lib/apiClient";
+import { API_BASE_URL, ApiError } from "../../lib/apiClient";
 import { getToken } from "../auth/session";
 import type { Briefing, MiraStatus, Receipt, Turn, TurnIn } from "./types";
 
 export const STREAM_TIMEOUT_MS = 20_000;
+
+/** Mira's errors are {code, message}, plain or inside "detail". */
+async function toError(res: Response): Promise<ApiError> {
+  const body = (await res.json().catch(() => null)) as { detail?: unknown; code?: unknown } | null;
+  return new ApiError(res.status, body?.code ? body : (body?.detail ?? `Request failed with status ${res.status}`));
+}
 
 async function miraFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const token = getToken();
@@ -15,8 +21,7 @@ async function miraFetch(path: string, options: RequestInit = {}): Promise<Respo
     headers,
   });
   if (!res.ok) {
-    const detail = await parseErrorDetail(res);
-    throw new ApiError(res.status, detail);
+    throw await toError(res);
   }
   return res;
 }
@@ -117,8 +122,7 @@ export const askMira = async (
     });
 
     if (!res.ok) {
-      const detail = await parseErrorDetail(res);
-      throw new ApiError(res.status, detail);
+      throw await toError(res);
     }
 
     const contentType = res.headers.get("Content-Type") ?? "";
