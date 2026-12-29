@@ -86,7 +86,7 @@ describe("Packet F7: Jobs, SafePassword, DropAnywhere, Activity", () => {
       />,
     );
 
-    const input = screen.getByLabelText("Password") as HTMLInputElement;
+    const input = screen.getByLabelText("Password", { selector: "input" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: secret } });
     fireEvent.submit(input.closest("form")!);
 
@@ -116,7 +116,7 @@ describe("Packet F7: Jobs, SafePassword, DropAnywhere, Activity", () => {
       />,
     );
 
-    const input = screen.getByLabelText("Password") as HTMLInputElement;
+    const input = screen.getByLabelText("Password", { selector: "input" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "wrong" } });
     fireEvent.submit(input.closest("form")!);
 

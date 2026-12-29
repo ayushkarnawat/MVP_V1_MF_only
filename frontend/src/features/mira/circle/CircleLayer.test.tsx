@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LineAreaChart } from "@/components/ui/charts/line-area-chart";
@@ -268,6 +268,36 @@ describe("Packet F6: CircleLayer and pickRange", () => {
     expect(postSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("a pause in the middle of a handle drag keeps the handle, and the range stays on the chart after the answer", async () => {
+    const postSpy = vi.spyOn(miraApi, "postPoints").mockResolvedValue(SAMPLE_CIRCLE_TURN);
+    renderWithMira(
+      <div style={{ position: "relative", width: 600, height: 300 }}>
+        <CircleLayer chart="home_wealth" series={buildThreeCloseLines().slice(0, 1)} toX={i => 40 + i * 30} toY={v => v} width={600} height={300} />
+      </div>,
+    );
+    const btn = await screen.findByRole("button", { name: /Circle to ask/i });
+    fireEvent.keyDown(btn.closest("[data-mira-circle]")!.parentElement!, { key: "c" });
+    screen.getByTestId("mira-circle-overlay").getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 300, right: 600, bottom: 300, x: 0, y: 0, toJSON: () => {} });
+    const handle = screen.getByRole("slider", { name: "To" });
+    vi.useFakeTimers();
+    fireEvent.pointerDown(handle, { clientX: 370, clientY: 80, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 400, clientY: 80, pointerId: 1 });
+    await act(async () => { vi.advanceTimersByTime(400); });
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(handle).toBeInTheDocument();
+    fireEvent.pointerMove(window, { clientX: 460, clientY: 80, pointerId: 1 });
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(postSpy).toHaveBeenCalledTimes(2);
+    const [first, second] = postSpy.mock.calls.map(call => call[0]);
+    expect(second.from).toBe(first.from);
+    expect(second.to > first.to).toBe(true);
+    vi.useRealTimers();
+    // The first Esc is for the layer: Mira stays open and the range stays marked.
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByTestId("mira-circle-overlay")).toBeNull();
+    expect(screen.getByTestId("mira-circle-mark")).toHaveStyle({ pointerEvents: "none" });
+  });
+
   it("the button can be pressed while the layer is awake, and Enter on it never asks", async () => {
     const postSpy = vi.spyOn(miraApi, "postPoints").mockResolvedValue(SAMPLE_CIRCLE_TURN);
     const series = buildThreeCloseLines().slice(0, 1);
@@ -302,8 +332,8 @@ describe("Packet F6: CircleLayer and pickRange", () => {
     renderWithMira(
       <HistoryChart
         points={[
-          { month: "2025-10", value: 100000, valueText: "100000", invested: 90000, investedText: "90000", partial: false },
-          { month: "2025-11", value: 110000, valueText: "110000", invested: 90000, investedText: "90000", partial: false },
+          { month: "2025-10", value: 100000, valueText: "100000", invested: 90000, investedText: "90000", partial: false, missing: [] },
+          { month: "2025-11", value: 110000, valueText: "110000", invested: 90000, investedText: "90000", partial: false, missing: [] },
         ]}
         onSelectMonth={onMonth}
         selectedMonth={null}
@@ -353,7 +383,26 @@ describe("Packet F6: CircleLayer and pickRange", () => {
     expect(screen.getByTestId("mira-circle-overlay")).toBeInTheDocument();
   });
 
-  it("sends the right body to /mira/points for a family and for one member, and a late first answer does not replace the second", async () => {
+  it("a late first answer does not replace the second", async () => {
+    const answers: ((t: Turn) => void)[] = [];
+    vi.spyOn(miraApi, "postPoints").mockImplementation(() => new Promise<Turn>(r => { answers.push(r); }));
+    function Probe() {
+      const { openMira } = useMira();
+      const ask = (to: string) => openMira({ points: { chart: "home_wealth", series: "alpha", member_id: null, from: "2026-01-01", to }, dates: ["2026-01-01", "2026-01-02", "2026-01-03"] });
+      return <><button type="button" onClick={() => ask("2026-01-02")}>One</button><button type="button" onClick={() => ask("2026-01-03")}>Two</button></>;
+    }
+    renderWithMira(<Probe />);
+    fireEvent.click(await screen.findByRole("button", { name: "One" }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Two" }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => { answers[1]({ ...SAMPLE_CIRCLE_TURN, id: "tc-2", question: "Second answer" }); });
+    await act(async () => { answers[0]({ ...SAMPLE_CIRCLE_TURN, id: "tc-1", question: "Late first answer" }); });
+    expect(screen.getByText("Second answer")).toBeInTheDocument();
+    expect(screen.queryByText("Late first answer")).toBeNull();
+  });
+
+  it("sends the right body to /mira/points for a family and for one member, and an answer from another scope is gone", async () => {
     let resolveFirst!: (t: Turn) => void;
     let resolveSecond!: (t: Turn) => void;
     const postSpy = vi

@@ -58,6 +58,10 @@ export function CircleLayer({
   const touchOrigin = useRef<{ x: number; y: number } | null>(null);
   const handleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingHandleRef = useRef<{ seriesKey: string; fromIndex: number; toIndex: number } | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  /** The range the drawn circle stands for. When the range moves, the drawing no longer fits it. */
+  const drawnRef = useRef<string | null>(null);
 
   const hasDates = (dates !== undefined && dates.length > 0) || series.some(s => (s.points?.length ?? 0) > 0);
 
@@ -95,15 +99,31 @@ export function CircleLayer({
     [dates, resolvedSeries],
   );
 
+  const marked = circleRange?.chart === chart;
   useEffect(() => {
-    if (circleRange && circleRange.chart === chart) {
-      setSelected({
-        seriesKey: circleRange.series,
-        fromIndex: circleRange.fromIndex,
-        toIndex: circleRange.toIndex,
-      });
+    if (!circleRange || circleRange.chart !== chart) {
+      setSelected(null);
+      setShape([]);
+      return;
     }
+    const { series: seriesKey, fromIndex, toIndex } = circleRange;
+    setSelected({ seriesKey, fromIndex, toIndex });
+    if (drawnRef.current !== `${seriesKey}:${fromIndex}:${toIndex}`) setShape([]);
   }, [circleRange, chart]);
+
+  // A first tap counts only while the layer is awake.
+  useEffect(() => { if (!active) setTapStart(null); }, [active]);
+
+  const selectMiddle = useCallback(() => {
+    const primary = resolvedSeries[0];
+    if (!primary || primary.points.length < 2) return;
+    const mid = Math.floor(primary.points.length / 2);
+    setSelected({
+      seriesKey: primary.key,
+      fromIndex: Math.max(0, mid - 1),
+      toIndex: Math.min(primary.points.length - 1, mid + 1),
+    });
+  }, [resolvedSeries]);
 
   useEffect(() => {
     if (!status?.enabled || !hasDates || !registerCircleChart) return;
@@ -143,10 +163,12 @@ export function CircleLayer({
       const from = found.points[lo].at;
       const to = found.points[hi].at;
       setSelected({ seriesKey, fromIndex: lo, toIndex: hi });
+      if (!replace) drawnRef.current = `${seriesKey}:${lo}:${hi}`;
       setCircleRange?.({ chart, series: seriesKey, fromIndex: lo, toIndex: hi });
       setAmbiguous(null);
       setMessage(null);
-      setActive(false);
+      // Moving an end asks again, but the hand is still at work: only a new circle puts the layer to sleep.
+      if (!replace) setActive(false);
       onRange?.({ series: seriesKey, from, to });
       openMira({
         points: {
@@ -197,19 +219,22 @@ export function CircleLayer({
   const finishShape = useCallback(
     (pts: [number, number][]) => {
       if (pts.length < 4) {
-        // Treat as a tap: pick nearest point on the first series.
-        const target = resolvedSeries[0];
-        if (!target || target.points.length === 0) return;
-        const [px] = pts[0] ?? [0, 0];
+        // A tap: the first one takes the nearest line, the second one stays on it.
+        const [px, py] = pts[0] ?? [0, 0];
+        let target: (typeof resolvedSeries)[number] | undefined;
         let bestIdx = 0;
         let bestDist = Infinity;
-        target.points.forEach((pt, idx) => {
-          const d = Math.abs(pt.x - px);
-          if (d < bestDist) {
-            bestDist = d;
-            bestIdx = idx;
-          }
-        });
+        for (const s of tapStart ? resolvedSeries.filter(item => item.key === tapStart.seriesKey) : resolvedSeries) {
+          s.points.forEach((pt, idx) => {
+            const d = tapStart ? Math.abs(pt.x - px) : Math.hypot(pt.x - px, pt.y - py);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = idx;
+              target = s;
+            }
+          });
+        }
+        if (!target) return;
         if (!tapStart) {
           setTapStart({ seriesKey: target.key, index: bestIdx });
           setMessage(null);
@@ -280,17 +305,19 @@ export function CircleLayer({
         setMessage(null);
       }
     };
-    window.addEventListener("keydown", onEsc);
-    return () => window.removeEventListener("keydown", onEsc);
+    // Before the panel hears it: the first Esc is for the layer, the next one closes Mira.
+    window.addEventListener("keydown", onEsc, true);
+    return () => window.removeEventListener("keydown", onEsc, true);
   }, [active]);
 
-  // Long press (500 ms without moving > 10 px) and key C work on the whole chart via parentElement.
+  // Long press (500 ms without moving > 10 px) on the whole chart. An effect of its own: the chart draws itself
+  // again under the finger, and that must not stop the clock.
   useEffect(() => {
     const parent = containerRef.current?.parentElement ?? null;
     if (!parent || !status?.enabled || !hasDates) return;
 
     const onTouchStart = (e: globalThis.PointerEvent) => {
-      if (active || e.pointerType !== "touch") return;
+      if (activeRef.current || e.pointerType !== "touch") return;
       touchOrigin.current = { x: e.clientX, y: e.clientY };
       longPressTimer.current = setTimeout(() => {
         longPressTimer.current = null;
@@ -315,21 +342,32 @@ export function CircleLayer({
       touchOrigin.current = null;
     };
 
+    parent.addEventListener("pointerdown", onTouchStart);
+    parent.addEventListener("pointermove", onTouchMove);
+    parent.addEventListener("pointerup", onTouchEnd);
+    parent.addEventListener("pointercancel", onTouchEnd);
+    return () => {
+      onTouchEnd();
+      parent.removeEventListener("pointerdown", onTouchStart);
+      parent.removeEventListener("pointermove", onTouchMove);
+      parent.removeEventListener("pointerup", onTouchEnd);
+      parent.removeEventListener("pointercancel", onTouchEnd);
+    };
+  }, [status?.enabled, hasDates]);
+
+  // The keys: C wakes the layer, the arrows move the range, Enter asks.
+  useEffect(() => {
+    const parent = containerRef.current?.parentElement ?? null;
+    if (!parent || !status?.enabled || !hasDates) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const targetEl = e.target as HTMLElement | null;
       if (!active && (e.key === "c" || e.key === "C")) {
         if (targetEl && /^(INPUT|TEXTAREA|SELECT)$/.test(targetEl.tagName)) return;
         e.preventDefault();
         setActive(true);
-        const primary = resolvedSeries[0];
-        if (primary && primary.points.length >= 2) {
-          const mid = Math.floor(primary.points.length / 2);
-          setSelected({
-            seriesKey: primary.key,
-            fromIndex: Math.max(0, mid - 1),
-            toIndex: Math.min(primary.points.length - 1, mid + 1),
-          });
-        }
+        selectMiddle();
         return;
       }
 
@@ -361,23 +399,9 @@ export function CircleLayer({
       }
     };
 
-    parent.addEventListener("pointerdown", onTouchStart);
-    parent.addEventListener("pointermove", onTouchMove);
-    parent.addEventListener("pointerup", onTouchEnd);
-    parent.addEventListener("pointercancel", onTouchEnd);
     parent.addEventListener("keydown", onKeyDown);
-    return () => {
-      if (longPressTimer.current) {
-        clearTimeout(longPressTimer.current);
-        longPressTimer.current = null;
-      }
-      parent.removeEventListener("pointerdown", onTouchStart);
-      parent.removeEventListener("pointermove", onTouchMove);
-      parent.removeEventListener("pointerup", onTouchEnd);
-      parent.removeEventListener("pointercancel", onTouchEnd);
-      parent.removeEventListener("keydown", onKeyDown);
-    };
-  }, [active, status?.enabled, hasDates, resolvedSeries, selected, commitRange]);
+    return () => parent.removeEventListener("keydown", onKeyDown);
+  }, [active, status?.enabled, hasDates, resolvedSeries, selected, commitRange, selectMiddle]);
 
   if (!status?.enabled || !hasDates) return null;
 
@@ -398,10 +422,13 @@ export function CircleLayer({
           className="mira-pl"
           type="button"
           aria-pressed={active}
-          onClick={() => {
-            setActive(prev => !prev);
+          onClick={e => {
+            setActive(!active);
             setMessage(null);
             setAmbiguous(null);
+            setShape([]);
+            // Opened with a key (no pointer): give a range whose two ends can be reached with Tab.
+            if (!active && e.detail === 0 && !selected) selectMiddle();
           }}
           style={{ position: "absolute", right: 22, top: 20, zIndex: 4, font: "600 13.5px/1.3 var(--mira-b)" }}
         >
@@ -421,18 +448,18 @@ export function CircleLayer({
           {copy.circleToAsk}
         </button>
 
-        {active && (
+        {(active || marked) && (
           <svg
             ref={svgRef}
-            data-testid="mira-circle-overlay"
+            data-testid={active ? "mira-circle-overlay" : "mira-circle-mark"}
             viewBox={`0 0 ${width} ${height}`}
             style={{
               position: "absolute",
               inset: 0,
               width: "100%",
               height: "100%",
-              touchAction: "none",
-              cursor: "crosshair",
+              // Asleep the drawing only shows: the chart under it keeps its hover, clicks and scrolling.
+              ...(active ? { touchAction: "none", cursor: "crosshair" } : { pointerEvents: "none" }),
               zIndex: 3,
             }}
             onPointerDown={handlePointerDown}
@@ -450,12 +477,13 @@ export function CircleLayer({
                 color={activeSeries.color}
                 fromLabel={copy.circleFrom}
                 toLabel={copy.circleTo}
-                onChange={(fromIdx, toIdx) => scheduleHandleAsk(activeSeries.key, fromIdx, toIdx)}
+                onChange={(fromIdx, toIdx) => { setShape([]); scheduleHandleAsk(activeSeries.key, fromIdx, toIdx); }}
                 onCommit={flushHandleAsk}
               />
             )}
             {pathD && (
               <path
+                pointerEvents="none"
                 id="mira-czl"
                 fill="rgba(34,197,94,.14)"
                 stroke="#22C55E"

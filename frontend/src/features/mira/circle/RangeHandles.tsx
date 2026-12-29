@@ -33,10 +33,10 @@ export function RangeHandles({
   const rectX = Math.min(startPt.x, endPt.x);
   const rectWidth = Math.max(0, Math.abs(endPt.x - startPt.x));
 
-  const indexFromClientX = (clientX: number, svg: SVGSVGElement | null): number => {
-    if (!svg || points.length <= 1) return 0;
+  const indexFromClientX = (clientX: number, svg: SVGSVGElement | null): number | null => {
+    if (!svg || points.length <= 1) return null;
     const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0) return 0;
+    if (rect.width <= 0) return null;   // not on the screen any more: no place to read
     const viewBox = svg.viewBox?.baseVal;
     const vbWidth = viewBox && viewBox.width > 0 ? viewBox.width : rect.width;
     const svgX = ((clientX - rect.left) / rect.width) * vbWidth;
@@ -63,6 +63,7 @@ export function RangeHandles({
     }
     const onMove = (ev: globalThis.PointerEvent) => {
       const idx = indexFromClientX(ev.clientX, svg);
+      if (idx === null) return;
       if (which === "from") {
         onChange(Math.min(idx, hi), hi);
       } else {
@@ -114,7 +115,7 @@ export function RangeHandles({
         aria-valuemax={points.length - 1}
         aria-valuenow={lo}
         aria-valuetext={startPt.at}
-        style={{ cursor: "ew-resize" }}
+        style={{ cursor: "ew-resize", pointerEvents: "auto", touchAction: "none" }}
         onPointerDown={handleDrag("from")}
         onKeyDown={handleKey("from")}
       />
@@ -130,7 +131,7 @@ export function RangeHandles({
         aria-valuemax={points.length - 1}
         aria-valuenow={hi}
         aria-valuetext={endPt.at}
-        style={{ cursor: "ew-resize" }}
+        style={{ cursor: "ew-resize", pointerEvents: "auto", touchAction: "none" }}
         onPointerDown={handleDrag("to")}
         onKeyDown={handleKey("to")}
       />

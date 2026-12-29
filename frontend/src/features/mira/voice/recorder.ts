@@ -20,7 +20,7 @@ export async function startRecording(handlers: {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (err) {
-    const name = err instanceof Error ? err.name : "";
+    const name = (err as { name?: string } | null)?.name ?? "";   // a DOMException is not an Error everywhere
     if (name === "NotAllowedError" || name === "PermissionDeniedError") {
       handlers.onError("denied");
     } else {

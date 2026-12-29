@@ -142,7 +142,8 @@ export function AnswerBlocks({
           />
         );
       default:
-        return <p key={index}>{block.plain}</p>;
+        // A kind this version does not know yet.
+        return <p key={index}>{(block as Block).plain}</p>;
     }
   });
 

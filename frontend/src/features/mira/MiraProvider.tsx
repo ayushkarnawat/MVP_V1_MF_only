@@ -233,6 +233,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     setStreamError(null);
     setActiveHighlight(null);
     setLastCircle(null);
+    setCircleRange(null);
     if (hadConversation) {
       setScopeNotice(copy.scopeResetNotice.replace("{who}", whoLabel));
     }
@@ -478,6 +479,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     setStreaming(false);
     setPendingQuestion(null);
     setActiveHighlight(null);
+    setCircleRange(null);
   }, []);
 
   // Back to the button that opened Mira. The top bar's own button was away while Mira was open, so find the new one.
@@ -501,6 +503,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     setScopeNotice(null);
     setActiveHighlight(null);
     setLastCircle(null);
+    setCircleRange(null);
   }, []);
 
   const failedWords = useCallback((err: unknown) =>
@@ -598,7 +601,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         to: best.to,
         ...(reg.schemeId ? { scheme_id: reg.schemeId } : {}),
       },
-      reg.dates,
+      // The places count along this one line, which may have gaps the chart's own dates do not have.
+      reg.series.find(s => s.key === best.series)?.points.map(p => p.at) ?? reg.dates,
       lastCircleRef.current?.turnId,
     );
   }, [runPoints, viewMode, memberId]);
@@ -613,7 +617,10 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         const updated = await setPreferences({ language: nextLang });
         setStatus(updated);
         const lastTurn = [...turns].reverse().find(t => t.id !== "briefing");
-        if (lastTurn) {
+        const circle = lastCircleRef.current;
+        if (lastTurn && circle?.turnId === lastTurn.id) {
+          runPoints(circle.body, circle.dates, circle.turnId);   // the server answers in the language just saved
+        } else if (lastTurn) {
           runAsk(lastTurn.question, undefined, { replace: lastTurn.id, language: nextLang });
         }
       } catch (err) {
@@ -623,7 +630,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         setLanguageBusy(false);
       }
     },
-    [status, languageBusy, turns, runAsk, showToast, failedWords],
+    [status, languageBusy, turns, runAsk, runPoints, showToast, failedWords],
   );
 
   const value = useMemo<UseMiraValue>(

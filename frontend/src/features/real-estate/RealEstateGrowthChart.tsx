@@ -392,7 +392,7 @@ export function RealEstateGrowthChart({ data }: RealEstateGrowthChartProps) {
       </div>
 
       <div data-testid="re-growth-chart" className="mt-4 w-full min-w-0 overflow-hidden">
-        <div role="img" aria-label={copy.growthHeading} className="w-full min-w-0">
+        <div role="group" aria-label={copy.growthHeading} className="w-full min-w-0">
           <div style={{ width: "100%", height: CHART_HEIGHT }}>
             <ParentSize debounceTime={10}>
               {({ width: parentWidth }) => (

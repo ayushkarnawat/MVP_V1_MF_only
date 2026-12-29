@@ -1,17 +1,17 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ScopeContext } from "../../shell/scope/ScopeContext";
-import * as miraApi from "./miraApi";
-import { MiraPanel } from "./MiraPanel";
-import { MiraProvider, useMira } from "./MiraProvider";
-import type { MiraStatus, Turn } from "./types";
-import { Heard } from "./voice/Heard";
-import { stopSpeaking } from "./voice/speak";
-import { TalkButton } from "./voice/TalkButton";
-import { VoiceChat } from "./voice/VoiceChat";
+import { ScopeContext } from "../../../shell/scope/ScopeContext";
+import * as miraApi from "../miraApi";
+import { MiraPanel } from "../MiraPanel";
+import { MiraProvider, useMira } from "../MiraProvider";
+import type { MiraStatus, Turn } from "../types";
+import { Heard } from "./Heard";
+import { stopSpeaking } from "./speak";
+import { TalkButton } from "./TalkButton";
+import { VoiceChat } from "./VoiceChat";
 
-vi.mock("../notifications/useNotifications", () => ({
+vi.mock("../../notifications/useNotifications", () => ({
   useNotifications: () => ({
     items: [],
     unread: 0,
@@ -22,7 +22,7 @@ vi.mock("../notifications/useNotifications", () => ({
   }),
 }));
 
-vi.mock("../auth/AuthContext", () => ({
+vi.mock("../../auth/AuthContext", () => ({
   useAuth: () => ({ me: { user_id: "u-1" } }),
   useOptionalAuth: () => ({ me: { user_id: "u-1" } }),
 }));

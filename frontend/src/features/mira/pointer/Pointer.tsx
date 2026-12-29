@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { buildPointerPath } from "./path";
 
 type Box = [number, number, number, number];
@@ -18,6 +18,10 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
     h: typeof window !== "undefined" ? window.innerHeight : 900,
   }));
 
+  // The callers pass new functions with every drawing. The search and the path must not start again for that.
+  const calls = useRef({ onMissing, onDismiss });
+  calls.current = { onMissing, onDismiss };
+
   useEffect(() => {
     if (!card) return;
     const isReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -33,13 +37,14 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
       target.scrollIntoView?.({ behavior: isReduced ? "auto" : "smooth", block: "nearest" });
       const update = () => {
         if (!target.isConnected) {
-          onDismiss?.();
+          calls.current.onDismiss?.();
           return;
         }
-        setViewport({ w: window.innerWidth, h: window.innerHeight });
+        setViewport(old => (old.w === window.innerWidth && old.h === window.innerHeight ? old : { w: window.innerWidth, h: window.innerHeight }));
         const rect = target.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
-          setBox([rect.left, rect.top, rect.width, rect.height]);
+          const next: Box = [rect.left, rect.top, rect.width, rect.height];
+          setBox(old => (old && old.every((v, i) => v === next[i]) ? old : next));
         }
       };
       update();
@@ -48,11 +53,7 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
 
       let observer: MutationObserver | undefined;
       if (typeof MutationObserver !== "undefined" && document.body) {
-        observer = new MutationObserver(() => {
-          if (!target.isConnected) {
-            onDismiss?.();
-          }
-        });
+        observer = new MutationObserver(update);   // data that loads above the card moves it
         observer.observe(document.body, { childList: true, subtree: true });
       }
 
@@ -68,13 +69,15 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
         rafId = requestAnimationFrame(step);
       }
 
-      const dismissOnClick = () => onDismiss?.();
-      const dismissOnEsc = (e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-          onDismiss?.();
-        }
+      const dismissOnClick = (e: globalThis.PointerEvent) => {
+        // In Mira's own box the user may be saying "go".
+        if (e.target instanceof Element && e.target.closest(".mira-mp")) return;
+        calls.current.onDismiss?.();
       };
-      window.addEventListener("pointerdown", dismissOnClick, { once: true });
+      const dismissOnEsc = (e: KeyboardEvent) => {
+        if (e.key === "Escape") calls.current.onDismiss?.();
+      };
+      window.addEventListener("pointerdown", dismissOnClick);
       window.addEventListener("keydown", dismissOnEsc);
 
       undo = () => {
@@ -96,7 +99,7 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
       } else if (++tries < 25) {
         timer = setTimeout(look, 200);
       } else {
-        onMissing?.(card);
+        calls.current.onMissing?.(card);
       }
     };
 
@@ -108,7 +111,7 @@ export function Pointer({ card, onMissing, onDismiss }: PointerProps) {
       setBox(null);
       setProgress(0);
     };
-  }, [card, onMissing, onDismiss]);
+  }, [card]);
 
   if (!box) return null;
 

@@ -8,7 +8,6 @@ import { CloseIcon, MiraRingSvg, PlusIcon, SendIcon, VoiceIcon } from "../Icons"
 import { LanguageMenu } from "../LanguageMenu";
 import { Dots } from "../lives/Dots";
 import { LivesPanel } from "../lives/LivesPanel";
-import { CloseIcon, MiraRingSvg } from "../Icons";
 import { PaperTile } from "../jobs/PaperTile";
 import { PanelHeader } from "../PanelHeader";
 import { CompareApps } from "../sheets/CompareApps";
@@ -22,7 +21,8 @@ import { Toast } from "../Toast";
 import { Heard } from "../voice/Heard";
 import { TalkButton } from "../voice/TalkButton";
 import { WideSheetView } from "../WideSheet";
-import type { GalleryCase, Mark, Paper } from "../uiTypes";
+import type { Paper } from "../types";
+import type { GalleryCase, Mark } from "../uiTypes";
 import { getGalleryCase } from "./cases";
 import { LiveCircleDemo, LiveSayDemo } from "./LiveDemos";
 import "../mira.css";
@@ -317,7 +317,7 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
           </div>
         )}
         {item.phoneShot && <div className="mira-dim"></div>}
-        {item.highlightBox && <div className="mira-lit" style={place(item.highlightBox)} />}
+        {item.highlightBox && !item.brochure && <div className="mira-lit" style={place(item.highlightBox)} />}
         {item.lasso && (
           <svg className="mira-las" viewBox="0 0 988 900">
             <path
@@ -550,6 +550,7 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
             )}
           </>
         )}
+        {item.highlightBox && item.brochure && <div className="mira-lit" style={place(item.highlightBox)} />}
         {item.talkButton && <TalkButton staticMode />}
         {item.toast && <Toast toast={item.toast} />}
       </div>

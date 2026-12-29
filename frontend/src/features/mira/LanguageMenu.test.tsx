@@ -150,13 +150,13 @@ describe("Packet F11: LanguageMenu and copy.ts", () => {
 
     renderWithProvider();
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(await screen.findByText("Your total is up ₹84,000.")).toBeInTheDocument();
+    expect(await screen.findByText("Your total is up ₹84,000.", { selector: ".mira-aa *" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /English/i }));
     fireEvent.click(screen.getByText("हिन्दी"));
 
     await waitFor(() => expect(prefSpy).toHaveBeenCalledWith({ language: "hi" }));
     await waitFor(() => expect(askSpy).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText("आपकी कुल रकम ₹84,000 बढ़ी है।")).toBeInTheDocument();
+    expect(await screen.findByText("आपकी कुल रकम ₹84,000 बढ़ी है।", { selector: ".mira-aa *" })).toBeInTheDocument();
   });
 });

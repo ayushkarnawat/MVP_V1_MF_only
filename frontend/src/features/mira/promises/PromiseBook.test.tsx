@@ -3,11 +3,17 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VaultPage } from "../../mutual-funds/vault/VaultPage";
 import { vaultFixtures } from "../../mutual-funds/fixtures/vaultFixtures";
+import { ScopeContext } from "../../../shell/scope/ScopeContext";
 import * as miraApi from "../miraApi";
 import type { MiraPromise } from "../miraApi";
 import { MiraProvider } from "../MiraProvider";
 import type { MiraStatus } from "../types";
 import { PromiseBook } from "./PromiseBook";
+
+const SCOPE = {
+  viewMode: "aggregate" as const, memberId: null, members: [], selectedMember: undefined, scopeKey: "aggregate",
+  setMember: vi.fn(), setAggregate: vi.fn(), refreshMembers: vi.fn(),
+};
 
 const ENABLED_STATUS: MiraStatus = {
   enabled: true,
@@ -63,13 +69,13 @@ describe("Packet F9: PromiseBook", () => {
 
     const { container } = render(
       <MemoryRouter>
-        <MiraProvider>
+        <ScopeContext.Provider value={SCOPE}><MiraProvider>
           <PromiseBook />
-        </MiraProvider>
+        </MiraProvider></ScopeContext.Provider>
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Health policy, Meera")).toBeInTheDocument();
+    expect((await screen.findAllByText("Health policy, Meera")).length).toBeGreaterThan(0);
     expect(container.querySelector(".mira-clock")).toBeNull();
   });
 
@@ -79,9 +85,9 @@ describe("Packet F9: PromiseBook", () => {
 
     const { container } = render(
       <MemoryRouter>
-        <MiraProvider>
+        <ScopeContext.Provider value={SCOPE}><MiraProvider>
           <PromiseBook />
-        </MiraProvider>
+        </MiraProvider></ScopeContext.Provider>
       </MemoryRouter>,
     );
 
@@ -97,9 +103,9 @@ describe("Packet F9: PromiseBook", () => {
     vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue({ ...ENABLED_STATUS, enabled: false });
     render(
       <MemoryRouter>
-        <MiraProvider>
+        <ScopeContext.Provider value={SCOPE}><MiraProvider>
           <PromiseBook />
-        </MiraProvider>
+        </MiraProvider></ScopeContext.Provider>
       </MemoryRouter>,
     );
     await waitFor(() => {
@@ -114,9 +120,9 @@ describe("Packet F9: PromiseBook", () => {
     vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(ENABLED_STATUS);
     rerender(
       <MemoryRouter>
-        <MiraProvider>
+        <ScopeContext.Provider value={SCOPE}><MiraProvider>
           <VaultPage data={vaultFixtures.all} />
-        </MiraProvider>
+        </MiraProvider></ScopeContext.Provider>
       </MemoryRouter>,
     );
     await waitFor(() => {

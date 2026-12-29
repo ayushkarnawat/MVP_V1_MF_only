@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScopeContext } from "@/shell/scope/ScopeContext";
@@ -155,7 +155,7 @@ describe("Packet F10: Pointer and path", () => {
       test_version: false,
       blocks: [
         { type: "sentence", text: "It is under Tax & Gains.", plain: "It is under Tax & Gains." },
-        { type: "next", style: "foot", items: [{ label: "Go", primary: true, do: { kind: "open", href: "/tax", card: "mf-tax-tab" } }] },
+        { type: "next", style: "foot", plain: "", items: [{ label: "Go", primary: true, do: { kind: "open", href: "/tax", card: "mf-tax-tab" } }] },
       ],
     };
     const askSpy = vi.spyOn(miraApi, "askMira").mockResolvedValue(turnWithHighlight);
@@ -165,8 +165,10 @@ describe("Packet F10: Pointer and path", () => {
       const navigate = useNavigate();
       return (
         <div>
-          <a
-            href="/tax"
+          <ul>
+          {/* As on the real page: the mark sits on the list item, the link is inside. */}
+          <li
+            data-tab="tax-and-gains"
             data-mira-card="mf-tax-tab"
             ref={node => {
               if (node) {
@@ -183,6 +185,9 @@ describe("Packet F10: Pointer and path", () => {
                 });
               }
             }}
+          >
+          <a
+            href="/tax"
             onClick={e => {
               e.preventDefault();
               linkClick();
@@ -190,6 +195,8 @@ describe("Packet F10: Pointer and path", () => {
           >
             Tax &amp; Gains
           </a>
+          </li>
+          </ul>
           <button type="button" onClick={() => openMira({ ask: "Where is tax?" })}>
             Ask
           </button>
@@ -222,8 +229,8 @@ describe("Packet F10: Pointer and path", () => {
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "Ask" }));
-    await screen.findByText("It is under Tax & Gains.");
-    expect(document.querySelector(".mira-lit")).not.toBeNull();
+    await screen.findAllByText("It is under Tax & Gains.");
+    await waitFor(() => expect(document.querySelector(".mira-lit")).not.toBeNull());
 
     // First click anywhere clears the mark.
     fireEvent.pointerDown(document.body);
@@ -232,11 +239,12 @@ describe("Packet F10: Pointer and path", () => {
     // Pointing at the same card again works.
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     await screen.findAllByText("It is under Tax & Gains.");
-    expect(document.querySelector(".mira-lit")).not.toBeNull();
+    await waitFor(() => expect(document.querySelector(".mira-lit")).not.toBeNull());
 
     // Typing "go" clicks the safe link and sends nothing to the server.
     const callsBeforeGo = askSpy.mock.calls.length;
     const input = screen.getByLabelText("Ask Mira");
+    fireEvent.pointerDown(input);   // the press that puts the cursor in the box must not clear the mark
     fireEvent.change(input, { target: { value: "go" } });
     fireEvent.submit(input.closest("form")!);
     expect(linkClick).toHaveBeenCalledTimes(1);
@@ -245,7 +253,7 @@ describe("Packet F10: Pointer and path", () => {
     // Address change clears the mark.
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     await screen.findAllByText("It is under Tax & Gains.");
-    expect(document.querySelector(".mira-lit")).not.toBeNull();
+    await waitFor(() => expect(document.querySelector(".mira-lit")).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Other Page" }));
     expect(document.querySelector(".mira-lit")).toBeNull();
   });

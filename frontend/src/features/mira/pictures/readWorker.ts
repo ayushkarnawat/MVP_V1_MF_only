@@ -15,9 +15,10 @@ export interface PaddleCreateOptions {
   ortOptions: { backend: "wasm"; wasmPaths: string; numThreads: number };
 }
 
+interface PaddleItem { text: string; score: number; poly: number[][] }
 interface PaddleInstance {
-  recognize?: (image: ImageData | HTMLCanvasElement | Blob) => Promise<unknown>;
-  ocr?: (image: ImageData | HTMLCanvasElement | Blob) => Promise<unknown>;
+  predict: (image: HTMLCanvasElement) => Promise<{ items: PaddleItem[] }[]>;
+  dispose?: () => Promise<void>;
 }
 
 let cachedEngine: { lang: Lang; instance: PaddleInstance } | null = null;
@@ -70,7 +71,9 @@ async function getEngine(lang: Lang): Promise<PaddleInstance> {
   if (cachedEngine && cachedEngine.lang === lang) {
     return cachedEngine.instance;
   }
-  const mod = (await import("@paddleocr/paddleocr-js")) as {
+  await cachedEngine?.instance.dispose?.();
+  cachedEngine = null;
+  const mod = (await import("@paddleocr/paddleocr-js")) as unknown as {
     PaddleOCR: { create: (opts: PaddleCreateOptions) => Promise<PaddleInstance> };
   };
   const instance = await mod.PaddleOCR.create(buildOcrOptions(lang));
@@ -78,33 +81,16 @@ async function getEngine(lang: Lang): Promise<PaddleInstance> {
   return instance;
 }
 
-function extractLines(raw: unknown): OcrLine[] {
-  if (!Array.isArray(raw)) return [];
-  const out: OcrLine[] = [];
-  for (const item of raw) {
-    if (typeof item === "string") {
-      out.push({ text: maskSensitiveDigits(item) });
-    } else if (item && typeof item === "object") {
-      const rec = item as { text?: unknown; box?: unknown; score?: unknown; confidence?: unknown };
-      if (typeof rec.text === "string" && rec.text.trim()) {
-        out.push({
-          text: maskSensitiveDigits(rec.text),
-          box: Array.isArray(rec.box) ? (rec.box as number[][]) : undefined,
-          confidence: typeof rec.confidence === "number" ? rec.confidence : typeof rec.score === "number" ? rec.score : undefined,
-        });
-      }
-    }
-  }
-  return out;
+/** One line per piece of text, from top to bottom and left to right, already masked. */
+function extractLines(items: PaddleItem[]): OcrLine[] {
+  return items
+    .filter(item => item.text.trim())
+    .map(item => ({ text: maskSensitiveDigits(item.text), box: item.poly, confidence: item.score }));
 }
 
 export async function readPictureOnDevice(file: File, lang: Lang): Promise<OcrLine[]> {
   const engine = await getEngine(lang);
   const canvas = await imageToCleanCanvas(file);
-  const raw = engine.recognize
-    ? await engine.recognize(canvas)
-    : engine.ocr
-      ? await engine.ocr(canvas)
-      : [];
-  return extractLines(raw);
+  const [result] = await engine.predict(canvas);
+  return extractLines(result?.items ?? []);
 }

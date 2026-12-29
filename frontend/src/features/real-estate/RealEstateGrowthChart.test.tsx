@@ -13,7 +13,7 @@ it("growth chart renders three series (R12)", () => {
   expect(screen.getByRole("button", { name: "Both" })).toHaveAttribute("aria-pressed", "true");
   const chart = screen.getByTestId("re-growth-chart");
   expect(chart.className).toContain("min-w-0");
-  expect(within(chart).getByRole("img", { name: "Growth over time" })).toBeInTheDocument();
+  expect(within(chart).getByRole("group", { name: "Growth over time" })).toBeInTheDocument();
   expect(within(chart).getAllByTestId("re-growth-series").map(line => line.getAttribute("data-key"))).toEqual(["gross_value", "net_value", "invested"]);
   expect(within(chart).getAllByTestId("re-growth-series")[2]).toHaveAttribute("data-curve", "step");
   const investedPath = within(chart).getByTestId("re-growth-path-invested");

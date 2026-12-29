@@ -27,7 +27,6 @@ export function canMiraGo(el: HTMLElement | null): boolean {
   const tag = el.tagName.toLowerCase();
   if (tag === "a") return true;
   if (el.getAttribute("role") === "tab") return true;
-  if (el.closest("[data-tab]") && tag !== "button") return true;
   return false;
 }
 
