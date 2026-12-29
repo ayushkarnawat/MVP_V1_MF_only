@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Literal
@@ -133,6 +134,7 @@ def _delete_imports(
     remove_member_ids: set[uuid.UUID],
     storage: FileStorage,
     background_tasks: BackgroundTasks | None = None,
+    before_commit: Callable[[Session, list[uuid.UUID]], None] | None = None,
 ) -> DeleteResult:
     import_ids = [i.id for i in imports]
     member_ids = list(dict.fromkeys(i.household_member_id for i in imports))
@@ -245,6 +247,8 @@ def _delete_imports(
     # section that the delete below then removes.
     bump_recompute_generation(db, user_id)
     db.query(AnalyticsSection).filter(AnalyticsSection.user_id == user_id).delete(synchronize_session=False)
+    if before_commit is not None:
+        before_commit(db, import_ids)
     db.commit()
 
     # After commit: cache invalidation (a racing read could otherwise publish
@@ -270,6 +274,7 @@ def delete_import(
     scope: DeleteScope,
     storage: FileStorage = default_file_storage,
     *, background_tasks: BackgroundTasks | None = None,
+    before_commit: Callable[[Session, list[uuid.UUID]], None] | None = None,
 ) -> DeleteResult:
     owned = db.query(Import).join(HouseholdMember, HouseholdMember.id == Import.household_member_id).filter(
         HouseholdMember.user_id == user_id
@@ -281,7 +286,8 @@ def delete_import(
         imports = owned.filter(Import.upload_group_id == target.upload_group_id).all()
     else:
         imports = [target]
-    return _delete_imports(db, user_id, imports, remove_member_ids=set(), storage=storage, background_tasks=background_tasks)
+    return _delete_imports(db, user_id, imports, remove_member_ids=set(), storage=storage,
+                          background_tasks=background_tasks, before_commit=before_commit)
 
 
 def delete_member_portfolio(

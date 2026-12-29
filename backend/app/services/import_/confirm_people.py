@@ -155,6 +155,8 @@ def confirm_people_import(
     user_id: uuid.UUID,
     people: list[PersonConfirmation],
     moved_funds: dict[str, str] | None = None,
+    *,
+    before_commit: Callable[[Session, list[uuid.UUID]], None] | None = None,
 ) -> ImportConfirmResponse:
     """Confirm imports with the people body. `moved_funds` maps temp_id ->
     person_key (F16: "Move to…" and U10 owner picks)."""
@@ -164,7 +166,7 @@ def confirm_people_import(
             raise ConfirmInvalidError("This review has no people to confirm.")
         return people, moved_funds or {}
 
-    return _confirm(db, session_id, user_id, to_people)
+    return _confirm(db, session_id, user_id, to_people, before_commit=before_commit)
 
 
 def confirm_single_member_import(
@@ -198,6 +200,7 @@ def _confirm(
     *,
     household_member_id: uuid.UUID | None = None,
     legacy_confirmations: list[SchemeConfirmation] | None = None,
+    before_commit: Callable[[Session, list[uuid.UUID]], None] | None = None,
 ) -> ImportConfirmResponse:
     session, lock = claim_session_for_confirm(db, session_id, user_id, household_member_id)
     # Filled once the group file is stored, so a failure after that point
@@ -206,7 +209,8 @@ def _confirm(
     stored: dict[str, str] = {}
     try:
         response, touched = _confirm_claimed(
-            db, session, user_id, to_request, household_member_id, legacy_confirmations or [], stored
+            db, session, user_id, to_request, household_member_id, legacy_confirmations or [], stored,
+            before_commit=before_commit,
         )
     except AlreadyImportedError:
         from app.services.import_.service import _release_session_claims
@@ -257,6 +261,8 @@ def _confirm_claimed(
     household_member_id: uuid.UUID | None,
     legacy_confirmations: list[SchemeConfirmation],
     stored: dict[str, str],
+    *,
+    before_commit: Callable[[Session, list[uuid.UUID]], None] | None = None,
 ) -> tuple[ImportConfirmResponse, list[uuid.UUID]]:
     parse_result: ParseResult = session["parse_result"]
     previews: dict[str, SchemeMatchPreview] = session["scheme_previews"]
@@ -399,6 +405,8 @@ def _confirm_claimed(
     )
     preview_store.delete(db, session["session_id"])
     invalidate_member_snapshots(db, [uuid.UUID(r.member_id) for r in results])
+    if before_commit is not None:
+        before_commit(db, [record.id for record in imports])
     db.commit()
     # Committed Import rows now reference the file: from here on nothing may
     # delete it, and the review must not be put back for another confirm.

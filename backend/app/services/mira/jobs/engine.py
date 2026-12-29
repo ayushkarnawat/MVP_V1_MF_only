@@ -1,0 +1,280 @@
+from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
+
+from fastapi import HTTPException
+from sqlalchemy import and_, or_, select, update
+
+from app.models.mira import MiraJob, MiraJobStep, MiraPreference
+from app.services.admin.degraded import record_degraded
+from app.services.dashboard.member_details import require_member
+from app.services.mira.errors import MiraError
+from app.services.mira.jobs import recipe, store
+from app.services.mira.jobs.undo import dependent, snapshot_asset
+from app.services.mira.schemas import Job
+from app.services.mira.skills.shared import line
+from app.services.mira.templates.doing import TEXTS
+
+
+def context(db, user):
+    pref = db.get(MiraPreference, user.id)
+    return recipe.Context(db, user, pref.language if pref else 'en')
+
+
+def _member(ctx, member_id):
+    if member_id:
+        try:
+            require_member(ctx.db, ctx.user.id, UUID(str(member_id)))
+        except (HTTPException, ValueError):
+            raise MiraError('not_found', ctx.language) from None
+
+
+def _save(row, source, preview):
+    value = {'draft': preview.draft, 'fingerprint': preview.fingerprint, 'person': preview.person}
+    # Pydantic blocks retain their discriminator and are checked on output.
+    for key in ('steps', 'fields', 'papers', 'blocks'):
+        value[key] = [item.model_dump(mode='json') for item in getattr(preview, key)]
+    value['needs'] = preview.needs.model_dump(mode='json') if preview.needs else None
+    members = set(preview.draft.get('member_ids', []))
+    if preview.draft.get('member_id'):
+        members.add(preview.draft['member_id'])
+    row.member_id = UUID(next(iter(members))) if len(members) == 1 else None
+    row.preview_encrypted = store.seal({'source': source, 'preview': value, 'members': sorted(members)})
+    row.preview_hash = preview.fingerprint
+    row.status = 'needs' if preview.needs else 'ready'
+
+
+def _output(ctx, row):
+    payload = store.unseal(row.preview_encrypted) if row.preview_encrypted else {}
+    preview = payload.get('preview', {})
+    status = 'ready' if row.status == 'running' else row.status
+    return Job(id=str(row.id), kind=row.kind, status=status,
+               title=line(ctx, TEXTS, 'job.done' if status == 'done' else 'job.nothing_saved'),
+               person=preview.get('person'), steps=preview.get('steps', []), fields=preview.get('fields', []),
+               papers=preview.get('papers', []), blocks=preview.get('blocks', []), needs=preview.get('needs'),
+               toast=payload.get('toast'), can_undo=status == 'done' and bool(ctx.db.scalar(
+                   select(MiraJobStep.id).where(MiraJobStep.job_id == row.id, MiraJobStep.undone_at.is_(None)).limit(1))))
+
+
+def _expire(ctx, row):
+    now = datetime.now(timezone.utc)
+    until = row.expires_at
+    # A lease prevents another tab from treating an active import's own commit as a crash.
+    if row.status == 'running' and row.confirmed_at and row.confirmed_at.replace(tzinfo=timezone.utc) < now - timedelta(minutes=5):
+        if ctx.db.scalar(select(MiraJobStep.id).where(MiraJobStep.job_id == row.id).limit(1)) is None:
+            row.status = 'ready'
+            record_degraded('mira', 'job_recovered', 'jobs', 'Unfinished job claim recovered')
+            ctx.db.commit()
+    if (until is not None and until.replace(tzinfo=timezone.utc) <= now
+            and row.status in ('reading', 'needs', 'ready')):
+        row.status, row.preview_encrypted, row.source = 'expired', None, None
+        ctx.db.commit()
+
+
+def _load(db, user, job_id, *, lock=False):
+    ctx, row = context(db, user), store.owned(db, user, job_id, lock=lock)
+    _member(ctx, row.member_id)
+    if row.preview_encrypted:
+        for member_id in store.unseal(row.preview_encrypted).get('members', []):
+            _member(ctx, member_id)
+    _expire(ctx, row)
+    return ctx, row
+
+
+def get(db, user, job_id) -> Job:
+    ctx, row = _load(db, user, job_id, lock=True)
+    return _output(ctx, row)
+
+
+def list_jobs(db, user) -> list[Job]:
+    keys = list(db.scalars(select(MiraJob.id).where(MiraJob.user_id == user.id).order_by(MiraJob.created_at.desc())))
+    return [get(db, user, key) for key in keys]
+
+
+def expire_waiting(db, *, now=None) -> int:
+    now = now or datetime.now(timezone.utc)
+    steps = select(MiraJobStep.id).where(MiraJobStep.job_id == MiraJob.id).exists()
+    rows = list(db.scalars(select(MiraJob).where(MiraJob.expires_at <= now, or_(
+        MiraJob.status.in_(('reading', 'needs', 'ready')),
+        and_(MiraJob.status == 'running', MiraJob.confirmed_at <= now - timedelta(minutes=5), ~steps),
+    )).with_for_update(skip_locked=True)))
+    for row in rows:
+        if row.status == 'running':
+            record_degraded('mira', 'job_recovered', 'jobs', 'Expired unfinished job removed')
+        row.status, row.preview_encrypted, row.source = 'expired', None, None
+    db.commit()
+    return len(rows)
+
+
+def start(db, user, source: recipe.Source) -> Job:
+    ctx = context(db, user)
+    handler = recipe.for_kind(source.kind)
+    draft = handler.read(ctx, source)
+    _member(ctx, draft.get('member_id'))
+    preview = handler.preview(ctx, draft)
+    for member_id in preview.draft.get('member_ids', []):
+        _member(ctx, member_id)
+    _member(ctx, preview.draft.get('member_id'))
+    now = datetime.now(timezone.utc)
+    row = MiraJob(user_id=user.id, member_id=UUID(draft['member_id']) if draft.get('member_id') else None,
+                  kind=source.kind, status='reading', source='upload' if source.files else 'typed',
+                  created_at=now, expires_at=now + timedelta(hours=24))
+    _save(row, asdict(source), preview)
+    db.add(row)
+    db.commit()
+    return _output(ctx, row)
+
+
+def change(db, user, job_id, patch: dict) -> Job:
+    ctx, row = _load(db, user, job_id, lock=True)
+    if row.status == 'expired':
+        raise MiraError('expired', ctx.language)
+    if row.status not in ('ready', 'needs'):
+        raise MiraError('busy', ctx.language)
+    handler = recipe.for_kind(row.kind)
+    payload = store.unseal(row.preview_encrypted)
+    draft = payload['preview']['draft']
+    # Password is only passed as a transient argument; never merged into saved state.
+    if patch.get('password') is not None:
+        unlock = getattr(handler, 'unlock', None)
+        if unlock is None:
+            raise MiraError('bad_file', ctx.language)
+        draft = unlock(ctx, draft, payload['source'], patch['password'], patch.get('paper_id'))
+    if patch.get('person') is not None:
+        select_person = getattr(handler, 'select_person', None)
+        if select_person is not None:
+            draft = select_person(ctx, draft, patch['person'])
+        else:
+            _member(ctx, patch['person'])
+            draft['member_id'] = patch['person']
+    if patch.get('fields'):
+        # Each recipe validates its own fields. Identity and passwords cannot enter through this route.
+        change_fields = getattr(handler, 'change_fields', None)
+        if change_fields is None:
+            raise MiraError('not_found', ctx.language)
+        draft = change_fields(ctx, draft, patch['fields'])
+    preview = handler.preview(ctx, draft)
+    for member_id in preview.draft.get('member_ids', []):
+        _member(ctx, member_id)
+    _member(ctx, preview.draft.get('member_id'))
+    _save(row, payload['source'], preview)
+    db.commit()
+    return _output(ctx, row)
+
+
+def confirm(db, user, job_id) -> Job:
+    ctx, row = _load(db, user, job_id, lock=True)
+    if row.status in ('done', 'undone'):
+        return _output(ctx, row)
+    if row.status == 'expired':
+        raise MiraError('expired', ctx.language)
+    if row.status != 'ready':
+        raise MiraError('busy', ctx.language)
+    handler = recipe.for_kind(row.kind)
+    payload = store.unseal(row.preview_encrypted)
+    preview = handler.preview(ctx, payload['preview']['draft'])
+    _member(ctx, preview.draft.get('member_id'))
+    if preview.fingerprint != row.preview_hash or preview.needs is not None:
+        _save(row, payload['source'], preview)
+        db.commit()
+        raise MiraError('changed', ctx.language)
+    claimed = db.execute(update(MiraJob).where(MiraJob.id == row.id, MiraJob.status == 'ready').values(
+        status='running', confirmed_at=datetime.now(timezone.utc))).rowcount
+    if claimed != 1:
+        db.rollback()
+        return get(db, user, job_id)
+    db.commit()
+    row_id = row.id
+    # The outer lock survives the import services' SAVEPOINT commits.
+    store.owned(db, user, row_id, lock=True)
+
+    def finish(transaction, steps):
+        current = store.owned(transaction, user, row_id, lock=True)
+        if current.status == 'done':
+            return
+        for index, step in enumerate(steps):
+            after = snapshot_asset(transaction, user.id, step.target_id) if step.target_kind in ('gold', 'property') else None
+            transaction.add(MiraJobStep(job_id=current.id, step_no=index, action='add', target_kind=step.target_kind,
+                target_id=step.target_id, before_encrypted=store.seal({'before': step.before, 'after': after}),
+                done_at=datetime.now(timezone.utc)))
+        state = store.unseal(current.preview_encrypted)
+        state.pop('source', None)  # Delete the encrypted waiting file on yes.
+        state['preview']['draft'] = {}
+        state['preview']['needs'] = None
+        state['toast'] = ctx.toast or line(ctx, TEXTS, 'job.done')
+        current.preview_encrypted = store.seal(state)
+        current.source, current.status = None, 'done'
+        transaction.flush()
+
+    ctx.finish = finish
+    try:
+        steps = handler.do(ctx, preview)
+        finish(db, steps)
+        db.commit()
+        for callback in ctx.after_commit:
+            callback()
+    except BaseException:
+        db.rollback()
+        for callback in ctx.after_rollback:
+            callback()
+        current = store.owned(db, user, row_id, lock=True)
+        if current.status == 'running':
+            current.status = 'ready'
+            db.commit()
+        raise
+    return get(db, user, row_id)
+
+
+def undo_job(db, user, job_id) -> Job:
+    ctx, row = _load(db, user, job_id, lock=True)
+    if row.status == 'undone':
+        return _output(ctx, row)
+    if row.status != 'done':
+        raise MiraError('not_found', ctx.language)
+    handler = recipe.for_kind(row.kind)
+    steps = list(db.scalars(select(MiraJobStep).where(MiraJobStep.job_id == row.id).order_by(MiraJobStep.step_no.desc())))
+    for saved in steps:
+        data = store.unseal(saved.before_encrypted)
+        step = recipe.StepDone(saved.target_kind, saved.target_id, data['before'])
+        later = dependent(ctx, step, data)
+        check = getattr(handler, 'depends_on', None)
+        later = later or (check(ctx, step) if check else None)
+        if later:
+            state = store.unseal(row.preview_encrypted)
+            state['toast'] = line(ctx, TEXTS, 'job.undo_blocked', later=later)
+            row.preview_encrypted = store.seal(state)
+            db.commit()
+            return _output(ctx, row)
+
+    def finish(transaction, _ids=None):
+        current = store.owned(transaction, user, row.id, lock=True)
+        current.status = 'undone'
+        state = store.unseal(current.preview_encrypted)
+        state['toast'] = line(ctx, TEXTS, 'job.undone')
+        current.preview_encrypted = store.seal(state)
+        for step in steps:
+            step.undone_at = datetime.now(timezone.utc)
+        transaction.flush()
+
+    ctx.finish = finish
+    try:
+        for saved in steps:
+            data = store.unseal(saved.before_encrypted)
+            handler.undo(ctx, recipe.StepDone(saved.target_kind, saved.target_id, data['before']))
+        finish(db)
+        db.commit()
+        for callback in ctx.after_commit:
+            callback()
+    except BaseException:
+        db.rollback()
+        raise
+    return get(db, user, row.id)
+
+
+def cancel(db, user, job_id) -> Job:
+    ctx, row = _load(db, user, job_id, lock=True)
+    if row.status in ('done', 'undone', 'running'):
+        raise MiraError('busy', ctx.language)
+    row.status, row.preview_encrypted, row.source = 'expired', None, None
+    db.commit()
+    return _output(ctx, row)

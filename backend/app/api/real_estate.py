@@ -39,6 +39,17 @@ from app.services.real_estate.rent import RecurringItem, monthly_amount
 router = APIRouter(dependencies=[Depends(flag_gate.require_real_estate)])
 
 
+@router.delete('/real-estate/properties/{property_id}', status_code=204)
+def delete_property(property_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_asset_user)):
+    from app.services.real_estate.remove import remove_property
+    try:
+        remove_property(db, user_id=user.id, property_id=property_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail='Property not found') from None
+    db.commit()
+    return Response(status_code=204)
+
+
 @router.get("/real-estate/stamp-duty", response_model=StampDutyEstimate | None)
 def stamp_duty_estimate(
     state_code: Annotated[str, Query(pattern=r"^[A-Z]{2}$")],
