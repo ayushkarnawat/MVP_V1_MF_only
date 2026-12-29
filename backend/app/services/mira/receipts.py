@@ -21,6 +21,10 @@ if TYPE_CHECKING:
     from app.services.mira.skills.base import Figure, SkillResult
 
 
+# Ids and app links that a skill needs for its buttons. They say nothing to a person, so no receipt shows them.
+_TECHNICAL = {'scheme_id', 'member_id', 'folio_id', 'href', 'a', 'b'}
+
+
 def _raw(value):
     return value.isoformat() if isinstance(value, date) else str(value)
 
@@ -72,8 +76,9 @@ def _rows(groups: dict, language: str) -> list[Row]:
     result = []
     for rows in groups.values():
         for row in rows:
-            name = row.get('name', {}).get('value', '')
-            result += [_row(figure, language, f'{name}: ' if name else '') for key, figure in row.items() if key != 'name']
+            name = (row.get('name') or row.get('fund_name') or {}).get('value', '')
+            result += [_row(figure, language, f'{name}: ' if name else '') for key, figure in row.items()
+                       if key not in ('name', 'fund_name') and figure['key'] not in _TECHNICAL]
     return result
 
 

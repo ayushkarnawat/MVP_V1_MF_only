@@ -328,3 +328,4 @@ Built test-first, review gates run, all additive for old clients (a response wit
 - **Preferences:** `saved_chats_days` (0 switches off and deletes the chats) and `remember_facts`.
 - **Jobs:** `services/mira/jobs/` (engine, recipes, encrypted drafts, Undo), routes under `/mira/jobs`. Nothing is saved without a Yes. The import confirm and delete functions take `before_commit`, so that the save and the end of the job are one transaction; the pages call them without it.
 - **New delete routes, live:** `DELETE /gold/holdings/{id}` and `DELETE /real-estate/properties/{id}`, 204, or 404 for anything not one's own.
+- **What leaves my account:** `services/mira/outgoings.py`, sheet `month`, `GET/POST/DELETE /mira/outgoings`; typed payments are encrypted. **Explainers:** content kind `mira_explainer`, only published ones are read (`services/mira/library.py`).

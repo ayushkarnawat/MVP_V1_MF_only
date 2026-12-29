@@ -11,4 +11,10 @@ TEXTS = {
     "assets.maturity.none": {"en": ("Nothing matures in the next 12 months.",), "hi": ("अगले 12 महीनों में कुछ मैच्योर नहीं हो रहा।",)},
     "assets.missing": {"en": ("One thing is missing for {item}: {field}.",), "hi": ("{item} के लिए एक जानकारी बाकी है: {field}।",)},
     "assets.missing.none": {"en": ("Nothing is missing in {who:s} records.",), "hi": ("{who:ke} रिकॉर्ड में कुछ बाकी नहीं है।",)},
+    "assets.gold.stale": {"en": ("The gold rate is from {date}, so this may be off by now.",), "hi": ("सोने का दाम {date} का है, इसलिए अब इसमें फ़र्क़ हो सकता है।",)},
+    "assets.gold.no_rate": {"en": ("I have no gold rate for this, so I can’t give its value.",), "hi": ("इसके लिए सोने का दाम नहीं है, इसलिए कीमत नहीं बता सकती।",)},
+    "assets.property.partly": {"en": ("{item} has no value yet, so it is not counted.",), "hi": ("{item} की कीमत अभी नहीं भरी है, इसलिए उसे नहीं गिना।",)},
+    "assets.property.value": {"en": ("{who:S} property is estimated at **{value}**. Loans are not taken off.",), "hi": ("{who:ki} प्रॉपर्टी की अनुमानित कीमत **{value}** है। लोन नहीं घटाया है।",)},
+    "assets.maturity.value_note": {"en": ("The value is today’s, not what you will get on that date.",), "hi": ("यह आज की रकम है, उस तारीख़ को मिलने वाली नहीं।",)},
+    "assets.missing.many": {"en": ("**{count}** things are missing in {who:s} records.",), "hi": ("{who:ke} रिकॉर्ड में **{count}** चीज़ें बाकी हैं।",)},
 }

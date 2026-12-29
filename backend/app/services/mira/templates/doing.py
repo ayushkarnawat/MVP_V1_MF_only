@@ -90,4 +90,5 @@ TEXTS = {
     "voice.unavailable": {"en": ("I can't listen right now. Please type instead.",), "hi": ("अभी मैं सुन नहीं सकती। कृपया लिखकर पूछिए।",)},
     "voice.too_long": {"en": ("30 seconds at a time, please.",), "hi": ("एक बार में 30 सेकंड तक बोलिए।",)},
     "voice.refused": {"en": ("The microphone is off for this site. You can type here.",), "hi": ("इस साइट के लिए माइक बंद है। आप यहाँ लिख सकते हैं।",)},
+    "month.outgoing_confirm": {"en": ("Shall I add this payment to your month?",), "hi": ("क्या यह भुगतान आपके महीने में जोड़ दूँ?",)},
 }

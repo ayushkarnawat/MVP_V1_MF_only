@@ -12,4 +12,7 @@ TEXTS = {
     "explore.holds_stock": {"en": ("**{count}** funds held {company} on {date}.",), "hi": ("{date} को **{count}** फंड में {company} था।",)},
     "explore.missing.too_new": {"en": ("{fund} is too new for this figure.",), "hi": ("इस आँकड़े के लिए {fund} अभी नया है।",)},
     "explore.missing.not_published": {"en": ("The fund house has not published this for {fund}.",), "hi": ("फंड हाउस ने {fund} के लिए यह प्रकाशित नहीं किया है।",)},
+    "explore.category.plain": {"en": ("{category} has **{count}** funds. They are in the same order as in Explore.",), "hi": ("{category} में **{count}** फंड हैं। क्रम एक्सप्लोर वाला ही है।",)},
+    "explore.filters_used": {"en": ("I looked for:",), "hi": ("मैंने यह ढूँढा:",)},
+    "explore.more": {"en": ("These are the first {shown} of {count}. Explore shows all of them.",), "hi": ("{count} में से पहले {shown} ये हैं। बाकी एक्सप्लोर में हैं।",)},
 }

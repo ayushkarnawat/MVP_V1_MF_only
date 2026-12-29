@@ -12,4 +12,7 @@ TEXTS = {
     "records.vault.scan": {"en": ("{document} is a picture without text, so I can't read it.",), "hi": ("{document} एक तस्वीर है जिसमें पढ़ने लायक टेक्स्ट नहीं है।",)},
     "records.vault.check": {"en": ("Read from the document in your Vault.",), "hi": ("आपके वॉल्ट के दस्तावेज़ से पढ़ा गया।",)},
     "records.family": {"en": ("**{count}** people are in this view. The largest share is {who:s}, {share}.",), "hi": ("यहाँ **{count}** लोग हैं। सबसे बड़ा हिस्सा {who:ka} है, {share}।",)},
+    "records.family.plain": {"en": ("**{count}** people are in this view.",), "hi": ("इसमें **{count}** लोग शामिल हैं।",)},
+    "records.freshness.each": {"en": ("The last statement date of each person:",), "hi": ("हर व्यक्ति के स्टेटमेंट की आख़िरी तारीख़:",)},
+    "records.freshness.none": {"en": ("There is no statement for {who} yet.",), "hi": ("{who:ka} अभी कोई स्टेटमेंट नहीं है।",)},
 }
