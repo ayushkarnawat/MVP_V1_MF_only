@@ -26,6 +26,7 @@ export interface AnswerBlocksProps {
   onJobDone?: (job: Job) => void;
   onJobUndone?: (job: Job) => void;
   onConfirmTableCell?: (blockIndex: number, rowIndex: number, newValue: string) => void;
+  isActionDisabled?: (d: Do) => boolean;
 }
 
 /** A sentence under a list of figures stands a little apart (12 or 14 px in the approved screens, so 13). */
@@ -48,6 +49,7 @@ export function AnswerBlocks({
   onJobDone,
   onJobUndone,
   onConfirmTableCell,
+  isActionDisabled,
 }: AnswerBlocksProps) {
   const items = blocks.map((block, index) => {
     const prev = blocks[index - 1];
@@ -169,6 +171,7 @@ export function AnswerBlocks({
             items={block.items}
             staticMode={staticMode}
             onAction={onAction}
+            isActionDisabled={isActionDisabled}
           />
         );
       default:

@@ -142,4 +142,6 @@ export interface UseMiraValue {
   setCircleRange?: (range: { chart: string; series: string; fromIndex: number; toIndex: number } | null) => void;
   registerCircleChart?: (reg: CircleChartRegistration | null) => void;
   setLanguage?: (language: Lang) => Promise<void>;
+  off?: boolean;
+  promisesVersion?: number;
 }

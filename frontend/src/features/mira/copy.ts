@@ -156,6 +156,12 @@ export const MIRA_COPY: Record<Lang, {
   promiseAddFileBtn: string;
   promiseSayItBtn: string;
   promiseDraftTitle: string;
+  promiseOpenVaultBtn: string;
+  promiseDraftSubject: string;
+  promiseDraftTold: string;
+  promiseDraftFound: string;
+  promiseDraftFoundPage: string;
+  promiseDraftClosing: string;
   languageLabel: string;
   languageEnglish: string;
   languageHindi: string;
@@ -344,7 +350,7 @@ export const MIRA_COPY: Record<Lang, {
     promisePaperPageLabel: "What the policy says, page {page}",
     promisePaperLabel: "What the papers say",
     promiseDaysLeft: "{n} days left",
-    promiseReturnNote: "to return this policy, if the 30-day rule applies to it. Ends {date}.",
+    promiseReturnNote: "Ends {date}.",
     promiseDraftBtn: "Draft a message to the insurer",
     promiseOpenPageBtn: "Open page {page}",
     promiseDropTitle: "Is someone selling you something now?",
@@ -353,6 +359,12 @@ export const MIRA_COPY: Record<Lang, {
     promiseAddFileBtn: "Add a photo or PDF",
     promiseSayItBtn: "Say it",
     promiseDraftTitle: "Message to the insurer",
+    promiseOpenVaultBtn: "Open the Vault",
+    promiseDraftSubject: "Subject: Clarification on {about}",
+    promiseDraftTold: "I was told: “{promised}”.",
+    promiseDraftFound: "The document states: “{found}”.",
+    promiseDraftFoundPage: "The document (page {page}) states: “{found}”.",
+    promiseDraftClosing: "Please clarify in writing which terms apply.",
     languageLabel: "Language",
     languageEnglish: "English",
     languageHindi: "हिन्दी",
@@ -537,7 +549,7 @@ export const MIRA_COPY: Record<Lang, {
     promisePaperPageLabel: "पॉलिसी क्या कहती है, पेज {page}",
     promisePaperLabel: "काग़ज़ क्या कहते हैं",
     promiseDaysLeft: "{n} दिन बाकी",
-    promiseReturnNote: "इस पॉलिसी को वापस करने के लिए, यदि 30-दिन का नियम लागू होता है। {date} को समाप्त।",
+    promiseReturnNote: "{date} को समाप्त।",
     promiseDraftBtn: "बीमा कंपनी के लिए संदेश लिखिए",
     promiseOpenPageBtn: "पेज {page} खोलिए",
     promiseDropTitle: "क्या अभी कोई आपको कुछ बेच रहा है?",
@@ -546,6 +558,12 @@ export const MIRA_COPY: Record<Lang, {
     promiseAddFileBtn: "फ़ोटो या PDF जोड़िए",
     promiseSayItBtn: "बोलकर बताइए",
     promiseDraftTitle: "बीमा कंपनी को संदेश",
+    promiseOpenVaultBtn: "वॉल्ट खोलिए",
+    promiseDraftSubject: "विषय: {about} के बारे में स्पष्टीकरण",
+    promiseDraftTold: "मुझसे कहा गया था: “{promised}”।",
+    promiseDraftFound: "काग़ज़ में लिखा है: “{found}”।",
+    promiseDraftFoundPage: "काग़ज़ (पेज {page}) में लिखा है: “{found}”।",
+    promiseDraftClosing: "कृपया लिखकर बताइए कि कौन सी शर्तें लागू होती हैं।",
     languageLabel: "भाषा",
     languageEnglish: "English",
     languageHindi: "हिन्दी",

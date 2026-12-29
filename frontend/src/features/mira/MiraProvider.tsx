@@ -39,6 +39,7 @@ const DEFAULT_MIRA: UseMiraValue = {
   isOpen: false,
   activeSheet: null,
   closeSheet: () => {},
+  off: true,
 };
 
 const BRIEFING_SEEN_KEY = "mira:briefing:shown";
@@ -121,6 +122,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [pendingPictureAsk, setPendingPictureAsk] = useState<{ files: File[]; busy: boolean; onSuccess?: () => void } | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
   const [languageBusy, setLanguageBusy] = useState(false);
+  const [promisesVersion, setPromisesVersion] = useState(0);
 
   const activeJob = activeJobId ? (jobs[activeJobId] ?? null) : null;
   const updateJob = useCallback((job: Job) => {
@@ -829,8 +831,10 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       setCircleRange,
       registerCircleChart,
       setLanguage: handleChangeLanguage,
+      off: notEnabled,
+      promisesVersion,
     }),
-    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage],
+    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage, notEnabled, promisesVersion],
   );
 
   const popupPortal =
@@ -934,6 +938,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             onConfirmSendPictures={() => void handleConfirmSendPictures()}
             onCancelSendPictures={() => setPendingPictureAsk(null)}
             focusSignal={focusSignal}
+            onPromiseSaved={() => setPromisesVersion(v => v + 1)}
           />
         </Suspense>
       )}
@@ -951,6 +956,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             onJobUndone={handleJobUndone}
             onSelectJob={j => setActiveJobId(j.id)}
             onClose={closeSheet}
+            onShowToast={text => showToast(text)}
+            onPromiseSaved={() => setPromisesVersion(v => v + 1)}
             onDo={d => {
               switch (d.kind) {
                 case "react":
