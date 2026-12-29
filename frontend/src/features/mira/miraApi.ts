@@ -1,7 +1,7 @@
 import { API_BASE_URL, ApiError } from "../../lib/apiClient";
 import { downloadReportFile, getReportJob } from "../../lib/reports/reportsApi";
 import { getToken } from "../auth/session";
-import type { Briefing, Chip, Lang, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
+import type { Briefing, Chip, ConsentKey, Lang, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
 
 export const STREAM_TIMEOUT_MS = 20_000;
 
@@ -423,4 +423,110 @@ export async function speakTurn(turnId: string, signal?: AbortSignal): Promise<B
     signal,
   });
   return res.blob();
+}
+
+export interface Thread {
+  id: string;
+  title: string;
+  last_turn_at: string;
+}
+
+export interface Memory {
+  id: string;
+  kind: string;
+  text: string;
+  source: string;
+  confirmed_at: string;
+}
+
+export interface Watch {
+  id: string;
+  label: string;
+  condition: string;
+  active: boolean;
+  last_fired_at: string | null;
+}
+
+export async function putConsent(
+  key: ConsentKey,
+  given: boolean,
+  signal?: AbortSignal,
+): Promise<MiraStatus> {
+  const res = await miraFetch("/mira/consent", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key, given }),
+    signal,
+  });
+  return (await res.json()) as MiraStatus;
+}
+
+export async function listThreads(signal?: AbortSignal): Promise<Thread[]> {
+  const res = await miraFetch("/mira/threads", { signal });
+  return (await res.json()) as Thread[];
+}
+
+export async function deleteThread(id: string, signal?: AbortSignal): Promise<void> {
+  await miraFetch(`/mira/threads/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    signal,
+  });
+}
+
+export async function deleteAllThreads(signal?: AbortSignal): Promise<void> {
+  await miraFetch("/mira/threads", {
+    method: "DELETE",
+    signal,
+  });
+}
+
+export async function listMemories(signal?: AbortSignal): Promise<Memory[]> {
+  const res = await miraFetch("/mira/memories", { signal });
+  return (await res.json()) as Memory[];
+}
+
+export async function createMemory(
+  body: { kind: string; text: string },
+  signal?: AbortSignal,
+): Promise<Memory> {
+  const res = await miraFetch("/mira/memories", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as Memory;
+}
+
+export async function deleteMemory(id: string, signal?: AbortSignal): Promise<void> {
+  await miraFetch(`/mira/memories/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    signal,
+  });
+}
+
+export async function listWatches(signal?: AbortSignal): Promise<Watch[]> {
+  const res = await miraFetch("/mira/watches", { signal });
+  return (await res.json()) as Watch[];
+}
+
+export async function patchWatch(
+  id: string,
+  body: { active?: boolean; label?: string; condition?: string },
+  signal?: AbortSignal,
+): Promise<Watch> {
+  const res = await miraFetch(`/mira/watches/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  return (await res.json()) as Watch;
+}
+
+export async function deleteWatch(id: string, signal?: AbortSignal): Promise<void> {
+  await miraFetch(`/mira/watches/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    signal,
+  });
 }

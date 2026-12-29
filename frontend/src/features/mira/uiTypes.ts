@@ -108,6 +108,19 @@ export interface GalleryCase {
     badge: string;
   };
   orderLive?: boolean;
+  settingsShot?: {
+    adults: string;
+    portfolioAgreed: string;
+    memories: string[];
+  };
+  adminShot?: {
+    dateNote: string;
+    switches: { label: string; on: boolean }[];
+    tiles: { label: string; value: string }[];
+    topics: { label: string; pct: number; count: string; note: string }[];
+    needs: { title: string; detail: string; badge: string; warn?: boolean }[];
+    health: { label: string; sub?: string; value: string; ok?: boolean }[];
+  };
 }
 
 export interface CircleChartRegistration {

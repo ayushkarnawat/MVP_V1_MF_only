@@ -57,6 +57,8 @@ import { j12 } from "../fixtures/j12";
 import { liveLangEnglish } from "../fixtures/live-lang-english";
 import { liveLangHindi } from "../fixtures/live-lang-hindi";
 import { n5 } from "../fixtures/n5";
+import { m10 } from "../fixtures/m10";
+import { m11 } from "../fixtures/m11";
 import type { GalleryCase } from "../uiTypes";
 
 export const GALLERY_CASES: GalleryCase[] = [
@@ -119,6 +121,8 @@ export const GALLERY_CASES: GalleryCase[] = [
   liveLangEnglish,
   liveLangHindi,
   n5,
+  m10,
+  m11,
 ];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {

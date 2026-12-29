@@ -2,7 +2,7 @@ import { vaultConsentCopy } from "@/lib/vaultConsentCopy";
 
 export const contentCopy = {
   title: "Content", subtitle: "Words and media the app shows that must be versioned: consent texts, tutorial videos, email templates.",
-  newConsent: "New consent version", segments: ["Consent texts", "Tutorial videos · 4", "Email templates · 6"],
+  newConsent: "New consent version", segments: ["Consent texts", "Tutorial videos · 4", "Email templates · 6", "Mira explainers"],
   headers: ["Consent", "Version", "Effective", "Accepted by"], selectedTitle: "Vault: storing documents · v1 draft", draft: "Draft",
   vaultText: `**${vaultConsentCopy.consentHeading}**\n\n${vaultConsentCopy.consentPoints.map(point => `- ${point}`).join("\n")}`,
   vaultForwardingText: `**Receive documents by email**

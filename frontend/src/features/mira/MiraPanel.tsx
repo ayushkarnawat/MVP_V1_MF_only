@@ -5,6 +5,7 @@ import { DraftCard } from "./DraftCard";
 import type { SendReact } from "./KnowsAboutYou";
 import type { Again } from "./blocks/Chart";
 import { Composer } from "./Composer";
+import { ConsentView } from "./ConsentView";
 import { ContextChips } from "./ContextChips";
 import { MIRA_COPY } from "./copy";
 import { Feedback } from "./Feedback";
@@ -56,6 +57,7 @@ export interface MiraPanelProps {
   onNavigate?: (href: string, card?: string) => void;
   onOpenSheet?: (sheet: Sheet, id?: string) => void;
   onOpenPrivacy?: () => void;
+  onConsentAgreed?: (status: MiraStatus) => void;
   onChangeLanguage?: (language: Lang) => void;
   languageBusy?: boolean;
   onShowToast?: (text: string) => void;
@@ -99,6 +101,7 @@ export function MiraPanel({
   onNavigate,
   onOpenSheet,
   onOpenPrivacy,
+  onConsentAgreed,
   onChangeLanguage,
   languageBusy = false,
   onShowToast,
@@ -364,14 +367,13 @@ export function MiraPanel({
                   </div>
                 )}
                 {consentNeeded ? (
-              <div className="mira-miss">
-                <p>{copy.consentNeededText}</p>
-                <div className="mira-lgb">
-                  <button type="button" className="mira-pl mira-s" onClick={onOpenPrivacy}>
-                    {copy.consentNeededLink}
-                  </button>
-                </div>
-              </div>
+              <ConsentView
+                language={language}
+                userName={status?.name || "there"}
+                onAgreed={next => onConsentAgreed?.(next)}
+                onDecline={onClose}
+                onShowToast={onShowToast}
+              />
             ) : turns.length === 0 && !streaming && !pendingQuestion ? (
               <StartView
                 language={language}

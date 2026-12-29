@@ -44,3 +44,4 @@ export function CircleLayer(props: CircleLayerProps) {
 }
 
 export type { CircleLayerProps };
+export const MiraSettings = lazy(() => import("../features/mira/settings/MiraSettings").then(m => ({ default: m.MiraSettings })));

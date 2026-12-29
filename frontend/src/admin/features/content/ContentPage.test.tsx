@@ -122,3 +122,14 @@ it("explains how to publish the Vault consent, and offers to create the drafts w
   await waitFor(() => expect(posts).toEqual(["/admin/api/content/seed"]));
   expect(await screen.findAllByText("Vault: storing documents")).not.toHaveLength(0);
 });
+
+it("lists mira_explainer drafts when Mira explainers is selected", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (path: string) => {
+    calls.push(path);
+    return new Response(JSON.stringify([]));
+  });
+  show();
+  fireEvent.click(screen.getByRole("tab", { name: "Mira explainers" }));
+  await waitFor(() => expect(calls).toContain("/admin/api/content?kind=mira_explainer"));
+});
