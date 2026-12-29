@@ -102,7 +102,10 @@ Both workers had been started twice in the same folder, and the two chats damage
 - Codex folders `unifolio-mira-b` to `-e` exist, exam hidden, tested in Codex's own sandbox with the network off and on. Before their prompts go out: fetch, merge `leapswitch-redesign`, cut the packet.
 - Notes `3f.md` to `3i.md` for wave 3's screens are checked against the code. 3h and 3i need only 1f and can start as soon as an Antigravity folder is free. 3f and 3g wait for 2h.
 - Note `4a.md` holds the two Admin permissions, so 3i can be cut once `mira.view` is in the front end's list of permissions.
-- Picture reader (3f): the package takes own addresses and brings its own worker (read in its code, not run yet). When F8 comes back, Claude installs `@paddleocr/paddleocr-js` 0.4.2 and puts four things in `frontend/public/mira-reader/`: `det.tar` (`PP-OCRv5_mobile_det`, 4.8 MB), `rec-en.tar` (`en_PP-OCRv5_mobile_rec`, 7.9 MB), `rec-hi.tar` (`devanagari_PP-OCRv5_mobile_rec`, 7.9 MB) and `ort/` (the wasm files of the installed `onnxruntime-web`). Then it runs the 24 pictures and checks that no request leaves the site. Source of the three files: PaddleOCR's own address in the package.
+- **Picture reader: works, tried in Chrome on 24 made-up pictures (29 December).** English 60 of 60 lines, every amount and date right, no request outside our site. 1 to 2 seconds a picture on the owner's laptop, 6 for the first. Hindi: numbers right, but a word can lose a vowel sign ("राशि" read as "राश"), so names from Hindi pictures need the person's look.
+  - One reader for both languages (`rec.tar`, the Hindi one). The English one reads ₹ as 7: "₹50,000" became "750,000". Do not bring it back.
+  - `det.tar` and `rec.tar` (13 MB) are in git, in `frontend/public/mira-reader/`. The engine (25 MB, 6 MB on the way) comes from `node_modules` at build time (`vite.config.ts`). The package's worker needs exactly `onnxruntime-web` 1.24.3, so `package.json` has an override.
+  - For the staging guide: on the server check that `/mira-reader/ort/ort-wasm-simd-threaded.jsep.wasm` answers with the type `application/wasm`. Not tried: a phone, Safari.
 
 ## The wave 1 prompts
 

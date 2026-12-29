@@ -1333,6 +1333,7 @@ Owner approved (17 Dec) running the gold-rate backfill on staging: `--backfill-f
 - **Mira, new words:** the owner approved the first three lists (84, 45 and 27 lines, `Docs/orchestration/mira-new-words.md`, `-2`, `-3`), and has told the manager about correcting the exam.
 - **Mira, the exam:** 700 questions are drafted and 300 rows wait for real people (`C:\Users\Dell\mira-exam\`, only on the owner's laptop, never in the repo). The owner and the manager correct it. It is not locked.
 - **Mira, contract:** `Job.needs.key` (which field is asked about) and `WideSheet.marks` (claims in a pitch, places in the text) are new. A card, PAN or account number in a picture is masked on the device; dates, folios and amounts are not.
+- **Mira, picture reader:** one reader (the Hindi one) for both languages, because the English one turns the rupee sign into a digit.
 - **Mira, still the owner's:** may a saved promise be changed or deleted? The approved screen has no button for it.
 - **1,000 lives, where its data comes from:** the first build showed the invented family of the pictures in the app. The contract now has `GET /mira/lives/setup` and `POST /mira/goals/read`, so every goal, name, amount and sentence comes from the server. Rule for all runs: names and amounts from a picture stay in fixtures.
 - **Mira in dark mode:** in the approved dark pictures the bold words of some sentences are black on black. In the app they are light. Light mode is exactly as approved.
