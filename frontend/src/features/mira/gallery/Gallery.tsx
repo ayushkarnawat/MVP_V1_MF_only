@@ -4,12 +4,17 @@ import { Composer } from "../Composer";
 import { ContextChips } from "../ContextChips";
 import { Dots } from "../lives/Dots";
 import { LivesPanel } from "../lives/LivesPanel";
+import { CloseIcon, MiraRingSvg } from "../Icons";
+import { PaperTile } from "../jobs/PaperTile";
 import { PanelHeader } from "../PanelHeader";
+import { CompareApps } from "../sheets/CompareApps";
+import { MonthView } from "../sheets/MonthView";
+import { OrderCheck } from "../sheets/OrderCheck";
 import { StartView } from "../StartView";
 import { Talk } from "../Talk";
 import { Toast } from "../Toast";
 import { WideSheetView } from "../WideSheet";
-import type { GalleryCase, Mark } from "../uiTypes";
+import type { GalleryCase, Mark, Paper } from "../uiTypes";
 import { getGalleryCase } from "./cases";
 import "../mira.css";
 import "../mira-app.css";
@@ -19,6 +24,14 @@ const nothing = () => {};
 const place = ([left, top, width, height]: Mark["box"]) => ({ left, top, width, height });
 
 const NO_LIVES = { per_goal: [], help: null, try_that: null, sliders: [], note: null, missing: null, months_of_history: 36 };
+
+const LIVE_DRAWER_BINS: { key: string; title: string; places: Paper["place"][] }[] = [
+  { key: "port", title: "Portfolio", places: ["portfolio"] },
+  { key: "vault", title: "Vault", places: ["vault"] },
+  { key: "prop", title: "Gold and property", places: ["gold", "property"] },
+  { key: "ask", title: "One question", places: ["question"] },
+  { key: "out", title: "Left out", places: ["left_out"] },
+];
 
 /** One approved screen, drawn with the real components. The look check compares it with the picture. */
 export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: string }) {
@@ -106,13 +119,62 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
             suggestions={item.suggestions}
             onAsk={nothing}
           />
+        ) : item.say ? (
+          item.turns.map(turn => (
+            <div key={turn.id} className="mira-turn">
+              <div className="mira-qq" id="mira-sq">{turn.question}</div>
+              <div className="mira-res" id="mira-sres" aria-live="polite">
+                {item.say?.savedTitle ? (
+                  <>
+                    <div className="mira-big">{item.say.savedTitle}</div>
+                    <p>{item.say.savedText}</p>
+                  </>
+                ) : (
+                  <>
+                    <p><b>Is this right? I have filled the Add Gold form.</b></p>
+                    {turn.blocks.map((b, bi) =>
+                      b.type === "rows" && b.style === "fields" ? (
+                        <div key={bi} className="mira-edt">
+                          {b.rows.map((r, ri) => (
+                            <div key={ri} className={r.warn ? "mira-w" : undefined}>
+                              <small>{r.label}</small>
+                              <b>{r.value}</b>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null,
+                    )}
+                    <div className="mira-bt">
+                      <button type="button" className="mira-go" data-ok="1">Add it</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          ))
         ) : (
           item.turns.map(turn => (
             <div key={turn.id} className="mira-turn">
+              {item.attachment && (
+                <span className="mira-att">
+                  <b>{item.attachment.badge}</b>
+                  {item.attachment.name}
+                </span>
+              )}
               <div className="mira-qq">{turn.question}</div>
               <AnswerBlocks blocks={turn.blocks} staticMode />
             </div>
           ))
+        )}
+        {item.say && (
+          <>
+            <h5>Or try one of these</h5>
+            <div className="mira-bt" id="mira-sch">
+              {item.say.examples.map(ex => (
+                <button key={ex} type="button">{ex}</button>
+              ))}
+            </div>
+          </>
         )}
       </div>
       <Composer
@@ -125,21 +187,195 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
     </aside>
   );
 
+  const rootId = item.drawer && item.name.startsWith("live-")
+    ? "mira-lv-drawer"
+    : item.say
+      ? "mira-lv-say"
+      : item.orderLive
+        ? "mira-lv-check"
+        : `mira-${item.name}`;
+
   return (
     <div
       className={item.name.startsWith("live-") ? "mira-shot mira-live" : "mira-shot"}
-      id={`mira-${item.name}`}
+      id={rootId}
       data-theme={theme}
     >
       <div className="mira-stage">
+        {item.staticToast && (
+          <div className="mira-toast mira-nw">
+            <b>{item.staticToast.text}</b>
+            <span>{item.staticToast.action}</span>
+          </div>
+        )}
+        {item.phoneShot && <div className="mira-dim"></div>}
         {item.highlightBox && <div className="mira-lit" style={place(item.highlightBox)} />}
         {item.fills?.map(fill => (
           <span key={fill.text} className="mira-fill mira-on mira-nw" style={{ left: fill.box[0], top: fill.box[1] }}>
             {fill.text}
           </span>
         ))}
-        {item.sheet ? (
+        {item.drawer && item.job && !item.name.startsWith("live-") ? (
+          <>
+            <div className="mira-dim"></div>
+            <section className="mira-ws mira-nw" aria-label={item.job.title}>
+              <header>
+                <MiraRingSvg />
+                <div>
+                  <div className="mira-n">{item.job.title}</div>
+                  <div className="mira-d">Nothing is saved until you say yes</div>
+                </div>
+                <span className="mira-g"></span>
+                <button className="mira-ib" type="button" tabIndex={-1} aria-hidden="true">
+                  <CloseIcon />
+                </button>
+              </header>
+              <div className="mira-wl">
+                <h5>What you dropped</h5>
+                <div className="mira-pile">
+                  {item.job.papers.map((p, i) => (
+                    <PaperTile key={p.id} paper={p} index={i} background={item.drawer?.pileBgs?.[i]} />
+                  ))}
+                </div>
+                {item.drawer.pileMore && <p className="mira-sm">{item.drawer.pileMore}</p>}
+              </div>
+              <div className="mira-wr">
+                <h5>Where they go</h5>
+                <AnswerBlocks blocks={item.job.blocks} bare staticMode />
+              </div>
+            </section>
+          </>
+        ) : item.drawer && item.job ? (
+          <>
+            <div className="mira-dim"></div>
+            <section className="mira-ws mira-nw" aria-label={item.job.title}>
+              <header>
+                <MiraRingSvg />
+                <div>
+                  <div className="mira-n">{item.job.title}</div>
+                  <div className="mira-d">Nothing is saved until you say yes</div>
+                </div>
+                <span className="mira-g"></span>
+                <button className="mira-ib" type="button" data-shut="" aria-label="Close">
+                  <CloseIcon />
+                </button>
+              </header>
+              <div className="mira-wl">
+                <h5>What you dropped</h5>
+                <div id="mira-pl">
+                  {item.drawer.stage === "start" &&
+                    item.job.papers.map((p, i) => (
+                      <PaperTile key={p.id} paper={p} index={i} background={item.drawer?.pileBgs?.[i]} />
+                    ))}
+                </div>
+              </div>
+              <div className="mira-wr">
+                <div className="mira-res" id="mira-dres" aria-live="polite">
+                  {item.drawer.stage === "start" ? (
+                    <p>{item.drawer.summaryText}</p>
+                  ) : item.drawer.stage === "sorted" ? (
+                    <>
+                      <p>
+                        <b>{item.drawer.summaryTitle}</b>
+                        {` ${item.drawer.summaryText}`}
+                      </p>
+                      <div className="mira-bt">
+                        {(item.drawer.choices ?? []).map(c => (
+                          <button key={c} type="button" data-w={c.replace("’s", "")}>
+                            {c}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="mira-big">{item.drawer.summaryTitle}</div>
+                      <p>{item.drawer.summaryText}</p>
+                    </>
+                  )}
+                </div>
+                <div className="mira-bt">
+                  <button
+                    type="button"
+                    className="mira-go"
+                    id="mira-dgo"
+                    hidden={item.drawer.stage !== "start"}
+                  >
+                    Give it all to Mira
+                  </button>
+                  <button
+                    type="button"
+                    id="mira-dundo"
+                    hidden={item.drawer.stage === "start"}
+                  >
+                    Undo everything
+                  </button>
+                </div>
+                <div id="mira-bins">
+                  {item.drawer.stage !== "start" &&
+                    LIVE_DRAWER_BINS.filter(b =>
+                      item.job!.papers.some(p => b.places.includes(p.place)),
+                    ).map(b => (
+                      <div
+                        key={b.key}
+                        className="mira-bin mira-f"
+                        data-b={b.key}
+                        style={{ gridArea: b.key }}
+                      >
+                        <h4>{b.title}</h4>
+                        {item.job!.papers
+                          .filter(p => b.places.includes(p.place))
+                          .map(p => {
+                            const idx = item.job!.papers.indexOf(p);
+                            return (
+                              <PaperTile
+                                key={p.id}
+                                paper={p}
+                                index={idx}
+                                background={item.drawer?.pileBgs?.[idx]}
+                                showNote
+                              />
+                            );
+                          })}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </section>
+            <button type="button" className="mira-pl mira-again" data-again="">
+              Open it again
+            </button>
+          </>
+        ) : item.sheet?.sheet === "compare" ? (
+          <>
+            <div className="mira-dim"></div>
+            <CompareApps sheet={item.sheet} staticMode onClose={nothing} />
+          </>
+        ) : item.sheet?.sheet === "order" ? (
+          <>
+            <div className="mira-dim"></div>
+            <OrderCheck sheet={item.sheet} staticMode liveVariant={item.orderLive} onClose={nothing} />
+            {item.orderLive && (
+              <button type="button" className="mira-pl mira-again" data-again="">
+                Open it again
+              </button>
+            )}
+          </>
+        ) : item.sheet?.sheet === "month" ? (
+          <>
+            <div className="mira-dim"></div>
+            <MonthView sheet={item.sheet} staticMode onClose={nothing} />
+          </>
+        ) : item.sheet ? (
           <WideSheetView sheet={item.sheet} staticMode onClose={nothing} />
+        ) : item.say ? (
+          <>
+            {renderPanel()}
+            <div id="mira-sgd"></div>
+            <button type="button" className="mira-pl mira-again" data-again="">
+              Open it again
+            </button>
+          </>
         ) : isLiveOpen ? (
           <>
             <button type="button" className="mira-askb" id="mira-opb" aria-label="Ask Mira" />
@@ -158,7 +394,22 @@ export function GalleryCaseView({ item, theme }: { item: GalleryCase; theme?: st
             <div key={mark.box.join()} className="mira-bar mira-cg" style={place(mark.box)} />
           ))
         ) : (
-          renderPanel()
+          <>
+            {renderPanel()}
+            {item.phoneShot && (
+              <div className="mira-shotp">
+                <div className="mira-sb"></div>
+                <h5>{item.phoneShot.title}</h5>
+                {item.phoneShot.rows.map(r => (
+                  <div key={r.label} className="mira-rr">
+                    <span>{r.label}</span>
+                    <b>{r.value}</b>
+                  </div>
+                ))}
+                <small>{item.phoneShot.badge}</small>
+              </div>
+            )}
+          </>
         )}
         {item.toast && <Toast toast={item.toast} />}
       </div>

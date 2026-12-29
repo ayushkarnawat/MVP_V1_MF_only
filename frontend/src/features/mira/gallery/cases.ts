@@ -26,6 +26,23 @@ import { liveLivesRetirement } from "../fixtures/live-lives-retirement";
 import { liveLivesAll } from "../fixtures/live-lives-all";
 import { liveLivesOwnAsk } from "../fixtures/live-lives-own-ask";
 import { liveLivesOwnCard } from "../fixtures/live-lives-own-card";
+import { j1 } from "../fixtures/j1";
+import { j2 } from "../fixtures/j2";
+import { j3 } from "../fixtures/j3";
+import { j4 } from "../fixtures/j4";
+import { liveDrawerStart } from "../fixtures/live-drawer-start";
+import { liveDrawerSorted } from "../fixtures/live-drawer-sorted";
+import { liveDrawerDone } from "../fixtures/live-drawer-done";
+import { liveSayCard } from "../fixtures/live-say-card";
+import { liveSaySaved } from "../fixtures/live-say-saved";
+import { j6 } from "../fixtures/j6";
+import { j10 } from "../fixtures/j10";
+import { j11 } from "../fixtures/j11";
+import { n6 } from "../fixtures/n6";
+import { liveCheckSell } from "../fixtures/live-check-sell";
+import { liveCheckBuy } from "../fixtures/live-check-buy";
+import { liveCheckSip } from "../fixtures/live-check-sip";
+import { liveCheckPayment } from "../fixtures/live-check-payment";
 import type { GalleryCase } from "../uiTypes";
 
 export const GALLERY_CASES: GalleryCase[] = [
@@ -57,6 +74,23 @@ export const GALLERY_CASES: GalleryCase[] = [
   liveLivesAll,
   liveLivesOwnAsk,
   liveLivesOwnCard,
+  j1,
+  j2,
+  j3,
+  j4,
+  liveDrawerStart,
+  liveDrawerSorted,
+  liveDrawerDone,
+  liveSayCard,
+  liveSaySaved,
+  j6,
+  j10,
+  j11,
+  n6,
+  liveCheckSell,
+  liveCheckBuy,
+  liveCheckSip,
+  liveCheckPayment,
 ];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {

@@ -6,6 +6,7 @@ import { Quote } from "./blocks/Quote";
 import { Rows } from "./blocks/Rows";
 import { Sentence } from "./blocks/Sentence";
 import { isMemoryRow, KnowsAboutYou, type SendReact } from "./KnowsAboutYou";
+import { JobCard } from "./jobs/JobCard";
 import type { Block, Do, Lang } from "./types";
 
 export interface AnswerBlocksProps {
@@ -116,6 +117,16 @@ export function AnswerBlocks({
             title={block.title}
             text={block.text}
             action={block.action}
+            onAction={onAction}
+          />
+        );
+      case "action":
+        return (
+          <JobCard
+            key={index}
+            job={block.job}
+            language={language}
+            staticMode={staticMode}
             onAction={onAction}
           />
         );

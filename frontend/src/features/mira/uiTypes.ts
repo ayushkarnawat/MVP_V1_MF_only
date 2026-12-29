@@ -64,6 +64,28 @@ export interface GalleryCase {
   popup?: boolean;
   talk?: boolean;
   followUps?: Next[];
+  attachment?: { badge: string; name: string };
+  staticToast?: { text: string; action: string };
+  drawer?: {
+    stage: "start" | "sorted" | "done";
+    pileMore?: string;
+    pileBgs?: string[];
+    summaryTitle?: string;
+    summaryText?: string;
+    choices?: string[];
+    confirmLabel?: string;
+  };
+  say?: {
+    savedTitle?: string;
+    savedText?: string;
+    examples: string[];
+  };
+  phoneShot?: {
+    title: string;
+    rows: { label: string; value: string }[];
+    badge: string;
+  };
+  orderLive?: boolean;
 }
 
 export interface UseMiraValue {
