@@ -148,3 +148,19 @@ temporary session deleted
 - System page "Cron vs registry" was checked before the install; reg-watch-poll will keep differing until the fix.
 - November factsheets rejected but shown as waiting; VM DNS outage cause unknown; G1 restore test due before 1 Jan.
 - VM disk: 9.3 GB free; the next backend rebuild needs about 10 GB.
+
+## Second release the same day: tag `friday-ter-rc1` (10365b23), deployed 29 Dec about 19:05 IST
+Alembic unchanged (0104). Rollback: image `leapswitch-backend:before-friday-ter`, git branch `before-friday-ter` (c8bd5c62,
+which another session had deployed an hour earlier and which this release includes). This closes the first four "Open" items above.
+- **Rule radar on Fridays** in the job list and the repo's cron file, not only in the server's cron. No missed run since.
+- **SEBI "newest only":** no change. Items are newest first, so one can only be lost if no already-seen title is left
+  on the page, and the app raises `no_known_rows` then. About 25 circulars cover two months.
+- **Analytics rebuild:** cause was live mfapi.in history fetches for every peer priced over 3 days ago (30 s hangs).
+  Now only peers with nothing to compare. On staging: all 4 accounts rebuilt in 69 s (06:30 run that day 3 m 39 s),
+  slowest price wait 0.14 s. A rebuild straight after an import was not timed.
+- **Expense ratios:** AMFI capped the JSON feed at 100 rows a page. Now the Excel download. On staging: 39 s, exit 0,
+  month 12-2026, 8555 of 8900 plans matched (the failed run matched 4444).
+- Tests: full suite run before the push; the one failing batch (stand-ins in offline export scripts, one sample file)
+  was fixed and those files rerun green. Independent review: safe to deploy.
+- Known, accepted: a failed Friday read or mail is retried a week later ("Check now" runs it at once); peers with no
+  stored price are still fetched live; Source checks still probes the old JSON feed.
