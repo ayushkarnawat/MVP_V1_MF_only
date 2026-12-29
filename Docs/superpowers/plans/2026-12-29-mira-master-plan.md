@@ -225,7 +225,7 @@ export interface GoalDraft {
 | `GET /outgoings?month=2027-01`, `POST, DELETE /outgoings` | | `WideSheet` | C7 |
 | `POST /pitches`, `PATCH /pitches/{id}` | `{text, source, sliders?}` | `WideSheet` | C8 |
 | `GET, POST, PATCH, DELETE /promises` | | C8's shape | C8 |
-| `POST /points` | `{chart, series, member_id, from, to}` | `Turn` | C9 |
+| `POST /points` | `{chart, series, member_id, from, to, scheme_id?}`, dates as `YYYY-MM-DD` or `YYYY-MM` | `Turn` | C9 |
 | `POST /voice`, `POST /speak` | sound up to 30 s; `{turn_id}` | `{text, language, chips}`; sound | C10 |
 
 **Errors:** `{ "code": …, "message": … }` with codes `not_enabled` 404, `consent_needed` 403, `not_found` 404, `limit_reached` 429, `busy` 409, `too_long` 422, `bad_file` 422, `changed` 409, `expired` 410. `message` is ready to show in the user's language.
