@@ -47,20 +47,34 @@ from app.services.tax.whatif_schemas import SellIn, WhatIfRequest
 _HINDI_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 
 _PAYMENT_RE = re.compile(
-    r'\botp\b|one[\s-]*time[\s-]*password|resend\s+otp|enter\s+otp|ओटीपी|'
+    r'\botp\b|one[\s-]*time[\s-]*password|resend\s+otp|enter\s+otp|enter\s+(?:the\s+)?code\s+sent\s+to|ओटीपी|'
     r'\b(?:debit|credit)\s+card\b|\bcard\s+(?:no|number|details)\b|\bcvv\b|\bcvc\b|'
-    r'\bvalid\s+thru\b|\bexpiry\b|(?<!\d)\d{4}[\s-]\d{4}[\s-]\d{4}(?:[\s-]\d{4})?(?!\d)|'
-    r'\b\d{16}\b|कार्ड|\bupi\s*pin\b|\bmpin\b|\benter\s+pin\b|\bnet\s*banking\b|'
+    r'\bvalid\s+thru\b|\bexpiry\b|'
+    r'(?<!\d)3[47]\d{2}[\s-]?\d{6}[\s-]?\d{5}(?!\d)|'
+    r'(?<!\d)\d{4}(?:[\s-]\d{4}){2,3}(?:[\s-]\d{1,3})?(?!\d)|'
+    r'(?<!\d)\d{13,19}(?!\d)|कार्ड|\bupi\s*pin\b|\bmpin\b|\benter\s+pin\b|\bnet\s*banking\b|'
     r'\bpay\s+using\b|\bpayment\s+(?:gateway|method|details)\b|\brazorpay\b|\bbilldesk\b',
     re.I,
 )
+_OTP_HINT_RE = re.compile(r'\b(?:verify|otp)\b|कोड|ओटीपी', re.I)
+_OTP_CODE_RE = re.compile(r'(?:^|\s)\d{4,8}(?:\s|$)')
 _SIP_RE = re.compile(r'\bsip\b|systematic\s+investment|monthly\s+install?ment|एसआईपी|मासिक|किस्त', re.I)
 _SELL_RE = re.compile(r'\bsell\b|\bredeem\b|\bredemption\b|\bwithdraw(?:al)?\b|\bswitch\s+out\b|रिडीम|बेच|निकासी', re.I)
 _BUY_RE = re.compile(r'\bbuy\b|\bpurchase\b|\binvest\b|\blump\s*sum\b|खरीद|निवेश', re.I)
 _UNITS_RE = re.compile(
-    r'(?:units?\s*[:=-]?\s*(\d+(?:,\d+)*(?:\.\d+)?)|(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:units?|यूनिट))',
+    r'(?:units?(?:\s+to\s+redeem)?\s*[:=-]?\s*(\d+(?:,\d+)*(?:\.\d+)?)|(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:units?|यूनिट))',
     re.I,
 )
+_IGNORE_VALUE_LINE_RE = re.compile(
+    r'\b(?:nav|current\s+value|available\s+units?|balance)\b|एनएवी|मौजूदा\s+मूल्य|उपलब्ध\s+यूनिट|बैलेंस',
+    re.I,
+)
+_AMOUNT_LABEL_RE = re.compile(
+    r'\b(?:amount|redeem(?:\s+amount)?|investment(?:\s+amount)?|sip\s+amount|order\s+amount)\b|रकम|राशि',
+    re.I,
+)
+_UNITS_LABEL_RE = re.compile(r'\b(?:units?\s+to\s+redeem|redeem\s+units?|units?)\b|यूनिट', re.I)
+_BARE_NUM_RE = re.compile(r'(?<![\w./-])(\d+(?:,\d+)*(?:\.\d+)?)(?![\w./-])')
 _FOLIO_RE = re.compile(
     r'(?:folio|फ़ोलियो)\s*(?:no\.?|number|#|:)?\s*([*\dxX/ \t-]{3,24})',
     re.I,
@@ -79,7 +93,7 @@ _CTA_RE = re.compile(
     re.I,
 )
 _SKIP_FUND_LINE_RE = re.compile(
-    r'^(?:folio|फ़ोलियो|amount|रकम|units?|यूनिट|date|तारीख|plan|प्लान|action|sip|sell|buy|redeem)\b',
+    r'^(?:folio|फ़ोलियो|amount|रकम|units?|यूनिट|date|तारीख|plan|प्लान|action|sip|sell|buy|redeem|nav|current\s+value|available\s+units?|balance)\b',
     re.I,
 )
 
@@ -89,11 +103,11 @@ _ACTION_LABELS = {
 }
 _FIELD_LABELS = {
     'en': {
-        'action': 'Action', 'fund': 'Fund', 'plan': 'Plan', 'folio': 'Folio',
+        'action': 'Action', 'fund': 'Fund', 'plan': 'Plan', 'folio': 'Folio', 'person': 'Person',
         'amount': 'Amount', 'units': 'Units', 'day': 'SIP day', 'cta': 'Button', 'card': 'Card / OTP',
     },
     'hi': {
-        'action': 'काम', 'fund': 'फंड', 'plan': 'प्लान', 'folio': 'फ़ोलियो',
+        'action': 'काम', 'fund': 'फंड', 'plan': 'प्लान', 'folio': 'फ़ोलियो', 'person': 'किसका',
         'amount': 'रकम', 'units': 'यूनिट', 'day': 'SIP तारीख़', 'cta': 'बटन', 'card': 'कार्ड / OTP',
     },
 }
@@ -119,6 +133,7 @@ class Order:
     unsure: tuple[str, ...]
     day: int | None = None
     cta: str | None = None
+    person: str | None = None
 
 
 def _norm(text: str) -> str:
@@ -126,7 +141,84 @@ def _norm(text: str) -> str:
 
 
 def _is_payment(lines: Sequence[str]) -> bool:
-    return any(_PAYMENT_RE.search(_norm(line)) for line in lines)
+    norm_lines = [_norm(line).strip() for line in lines if line and line.strip()]
+    if any(_PAYMENT_RE.search(line) for line in norm_lines):
+        return True
+    for i, line in enumerate(norm_lines):
+        if _OTP_HINT_RE.search(line):
+            for adj in norm_lines[max(0, i - 1):min(len(norm_lines), i + 2)]:
+                if _FOLIO_RE.search(adj) or '₹' in adj:
+                    continue
+                if _OTP_CODE_RE.search(adj):
+                    return True
+    return False
+
+
+def _extract_amounts_and_units(
+    norm_lines: list[str],
+) -> tuple[Decimal | None, Decimal | None, list[str]]:
+    amount_candidates: list[Decimal] = []
+    unit_candidates: list[Decimal] = []
+    unlabelled_numbers: list[str] = []
+
+    for line in norm_lines:
+        if _IGNORE_VALUE_LINE_RE.search(line) or _FOLIO_RE.search(line) or _CTA_RE.match(line):
+            continue
+
+        matched_units = False
+        if _UNITS_LABEL_RE.search(line):
+            for um in _UNITS_RE.finditer(line):
+                raw_u = (um.group(1) or um.group(2)).replace(',', '')
+                try:
+                    val = Decimal(raw_u)
+                    if val > 0:
+                        unit_candidates.append(val)
+                        matched_units = True
+                except InvalidOperation:
+                    pass
+            if not matched_units:
+                for bm in _BARE_NUM_RE.finditer(line):
+                    try:
+                        val = Decimal(bm.group(1).replace(',', ''))
+                        if val > 0:
+                            unit_candidates.append(val)
+                            matched_units = True
+                    except InvalidOperation:
+                        pass
+
+        line_amounts = [a.value for a in read_amounts(line) if a.value > 0]
+        if line_amounts:
+            amount_candidates.extend(line_amounts)
+        elif _AMOUNT_LABEL_RE.search(line):
+            for bm in _BARE_NUM_RE.finditer(line):
+                try:
+                    val = Decimal(bm.group(1).replace(',', ''))
+                    if val > 0:
+                        amount_candidates.append(val)
+                except InvalidOperation:
+                    pass
+        elif not matched_units and not _DAY_RE.search(line) and re.fullmatch(r'\s*\d+(?:,\d+)*(?:\.\d+)?\s*', line):
+            unlabelled_numbers.append(line.strip())
+
+    unsure: list[str] = []
+    amount: Decimal | None = None
+    units: Decimal | None = None
+
+    if len(amount_candidates) == 1:
+        amount = amount_candidates[0]
+    elif len(amount_candidates) > 1:
+        unsure.append('amount')
+
+    if len(unit_candidates) == 1:
+        units = unit_candidates[0]
+    elif len(unit_candidates) > 1:
+        unsure.append('units')
+
+    if (amount is None and units is None) or (unlabelled_numbers and 'amount' not in unsure):
+        if 'amount' not in unsure:
+            unsure.append('amount')
+
+    return amount, units, unsure
 
 
 def read_order(lines: Sequence[str]) -> Order:
@@ -145,17 +237,7 @@ def read_order(lines: Sequence[str]) -> Order:
     elif _BUY_RE.search(joined):
         kind = 'buy'
 
-    amounts = [a.value for a in read_amounts(joined) if a.value > 0]
-    amount = amounts[0] if amounts else None
-
-    units: Decimal | None = None
-    units_match = _UNITS_RE.search(joined)
-    if units_match:
-        raw_units = (units_match.group(1) or units_match.group(2)).replace(',', '')
-        try:
-            units = Decimal(raw_units)
-        except InvalidOperation:
-            units = None
+    amount, units, value_unsure = _extract_amounts_and_units(norm_lines)
 
     plan: Literal['direct', 'regular'] | None = None
     if re.search(r'\bdirect\b|डायरेक्ट', joined, re.I):
@@ -199,8 +281,9 @@ def read_order(lines: Sequence[str]) -> Order:
     unsure: list[str] = []
     if fund is None:
         unsure.append('fund')
-    if amount is None and units is None:
-        unsure.append('amount')
+    for u in value_unsure:
+        if u not in unsure:
+            unsure.append(u)
 
     return Order(
         kind=kind,
@@ -280,6 +363,7 @@ def _order_from_fields(fields: dict[str, str]) -> Order:
         unsure=tuple(unsure),
         day=sip_day,
         cta=fields.get('cta', '').strip() or None,
+        person=fields.get('person', '').strip() or None,
     )
 
 
@@ -308,24 +392,35 @@ def _heavy_day_total(db: Session, user: User, day_of_month: int, today: date) ->
         from app.services.mira import outgoings
     except ImportError:
         return None
-    fn = getattr(outgoings, 'heavy_day_total', None) or getattr(outgoings, 'total_on_day', None)
-    if fn is None:
+    month_fn = getattr(outgoings, 'month', None)
+    if month_fn is None:
         return None
-    result = fn(db, user, day_of_month, today)
-    return Decimal(str(result)) if result is not None else None
+    result = month_fn(db, user, today.strftime('%Y-%m'), None)
+    for d in result.days:
+        if d.on.day == day_of_month:
+            return d.total
+    return None
 
 
-def _match_user_folio(db: Session, adult_member_ids: list[UUID], folio_tail: str) -> Folio | None:
+def _match_user_folios(
+    db: Session,
+    adult_member_ids: list[UUID],
+    folio_tail: str,
+    *,
+    scheme_id: UUID | None = None,
+) -> list[Folio]:
     if not adult_member_ids:
-        return None
-    folios = db.scalars(
-        select(Folio).where(Folio.household_member_id.in_(adult_member_ids)).order_by(Folio.id)
-    ).all()
+        return []
+    stmt = select(Folio).where(Folio.household_member_id.in_(adult_member_ids))
+    if scheme_id is not None:
+        stmt = stmt.where(Folio.scheme_id == scheme_id)
+    folios = db.scalars(stmt.order_by(Folio.id)).all()
+    matches: list[Folio] = []
     for folio in folios:
         digits = re.sub(r'\D', '', folio.folio_number or '')
         if digits.endswith(folio_tail) or (folio.folio_number or '').endswith(folio_tail):
-            return folio
-    return None
+            matches.append(folio)
+    return matches
 
 
 def _holds_direct_sibling(db: Session, adult_member_ids: list[UUID], scheme: Scheme | None, fund_text: str | None) -> bool:
@@ -375,9 +470,7 @@ def check_order(
         if m.relationship != Relationship.CHILD
     ]
     adult_ids = [m.id for m in adult_members]
-
-    matched_folio = _match_user_folio(db, adult_ids, order.folio_tail) if order.folio_tail else None
-    folio_foreign = bool(order.folio_tail and matched_folio is None)
+    member_names = {m.id: m.name for m in adult_members}
 
     scheme: Scheme | None = None
     fund_options: list[Option] = []
@@ -395,6 +488,15 @@ def check_order(
         else:
             fund_unsure = True
 
+    folio_matches = (
+        _match_user_folios(db, adult_ids, order.folio_tail, scheme_id=scheme.id if scheme else None)
+        if order.folio_tail
+        else []
+    )
+    folio_foreign = bool(order.folio_tail and not folio_matches)
+    folio_ambiguous = len(folio_matches) > 1
+    matched_folio = folio_matches[0] if len(folio_matches) == 1 else None
+
     checks: list[Row] = []
     right_blocks: list[Block] = []
     left_blocks: list[Block] = [
@@ -407,9 +509,14 @@ def check_order(
 
     if folio_foreign:
         checks.append(Row(label=say('order.other_folio', language), mark='x'))
+    elif folio_ambiguous:
+        checks.append(Row(label=say('ask.which', language), mark='ask'))
 
     if fund_unsure:
         checks.append(Row(label=say('ask.which_fund', language), mark='ask'))
+
+    if 'amount' in order.unsure or 'units' in order.unsure:
+        checks.append(Row(label=say('ask.which', language), mark='ask'))
 
     is_regular = order.plan == 'regular' or (scheme is not None and scheme.plan_type == SchemePlanType.REGULAR)
     if is_regular and _holds_direct_sibling(db, adult_ids, scheme, order.fund):
@@ -425,19 +532,47 @@ def check_order(
                 )
             )
 
-    if order.kind == 'sell' and scheme is not None and not folio_foreign:
+    person_field: Field | None = None
+    if order.kind == 'sell' and scheme is not None and not folio_foreign and not folio_ambiguous:
         target_member_id: UUID | None = matched_folio.household_member_id if matched_folio else None
+        holding_folios = db.scalars(
+            select(Folio).where(
+                Folio.household_member_id.in_(adult_ids),
+                Folio.scheme_id == scheme.id,
+            ).order_by(Folio.id)
+        ).all()
+        holding_member_ids = list(dict.fromkeys(f.household_member_id for f in holding_folios))
+
         if target_member_id is None:
-            holder_folio = db.scalar(
-                select(Folio).where(
-                    Folio.household_member_id.in_(adult_ids),
-                    Folio.scheme_id == scheme.id,
-                ).order_by(Folio.id)
-            )
-            if holder_folio is not None:
-                target_member_id = holder_folio.household_member_id
+            if order.person:
+                for mid in holding_member_ids:
+                    if str(mid) == order.person or member_names[mid].casefold() == order.person.casefold():
+                        target_member_id = mid
+                        break
+            if target_member_id is None and len(holding_member_ids) == 1:
+                target_member_id = holding_member_ids[0]
+            elif target_member_id is None and len(holding_member_ids) > 1:
+                checks.append(Row(label=say('order.whose_folio', language), mark='ask'))
+                person_field = Field(
+                    key='person',
+                    label=labels['person'],
+                    value=None,
+                    kind='choice',
+                    options=[Option(key=str(mid), label=member_names[mid]) for mid in holding_member_ids],
+                    unsure=True,
+                )
 
         if target_member_id is not None:
+            target_name = member_names[target_member_id]
+            if person_field is None:
+                person_field = Field(
+                    key='person',
+                    label=labels['person'],
+                    value=target_name,
+                    kind='choice' if len(holding_member_ids) > 1 else 'person',
+                    options=[Option(key=str(mid), label=member_names[mid]) for mid in holding_member_ids] if len(holding_member_ids) > 1 else None,
+                    unsure=False,
+                )
             lots = build_lots(db, member_id=target_member_id, scheme_id=scheme.id, as_of=today)
             if matched_folio is not None:
                 lots = [lot for lot in lots if lot.folio_id == matched_folio.id]
@@ -446,7 +581,7 @@ def check_order(
             if order.units is not None and order.units > held_units:
                 checks.append(
                     Row(
-                        label=say('order.not_enough', language, value=_units(held_units, language)),
+                        label=f"{target_name}: {say('order.not_enough', language, value=_units(held_units, language))}",
                         mark='x',
                     )
                 )
@@ -462,49 +597,78 @@ def check_order(
                         db,
                         WhatIfRequest(member_id=target_member_id, sale_date=today, sells=[sell_req]),
                     )
-                except (NoTaxRule, WhatIfInputError) as exc:
-                    if isinstance(exc, WhatIfInputError) and 'insufficient' in str(exc):
+                except NoTaxRule:
+                    checks.append(Row(label=say('order.tax_unknown', language), mark='q'))
+                except WhatIfInputError as exc:
+                    if exc.code == 'sale_over_holding':
                         checks.append(
                             Row(
-                                label=say('order.not_enough', language, value=_units(held_units, language)),
+                                label=f"{target_name}: {say('order.not_enough', language, value=_units(held_units, language))}",
                                 mark='x',
                             )
                         )
+                    elif exc.code == 'recent_price_missing':
+                        checks.append(Row(label=say('order.no_price', language), mark='q'))
+                    else:
+                        checks.append(Row(label=say('error.figure_check', language), mark='q'))
                 else:
-                    if not whatif.withheld and whatif.costs is not None:
-                        sale_val = Decimal(whatif.costs.sale_value)
-                        exit_load = Decimal(whatif.costs.exit_load)
-                        stt = Decimal(whatif.costs.stt)
-                        tax_total = Decimal(whatif.costs.tax_total or '0')
-                        receive = sale_val - exit_load - stt - tax_total
-                        caption = say('order.receive', language)
-                        right_blocks.append(
-                            FigureBlock(
-                                type='figure',
-                                value=rupees(receive),
-                                tone='plain',
-                                caption=caption,
-                                plain=f'{caption}: {rupees(receive)}',
-                            )
-                        )
-                        if exit_load > 0:
+                    for blk in (whatif.blocked or []):
+                        if blk.reason == 'elss_lock_in':
+                            date_str = format_day(blk.until, language) if blk.until else ''
                             checks.append(
                                 Row(
-                                    label=say('order.exit_load', language, load=rupees(exit_load)),
-                                    mark='nn',
-                                    mark_text=rupees(exit_load),
+                                    label=say('order.locked', language, value=_units(Decimal(blk.units), language), date=date_str),
+                                    mark='x',
+                                )
+                            )
+                        elif blk.reason == 'pledged':
+                            checks.append(
+                                Row(
+                                    label=say('order.pledged', language, value=_units(Decimal(blk.units), language)),
+                                    mark='x',
                                 )
                             )
                         else:
-                            _ = exit_load_for(db, scheme.id, today)
-                        checks.append(Row(label=say('order.folio_ok', language), mark='ok'))
-                    elif whatif.blocked:
-                        checks.append(
-                            Row(
-                                label=say('order.not_enough', language, value=_units(held_units, language)),
-                                mark='x',
+                            checks.append(Row(label=say('order.tax_unknown', language), mark='q'))
+
+                    if whatif.withheld is not None:
+                        reason = whatif.withheld.reason
+                        if reason == 'exit_load_unknown':
+                            checks.append(Row(label=say('order.load_unknown', language), mark='q'))
+                        elif reason == 'recent_price_missing':
+                            checks.append(Row(label=say('order.no_price', language), mark='q'))
+                        else:
+                            checks.append(Row(label=say('order.tax_unknown', language), mark='q'))
+                    elif whatif.costs is not None:
+                        if whatif.costs.tax_total is None:
+                            checks.append(Row(label=say('order.tax_unknown', language), mark='q'))
+                        else:
+                            sale_val = Decimal(whatif.costs.sale_value)
+                            exit_load = Decimal(whatif.costs.exit_load)
+                            stt = Decimal(whatif.costs.stt)
+                            tax_total = Decimal(whatif.costs.tax_total)
+                            receive = sale_val - exit_load - stt - tax_total
+                            caption = f"{say('order.receive', language)} ({target_name})"
+                            right_blocks.append(
+                                FigureBlock(
+                                    type='figure',
+                                    value=rupees(receive),
+                                    tone='plain',
+                                    caption=caption,
+                                    plain=f'{caption}: {rupees(receive)}',
+                                )
                             )
-                        )
+                            if exit_load > 0:
+                                checks.append(
+                                    Row(
+                                        label=say('order.exit_load', language, load=rupees(exit_load)),
+                                        mark='nn',
+                                        mark_text=rupees(exit_load),
+                                    )
+                                )
+                            else:
+                                _ = exit_load_for(db, scheme.id, today)
+                            checks.append(Row(label=f"{target_name}: {say('order.folio_ok', language)}", mark='ok'))
 
     if scheme is not None and not folio_foreign:
         notes = search_notes(db, user_id=user.id, link=NoteLinkIn('scheme', str(scheme.id)), today=today)
@@ -555,11 +719,44 @@ def check_order(
         )
         out_fields.append(Field(key='plan', label=labels['plan'], value=plan_val, kind='text', unsure=False))
     if order.folio_tail is not None:
-        out_fields.append(Field(key='folio', label=labels['folio'], value=f'****{order.folio_tail}', kind='text', unsure=folio_foreign))
-    if order.amount is not None:
-        out_fields.append(Field(key='amount', label=labels['amount'], value=rupees(order.amount), kind='money', unsure='amount' in order.unsure))
-    if order.units is not None:
-        out_fields.append(Field(key='units', label=labels['units'], value=f'{order.units.normalize():f}', kind='text', unsure=False))
+        if folio_ambiguous:
+            out_fields.append(
+                Field(
+                    key='folio',
+                    label=labels['folio'],
+                    value=f'****{order.folio_tail}',
+                    kind='choice',
+                    options=[
+                        Option(key=f.folio_number, label=f'{f.folio_number} ({member_names[f.household_member_id]})')
+                        for f in folio_matches
+                    ],
+                    unsure=True,
+                )
+            )
+        else:
+            out_fields.append(Field(key='folio', label=labels['folio'], value=f'****{order.folio_tail}', kind='text', unsure=folio_foreign))
+    if person_field is not None:
+        out_fields.append(person_field)
+    if order.amount is not None or 'amount' in order.unsure:
+        out_fields.append(
+            Field(
+                key='amount',
+                label=labels['amount'],
+                value=rupees(order.amount) if order.amount is not None else None,
+                kind='money',
+                unsure='amount' in order.unsure,
+            )
+        )
+    if order.units is not None or 'units' in order.unsure:
+        out_fields.append(
+            Field(
+                key='units',
+                label=labels['units'],
+                value=f'{order.units.normalize():f}' if order.units is not None else None,
+                kind='text',
+                unsure='units' in order.unsure,
+            )
+        )
     if order.day is not None:
         out_fields.append(Field(key='day', label=labels['day'], value=str(order.day), kind='text', unsure=False))
     if order.cta is not None:

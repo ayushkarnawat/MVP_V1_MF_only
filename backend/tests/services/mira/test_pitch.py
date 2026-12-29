@@ -6,6 +6,7 @@ import pytest
 
 from app.models.contacts import IntermediaryRegister
 from app.models.enums import ArnStatus, Relationship
+from app.models.mira import MiraPitch, MiraPromise
 from app.models.reference import ArnDirectory, NavHistory, Scheme
 from app.models.stored_objects import StoredObject
 from app.models.user import HouseholdMember, User
@@ -16,6 +17,7 @@ from app.services.mira.pitch.claims import find_claims
 from app.services.mira.pitch.words import has_verdict_word
 from app.services.mira.pitch.work_out import work_out
 from app.services.mira.promises import list_promises, save_promise
+import app.services.mira.promises as promises_mod
 from app.services.mira.status import set_preferences
 
 
@@ -250,3 +252,222 @@ def test_promises_are_seen_by_the_family_only(db_session):
     assert list_promises(db_session, other) == []
     with pytest.raises(MiraError, match='not_found'):
         save_promise(db_session, other, pitch_id=sheet.id)
+
+
+def test_masking_and_claims_without_words_and_one_sentence_promised(db_session):
+    user = _make_user(db_session, phone='+919000000098')
+    raw = 'Guaranteed return! Pay to collector@upi, card 4111 2222 3333 4444, OTP 482910. Second sentence here.'
+    sheet = create_pitch(db_session, user, text=raw, today=date(2026, 12, 29))
+    dumped = sheet.model_dump_json()
+    for secret in ('collector@upi', '4111', '482910'):
+        assert secret not in dumped
+    row = db_session.get(MiraPitch, uuid.UUID(sheet.id))
+    assert row is not None
+    assert all('words' not in c for c in (row.claims or []))
+
+    p = save_promise(db_session, user, pitch_id=sheet.id)
+    assert 'Guaranteed return!' in p.promised
+    assert 'Second sentence' not in p.promised
+    assert 'collector@upi' not in p.promised
+    assert '4111' not in p.promised
+
+
+def test_every_seller_case_marks(db_session):
+    user = _make_user(db_session, phone='+919000000099')
+    db_session.add_all([
+        ArnDirectory(
+            arn_code='ARN-111111',
+            distributor_name='Active Wealth Private Limited',
+            status=ArnStatus.ACTIVE,
+            valid_till=date(2027, 12, 31),
+            details_checked_at=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
+        ),
+        ArnDirectory(
+            arn_code='ARN-222222',
+            distributor_name='Paused Wealth Distributors',
+            status=ArnStatus.SUSPENDED,
+            details_checked_at=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
+        ),
+        ArnDirectory(
+            arn_code='ARN-333333',
+            distributor_name='Expired Wealth Distributors',
+            status=ArnStatus.ACTIVE,
+            valid_till=date(2026, 1, 1),
+            details_checked_at=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
+        ),
+        ArnDirectory(
+            arn_code='ARN-444444',
+            distributor_name=None,
+            status=ArnStatus.ACTIVE,
+            details_checked_at=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
+        ),
+        IntermediaryRegister(
+            reg_no='INA000011111',
+            kind='ria',
+            name='Expired Advisory LLP',
+            valid_to=date(2026, 6, 1),
+            synced_at=datetime(2026, 12, 15, 9, 0, tzinfo=timezone.utc),
+        ),
+    ])
+    db_session.flush()
+
+    def _run(txt):
+        c = find_claims(txt)[0]
+        return check(c, PitchContext(db=db_session, user=user, language='en', today=date(2026, 12, 29), full_text=txt))
+
+    assert _run('From ARN-111111').mark == 'ok'
+    assert _run('From Active Wealth Pvt Ltd').mark == 'ok'
+    assert _run('From Active').mark == 'q'  # single word inside another firm's name -> q
+    for bad in ('From ARN-222222', 'From ARN-333333', 'From ARN-444444', 'From INA000011111'):
+        res = _run(bad)
+        assert res.mark == 'q'
+        assert 'None' not in res.text
+        assert '29 December 2026' not in res.text
+
+
+def test_sliders_validation_and_work_out_bounds_and_word_order(db_session):
+    user = _make_user(db_session, phone='+919000000100')
+    with pytest.raises(MiraError):
+        create_pitch(
+            db_session,
+            user,
+            text='Double your money',
+            sliders={'pay': '100000', 'years': '45', 'get': '200000', 'end': '50'},
+            today=date(2026, 12, 29),
+        )
+    with pytest.raises(MiraError):
+        create_pitch(
+            db_session,
+            user,
+            text='Double your money',
+            sliders={'pay': 'NaN', 'years': '10', 'get': '200000', 'end': '20'},
+            today=date(2026, 12, 29),
+        )
+
+    # Outside -50% to 200% a year -> not checked, not a cut figure
+    extreme = create_pitch(
+        db_session,
+        user,
+        text='Pay ₹1 lakh a year for 1 year, double your money to ₹10 crore at year 1.',
+        today=date(2026, 12, 29),
+    )
+    rows_ext = next(b for b in extreme.right if b.type == 'rows')
+    assert any('could not check' in (r.sub or r.label).lower() for r in rows_ext.rows)
+
+    # Reversed order (get before pay) + slider labels from pitch.slider.*
+    reversed_sheet = create_pitch(
+        db_session,
+        user,
+        text='Get ₹20 lakh at year 20 if you pay ₹1 lakh a year for 10 years, double your money!',
+        today=date(2026, 12, 29),
+    )
+    rows_rev = next(b for b in reversed_sheet.right if b.type == 'rows')
+    assert any('4.5%' in (r.sub or '') for r in rows_rev.rows)
+    assert reversed_sheet.sliders and reversed_sheet.sliders[0].label == 'You pay a year'
+
+    # Monthly payment counted by month
+    monthly_sheet = create_pitch(
+        db_session,
+        user,
+        text='Pay ₹10,000 per month for 10 years, double your money to ₹25 lakh at year 10.',
+        today=date(2026, 12, 29),
+    )
+    rows_m = next(b for b in monthly_sheet.right if b.type == 'rows')
+    assert any('%' in (r.sub or '') for r in rows_m.rows)
+
+
+def test_new_claims_negations_and_young_fund(db_session):
+    user = _make_user(db_session, phone='+919000000101')
+    assert any(c.kind == 'past_returns' for c in find_claims('Returns of 12% every year'))
+    assert any(c.kind == 'past_returns' for c in find_claims('12 percent return'))
+    assert any(c.kind == 'past_returns' for c in find_claims('1% per month'))
+    assert any(c.kind == 'double' for c in find_claims('पैसा डबल होगा'))
+
+    for negated in ('Not guaranteed', 'There is no guarantee of returns', 'कोई गारंटी नहीं'):
+        assert not any(c.kind == 'guaranteed' for c in find_claims(negated))
+
+    # Fund younger than 5 years asked -> not checked (no fallback to 1Y)
+    scheme = Scheme(
+        name='Young Equity Direct Growth',
+        base_name='Young Equity',
+        amfi_code=880101,
+        amc_name='Young AMC',
+        sebi_category='Equity',
+    )
+    db_session.add(scheme)
+    db_session.flush()
+    db_session.add_all([
+        NavHistory(scheme_id=scheme.id, date=date(2025, 12, 29), nav=Decimal('100.0000')),
+        NavHistory(scheme_id=scheme.id, date=date(2026, 12, 29), nav=Decimal('118.0000')),
+    ])
+    db_session.flush()
+    text = 'Young Equity Direct Growth gave 25% return in 5 years'
+    c = next(cl for cl in find_claims(text) if cl.kind == 'past_returns')
+    res = check(c, PitchContext(db=db_session, user=user, language='en', today=date(2026, 12, 29), full_text=text))
+    assert res.mark == 'q'
+    assert 'could not check' in res.text.lower()
+
+
+def test_promise_title_payment_id_idempotent_and_vault_comparison(db_session, monkeypatch):
+    user = _make_user(db_session, phone='+919000000102')
+
+    # Payment id is never a promise
+    pay_sheet = create_pitch(db_session, user, text='Pay to collector@upi', today=date(2026, 12, 29))
+    with pytest.raises(MiraError):
+        save_promise(db_session, user, pitch_id=pay_sheet.id)
+
+    # Title comes from promise.title.<kind>, and saving twice gives one promise
+    sheet = create_pitch(db_session, user, text='Guaranteed 12% return every year.', today=date(2026, 12, 29))
+    p1 = save_promise(db_session, user, pitch_id=sheet.id)
+    p2 = save_promise(db_session, user, pitch_id=sheet.id)
+    assert p1.id == p2.id
+    assert p1.about == 'The guarantee they named'
+
+    # Vault comparison only when vault_document_id linked and consent given
+    obj = StoredObject(
+        id=uuid.uuid4(),
+        owner_user_id=user.id,
+        kind='vault_document',
+        name='brochure.txt',
+        mime='text/plain',
+        size_bytes=50,
+        content_hmac='hmac-test-2',
+        storage_ref='local://test-2',
+        wrapped_key=b'key-2',
+        key_version=1,
+    )
+    db_session.add(obj)
+    db_session.flush()
+    doc = VaultDocument(
+        user_id=user.id,
+        stored_object_id=obj.id,
+        kind='other',
+        source='upload',
+        title='Brochure',
+        size=50,
+        pages=1,
+        status='filed',
+    )
+    db_session.add(doc)
+    db_session.flush()
+
+    monkeypatch.setattr(
+        promises_mod,
+        'stream_document',
+        lambda db, user_id, document_id: (b'Returns are not guaranteed under market conditions.', 'text/plain', 'brochure.txt'),
+    )
+    # Without mira_vault consent, stays waiting
+    s_no_consent = create_pitch(db_session, user, text='Guaranteed 12% return.', today=date(2026, 12, 29))
+    p_wait = save_promise(db_session, user, pitch_id=s_no_consent.id, vault_document_id=str(doc.id))
+    assert p_wait.status == 'waiting'
+
+    # With mira_vault consent, compares with Vault paper and detects differs
+    monkeypatch.setattr(
+        promises_mod,
+        'load_status',
+        lambda db, u: type('S', (), {'language': 'en', 'consent': {'mira': '2026-12-01', 'mira_vault': '2026-12-01'}})(),
+    )
+    s_consent = create_pitch(db_session, user, text='Guaranteed 12% return.', today=date(2026, 12, 29))
+    p_diff = save_promise(db_session, user, pitch_id=s_consent.id, vault_document_id=str(doc.id))
+    assert p_diff.status == 'differs'
+    assert p_diff.found and 'not guaranteed' in p_diff.found.lower()
