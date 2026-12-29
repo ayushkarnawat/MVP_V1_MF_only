@@ -388,7 +388,7 @@ describe("Packet F6: CircleLayer and pickRange", () => {
     vi.spyOn(miraApi, "postPoints").mockImplementation(() => new Promise<Turn>(r => { answers.push(r); }));
     function Probe() {
       const { openMira } = useMira();
-      const ask = (to: string) => openMira({ points: { chart: "home_wealth", series: "alpha", member_id: null, from: "2026-01-01", to }, dates: ["2026-01-01", "2026-01-02", "2026-01-03"] });
+      const ask = (to: string) => openMira({ points: { chart: "home_wealth", series: "alpha", member_id: null, from: "2026-01-01", to, period: "1M" }, dates: ["2026-01-01", "2026-01-02", "2026-01-03"] });
       return <><button type="button" onClick={() => ask("2026-01-02")}>One</button><button type="button" onClick={() => ask("2026-01-03")}>Two</button></>;
     }
     renderWithMira(<Probe />);
@@ -423,6 +423,7 @@ describe("Packet F6: CircleLayer and pickRange", () => {
                 member_id: null,
                 from: "2026-01-01",
                 to: "2026-01-10",
+                period: "3Y",
                 scheme_id: "INF123",
               },
               dates: ["2026-01-01", "2026-01-10"],
@@ -444,6 +445,7 @@ describe("Packet F6: CircleLayer and pickRange", () => {
         member_id: null,
         from: "2026-01-01",
         to: "2026-01-10",
+        period: "3Y",
         scheme_id: "INF123",
       },
       expect.any(AbortSignal),
@@ -460,6 +462,7 @@ describe("Packet F6: CircleLayer and pickRange", () => {
         member_id: "m2",
         from: "2026-01-01",
         to: "2026-01-10",
+        period: "3Y",
         scheme_id: "INF123",
       },
       expect.any(AbortSignal),

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,20 +23,26 @@ from app.models.assets import (
     LiabilityBalance,
     PropertyDetail,
 )
-from app.models.enums import BenchmarkIndex, TransactionType
+from app.models.enums import BenchmarkIndex, Relationship, TransactionType
 from app.models.folio import Folio
+from app.models.mira import MiraThread, MiraTurn
 from app.models.reference import Scheme
 from app.models.transaction import Transaction
+from app.models.user import HouseholdMember
 from app.services.dashboard.snapshots import _prepare_months, _walk_months
-from app.services.dashboard.xirr import net_signed_flows
+from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES, net_signed_flows
 from app.services.explore.growth import growth as explore_growth_series
 from app.services.fund_page.peers import category_series
 from app.services.fund_page.performance import period_series
 from app.services.home.context import HomeInputs, ScopeContext, load_home_inputs
+from app.services.home.movers import load_sector_weights
 from app.services.home.series import build_value_series
 from app.services.home.wealth import build_wealth_series
 from app.services.mira.errors import MiraError
+from app.services.mira.money_map import build_map, touches
 from app.services.mira.money_text import day, percent, rupees
+from app.services.mira.receipts import save_receipt
+from app.services.mira.registry import skill
 from app.services.mira.schemas import (
     ChartBlock,
     Chip,
@@ -54,11 +60,45 @@ from app.services.mira.schemas import (
 from app.services.mira.skills.base import Figure, MemberIn, SkillContext, SkillResult, scope_for
 from app.services.mira.templates.common import TEXTS as COMMON_TEXTS
 from app.services.mira.templates.doing import TEXTS as DOING_TEXTS
-from app.services.mira.world.events import WorldEvent, events_since
+from app.services.mira.world.events import IST, WorldEvent, events_since
+from app.services.news.normalise import sector_key
+from app.services.real_estate import ownership
+from app.services.settings import flag_enabled
 
 _MAX_YEARS = 40
 _SWITCHES = (TransactionType.SWITCH_IN, TransactionType.SWITCH_OUT)
 _ALL_TEXTS = {**COMMON_TEXTS, **DOING_TEXTS}
+
+_HOME_PERIODS = ('1D', '1W', '1M', '1Y', 'custom')
+_ALL_PERIODS = ('all', 'All')
+_FUND_PERIODS = ('1M', '3M', '6M', '1Y', '3Y', '5Y', 'All')
+_EXPLORE_PERIODS = ('1M', '3M', '6M', '1Y', '3Y', '5Y', '10Y', 'max')
+
+
+class CirclePointsIn(MemberIn):
+    chart: str
+    series: str
+    from_date: str
+    to_date: str
+    period: str
+    scheme_id: UUID | None = None
+
+
+@skill(
+    key='circle.points',
+    pack='circle',
+    version=1,
+    inputs=CirclePointsIn,
+    consent='mira',
+    card=None,
+    examples=(
+        ('en', 'Explain this range on the chart'),
+        ('hi-en', 'Chart ke is hisse ke baare mein batao'),
+    ),
+    covers='Explains a circled range on a time-series chart using the chart line values, flows and matching events.',
+)
+def _circle_points_skill(ctx: SkillContext, q: CirclePointsIn) -> SkillResult:
+    return SkillResult((), {}, (), 'circle.points', {}, None)
 
 
 @dataclass(frozen=True)
@@ -73,7 +113,7 @@ class ChartSource:
 CHARTS: dict[str, ChartSource] = {
     'home_wealth': ChartSource('home_wealth', ('value',), 'day'),
     'performance': ChartSource('performance', ('value',), 'month'),
-    'property_growth': ChartSource('property_growth', ('gross', 'net'), 'day'),
+    'property_growth': ChartSource('property_growth', ('gross', 'net'), 'day', requires_scheme=True),
     'fund_growth': ChartSource('fund_growth', ('fund', 'benchmark', 'category', 'peer_median'), 'day', requires_scheme=True),
     'explore_growth': ChartSource('explore_growth', ('fund', 'benchmark'), 'day', requires_scheme=True, allows_unheld=True),
 }
@@ -86,16 +126,15 @@ class _SeriesData:
     parts: tuple[tuple[str, Decimal], ...]
     flows: Decimal | None
     is_own_money: bool
-    held_scheme_ids: frozenset[str]
-    held_categories: frozenset[str]
-    asset_tags: frozenset[str]
+    scheme_id: UUID | None = None
+    is_property: bool = False
 
 
 def _text(ctx: SkillContext, key: str, **slots) -> str:
     entry = _ALL_TEXTS.get(key)
-    if entry and ctx.language in entry:
-        return entry[ctx.language][0].format(**slots)
-    return key
+    if not entry or ctx.language not in entry:
+        raise KeyError(f'Missing template key: {key} ({ctx.language})')
+    return entry[ctx.language][0].format(**slots)
 
 
 def _tone(value: Decimal) -> Tone:
@@ -136,7 +175,7 @@ def _trim_to_data(
     start: date,
     end: date,
     language: str,
-) -> tuple[date, date, date | None]:
+) -> tuple[date, date, date | None, date | None]:
     if not points:
         raise MiraError('not_found', language)
     data_start, data_end = points[0][0], points[-1][0]
@@ -144,24 +183,17 @@ def _trim_to_data(
         raise MiraError('not_found', language)
     if start < data_start and end > data_end:
         raise MiraError('not_found', language)
-    trimmed_date: date | None = None
-    eff_start, eff_end = start, end
-    if eff_end > data_end:
-        eff_end = data_end
-        trimmed_date = data_end
-    if eff_start < data_start:
-        eff_start = data_start
-        if trimmed_date is None:
-            trimmed_date = data_start
-    return eff_start, eff_end, trimmed_date
+    starts_date = data_start if start < data_start else None
+    trimmed_date = data_end if end > data_end else None
+    eff_start = max(start, data_start)
+    eff_end = min(end, data_end)
+    return eff_start, eff_end, starts_date, trimmed_date
 
 
 def _pick_point(points: tuple[tuple[date, Decimal], ...], target: date, *, at_or_before: bool) -> tuple[date, Decimal]:
     if at_or_before:
-        chosen = next((pt for pt in reversed(points) if pt[0] <= target), points[0])
-        return chosen
-    chosen = next((pt for pt in points if pt[0] >= target), points[-1])
-    return chosen
+        return next((pt for pt in reversed(points) if pt[0] <= target), points[0])
+    return next((pt for pt in points if pt[0] >= target), points[-1])
 
 
 def _switches_on_the_way(db: Session, scope: ScopeContext, start_eff: date, end_eff: date) -> Decimal:
@@ -181,7 +213,33 @@ def _switches_on_the_way(db: Session, scope: ScopeContext, start_eff: date, end_
     )
 
 
-def _fund_parts_home(inputs: HomeInputs, start_pt: date, end_pt: date, total_change: Decimal) -> tuple[tuple[str, Decimal], ...]:
+def _has_unknown_mf_flows(db: Session, scope: ScopeContext, start_eff: date, end_eff: date) -> bool:
+    rows = db.scalars(
+        select(Transaction)
+        .join(Folio, Folio.id == Transaction.folio_id)
+        .where(
+            Folio.household_member_id.in_(scope.member_ids),
+            Transaction.type.in_(_FUND_RELEVANT_TYPES | {TransactionType.OPENING_BALANCE}),
+            Transaction.date > start_eff,
+            Transaction.date <= end_eff,
+        )
+    ).all()
+    for row in rows:
+        if row.amount is None:
+            return True
+        if row.type == TransactionType.OPENING_BALANCE and row.units > 0 and row.amount == 0:
+            return True
+    return False
+
+
+def _fund_parts_home(
+    ctx: SkillContext,
+    inputs: HomeInputs,
+    start_pt: date,
+    end_pt: date,
+    total_change: Decimal,
+) -> tuple[tuple[str, Decimal], ...]:
+    other_label = _text(ctx, 'circle.other')
     parts: list[tuple[str, Decimal]] = []
     for fund in inputs.funds:
         series = build_value_series(
@@ -201,11 +259,11 @@ def _fund_parts_home(inputs: HomeInputs, start_pt: date, end_pt: date, total_cha
         kept = parts[:5]
         rest = quantize_amount(total_change - sum((val for _, val in kept), Decimal('0')))
         if rest != 0:
-            kept.append(('Other', rest))
+            kept.append((other_label, rest))
         return tuple(kept)
     remainder = quantize_amount(total_change - sum((val for _, val in parts), Decimal('0')))
     if remainder != 0 and parts:
-        parts.append(('Other', remainder))
+        parts.append((other_label, remainder))
     return tuple(parts)
 
 
@@ -215,11 +273,20 @@ def _load_home_wealth(
     series: str,
     start: date,
     end: date,
-) -> tuple[_SeriesData, date, date, date | None]:
-    nav_start = min(start, ctx.today) - timedelta(days=15)
+    period: str,
+) -> tuple[_SeriesData, date, date, date | None, date | None]:
+    if period not in _HOME_PERIODS:
+        raise MiraError('failed', ctx.language)
+    if period == 'custom':
+        nav_start = min(start, ctx.today) - timedelta(days=15)
+    elif period == '1Y':
+        nav_start = ctx.today - timedelta(days=373)
+    elif period == '1M':
+        nav_start = ctx.today - timedelta(days=38)
+    else:
+        nav_start = ctx.today - timedelta(days=15)
+
     inputs = asyncio.run(load_home_inputs(ctx.db, scope, ctx.today, nav_start=nav_start, view='fund'))
-    held_ids = frozenset(str(f.scheme_id) for f in inputs.funds if f.units_timeline and f.units_timeline[-1][1] > 0)
-    held_cats = frozenset(f.category for f in inputs.funds if f.category)
 
     bench_index: BenchmarkIndex | None = None
     if series != 'value':
@@ -229,61 +296,72 @@ def _load_home_wealth(
             raise MiraError('not_found', ctx.language) from None
 
     max_end = inputs.nav_as_of or ctx.today
-    probe_end = min(end, max_end)
-    if start > probe_end:
-        raise MiraError('not_found', ctx.language)
+    custom = None
+    if period == 'custom':
+        probe_end = min(end, max_end)
+        if start > probe_end:
+            raise MiraError('not_found', ctx.language)
+        custom = (start, probe_end)
+
     wealth = build_wealth_series(
         ctx.db,
         scope,
         inputs,
         today=ctx.today,
-        period='custom',
-        custom=(start, probe_end),
+        period=period,
+        custom=custom,
         benchmarks=(bench_index,) if bench_index else (),
     )
     if bench_index is not None:
         if not wealth.benchmark_series or not wealth.benchmark_series[0].available:
             raise MiraError('not_found', ctx.language)
         raw_pts = tuple(wealth.benchmark_series[0].points)
-        eff_start, eff_end, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
+        eff_start, eff_end, starts_date, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
         s_pt = _pick_point(raw_pts, eff_start, at_or_before=True)
         e_pt = _pick_point(raw_pts, eff_end, at_or_before=True)
         return (
-            _SeriesData(raw_pts, 'pct', (), None, False, held_ids, held_cats, frozenset()),
+            _SeriesData(raw_pts, 'pct', (), None, False),
             s_pt[0],
             e_pt[0],
+            starts_date,
             trimmed,
         )
 
     raw_pts = tuple((pt.date, pt.value) for pt in wealth.points)
-    eff_start, eff_end, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
+    eff_start, eff_end, starts_date, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
     s_pt = _pick_point(raw_pts, eff_start, at_or_before=True)
     e_pt = _pick_point(raw_pts, eff_end, at_or_before=True)
 
     if s_pt[0] == e_pt[0]:
         return (
-            _SeriesData(raw_pts, 'inr', (), Decimal('0'), True, held_ids, held_cats, frozenset()),
+            _SeriesData(raw_pts, 'inr', (), Decimal('0'), True),
             s_pt[0],
             e_pt[0],
+            starts_date,
             trimmed,
         )
 
-    ranged = build_wealth_series(
-        ctx.db,
-        scope,
-        inputs,
-        today=ctx.today,
-        period='custom',
-        custom=(s_pt[0], e_pt[0]),
-    )
-    moving = _switches_on_the_way(ctx.db, scope, s_pt[0], e_pt[0])
-    new_money = quantize_amount(ranged.net_contributions - moving)
+    if _has_unknown_mf_flows(ctx.db, scope, s_pt[0], e_pt[0]):
+        new_money: Decimal | None = None
+    else:
+        ranged = build_wealth_series(
+            ctx.db,
+            scope,
+            inputs,
+            today=ctx.today,
+            period='custom',
+            custom=(s_pt[0], e_pt[0]),
+        )
+        moving = _switches_on_the_way(ctx.db, scope, s_pt[0], e_pt[0])
+        new_money = quantize_amount(ranged.net_contributions - moving)
+
     total_change = quantize_amount(e_pt[1] - s_pt[1])
-    parts = _fund_parts_home(inputs, s_pt[0], e_pt[0], total_change)
+    parts = _fund_parts_home(ctx, inputs, s_pt[0], e_pt[0], total_change)
     return (
-        _SeriesData(raw_pts, 'inr', parts, new_money, True, held_ids, held_cats, frozenset()),
+        _SeriesData(raw_pts, 'inr', parts, new_money, True),
         s_pt[0],
         e_pt[0],
+        starts_date,
         trimmed,
     )
 
@@ -294,30 +372,51 @@ def _load_performance(
     series: str,
     start: date,
     end: date,
-) -> tuple[_SeriesData, date, date, date | None]:
+    period: str,
+) -> tuple[_SeriesData, date, date, date | None, date | None]:
+    if period not in _ALL_PERIODS:
+        raise MiraError('failed', ctx.language)
     if series != 'value':
         raise MiraError('not_found', ctx.language)
+    last_month = ctx.today.replace(day=1) - timedelta(days=1)
     by_month: dict[date, Decimal] = {}
     fund_month_vals: dict[date, dict[str, Decimal]] = {}
-    held_ids: set[str] = set()
     for member_id in scope.member_ids:
-        prepared = asyncio.run(_prepare_months(ctx.db, member_id, warm=False, through=end))
+        prepared = asyncio.run(_prepare_months(ctx.db, member_id, warm=False, through=last_month))
         if prepared is None:
             continue
-        for month_end, valued, _ in _walk_months(prepared, end):
+        for month_end, valued, _ in _walk_months(prepared, last_month):
             month_total = quantize_amount(sum((row.value for _, row in valued), Decimal('0')))
             by_month[month_end] = by_month.get(month_end, Decimal('0')) + month_total
             fmap = fund_month_vals.setdefault(month_end, {})
             for _, row in valued:
-                held_ids.add(str(row.scheme_id))
                 fmap[row.scheme_name] = fmap.get(row.scheme_name, Decimal('0')) + quantize_amount(row.value)
 
     raw_pts = tuple(sorted(by_month.items()))
-    eff_start, eff_end, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
+    eff_start, eff_end, starts_date, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
     s_pt = _pick_point(raw_pts, eff_start, at_or_before=False)
     e_pt = _pick_point(raw_pts, eff_end, at_or_before=True)
     if s_pt[0] > e_pt[0]:
         raise MiraError('not_found', ctx.language)
+
+    if s_pt[0] == e_pt[0]:
+        flows: Decimal | None = Decimal('0')
+    elif _has_unknown_mf_flows(ctx.db, scope, s_pt[0], e_pt[0]):
+        flows = None
+    else:
+        rows = ctx.db.scalars(
+            select(Transaction)
+            .join(Folio, Folio.id == Transaction.folio_id)
+            .where(
+                Folio.household_member_id.in_(scope.member_ids),
+                Transaction.type.in_(_FUND_RELEVANT_TYPES),
+                Transaction.date > s_pt[0],
+                Transaction.date <= e_pt[0],
+            )
+        ).all()
+        flows = quantize_amount(
+            -sum((signed for _, signed in net_signed_flows(list(rows), frozenset({TransactionType.SWITCH_IN}))), Decimal('0'))
+        )
 
     total_change = quantize_amount(e_pt[1] - s_pt[1])
     s_funds = fund_month_vals.get(s_pt[0], {})
@@ -330,12 +429,13 @@ def _load_performance(
     parts_list.sort(key=lambda item: abs(item[1]), reverse=True)
     remainder = quantize_amount(total_change - sum((val for _, val in parts_list), Decimal('0')))
     if remainder != 0 and parts_list:
-        parts_list.append(('Other', remainder))
+        parts_list.append((_text(ctx, 'circle.other'), remainder))
 
     return (
-        _SeriesData(raw_pts, 'inr', tuple(parts_list), None, True, frozenset(held_ids), frozenset(), frozenset()),
+        _SeriesData(raw_pts, 'inr', tuple(parts_list), flows, True),
         s_pt[0],
         e_pt[0],
+        starts_date,
         trimmed,
     )
 
@@ -346,102 +446,101 @@ def _load_property_growth(
     series: str,
     start: date,
     end: date,
+    period: str,
     scheme_id: UUID | None,
-) -> tuple[_SeriesData, date, date, date | None]:
-    if series not in ('gross', 'net'):
+) -> tuple[_SeriesData, date, date, date | None, date | None]:
+    if period not in _ALL_PERIODS:
+        raise MiraError('failed', ctx.language)
+    if not flag_enabled(ctx.db, 'real_estate', account_id=ctx.user.id):
         raise MiraError('not_found', ctx.language)
-    q = (
+    if scheme_id is None or series not in ('gross', 'net'):
+        raise MiraError('not_found', ctx.language)
+    asset = ctx.db.scalar(
         select(Asset)
         .join(AssetOwner, AssetOwner.asset_id == Asset.id)
         .where(
+            Asset.id == scheme_id,
             Asset.user_id == ctx.user.id,
             Asset.asset_class == 'real_estate',
             Asset.status == 'active',
             AssetOwner.household_member_id.in_(scope.member_ids),
         )
-        .distinct()
-        .order_by(Asset.id)
+        .limit(1)
     )
-    if scheme_id is not None:
-        q = q.where(Asset.id == scheme_id)
-    assets = ctx.db.scalars(q).all()
-    ready_assets: list[Asset] = []
-    all_dates: set[date] = set()
-    for asset in assets:
-        detail = ctx.db.get(PropertyDetail, asset.id)
-        if detail is not None and detail.possession_status == 'under_construction':
-            continue
-        ready_assets.append(asset)
-        all_dates.add(ctx.today)
-        for model, col in ((AssetValuation, AssetValuation.as_of), (AssetCashFlow, AssetCashFlow.flow_date)):
-            all_dates.update(ctx.db.scalars(select(col).where(model.asset_id == asset.id, col <= ctx.today)))
-        all_dates.update(
-            ctx.db.scalars(
-                select(LiabilityBalance.as_on)
-                .join(AssetLiability, AssetLiability.id == LiabilityBalance.liability_id)
-                .where(AssetLiability.asset_id == asset.id, LiabilityBalance.as_on <= ctx.today)
-            )
-        )
-    if not ready_assets:
+    if asset is None:
+        raise MiraError('not_found', ctx.language)
+    detail = ctx.db.get(PropertyDetail, asset.id)
+    if detail is not None and detail.possession_status == 'under_construction':
         raise MiraError('not_found', ctx.language)
 
-    candidate_dates = sorted(d for d in (all_dates | {start, min(end, ctx.today)}) if d <= ctx.today)
+    all_dates: set[date] = {ctx.today}
+    for model, col in ((AssetValuation, AssetValuation.as_of), (AssetCashFlow, AssetCashFlow.flow_date)):
+        all_dates.update(ctx.db.scalars(select(col).where(model.asset_id == asset.id, col <= ctx.today)))
+    all_dates.update(
+        ctx.db.scalars(
+            select(LiabilityBalance.as_on)
+            .join(AssetLiability, AssetLiability.id == LiabilityBalance.liability_id)
+            .where(AssetLiability.asset_id == asset.id, LiabilityBalance.as_on <= ctx.today)
+        )
+    )
+
+    candidate_dates = sorted(
+        d for d in all_dates
+        if d <= ctx.today and (asset.acquired_on is None or d >= asset.acquired_on)
+    )
     totals: list[tuple[date, Decimal]] = []
-    per_asset: dict[date, dict[str, Decimal]] = {}
     member_list = list(scope.member_ids)
     for day_val in candidate_dates:
-        day_sum = Decimal('0')
-        has_any = False
-        day_map: dict[str, Decimal] = {}
-        for asset in ready_assets:
-            if asset.acquired_on is not None and day_val < asset.acquired_on:
-                continue
-            view = property_view(ctx.db, asset, member_list, day_val)
-            val = view.current_value if series == 'gross' else view.net_value
-            if val is not None:
-                qval = quantize_amount(val)
-                day_sum += qval
-                day_map[asset.name] = qval
-                has_any = True
-        if has_any:
-            totals.append((day_val, quantize_amount(day_sum)))
-            per_asset[day_val] = day_map
+        view = property_view(ctx.db, asset, member_list, day_val)
+        val = view.current_value if series == 'gross' else view.net_value
+        if val is not None:
+            totals.append((day_val, quantize_amount(val)))
 
     raw_pts = tuple(totals)
-    eff_start, eff_end, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
+    eff_start, eff_end, starts_date, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
     s_pt = _pick_point(raw_pts, eff_start, at_or_before=False)
     e_pt = _pick_point(raw_pts, eff_end, at_or_before=True)
     if s_pt[0] > e_pt[0]:
         raise MiraError('not_found', ctx.language)
 
-    parts = []
-    for asset in ready_assets:
-        diff = quantize_amount(per_asset.get(e_pt[0], {}).get(asset.name, Decimal('0')) - per_asset.get(s_pt[0], {}).get(asset.name, Decimal('0')))
-        if diff != 0:
-            parts.append((asset.name, diff))
+    if s_pt[0] == e_pt[0]:
+        flows: Decimal | None = Decimal('0')
+    elif asset.cost_basis_kind == 'unknown' or asset.entry_precision != 'exact':
+        flows = None
+    else:
+        owner_fraction = (
+            sum(
+                (o.share_pct for o in ownership.load(ctx.db, asset).owners if o.household_member_id in member_list),
+                Decimal('0'),
+            )
+            / Decimal('100')
+        )
+        cash_flows = ctx.db.scalars(
+            select(AssetCashFlow).where(
+                AssetCashFlow.asset_id == asset.id,
+                AssetCashFlow.flow_date > s_pt[0],
+                AssetCashFlow.flow_date <= e_pt[0],
+                AssetCashFlow.kind.in_(['purchase', 'capital_cost', 'sale']),
+            )
+        ).all()
+        flow_sum = Decimal('0')
+        for cf in cash_flows:
+            charges = cf.charges or Decimal('0')
+            if cf.kind == 'sale':
+                flow_sum -= (cf.amount - charges)
+            else:
+                flow_sum += (cf.amount + charges)
+        flows = quantize_amount(flow_sum * owner_fraction)
+
+    diff = quantize_amount(e_pt[1] - s_pt[1])
+    parts = ((asset.name, diff),) if diff != 0 else ()
     return (
-        _SeriesData(raw_pts, 'inr', tuple(parts), None, True, frozenset(), frozenset(), frozenset({'real_estate'})),
+        _SeriesData(raw_pts, 'inr', parts, flows, True, scheme_id=asset.id, is_property=True),
         s_pt[0],
         e_pt[0],
+        starts_date,
         trimmed,
     )
-
-
-def _pick_fund_period(start: date, end: date) -> str:
-    days = (end - start).days
-    if days <= 31:
-        return '1M'
-    if days <= 92:
-        return '3M'
-    if days <= 185:
-        return '6M'
-    if days <= 366:
-        return '1Y'
-    if days <= 366 * 3:
-        return '3Y'
-    if days <= 366 * 5:
-        return '5Y'
-    return 'All'
 
 
 def _load_fund_growth(
@@ -450,8 +549,11 @@ def _load_fund_growth(
     series: str,
     start: date,
     end: date,
+    period: str,
     scheme_id: UUID | None,
-) -> tuple[_SeriesData, date, date, date | None]:
+) -> tuple[_SeriesData, date, date, date | None, date | None]:
+    if period not in _FUND_PERIODS:
+        raise MiraError('failed', ctx.language)
     if scheme_id is None or series not in ('fund', 'benchmark', 'category', 'peer_median'):
         raise MiraError('not_found', ctx.language)
     scheme = ctx.db.get(Scheme, scheme_id)
@@ -465,7 +567,6 @@ def _load_fund_growth(
     if held is None:
         raise MiraError('not_found', ctx.language)
 
-    period = _pick_fund_period(start, min(end, ctx.today))
     if series == 'category':
         cat = asyncio.run(category_series(ctx.db, scheme, period, ctx.today))
         if getattr(cat, 'status', None) == 'unavailable' or not hasattr(cat, 'points'):
@@ -483,37 +584,19 @@ def _load_fund_growth(
             pts = perf.peer_median.points if perf.peer_median else []
         raw_pts = tuple((pt.date, Decimal(pt.pct)) for pt in pts)
 
-    eff_start, eff_end, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
+    eff_start, eff_end, starts_date, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
     s_pt = _pick_point(raw_pts, eff_start, at_or_before=False)
     e_pt = _pick_point(raw_pts, eff_end, at_or_before=True)
     if s_pt[0] > e_pt[0]:
         raise MiraError('not_found', ctx.language)
 
     return (
-        _SeriesData(raw_pts, 'pct', (), None, False, frozenset({str(scheme_id)}), frozenset(), frozenset()),
+        _SeriesData(raw_pts, 'pct', (), None, False, scheme_id=scheme_id),
         s_pt[0],
         e_pt[0],
+        starts_date,
         trimmed,
     )
-
-
-def _pick_explore_period(start: date, end: date) -> str:
-    days = (end - start).days
-    if days <= 31:
-        return '1M'
-    if days <= 92:
-        return '3M'
-    if days <= 185:
-        return '6M'
-    if days <= 366:
-        return '1Y'
-    if days <= 366 * 3:
-        return '3Y'
-    if days <= 366 * 5:
-        return '5Y'
-    if days <= 366 * 10:
-        return '10Y'
-    return 'max'
 
 
 def _load_explore_growth(
@@ -521,14 +604,16 @@ def _load_explore_growth(
     series: str,
     start: date,
     end: date,
+    period: str,
     scheme_id: UUID | None,
-) -> tuple[_SeriesData, date, date, date | None]:
+) -> tuple[_SeriesData, date, date, date | None, date | None]:
+    if period not in _EXPLORE_PERIODS:
+        raise MiraError('failed', ctx.language)
     if scheme_id is None or series not in ('fund', 'benchmark'):
         raise MiraError('not_found', ctx.language)
     scheme = ctx.db.get(Scheme, scheme_id)
     if scheme is None:
         raise MiraError('not_found', ctx.language)
-    period = _pick_explore_period(start, min(end, ctx.today))
     now_dt = datetime.combine(ctx.today, time.min, tzinfo=timezone.utc)
     resp = explore_growth_series(ctx.db, scheme_id, period, now=now_dt)
     if resp.status != 'ready':
@@ -538,35 +623,99 @@ def _load_explore_growth(
         for pt in resp.points
         if (pt.fund if series == 'fund' else pt.benchmark) is not None
     )
-    eff_start, eff_end, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
+    eff_start, eff_end, starts_date, trimmed = _trim_to_data(raw_pts, start, end, ctx.language)
     s_pt = _pick_point(raw_pts, eff_start, at_or_before=False)
     e_pt = _pick_point(raw_pts, eff_end, at_or_before=True)
     if s_pt[0] > e_pt[0]:
         raise MiraError('not_found', ctx.language)
 
     return (
-        _SeriesData(raw_pts, 'inr', (), None, False, frozenset({str(scheme_id)}), frozenset(), frozenset()),
+        _SeriesData(raw_pts, 'inr', (), None, False, scheme_id=scheme_id),
         s_pt[0],
         e_pt[0],
+        starts_date,
         trimmed,
     )
 
 
-def _matching_event(ctx: SkillContext, data: _SeriesData, start_pt: date, end_pt: date) -> WorldEvent | None:
-    since_dt = datetime.combine(start_pt, time.min, tzinfo=timezone.utc)
-    for event in events_since(ctx.db, since_dt):
-        if event.starts_at.date() > end_pt:
-            continue
-        for tag in event.main_tags:
-            if tag.get('scheme_id') and str(tag['scheme_id']) in data.held_scheme_ids:
-                return event
-            if tag.get('category') and str(tag['category']) in data.held_categories:
-                return event
-            if tag.get('asset_class') and str(tag['asset_class']) in data.asset_tags:
-                return event
-            if event.kind == 'market' and data.held_scheme_ids:
-                return event
-    return None
+def _has_child_holding(ctx: SkillContext, scope: ScopeContext, data: _SeriesData) -> bool:
+    if scope.member_id is not None or not data.is_own_money:
+        return False
+    child_ids = ctx.db.scalars(
+        select(HouseholdMember.id).where(
+            HouseholdMember.user_id == ctx.user.id,
+            HouseholdMember.relationship == Relationship.CHILD,
+        )
+    ).all()
+    if not child_ids:
+        return False
+    if data.is_property:
+        if data.scheme_id is None:
+            return False
+        return (
+            ctx.db.scalar(
+                select(AssetOwner.id)
+                .where(AssetOwner.asset_id == data.scheme_id, AssetOwner.household_member_id.in_(child_ids))
+                .limit(1)
+            )
+            is not None
+        )
+    return (
+        ctx.db.scalar(
+            select(Folio.id)
+            .where(Folio.household_member_id.in_(child_ids))
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def _matching_events(
+    ctx: SkillContext,
+    scope: ScopeContext,
+    data: _SeriesData,
+    start_pt: date,
+    end_pt: date,
+) -> list[WorldEvent]:
+    since_dt = datetime.combine(start_pt, time.min, tzinfo=IST)
+    candidates = [
+        ev for ev in events_since(ctx.db, since_dt)
+        if start_pt <= ev.starts_at.astimezone(IST).date() <= end_pt
+    ]
+    if not candidates:
+        return []
+
+    matched: list[WorldEvent] = []
+    if data.is_own_money:
+        if data.is_property:
+            for ev in candidates:
+                if any(tag.get('kind') == 'asset_class' and tag.get('key') == 'real_estate' for tag in ev.main_tags):
+                    matched.append(ev)
+                    if len(matched) == 2:
+                        break
+            return matched
+        money_map = build_map(ctx.db, ctx.user, scope.member_id, ctx.today)
+        for ev in candidates:
+            if touches(ev, money_map) is not None:
+                matched.append(ev)
+                if len(matched) == 2:
+                    break
+        return matched
+
+    if data.scheme_id is not None:
+        weights = load_sector_weights(ctx.db, {data.scheme_id}, ctx.today).get(data.scheme_id, {})
+        fund_sectors = {key for raw in weights if (key := sector_key(raw)) is not None}
+        scheme_str = str(data.scheme_id)
+        for ev in candidates:
+            if any(
+                (tag.get('kind') == 'fund' and str(tag.get('key')) == scheme_str)
+                or (tag.get('kind') == 'sector' and str(tag.get('key')) in fund_sectors)
+                for tag in ev.main_tags
+            ):
+                matched.append(ev)
+                if len(matched) == 2:
+                    break
+    return matched
 
 
 def explain_range(
@@ -576,9 +725,12 @@ def explain_range(
     start: date | str,
     end: date | str,
     *,
+    period: str | None = None,
     member_id: UUID | None = None,
     scheme_id: UUID | None = None,
 ) -> Turn:
+    if period is None:
+        raise MiraError('failed', ctx.language)
     spec = CHARTS.get(chart)
     if spec is None:
         raise MiraError('not_found', ctx.language)
@@ -588,28 +740,36 @@ def explain_range(
     _validate_range(start_d, end_d, ctx.language)
 
     if chart == 'home_wealth':
-        data, s_pt, e_pt, trimmed = _load_home_wealth(ctx, scope, series, start_d, end_d)
+        data, s_pt, e_pt, starts_date, trimmed = _load_home_wealth(ctx, scope, series, start_d, end_d, period)
     elif chart == 'performance':
-        data, s_pt, e_pt, trimmed = _load_performance(ctx, scope, series, start_d, end_d)
+        data, s_pt, e_pt, starts_date, trimmed = _load_performance(ctx, scope, series, start_d, end_d, period)
     elif chart == 'property_growth':
-        data, s_pt, e_pt, trimmed = _load_property_growth(ctx, scope, series, start_d, end_d, scheme_id)
+        data, s_pt, e_pt, starts_date, trimmed = _load_property_growth(ctx, scope, series, start_d, end_d, period, scheme_id)
     elif chart == 'fund_growth':
-        data, s_pt, e_pt, trimmed = _load_fund_growth(ctx, scope, series, start_d, end_d, scheme_id)
+        data, s_pt, e_pt, starts_date, trimmed = _load_fund_growth(ctx, scope, series, start_d, end_d, period, scheme_id)
     else:
-        data, s_pt, e_pt, trimmed = _load_explore_growth(ctx, series, start_d, end_d, scheme_id)
+        data, s_pt, e_pt, starts_date, trimmed = _load_explore_growth(ctx, series, start_d, end_d, period, scheme_id)
 
-    start_val = dict(data.points)[s_pt]
-    end_val = dict(data.points)[e_pt]
-    change = end_val - start_val
+    point_map = dict(data.points)
+    start_val = point_map[s_pt]
+    end_val = point_map[e_pt]
     if data.unit == 'inr':
-        change = quantize_amount(change)
+        change = quantize_amount(end_val - start_val)
         fig_text = rupees(change)
-        share_pct = (
-            ((change / start_val) * Decimal('100')).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
-            if start_val > 0
-            else Decimal('0')
-        )
+        denom = max(abs(start_val), abs(end_val))
+        if denom > 0:
+            raw_pct = (abs(change) / denom) * Decimal('100')
+            share_pct = min(Decimal('100.0'), raw_pct.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP))
+        else:
+            share_pct = Decimal('0')
     else:
+        base = Decimal('1') + start_val / Decimal('100')
+        if base > 0:
+            change = (((Decimal('1') + end_val / Decimal('100')) / base - Decimal('1')) * Decimal('100')).quantize(
+                Decimal('0.1'), rounding=ROUND_HALF_UP
+            )
+        else:
+            change = Decimal('0')
         fig_text = percent(change)
         share_pct = change
 
@@ -619,12 +779,16 @@ def explain_range(
 
     blocks: list = [
         ChartBlock(
-            plain=f'{s_label} to {e_label}',
+            plain=_text(ctx, 'statement.period', since=s_label, until=e_label),
             type='chart',
             chart='line',
             points=[Point(x=s_label, y='range'), Point(x=e_label, y='range')],
         )
     ]
+
+    if starts_date is not None:
+        starts_text = _text(ctx, 'circle.starts', date=day(starts_date, ctx.language))
+        blocks.append(SentenceBlock(plain=starts_text, type='sentence', text=starts_text))
 
     if trimmed is not None:
         trimmed_text = _text(ctx, 'circle.trimmed', date=day(trimmed, ctx.language))
@@ -641,8 +805,9 @@ def explain_range(
     blocks.append(FigureBlock(plain=fig_text, type='figure', value=fig_text, tone=tone))
 
     if data.is_own_money:
-        moved_text = _text(ctx, 'circle.moved', share=percent(abs(share_pct)))
-        blocks.append(SentenceBlock(plain=moved_text, type='sentence', text=moved_text))
+        if data.flows == 0 and s_pt != e_pt:
+            moved_text = _text(ctx, 'circle.moved', share=percent(abs(share_pct)))
+            blocks.append(SentenceBlock(plain=moved_text, type='sentence', text=moved_text))
         if data.parts:
             max_abs = max((abs(val) for _, val in data.parts), default=Decimal('1')) or Decimal('1')
             rows = [
@@ -662,32 +827,66 @@ def explain_range(
                     rows=rows,
                 )
             )
+        if data.flows is None:
+            unknown_text = _text(ctx, 'circle.purchase_unknown')
+            blocks.append(SentenceBlock(plain=unknown_text, type='sentence', text=unknown_text))
+        elif data.flows != 0:
+            flow_text = _text(ctx, 'circle.flows', amount=rupees(abs(data.flows)))
+            blocks.append(SentenceBlock(plain=flow_text, type='sentence', text=flow_text))
+        elif s_pt != e_pt:
+            flow_text = _text(ctx, 'circle.no_flows')
+            blocks.append(SentenceBlock(plain=flow_text, type='sentence', text=flow_text))
     else:
         chart_note = _text(ctx, 'circle.not_own_money', start=s_label, end=e_label)
         blocks.append(SentenceBlock(plain=chart_note, type='sentence', text=chart_note))
 
-    if data.flows is not None:
-        if data.flows != 0:
-            flow_text = _text(ctx, 'circle.flows', amount=rupees(abs(data.flows)))
-        else:
-            flow_text = _text(ctx, 'circle.no_flows')
-        blocks.append(SentenceBlock(plain=flow_text, type='sentence', text=flow_text))
+    if _has_child_holding(ctx, scope, data):
+        child_text = _text(ctx, 'circle.child_left_out')
+        blocks.append(SentenceBlock(plain=child_text, type='sentence', text=child_text))
 
-    event = _matching_event(ctx, data, s_pt, e_pt)
-    if event is not None:
-        ev_text = _text(ctx, 'circle.event_same_days', title=event.title)
+    for ev in _matching_events(ctx, scope, data, s_pt, e_pt):
+        ev_text = _text(ctx, 'circle.event_same_days', title=ev.title)
         blocks.append(SentenceBlock(plain=ev_text, type='sentence', text=ev_text))
 
-    receipt_id = str(uuid4())
-    # Build SkillResult so receipt structure is ready for receipts.py once turn_id is nullable / circle skill exists.
-    _receipt_result = SkillResult(
-        figures=(Figure('change', change, data.unit, scope.member_name, None, e_pt),),
+    now_dt = datetime.now(timezone.utc)
+    thread = MiraThread(
+        user_id=ctx.user.id,
+        saved=False,
+        expires_at=now_dt + timedelta(hours=24),
+        last_turn_at=now_dt,
+    )
+    ctx.db.add(thread)
+    ctx.db.flush()
+
+    db_turn = MiraTurn(
+        user_id=ctx.user.id,
+        thread_id=thread.id,
+        question_encrypted='',
+        language=ctx.language,
+        route_step='button',
+        skill_keys=['circle.points'],
+        blocks=[],
+    )
+    ctx.db.add(db_turn)
+    ctx.db.flush()
+
+    owner_label = (
+        ('आपका परिवार' if ctx.language == 'hi' else 'Family')
+        if scope.member_id is None
+        else scope.member_name
+    )
+    receipt_figures = [Figure('moved', change, data.unit, owner_label, period, e_pt)]
+    if data.is_own_money and data.flows is not None:
+        receipt_figures.append(Figure('new_money', data.flows, 'inr', owner_label, period, e_pt))
+    receipt_result = SkillResult(
+        figures=tuple(receipt_figures),
         rows={},
         missing=(),
-        formula=f'circle.{chart}',
+        formula='circle.points',
         data_dates={'nav': e_pt},
         card=None,
     )
+    receipt_id = save_receipt(ctx.db, db_turn, 'circle.points', receipt_result)
 
     working_label = _text(ctx, 'button.working')
     check_text = _text(ctx, 'check.prices', date=e_label)
@@ -700,15 +899,21 @@ def explain_range(
             items=[Next(label=working_label, do=ReceiptAction(kind='receipt', id=receipt_id))],
         )
     )
+    db_turn.blocks = [b.model_dump() for b in blocks]
+    ctx.db.flush()
 
     chips = [
         Chip(kind='page', key=chart, label=_text(ctx, f'circle.chip.{chart}')),
-        Chip(kind='person', key='family' if scope.member_id is None else str(scope.member_id), label=scope.member_name or 'Family'),
+        Chip(
+            kind='person',
+            key='family' if scope.member_id is None else str(scope.member_id),
+            label=owner_label,
+        ),
     ]
 
     return Turn(
-        id=str(uuid4()),
-        thread_id='',
+        id=str(db_turn.id),
+        thread_id=str(thread.id),
         language=ctx.language,
         question='',
         route='button',

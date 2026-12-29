@@ -125,6 +125,7 @@ export interface GalleryCase {
 
 export interface CircleChartRegistration {
   chart: string;
+  period: string;
   schemeId?: string;
   dates: string[];
   series: { key: string; points: { x: number; y: number; at: string; value?: number }[] }[];

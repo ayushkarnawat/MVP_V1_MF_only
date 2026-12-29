@@ -14,6 +14,7 @@ export interface CircleLayerSeries {
 
 export interface CircleLayerProps {
   chart: string;
+  period?: string;
   scheme_id?: string;
   series: CircleLayerSeries[];
   toX: (index: number) => number;
@@ -28,6 +29,7 @@ export interface CircleLayerProps {
 
 export function CircleLayer({
   chart,
+  period = "1Y",
   scheme_id,
   series,
   toX,
@@ -129,6 +131,7 @@ export function CircleLayer({
     if (!status?.enabled || !hasDates || !registerCircleChart) return;
     registerCircleChart({
       chart,
+      period,
       schemeId: scheme_id,
       dates: resolvedDates,
       series: resolvedSeries,
@@ -137,7 +140,7 @@ export function CircleLayer({
       },
     });
     return () => registerCircleChart(null);
-  }, [status?.enabled, hasDates, registerCircleChart, chart, scheme_id, resolvedDates, resolvedSeries]);
+  }, [status?.enabled, hasDates, registerCircleChart, chart, period, scheme_id, resolvedDates, resolvedSeries]);
 
   useEffect(() => () => {
     if (handleTimerRef.current) clearTimeout(handleTimerRef.current);
@@ -177,13 +180,14 @@ export function CircleLayer({
           member_id: null,
           from,
           to,
+          period,
           ...(scheme_id ? { scheme_id } : {}),
         },
         dates: found.points.map(p => p.at),
         replace,
       });
     },
-    [resolvedSeries, onRange, openMira, chart, scheme_id, setCircleRange],
+    [resolvedSeries, onRange, openMira, chart, period, scheme_id, setCircleRange],
   );
 
   const scheduleHandleAsk = useCallback(

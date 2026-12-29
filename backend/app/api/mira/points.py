@@ -27,6 +27,7 @@ class PointsIn(Strict):
     member_id: str | None = None
     from_date: str = PField(alias='from')
     to_date: str = PField(alias='to')
+    period: str
     scheme_id: str | None = None
 
 
@@ -64,16 +65,19 @@ def post_points(
         db=db,
         user=user,
         member_ids=[m.id for m in members],
-        member_label='Family',
+        member_label='आपका परिवार' if lang == 'hi' else 'Family',
         today=now.date(),
         language=lang,
     )
-    return explain_range(
+    turn = explain_range(
         ctx,
         body.chart,
         body.series,
         body.from_date,
         body.to_date,
+        period=body.period,
         member_id=member_uuid,
         scheme_id=scheme_uuid,
     )
+    db.commit()
+    return turn

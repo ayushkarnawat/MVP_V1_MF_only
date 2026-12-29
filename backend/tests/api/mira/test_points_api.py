@@ -13,6 +13,7 @@ from app.models.imports import Import
 from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
+from app.services.mira.receipts import open_receipt
 
 
 def _seed_user(db_session):
@@ -54,7 +55,38 @@ def _seed_user(db_session):
     return user, member, scheme
 
 
-def test_points_route_returns_turn(db_session):
+def test_points_route_returns_turn_and_receipt(db_session):
+    user, member, _ = _seed_user(db_session)
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[consented_user] = lambda: user
+    try:
+        res = TestClient(app).post(
+            "/mira/points",
+            json={
+                "chart": "home_wealth",
+                "series": "value",
+                "member_id": str(member.id),
+                "from": "2026-12-27",
+                "to": "2026-12-29",
+                "period": "1M",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["route"] == "button"
+        assert body["highlight"] is None
+        assert body["thread_id"] != ""
+        fig = next(b for b in body["blocks"] if b["type"] == "figure")
+        assert fig["value"] == "₹200"
+        next_block = next(b for b in body["blocks"] if b["type"] == "next")
+        receipt_id = next_block["items"][0]["do"]["id"]
+        receipt = open_receipt(db_session, user, receipt_id)
+        assert receipt.figures[0].value == "₹200"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_points_route_requires_period_422(db_session):
     user, member, _ = _seed_user(db_session)
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[consented_user] = lambda: user
@@ -69,13 +101,7 @@ def test_points_route_returns_turn(db_session):
                 "to": "2026-12-29",
             },
         )
-        assert res.status_code == 200
-        body = res.json()
-        assert body["route"] == "button"
-        assert body["highlight"] is None
-        assert body["thread_id"] == ""
-        fig = next(b for b in body["blocks"] if b["type"] == "figure")
-        assert fig["value"] == "₹200"
+        assert res.status_code == 422
     finally:
         app.dependency_overrides.clear()
 
@@ -93,6 +119,7 @@ def test_points_route_refuses_other_member_and_unknown_chart(db_session):
                 "member_id": str(uuid4()),
                 "from": "2026-12-27",
                 "to": "2026-12-29",
+                "period": "1M",
             },
         )
         assert bad_member.status_code == 404
@@ -106,6 +133,7 @@ def test_points_route_refuses_other_member_and_unknown_chart(db_session):
                 "member_id": None,
                 "from": "2026-12-27",
                 "to": "2026-12-29",
+                "period": "1M",
             },
         )
         assert bad_chart.status_code == 404

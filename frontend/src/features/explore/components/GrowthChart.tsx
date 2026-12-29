@@ -412,6 +412,7 @@ export function GrowthChart({ schemeId }: GrowthChartProps) {
             </svg>
             <CircleLayer
               chart="explore_growth"
+              period={pressedPeriod ?? "1Y"}
               scheme_id={schemeId}
               series={[
                 {

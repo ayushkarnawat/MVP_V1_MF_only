@@ -673,6 +673,7 @@ export function WealthGraph({
           overlay={g => (
             <CircleLayer
               chart="home_wealth"
+              period={period}
               dates={data.points.map(point => point.date)}
               {...g}
             />
