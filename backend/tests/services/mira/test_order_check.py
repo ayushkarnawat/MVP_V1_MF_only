@@ -1,16 +1,25 @@
 import re
 from datetime import date, datetime, timezone
 from decimal import Decimal
+import importlib.util
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 
 from app.models.enums import ImportStatus, PlanType, Relationship, SchemePlanType, TransactionType
 from app.models.folio import Folio
 from app.models.imports import Import
 from app.models.journal import JournalNote, JournalNoteLink
-from app.models.reference import NavHistory, Scheme
+from app.models.mira import MiraOutgoing
+from app.models.reference import NavHistory, Scheme, SchemeFacts
+from app.models.tax import MemberTaxProfile
+from app.models.transaction_import import TransactionImport
 from app.models.user import HouseholdMember, User
+from app.services.import_.crypto import encrypt_bytes
+from app.services.import_.facts import write_fact
 from app.services.mira.guards import guard_blocks
 from app.services.mira.order_check import check_order, read_order
 import app.services.mira.order_check as order_mod
@@ -72,6 +81,8 @@ def _add_holding(db, member, scheme, *, folio_number='123456/78', units=Decimal(
         nav=nav,
     )
     db.add(txn)
+    db.flush()
+    db.add(TransactionImport(transaction_id=txn.id, transaction_date=txn.date, import_id=imp.id))
     if db.get(NavHistory, (scheme.id, on)) is None:
         db.add(NavHistory(scheme_id=scheme.id, date=on, nav=nav))
     db.flush()
@@ -137,10 +148,20 @@ def test_regular_plan_when_direct_is_held(db_session):
     assert any('direct plan' in r.label.lower() for r in rows_block.rows)
 
 
-def test_sip_on_the_heavy_day(db_session, monkeypatch):
-    user, member = _make_family(db_session, phone='+919000000063')
-    scheme = _make_scheme(db_session, name='Calm Index Direct Growth', base_name='Calm Index', amfi=880005)
-    monkeypatch.setattr(order_mod, '_heavy_day_total', lambda db, u, d, on: Decimal('25000') if d == 5 else None)
+def test_sip_on_the_heavy_day(db_session):
+    user, _ = _make_family(db_session, phone='+919000000063')
+    _make_scheme(db_session, name='Calm Index Direct Growth', base_name='Calm Index', amfi=880005)
+    db_session.add(
+        MiraOutgoing(
+            user_id=user.id,
+            label='Home EMI',
+            amount_encrypted=encrypt_bytes(b'25000'),
+            frequency='monthly',
+            next_date=date(2026, 12, 5),
+            source='manual',
+        )
+    )
+    db_session.flush()
 
     sheet = check_order(
         db_session,
@@ -154,6 +175,10 @@ def test_sip_on_the_heavy_day(db_session, monkeypatch):
 
 @pytest.mark.parametrize('lines', [
     ['Pay using Debit Card', '4111 2222 3333 4444', 'CVV 123', 'Expiry 08/29'],
+    ['Card 3782 822463 10005', 'Pay ₹10,000'],
+    ['Enter the code sent to your mobile', '123456'],
+    ['Verify', '482910'],
+    ['कोड दर्ज करें', '654321'],
     ['Enter OTP 482910 sent to your phone', 'Resend OTP'],
     ['Enter UPI PIN', 'Pay ₹10,000'],
 ])
@@ -282,3 +307,138 @@ def test_folio_of_another_member_is_said_not_shown(db_session):
         assert not any(b.type == 'figure' for b in sheet.right)
         rows_block = next(b for b in sheet.right if b.type == 'rows')
         assert any(r.mark == 'x' and 'not one of yours' in r.label.lower() for r in rows_block.rows)
+
+
+def test_amount_and_units_labels_and_ambiguity():
+    # "Amount 10,000" without ₹ is read; NAV/Current value/Available units/Balance are ignored.
+    order = read_order([
+        'Redeem',
+        'Dawn Equity Direct Growth',
+        'NAV ₹120.50',
+        'Current value ₹80,000',
+        'Available units 650',
+        'Balance 650 units',
+        'Amount 10,000',
+    ])
+    assert order.amount == Decimal('10000')
+    assert 'amount' not in order.unsure
+
+    # Two amount candidates -> unsure
+    two = read_order(['Redeem', 'Dawn Equity Direct Growth', 'Amount ₹5,000', 'Redeem ₹10,000'])
+    assert two.amount is None
+    assert 'amount' in two.unsure
+
+    # Lone number without a label -> unsure
+    bare = read_order(['Redeem', 'Dawn Equity Direct Growth', '10,000'])
+    assert bare.amount is None
+    assert 'amount' in bare.unsure
+
+
+def test_real_run_whatif_with_seeded_tax_rules(db_session):
+    path = Path(__file__).resolve().parents[3] / 'alembic/versions/0067_tax_rules_seed_2026_27.py'
+    spec = importlib.util.spec_from_file_location('order_tax_seed', path)
+    seed = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(seed)
+    seed.op = Operations(MigrationContext.configure(db_session.connection()))
+    seed.upgrade()
+
+    user, member = _make_family(db_session, phone='+919000000073', name='Asha')
+    db_session.add(MemberTaxProfile(member_id=member.id, regime='new', slab_rate=Decimal('0.30'),
+                                    income_band='up_to_50l', residency='resident'))
+    scheme = _make_scheme(db_session, name='Verdant Flexi Direct Growth', base_name='Verdant Flexi', amfi=880010)
+    db_session.add(SchemeFacts(
+        scheme_id=scheme.id,
+        extraction_status='extracted',
+        exit_load=[{'pct': '1', 'days_max': 365}, {'pct': '0', 'days_max': None}],
+    ))
+    _add_holding(db_session, member, scheme, folio_number='11122233', units=Decimal('500.000'),
+                 nav=Decimal('50.0000'), on=date(2026, 11, 20))
+
+    sheet = check_order(
+        db_session,
+        user,
+        lines=['Redeem', 'Verdant Flexi Direct Growth', 'Folio 11122233', 'Amount 10,000'],
+        today=date(2026, 11, 20),
+    )
+    fig = next(b for b in sheet.right if b.type == 'figure')
+    assert fig.value.startswith('₹')
+    assert 'Asha' in (fig.caption or '')
+
+
+def test_whatif_withheld_and_blocked_reasons_are_named(db_session):
+    user, member = _make_family(db_session, phone='+919000000074', name='Meera')
+    elss = Scheme(
+        name='TaxSaver ELSS Direct Growth',
+        base_name='TaxSaver ELSS',
+        amfi_code=880011,
+        amc_name='TaxSaver AMC',
+        sebi_category='Equity Scheme - ELSS',
+        plan_type=SchemePlanType.DIRECT,
+    )
+    db_session.add(elss)
+    db_session.flush()
+    folio = _add_holding(db_session, member, elss, folio_number='55443322', units=Decimal('100.000'),
+                         nav=Decimal('100.0000'), on=date(2026, 11, 20))
+    write_fact(db_session, member_id=member.id, folio_id=folio.id, fact='lien', state='known', value=True)
+
+    # Without seeded tax rules, run_whatif returns withheld='tax_rule_missing'
+    sheet = check_order(
+        db_session,
+        user,
+        lines=['Redeem', elss.name, 'Folio 55443322', 'Amount 5,000'],
+        today=date(2026, 11, 20),
+    )
+    assert not any(b.type == 'figure' for b in sheet.right)
+    rows_block = next(b for b in sheet.right if b.type == 'rows')
+    assert any('tax' in r.label.lower() for r in rows_block.rows)
+
+
+def test_folio_must_be_of_this_fund_and_two_adults_ask_whose(db_session):
+    user, asha = _make_family(db_session, phone='+919000000075', name='Asha')
+    vikram = HouseholdMember(
+        user_id=user.id,
+        name='Vikram',
+        relationship=Relationship.SPOUSE,
+        created_at=datetime.now(timezone.utc),
+    )
+    db_session.add(vikram)
+    db_session.flush()
+
+    fund_a = _make_scheme(db_session, name='Maple Equity Direct Growth', base_name='Maple Equity', amfi=880012)
+    fund_b = _make_scheme(db_session, name='Banyan Equity Direct Growth', base_name='Banyan Equity', amfi=880013)
+    _add_holding(db_session, asha, fund_a, folio_number='10009999', units=Decimal('100.000'))
+    _add_holding(db_session, asha, fund_b, folio_number='20001111', units=Decimal('100.000'))
+    _add_holding(db_session, vikram, fund_b, folio_number='30001111', units=Decimal('100.000'))
+
+    # Folio 9999 belongs to fund_a, not fund_b -> rejected as not one of yours for this fund
+    wrong_fund_sheet = check_order(
+        db_session,
+        user,
+        lines=['Redeem', fund_b.name, 'Folio 9999', 'Amount 1,000'],
+        today=date(2026, 12, 29),
+    )
+    rows_wrong = next(b for b in wrong_fund_sheet.right if b.type == 'rows')
+    assert any(r.mark == 'x' for r in rows_wrong.rows)
+
+    # Same last digits 1111 in two folios of fund_b -> asks
+    ambig_sheet = check_order(
+        db_session,
+        user,
+        lines=['Redeem', fund_b.name, 'Folio 1111', 'Amount 1,000'],
+        today=date(2026, 12, 29),
+    )
+    folio_field = next(f for f in (ambig_sheet.fields or []) if f.key == 'folio')
+    assert folio_field.unsure is True
+
+    # No folio on screen and two adults hold fund_b -> asks whose_folio with person options
+    ask_person_sheet = check_order(
+        db_session,
+        user,
+        lines=['Redeem', fund_b.name, 'Amount 1,000'],
+        today=date(2026, 12, 29),
+    )
+    person_field = next(f for f in (ask_person_sheet.fields or []) if f.key == 'person')
+    assert person_field.unsure is True
+    assert {o.label for o in (person_field.options or [])} == {'Asha', 'Vikram'}
+    rows_ask = next(b for b in ask_person_sheet.right if b.type == 'rows')
+    assert any('whose folio' in r.label.lower() for r in rows_ask.rows)

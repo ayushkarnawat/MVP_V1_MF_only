@@ -2,23 +2,35 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+import re
 from typing import Literal
 from uuid import UUID
 
+import pypdfium2 as pdfium
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.mira import MiraPitch, MiraPromise
 from app.models.user import User
+from app.models.vault import VaultDocument
 from app.services.import_.crypto import decrypt_bytes, encrypt_bytes
 from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
-from app.services.mira.schemas import Strict
+from app.services.mira.pitch.checks import _mask_pitch_text
+from app.services.mira.pitch.claims import find_claims
+from app.services.mira.schemas import Lang, Strict
 from app.services.mira.status import load_status
+from app.services.mira.templates import say
 from app.services.settings import flag_enabled
-from app.models.vault import VaultDocument
+from app.services.vault.documents import stream_document
 
 PromiseStatus = Literal['differs', 'matches', 'waiting']
+_PROMISE_KINDS = frozenset({'double', 'guaranteed', 'tax_free', 'past_returns', 'deadline', 'seller'})
+_NEGATED_GUARANTEE_RE = re.compile(
+    r'\b(?:not|no|without|never|non)[-\s]+guarant(?:ee|eed)\b|गारंटी\s+नहीं|कोई\s+गारंटी\s+नहीं',
+    re.I,
+)
+_NUM_RE = re.compile(r'\d+(?:\.\d+)?')
 
 
 class DocumentRef(Strict):
@@ -44,7 +56,86 @@ def _out_status(raw: str) -> PromiseStatus:
     return 'waiting'
 
 
-def _to_out(db: Session, row: MiraPromise, user: User) -> PromiseOut:
+def _one_sentence_masked(text: str) -> str:
+    masked = _mask_pitch_text(text).strip()
+    if not masked:
+        return ''
+    first = re.split(r'(?<=[.!?।])\s+|\n+', masked, maxsplit=1)[0].strip()
+    return first[:240]
+
+
+def _extract_sentence_around(text: str, needle: str) -> str:
+    idx = text.find(needle)
+    if idx < 0:
+        return _one_sentence_around_fallback(text)
+    left = max(text.rfind('\n', 0, idx), text.rfind('.', 0, idx), text.rfind('!', 0, idx), text.rfind('?', 0, idx), text.rfind('।', 0, idx))
+    start = left + 1 if left >= 0 else 0
+    right_candidates = [pos for pos in (text.find('\n', idx), text.find('.', idx), text.find('!', idx), text.find('?', idx), text.find('।', idx)) if pos >= 0]
+    end = min(right_candidates) + 1 if right_candidates else len(text)
+    return _one_sentence_masked(text[start:end])
+
+
+def _one_sentence_around_fallback(text: str) -> str:
+    return _one_sentence_masked(text)
+
+
+def _vault_pages(db: Session, user: User, doc_id: UUID) -> list[tuple[int, str]]:
+    try:
+        data, mime, _ = stream_document(db, user_id=user.id, document_id=doc_id)
+    except Exception:
+        return []
+    if mime == 'application/pdf':
+        try:
+            document = pdfium.PdfDocument(data)
+        except Exception:
+            return []
+        pages: list[tuple[int, str]] = []
+        try:
+            for idx in range(len(document)):
+                page = document[idx]
+                try:
+                    tp = page.get_textpage()
+                    try:
+                        pages.append((idx + 1, tp.get_text_range()))
+                    finally:
+                        tp.close()
+                finally:
+                    page.close()
+        finally:
+            document.close()
+        return pages
+    if mime.startswith('text/'):
+        return [(1, data.decode('utf-8', errors='replace'))]
+    return []
+
+
+def _compare_with_vault(
+    db: Session,
+    user: User,
+    doc_id: UUID,
+    claim_key: str,
+    promised_text: str,
+) -> tuple[dict | None, PromiseStatus | None]:
+    pages = _vault_pages(db, user, doc_id)
+    if not pages:
+        return None, None
+    promised_nums = _NUM_RE.findall(promised_text)
+    for page_num, page_text in pages:
+        if claim_key == 'guaranteed':
+            neg = _NEGATED_GUARANTEE_RE.search(page_text)
+            if neg:
+                sent = _extract_sentence_around(page_text, neg.group(0))
+                return {'text': sent, 'page': page_num}, 'differs'
+        for c in find_claims(page_text):
+            if c.kind == claim_key:
+                sent = _extract_sentence_around(page_text, c.words)
+                found_nums = _NUM_RE.findall(sent)
+                status: PromiseStatus = 'differs' if (promised_nums and found_nums and promised_nums != found_nums) else 'matches'
+                return {'text': sent, 'page': page_num}, status
+    return None, None
+
+
+def _to_out(db: Session, row: MiraPromise, user: User, language: Lang = 'en') -> PromiseOut:
     person = decrypt_bytes(row.told_by_encrypted).decode('utf-8') if row.told_by_encrypted else None
     found_dict = row.found if isinstance(row.found, dict) else {}
     found_text = found_dict.get('text')
@@ -62,10 +153,11 @@ def _to_out(db: Session, row: MiraPromise, user: User) -> PromiseOut:
 
     countdown_on = flag_enabled(db, 'mira_promise_countdown', account_id=user.id)
     return_by = row.return_by.isoformat() if countdown_on and row.return_by is not None else None
+    about = say(f'promise.title.{row.claim_key}', language) if row.claim_key in _PROMISE_KINDS else row.claim_key
 
     return PromiseOut(
         id=str(row.id),
-        about=row.claim_key,
+        about=about,
         person=person,
         promised=row.promised or '',
         found=found_text,
@@ -76,10 +168,11 @@ def _to_out(db: Session, row: MiraPromise, user: User) -> PromiseOut:
 
 
 def list_promises(db: Session, user: User) -> list[PromiseOut]:
+    language = load_status(db, user).language
     rows = db.scalars(
         select(MiraPromise).where(MiraPromise.user_id == user.id).order_by(MiraPromise.id.desc())
     ).all()
-    return [_to_out(db, r, user) for r in rows]
+    return [_to_out(db, r, user, language) for r in rows]
 
 
 def save_promise(
@@ -96,7 +189,9 @@ def save_promise(
     vault_document_id: str | None = None,
     page: int = 1,
 ) -> PromiseOut:
-    language = load_status(db, user).language
+    user_status = load_status(db, user)
+    language = user_status.language
+    vault_consented = bool(user_status.consent.get('mira_vault'))
     if pitch_id is None:
         raise MiraError('not_found', language)
     try:
@@ -104,7 +199,9 @@ def save_promise(
     except ValueError:
         raise MiraError('not_found', language) from None
 
-    pitch = db.scalar(select(MiraPitch).where(MiraPitch.id == pid, MiraPitch.user_id == user.id))
+    pitch = db.scalar(
+        select(MiraPitch).where(MiraPitch.id == pid, MiraPitch.user_id == user.id).with_for_update()
+    )
     if pitch is None:
         raise MiraError('not_found', language)
 
@@ -112,7 +209,14 @@ def save_promise(
         select(MiraPromise).where(MiraPromise.user_id == user.id, MiraPromise.pitch_id == pitch.id)
     )
     if existing is not None:
-        return _to_out(db, existing, user)
+        return _to_out(db, existing, user, language)
+
+    if about == 'payment_id':
+        raise MiraError('failed', language)
+
+    non_payment_claims = [c for c in (pitch.claims or []) if c.get('kind') != 'payment_id']
+    if about is None and not non_payment_claims:
+        raise MiraError('failed', language)
 
     doc_uuid: UUID | None = None
     if vault_document_id is not None:
@@ -131,11 +235,18 @@ def save_promise(
             raise MiraError('not_found', language)
 
     pitch_text = decrypt_bytes(pitch.text_encrypted).decode('utf-8')
-    first_claim = (pitch.claims or [{}])[0]
+    first_claim = (non_payment_claims or [{}])[0]
     claim_about = about or first_claim.get('kind') or 'pitch'
-    promised_text = promised if promised is not None else pitch_text
-    found_payload = {'text': found, 'page': page} if found is not None else None
+    promised_text = _one_sentence_masked(promised if promised is not None else pitch_text)
+    found_payload = {'text': _one_sentence_masked(found), 'page': page} if found is not None else None
     resolved_status: PromiseStatus = status or ('differs' if found is not None else 'waiting')
+
+    if doc_uuid is not None and found is None and vault_consented:
+        vault_found, vault_status = _compare_with_vault(db, user, doc_uuid, claim_about, promised_text)
+        if vault_found is not None:
+            found_payload = vault_found
+            if status is None and vault_status is not None:
+                resolved_status = vault_status
 
     row = MiraPromise(
         user_id=user.id,
@@ -151,7 +262,7 @@ def save_promise(
     )
     db.add(row)
     db.flush()
-    return _to_out(db, row, user)
+    return _to_out(db, row, user, language)
 
 
 def update_promise(
@@ -168,7 +279,9 @@ def update_promise(
     vault_document_id: str | None = None,
     page: int | None = None,
 ) -> PromiseOut:
-    language = load_status(db, user).language
+    user_status = load_status(db, user)
+    language = user_status.language
+    vault_consented = bool(user_status.consent.get('mira_vault'))
     try:
         pid = UUID(str(promise_id))
     except ValueError:
@@ -178,16 +291,18 @@ def update_promise(
     if row is None:
         raise MiraError('not_found', language)
 
+    if about == 'payment_id':
+        raise MiraError('failed', language)
     if about is not None:
         row.claim_key = about
     if person is not None:
         row.told_by_encrypted = encrypt_bytes(person.encode('utf-8')) if person else None
     if promised is not None:
-        row.promised = promised
+        row.promised = _one_sentence_masked(promised)
     if found is not None or page is not None:
         current = dict(row.found or {})
         if found is not None:
-            current['text'] = found
+            current['text'] = _one_sentence_masked(found)
         if page is not None:
             current['page'] = page
         row.found = current
@@ -210,9 +325,15 @@ def update_promise(
         if doc is None:
             raise MiraError('not_found', language)
         row.vault_document_id = doc_uuid
+        if found is None and vault_consented:
+            vault_found, vault_status = _compare_with_vault(db, user, doc_uuid, row.claim_key, row.promised or '')
+            if vault_found is not None:
+                row.found = vault_found
+                if status is None and vault_status is not None:
+                    row.status = vault_status
 
     db.flush()
-    return _to_out(db, row, user)
+    return _to_out(db, row, user, language)
 
 
 def delete_promise(db: Session, user: User, promise_id: str) -> None:
