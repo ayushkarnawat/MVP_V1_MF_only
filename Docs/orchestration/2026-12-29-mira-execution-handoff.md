@@ -67,11 +67,23 @@ ls Docs/orchestration/2026-12-29-mira-accuracy-test   # must say: No such file o
 
 Codex cannot run API (TestClient) or Postgres tests: Claude runs the first, the manager's Claude the second. Screens are checked in WSL with `Docs/orchestration/wave-fe-check.sh`.
 
-## When 1a and 1f come back
+## Where wave 1 stands (29 December 2026, evening)
 
-1. **At the 1a merge, Claude adds:** `mira_explainer` to `ck_content_versions_kind` (model and migration 0106, not yet deployed), and a required `covers: str` in the `@skill` decorator, filled for the three trial skills. The wave 2 notes rely on both.
-2. **At the 1f merge:** new Hindi-script reply texts for `m4` (then `j4`, `n5`) in markup, fixture and pictures.
-3. Wave 2 run notes are ready in `Docs/orchestration/mira-packets/notes/2a.md` to `2i.md`, checked against the code before wave 1. Read them once against what 1a and 1f really built, then cut with `--note`. A test cut of all nine worked on 29 December.
+Both workers had been started twice in the same folder, and the two chats damaged each other's files. Claude repaired both. **One chat per folder: close the old one before a new one starts.**
+
+| Run | State |
+|---|---|
+| 1a, task A1 | Merged. 21 tables, migrations 0105 to 0110, consents, flags, `mira_explainer` and `mira_receipt` allowed. The Postgres tests (`test_mira_migrations_up_and_down_postgres`, `test_account_deletion_leaves_no_mira_row`) have not run: no Postgres on this laptop. They belong in the staging guide |
+| 1a, tasks A2 and A3 | With Codex again: packet `mira-packets/1a2.md`, same folder. A2's failing tests lie there uncommitted. The required `covers: str` is in the packet |
+| 1f | Merged, `m1` to `m9` exact, Hindi replies of `m4`, `j4`, `n5` in Hindi script |
+| Wave 2 screens (2f to 2i) | Packets cut, folders `ag-mira-1` to `ag-mira-4` |
+| Wave 2 back end (2a to 2e) and T4 | Wait for A2 and A3. Notes `2a.md` to `2e.md` are ready; read them once against what A2 and A3 built, then cut |
+
+**Left over from 1f, for a later run**
+1. "Save as PDF" on the working sheet: the server answers with a report job. Wire it to the routes Codex names in its A2 report.
+2. The phone app is one page without addresses. Mira's "Open …" buttons and the link to Data & privacy do nothing there yet, so permission cannot be given on a phone until F12's consent view.
+3. `TurnIn.sliders` is new in the contract: A7 must read it.
+4. Of the twelve card names, three are on pages. F10 adds the rest.
 
 ## The wave 1 prompts
 
