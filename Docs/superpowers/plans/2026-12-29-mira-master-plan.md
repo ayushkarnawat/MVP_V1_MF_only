@@ -155,7 +155,7 @@ export interface Turn {
   route: "advice_rule" | "pattern" | "checker" | "model" | "asked" | "quick" | "button";
   chips: Chip[]; blocks: Block[]; highlight: string | null; test_version: boolean; heard?: boolean;
 }
-export interface TurnIn { text: string; thread_id?: string; chips?: Chip[]; page: PageContext; language: Lang; source: "typed" | "voice" | "button" }
+export interface TurnIn { text: string; thread_id?: string; chips?: Chip[]; page: PageContext; language: Lang; source: "typed" | "voice" | "button"; sliders?: Record<string, string> }
 
 export interface MiraStatus {
   enabled: boolean; mode: "full" | "quick"; language: Lang; consent: Record<ConsentKey, string | null>;   // date agreed, or null

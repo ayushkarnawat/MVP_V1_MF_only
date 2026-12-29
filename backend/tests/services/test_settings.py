@@ -296,7 +296,7 @@ def test_known_keys_match_the_contracts_file():
         "reminders.loan_balance_months": (6, "months"),
         "reminders.sgb_maturity_days": (60, "days"),
     }
-    assert KNOWN_FLAG_KEYS == ("mfcentral", "vault_forwarding", "scenario_hypotheticals", "gold", "real_estate", "assets.minors_enabled")
+    assert KNOWN_FLAG_KEYS == ("mfcentral", "vault_forwarding", "scenario_hypotheticals", "gold", "real_estate", "assets.minors_enabled", "mira", "mira_model", "mira_checker", "mira_suggestions", "mira_voice", "mira_pictures")
 
 
 def test_settings_flags_migration_round_trip(tmp_path):

@@ -33,7 +33,7 @@ class ContentVersion(Base):
     __tablename__ = "content_versions"
     __table_args__ = (
         UniqueConstraint("kind", "key", "version", name="uq_content_versions_kind_key_version"),
-        CheckConstraint("kind IN ('consent','tutorial','email_template','registrar_steps')", name="ck_content_versions_kind"),
+        CheckConstraint("kind IN ('consent','tutorial','email_template','registrar_steps','mira_explainer')", name="ck_content_versions_kind"),
         CheckConstraint("status IN ('draft','approved','published','retired')", name="ck_content_versions_status"),
     )
 

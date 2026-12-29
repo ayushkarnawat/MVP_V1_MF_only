@@ -146,6 +146,9 @@ mkdir -p "$DST"
 [ -d "$DST/node_modules" ] || cp -al "$BASE/node_modules" "$DST/node_modules"
 
 rsync -a --delete --exclude node_modules --exclude dist "$SRC/" "$DST/"
+# Mira's tests read the approved screens from Docs, which lies next to frontend/, so next to the mirror here.
+MARKUP="$SRC/../Docs/orchestration/mira-reference/markup"
+if [ -d "$MARKUP" ]; then mkdir -p "$HOME/Docs/orchestration/mira-reference/markup"; rsync -a "$MARKUP/" "$HOME/Docs/orchestration/mira-reference/markup/"; fi
 cd "$DST"
 export PATH="$HOME/.nvm/versions/node/v20.20.2/bin:/usr/bin:/bin"
 
