@@ -844,3 +844,7 @@ Test round first, then 11 worker runs (6 Codex, 5 Antigravity) on `batch/lt-int`
 ## 2026-12-26 - Rule Radar built, reviewed twice (orchestrator with Codex and Antigravity workers)
 
 Seven worker runs (5 Codex, 2 Antigravity) on `batch/rr-int`, on top of `lt-sips-rc2`. Built: data jobs that raise an alert instead of failing quietly (22 of 22 broken files are told); the watcher of seven SEBI, RBI, Income Tax and AMFI pages with emails, a Friday list and dated reminders; the admin page "Rule radar" with decisions and "Check now"; the daily "Arrived today" email; the Life Cycle group in Explore; the dated stamp duty rate (migration 0104). Two Opus reviews, nothing severe, all fixed except one alert the plan asks for. Load times, stopped SIPs and Rule Radar go to staging in one deploy, tag `lt-sips-rr-rc1`. Details: `Docs/orchestration/delegation-log.md`.
+
+## 2026-12-29: AWS staging torn down to a parked state
+
+Owner approved. 17 resources destroyed (load balancer, NAT, bastion, ECS service, night schedules, staging-api record). RDS stopped with deletion protection and snapshot `staging-pre-teardown-2026-12-29`; nightly stop and restart email added. LeapSwitch staging checked healthy. Rebuild: `scripts/aws-rebuild.sh`, plan in `Docs/orchestration/2026-12-29-aws-deeper-teardown-plan.md` (dry-run passed, never applied).

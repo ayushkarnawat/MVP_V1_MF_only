@@ -38,6 +38,6 @@ resource "aws_db_instance" "this" {
   maintenance_window      = "sun:03:00-sun:04:00"
 
   apply_immediately   = true
-  deletion_protection = false
+  deletion_protection = true
   skip_final_snapshot = true
 }

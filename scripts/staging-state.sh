@@ -29,8 +29,14 @@ export AWS_REGION="ap-south-1"
 CLUSTER="unifolio-staging"
 SERVICE="unifolio-staging-backend"
 RDS_ID="staging-rds"
-FCKNAT_ID="i-0681a3cd783bcc695"
-BASTION_ID="i-0b3f2f75cfef2465d"
+# Looked up by Name tag: a teardown and rebuild (scripts/aws-rebuild.sh) creates new instance IDs.
+instance_id() {
+  aws ec2 describe-instances \
+    --filters "Name=tag:Name,Values=$1" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+    --query "Reservations[0].Instances[0].InstanceId" --output text
+}
+FCKNAT_ID=$(instance_id staging-fck-nat)
+BASTION_ID=$(instance_id staging-bastion)
 TF_DIR="infra/envs/staging"
 
 TMP_DIR=$(mktemp -d)
