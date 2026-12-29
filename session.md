@@ -1,4 +1,4 @@
-# Session state: 2026-12-28 (current-state snapshot)
+# Session state: 2026-12-29 (current-state snapshot)
 
 **Status:** Current. **Last verified against code:** 2026-12-26 (`leapswitch-redesign`; app code identical to tag `lt-sips-rr-rc1`, Alembic head **0104**).
 
@@ -47,29 +47,30 @@ Not built: see `DEFERRED_FEATURES.md` section A (SMS provider, GA4, Connected Ac
 
 ## 3. Code and release state
 
-- **Code truth:** branch `leapswitch-redesign` (the one working line). Tag `qa3-rc1` = `305578e4` (21 Dec 2026) is what staging runs, Alembic **0100**; the branch head is **0101**.
+- **Code truth:** branch `leapswitch-redesign` (the one working line). Tag `lt-sips-rr-rc1` = `27b3e3a5` (26 Dec 2026) is what staging runs, Alembic **0104**; the branch head is also **0104** (only docs added since the tag).
+  Before it: `amc-all-rc1` = `dbb3e70d` (0102), `qa3-rc1` = `305578e4` (0100).
   Earlier in the QA round: `qa-fixes-rc1` = `8492aff0` (migrations 0098 admin reminders, 0099 Maharashtra stamp-duty rule source), `staging-rc8` = `f2dde553` (0097).
-- **Branch clean-up (21 Dec 2026, owner approved):** `release/qa-fixes-2` was merged into `leapswitch-redesign` (merge `f2fd9624`; only docs conflicted; the app code, front end and migrations are byte-identical to `qa-fixes-rc2`), then deleted. GitHub now has exactly five branches: `leapswitch-redesign` (working line, LeapSwitch VM), `feat/enhanced-ui` (AWS staging, frozen), `feat/leapswitch-staging` (old `ls-staging` link, frozen), `main` and `production` (unchanged since 26 Sep; not moved until the AWS move). Thirteen merged branches deleted on GitHub (unique files from `ui-round-2` and `batch/mf-m0` were first copied in, `94fd353a`); all local lane branches, all extra worktrees (Windows, `.claude/worktrees`, WSL), the five Aug-Sep stashes and about 19 GB of WSL test copies removed (WSL home keeps `~/cr6-fe` and `~/qa-venv`). Tags untouched. Full backup of every ref and stash from before: `D:\git-backups\2026-12-21\`. Rule: `AGENTS.md` "Branches and environments". The VM checkout stays on its local `leapswitch-redesign` at `qa-fixes-rc2`; the next deploy fetches a tag from the trunk.
+- **Branch clean-up (21 Dec 2026, owner approved):** `release/qa-fixes-2` was merged into `leapswitch-redesign` (merge `f2fd9624`; only docs conflicted; the app code, front end and migrations are byte-identical to `qa-fixes-rc2`), then deleted. GitHub now has exactly five branches: `leapswitch-redesign` (working line, LeapSwitch VM), `feat/enhanced-ui` (AWS staging, frozen), `feat/leapswitch-staging` (old `ls-staging` link, frozen), `main` and `production` (unchanged since 26 Sep; not moved until the AWS move). Thirteen merged branches deleted on GitHub (unique files from `ui-round-2` and `batch/mf-m0` were first copied in, `94fd353a`); all local lane branches, all extra worktrees (Windows, `.claude/worktrees`, WSL), the five Aug-Sep stashes and about 19 GB of WSL test copies removed (WSL home keeps `~/cr6-fe` and `~/qa-venv`). Tags untouched. Full backup of every ref and stash from before: `D:\git-backups\2026-12-21\`. Rule: `AGENTS.md` "Branches and environments". The VM checkout stays on its local `leapswitch-redesign` at the deployed tag; each deploy fetches a tag from the trunk (never `git pull` there).
 - **Tag history and meaning:** `Docs/Operations-and-Deployment.md` section 11.
-- **Test state on the tag:** backend 7,161 passed (+2,055 on the final fixes), Postgres-only 117 of 117, front end 10,378 tests, types and lint clean, both bundles build.
+- **Test state (recorded for `qa-fixes-rc2`; for the tag on staging see `Docs/orchestration/2026-12-28-qa-round4-report.md`):** backend 7,161 passed (+2,055 on the final fixes), Postgres-only 117 of 117, front end 10,378 tests, types and lint clean, both bundles build.
   Known gaps: five front-end contract tests fail on a clean checkout (test-only); CI does not run the Postgres-only tests. `Docs/Testing-Strategy.md`.
 
 ## 4. What is deployed where
 
 | Environment | State |
 |---|---|
-| Staging (LeapSwitch VM `unifolio-staging-1`, `ls-redesign.unifolio.in`, `ls-staging-api.unifolio.in`, `admin.unifolio.in`) | `qa3-rc1`, Alembic 0100 (confirmed 22 Dec 2026). Before it `nov-amc-rc1` and `qa-fixes-rc2` (18 Dec, backup 214 MB). Health 200 on API, app and admin; no tracebacks. First admin Owner exists. Flags `gold` and `real_estate` ON; `explore.score_visible` and the five `explore.rank_visible.*` TRUE; Vault consent and asset consent published. |
+| Staging (LeapSwitch VM `unifolio-staging-1`, `ls-redesign.unifolio.in`, `ls-staging-api.unifolio.in`, `admin.unifolio.in`) | `lt-sips-rr-rc1`, Alembic 0104 (read on the VM, 29 Dec 2026). Before it `amc-all-rc1`, `qa3-rc1`, `nov-amc-rc1` and `qa-fixes-rc2`. As recorded on 22 Dec: health 200 on API, app and admin; no tracebacks. First admin Owner exists. Flags `gold` and `real_estate` ON; `explore.score_visible` and the five `explore.rank_visible.*` TRUE; Vault consent and asset consent published. |
 | Old link `ls-staging.unifolio.in` | Returns 404 (owner decision) |
 | Earlier AWS staging | Historical; state of leftover resources unverified |
 | Production | Not built |
 
-Latest records: guide `Docs/orchestration/2026-12-17-staging-deploy-guide-qa-round2.md`; previous record `2026-12-17-staging-deploy-record-qa-fixes.md`;
+Latest records: guide `Docs/orchestration/2026-12-26-staging-deploy-guide-lt-sips-rr.md`, QA `2026-12-28-qa-round4-report.md`. Earlier: guide `2026-12-17-staging-deploy-guide-qa-round2.md`; record `2026-12-17-staging-deploy-record-qa-fixes.md`;
 QA `2026-12-17-qa-round2-report.md`, `2026-12-18-qa-round3-report.md`. A deploy record for `qa-fixes-rc2` itself is **not in the repo** (the QA round 3 report quotes the manager's result).
 
 ## 5. Open items (owner, manager, engineering)
 
 **Owner**
-1. Run the QA round 3 manual list M-01 to M-23 (`Docs/orchestration/2026-12-18-qa-round3-report.md`, Part B). The three PDF exports (M-01 to M-03) are the main blocker: on 17 Dec every export failed with `print_error` on staging; the rc2 fixes target it but a real export on staging is not yet recorded as passing.
+1. Run the QA round 3 manual list M-01 to M-23 (`Docs/orchestration/2026-12-18-qa-round3-report.md`, Part B). The PDF export no longer blocks it: a whole-family Analytics export finished on staging on 28 Dec (`status=ready`, 28 s, 3.2 MB). Its "At a glance" page overlaps (QA round 4, M2a). The Tax report (M-03) has no recorded pass.
 2. Decide old estimated Chain gold costs: leave or recompute once (M-20, F3).
 3. Answers waiting: 12 CA and 10 owner questions (`2026-12-16-questions-for-owner-and-ca.md`); publish the Explore fit consent text; protect the secrets file (`2026-12-16-secrets-protection-step-by-step.md`).
 4. Confirm the fate of the fund-manager monthly import (outcome of the 10 Nov run and later) and the long-term access decision.
@@ -81,14 +82,14 @@ QA `2026-12-17-qa-round2-report.md`, `2026-12-18-qa-round3-report.md`. A deploy 
 8. Holdings-history backfill: dry runs done for 51 houses; no committed run.
 9. Items listed in `DEFERRED_FEATURES.md` section A.
 
-**Engineering, found 21 Dec (read-only VM checks, outputs in `/tmp/export-pending-check.txt` and `/tmp/diagnose_qa_dec21.txt` on the VM)**
-- Analytics "Export PDF" (20 Dec 13:14): failed after 60 s waiting; the one section that never finished is `analytics-scores`; one blocked request (`/css2`, the web-font stylesheet). No newer export in the last 72 h.
-- Explore "Fund at a glance": 65 of 145 schemes fail, all with `ValueError: x must belong to the peer set` at `app/services/metrics/library.py:272`, including the reported Nippon India Large Cap (`119492d1-...`).
-- Lifetime return: on the account with the most folios the returns are positive (family +115.8% p.a.; every cash flow is dated 2026, mostly opening balances), so the -17.9% report is not reproduced on that account; it may be a different account.
+**Found 21 Dec, fixed in `qa3-rc1` and on staging (checked on the VM 29 Dec, read-only)**
+- Analytics "Export PDF" timing out on `analytics-scores`: **fixed**. The 28 Dec family export finished with no section left pending. The web-font stylesheet (`/css2`) is still blocked in each export; it does not stop the PDF.
+- Explore "Fund at a glance" failing with `x must belong to the peer set`: **fixed** (`a5954e80`). No such error in the last 7 days of back-end logs. Funds without a stored expense ratio now lose only the placement, not the whole card.
+- Lifetime return of -17.9%: **fix deployed** (the three workers' caches now share a data version). The three read-only checks gave about +9.3% a year for account `e1e8c6ed`. **Not yet recorded:** the owner reloading Performance several times and seeing the same number each time.
 
 **Manager**
 10. Confirm the 06:45 IST Explore metrics run and the 07:00 gold run on `qa-fixes-rc2`; SBI Liquid holdings (no November disclosure loaded); gold 24K rate gaps (25 dates listed in the 17 Dec record); two skipped RBI notices.
-11. Disk: about 8 to 12 GB free after a release; ask LeapSwitch about a larger volume if it falls below 10 GB.
+11. Disk: 9.1 GB free on 29 Dec (29 GB disk, 68% used). A back-end deploy needs about 10 GB free, so free space or ask LeapSwitch for a larger volume before the next one.
 
 ## 6. Where to look
 
