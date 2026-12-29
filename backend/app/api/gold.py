@@ -7,7 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
@@ -37,6 +37,19 @@ from app.services.gold.holdings_reader import (EtfDerivedProvider, load_holdings
 from app.services.metals.provider import RateQuote
 
 router = APIRouter(dependencies=[Depends(flag_gate.require_gold)])
+
+
+@router.delete('/gold/holdings/{holding_id}', status_code=204)
+def delete_holding(holding_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_asset_user)):
+    from app.services.gold.remove import remove_holding
+    try:
+        remove_holding(db, user_id=user.id, holding_id=holding_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail='Holding not found') from None
+    db.commit()
+    return Response(status_code=204)
+
+
 ZERO = Decimal('0')
 RATE_COPY = ("Unifolio's estimate of the 24K (999) gold price, before GST and making charges. "
              "Usually within 0.5% of the market benchmark. Jewellers' buy and sell prices differ.")
