@@ -54,7 +54,13 @@ class Focus(Strict):
     kind: Literal['focus']
 
 
-Do = Annotated[Ask | Open | ReceiptAction | JobAction | React | SheetAction | Focus, PField(discriminator='kind')]
+class DraftAction(Strict):
+    kind: Literal['draft']                          # a text to copy; Mira sends nothing
+    title: str
+    text: str
+
+
+Do = Annotated[Ask | Open | ReceiptAction | JobAction | React | SheetAction | Focus | DraftAction, PField(discriminator='kind')]
 
 
 class Next(Strict):
@@ -95,6 +101,7 @@ class Slider(Strict):
     step: str
     value: str
     shown: str
+    unit: Literal['inr', 'years'] | None = None
 
 
 class SentenceBlock(Strict):
@@ -318,6 +325,8 @@ class LivesIn(Strict):
     target_date: str | None = None
     spend_monthly: str | None = None
     years: int | None = None
+    moves: dict[str, int] | None = None             # goal id -> years sooner (minus) or later
+    member_id: str | None
 
 
 class LifeColumn(Strict):
@@ -336,8 +345,19 @@ class Marker(Strict):
 class PerGoal(Strict):
     goal_id: str
     name: str
+    when: str
+    note: str
     alone: int
     together: int
+    on: bool
+    movable: bool
+    can_sooner: bool
+    can_later: bool
+
+
+class TryThat(Strict):
+    monthly: str | None = None
+    move: str | None = None
 
 
 class LivesOut(Strict):
@@ -349,6 +369,10 @@ class LivesOut(Strict):
     per_goal: list[PerGoal]
     sentence: str
     help: str | None
+    try_that: TryThat | None
+    sliders: list[Slider]
+    note: str | None
+    missing: Block | None
     months_of_history: int
 
 
@@ -356,7 +380,51 @@ class OneLife(Strict):
     life: int
     reached: bool
     sentence: str
+    big: str
+    tail: str | None
+    target: str | None
     points: list[Point]
+
+
+class GoalAsk(Strict):
+    text: str
+    options: list[str]
+
+
+class LivesAll(Strict):
+    """All goals together: a LivesGoal without goal_id, mode and ask."""
+    label: str
+    movable: bool
+    on: bool
+    looking_at: str
+    title: str
+    question: str
+    subtitle: str
+    note: str | None
+    pot: str
+    sliders: list[Slider]
+
+
+class LivesGoal(LivesAll):
+    goal_id: str
+    mode: Literal['save', 'spend']
+    ask: GoalAsk | None
+
+
+class LivesSetup(Strict):
+    goals: list[LivesGoal]
+    all: LivesAll | None
+    examples: list[str]
+    missing: Block | None
+
+
+class GoalDraft(Strict):
+    kind: GoalKind
+    name: str
+    amount_today: str | None
+    target_date: str | None
+    rows: list[Row]
+    ask: GoalAsk | None
 
 
 ActionBlock.model_rebuild()

@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models.user import User
+from app.models.user import HouseholdMember, User
 from app.services.dashboard.member_details import require_member
 from app.services.home.context import ScopeContext
 from app.services.mira.errors import MiraError
@@ -61,4 +61,6 @@ def scope_for(ctx: SkillContext, q: MemberIn) -> ScopeContext:
         raise MiraError('not_found', ctx.language) from None
     ids = (q.member_id,) if q.member_id else tuple(ctx.member_ids)
     member_id = ids[0] if len(ids) == 1 else None
-    return ScopeContext('member' if member_id else 'aggregate', member_id, ids, (), ctx.member_label)
+    # One person's figures never carry the family's name. A figure's owner is always scope.member_name.
+    owner = ctx.db.get(HouseholdMember, q.member_id).name if q.member_id and len(ctx.member_ids) > 1 else ctx.member_label
+    return ScopeContext('member' if member_id else 'aggregate', member_id, ids, (), owner)

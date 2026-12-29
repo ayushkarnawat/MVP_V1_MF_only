@@ -3,12 +3,12 @@ import json
 
 from sqlalchemy import delete, select
 
-from app.models.admin_modules import ContentVersion
 from app.models.enums import ConsentAction, ConsentDocumentType, ConsentPurpose, Relationship
 from app.models.mira import (MiraBriefing, MiraFeedback, MiraInvestigation, MiraJob,
                              MiraJobStep, MiraMemory, MiraPreference, MiraReceipt,
                              MiraThread, MiraTurn, MiraUsageDaily)
 from app.models.user import HouseholdMember
+from app.services.admin import content
 from app.services.legal.consent import latest_state, record_consent
 from app.services.legal.registry import LegalDocument
 from app.services.mira.dates import today_ist
@@ -20,15 +20,12 @@ CONSENT_KEYS = ('mira', 'mira_journal', 'mira_vault', 'mira_voice', 'mira_pictur
 
 
 def _published(db, key):
-    row = db.scalar(select(ContentVersion).where(
-        ContentVersion.kind == 'consent', ContentVersion.key == key,
-        ContentVersion.status == 'published', ContentVersion.effective_from <= today_ist(),
-    ).order_by(ContentVersion.version.desc()).limit(1))
+    row = content.current(db, 'consent', key, on=today_ist())
     if row is None:
         return None
-    content = json.dumps(row.body, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    text = json.dumps(row.body, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     return LegalDocument(ConsentDocumentType(key), str(row.version), key,
-                         (ConsentPurpose(key),), content, hashlib.sha256(content.encode()).hexdigest())
+                         (ConsentPurpose(key),), text, hashlib.sha256(text.encode()).hexdigest())
 
 
 def load_status(db, user) -> MiraStatus:

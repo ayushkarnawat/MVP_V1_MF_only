@@ -25,7 +25,7 @@ class Job(TypedDict):
     error_code: str | None
     pdf_bytes: int | None
     cancel: bool
-    kind: NotRequired[Literal['tax', 'journal', 'what_if']]
+    kind: NotRequired[Literal['tax', 'journal', 'what_if', 'mira_receipt']]
     parts_done: NotRequired[int]
     parts_total: NotRequired[int]
     part_name: NotRequired[str | None]

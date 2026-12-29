@@ -294,6 +294,7 @@ def test_known_keys_match_the_contracts_file():
         "re.value_nudge_months": (12, "months"),
         "reminders.family_weekly_cap": (1, "prompts per week"),
         "reminders.loan_balance_months": (6, "months"),
+        "mira.packs_off": ([], "packs"),
         "reminders.sgb_maturity_days": (60, "days"),
     }
     assert KNOWN_FLAG_KEYS == ("mfcentral", "vault_forwarding", "scenario_hypotheticals", "gold", "real_estate", "assets.minors_enabled", "mira", "mira_model", "mira_checker", "mira_suggestions", "mira_voice", "mira_pictures")

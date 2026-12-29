@@ -1,4 +1,5 @@
 import { API_BASE_URL, ApiError } from "../../lib/apiClient";
+import { downloadReportFile, getReportJob } from "../../lib/reports/reportsApi";
 import { getToken } from "../auth/session";
 import type { Briefing, MiraStatus, Receipt, Sheet, Turn, TurnIn, WideSheet } from "./types";
 
@@ -42,13 +43,20 @@ export async function getReceipt(id: string, signal?: AbortSignal): Promise<Rece
   return (await res.json()) as Receipt;
 }
 
-export async function saveReceiptPdf(id: string): Promise<Blob | { job_id?: string }> {
-  const res = await miraFetch(`/mira/receipts/${encodeURIComponent(id)}/pdf`, { method: "POST" });
-  const contentType = res.headers.get("Content-Type") ?? "";
-  if (contentType.includes("application/pdf")) {
-    return res.blob();
+const REPORT_POLL_MS = 1500;
+const REPORT_WAIT_MS = 180_000;
+
+/** Starts the app's own report job and waits for the finished file. It is saved in the Vault as well. */
+export async function saveReceiptPdf(id: string): Promise<Blob> {
+  const started = await miraFetch(`/mira/receipts/${encodeURIComponent(id)}/pdf`, { method: "POST" });
+  const { job_id } = (await started.json()) as { job_id: string };
+  const until = Date.now() + REPORT_WAIT_MS;
+  for (;;) {
+    const job = await getReportJob(job_id);
+    if (job.status === "ready") return (await downloadReportFile(job_id)).blob;
+    if (job.status !== "preparing" || Date.now() > until) throw new Error("The report was not finished.");
+    await new Promise(done => setTimeout(done, REPORT_POLL_MS));
   }
-  return (await res.json()) as { job_id?: string };
 }
 
 export async function sendTurnFeedback(

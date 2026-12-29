@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.models.admin import AdminUser
 from app.models.admin_modules import ContentVersion
-from app.models.mira import MiraJob, MiraMemory, MiraPreference, MiraThread, MiraTurn, MiraUsageDaily
+from app.models.mira import MiraBriefing, MiraFeedback, MiraInvestigation, MiraJob, MiraMemory, MiraPreference, MiraReceipt, MiraThread, MiraTurn, MiraUsageDaily
 from app.models.user import User
 from app.services.legal.consent import ConsentEvidence
 from app.services.mira.errors import MiraError
@@ -56,7 +56,7 @@ def test_withdrawing_mira_withdraws_the_rest(db_session):
     done_id = done.id
     result = set_consent(db_session, user, "mira", False, EVIDENCE)
     assert result.consent == dict.fromkeys(CONSENT_KEYS)
-    for cls in (MiraThread, MiraTurn, MiraMemory):
+    for cls in (MiraThread, MiraTurn, MiraMemory, MiraReceipt, MiraBriefing, MiraFeedback, MiraInvestigation):
         assert db_session.scalar(select(cls)) is None
     assert [j.id for j in db_session.scalars(select(MiraJob))] == [done_id]
 

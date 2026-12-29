@@ -24,5 +24,5 @@ async def receipt_pdf(id: str, db: Session = Depends(get_db), user: User = Depen
     open_receipt(db, user, id)
     result = await _start(db, user, 'mira_receipt', {'id': id})
     if isinstance(result, JSONResponse):
-        raise MiraError('busy')
+        raise MiraError('busy', text='report_busy')
     return {'job_id': result['job_id']}

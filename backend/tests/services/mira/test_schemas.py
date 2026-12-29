@@ -18,6 +18,31 @@ def test_contract_matches_types_file():
     assert ts_names(path) <= set(vars(schemas))
 
 
+def ts_fields(source):
+    """{interface: {field: optional}} for `export interface X { ... }`, top level only."""
+    source = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.S)
+    found = {}
+    for match in re.finditer(r"export interface (\w+) \{", source):
+        depth, i, top = 1, match.end(), ""
+        while depth:
+            char = source[i]
+            depth += (char in "{[(<") - (char in "}])>")
+            top += char if depth == 1 and char not in "}])>" else ""
+            i += 1
+        found[match[1]] = {name: bool(mark) for name, mark in re.findall(r"(?:^|[;\n])\s*(\w+)(\??):", top)}
+    return found
+
+
+def test_every_field_of_the_contract_is_the_same_on_both_sides():
+    path = Path(__file__).resolve().parents[4] / "frontend/src/features/mira/types.ts"
+    fields = ts_fields(path.read_text(encoding="utf-8"))
+    assert len(fields) > 20
+    for name, wanted in fields.items():
+        model = getattr(schemas, name)
+        mine = {(field.alias or key): not field.is_required() for key, field in model.model_fields.items()}
+        assert mine == wanted, name
+
+
 def test_contract_forbids_unknown_fields_and_input_identity():
     for model in vars(schemas).values():
         if isinstance(model, type) and issubclass(model, BaseModel) and model is not BaseModel:

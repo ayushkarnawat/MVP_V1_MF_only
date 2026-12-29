@@ -23,9 +23,13 @@ class ConsentIn(Strict):
     given: bool
 
 
-def enabled_user(request: Request, db: Session = Depends(get_db), user: User = Depends(get_data_user)):
+def signed_in_user(request: Request, db: Session = Depends(get_db), user: User = Depends(get_data_user)):
+    request.state.mira_language = load_status(db, user).language
+    return user
+
+
+def enabled_user(db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
     status = load_status(db, user)
-    request.state.mira_language = status.language
     if not status.enabled:
         raise MiraError('not_enabled', status.language)
     return user
@@ -51,7 +55,10 @@ def preferences(body: PreferencesIn, db: Session = Depends(get_db), user: User =
 
 
 @router.put('/consent', response_model=MiraStatus)
-def consent(body: ConsentIn, request: Request, db: Session = Depends(get_db), user: User = Depends(enabled_user)):
+def consent(body: ConsentIn, request: Request, db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
+    # Taking a consent back must work even when Mira is switched off for this person.
+    if body.given:
+        enabled_user(db, user)
     result = set_consent(db, user, body.key, body.given, evidence_from_request(request))
     db.commit()
     return result

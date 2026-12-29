@@ -73,3 +73,17 @@ def test_explicit_member_not_in_context_is_not_found(db_session):
     ctx = SkillContext(db_session, user, [], 'Family', date(2026, 12, 29), 'en')
     with pytest.raises(MiraError, match='not_found'):
         scope_for(ctx, ReturnsIn(member_id=member.id))
+
+
+def test_too_many_steps_and_a_switched_off_pack_say_so(db_session, monkeypatch):
+    import app.services.mira.run as runner
+    from test_status import make_user
+    ctx = SkillContext(db_session, make_user(db_session), [], 'Family', date(2026, 12, 29), 'en')
+    with pytest.raises(MiraError) as error:
+        run_plan(ctx, [('portfolio.returns', {})] * 4)
+    assert 'in parts' in error.value.message
+    monkeypatch.setattr(runner, 'load_status', lambda *args: SimpleNamespace(enabled=True, consent={'mira': 'accepted'}))
+    monkeypatch.setattr(runner, 'get_setting', lambda db, key, default: ['portfolio'])
+    with pytest.raises(MiraError) as error:
+        run_plan(ctx, [('portfolio.returns', {})])
+    assert 'switched off' in error.value.message
