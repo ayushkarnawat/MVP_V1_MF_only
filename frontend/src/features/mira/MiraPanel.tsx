@@ -12,6 +12,7 @@ import { PanelHeader } from "./PanelHeader";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { StartView } from "./StartView";
 import { StepsLine } from "./StepsLine";
+import { Talk } from "./Talk";
 import type { Briefing, Chip, Do, Lang, MiraStatus, Receipt, Turn } from "./types";
 
 /** The same question once more, for another person or another slider value. The new answer takes the old one's place. */
@@ -36,6 +37,7 @@ export interface MiraPanelProps {
   onAsk: (text: string, again?: AskAgain) => void;
   onStop: () => void;
   onRetry: () => void;
+  onReact?: (d: Extract<Do, { kind: "react" }>) => void;
   onNavigate?: (href: string, card?: string) => void;
   onOpenPrivacy?: () => void;
 }
@@ -67,6 +69,7 @@ export function MiraPanel({
   onAsk,
   onStop,
   onRetry,
+  onReact,
   onNavigate,
   onOpenPrivacy,
 }: MiraPanelProps) {
@@ -111,6 +114,8 @@ export function MiraPanel({
       inputRef.current?.focus();
     } else if (d.kind === "open") {
       onNavigate?.(d.href, d.card);
+    } else if (d.kind === "react") {
+      onReact?.(d);
     } else if (d.kind === "receipt") {
       setReceiptState({ id: d.id, data: null, loading: true, error: null, savingPdf: false });
       void getReceipt(d.id)
@@ -172,17 +177,21 @@ export function MiraPanel({
             ) : (
               <>
                 {turns.map((turn, index) => (
-                  // By place, not by id: an answer that replaces another keeps its slider and its focus.
-                  <div key={index} className="mira-turn">
-                    <div className="mira-qq">{turn.question}</div>
-                    <AnswerBlocks
-                      blocks={turn.blocks}
-                      onAction={handleAction}
-                      busy={streaming && pendingQuestion !== null}
-                      onAgain={again => onAsk(turn.question, { ...again, replace: turn.id })}
-                    />
-                    <Feedback key={turn.id} turnId={turn.id} language={language} />
-                  </div>
+                  turn.route === "model" ? (
+                    <Talk key={index} turns={[turn]} onAction={handleAction} />
+                  ) : (
+                    // By place, not by id: an answer that replaces another keeps its slider and its focus.
+                    <div key={index} className="mira-turn">
+                      <div className="mira-qq">{turn.question}</div>
+                      <AnswerBlocks
+                        blocks={turn.blocks}
+                        onAction={handleAction}
+                        busy={streaming && pendingQuestion !== null}
+                        onAgain={again => onAsk(turn.question, { ...again, replace: turn.id })}
+                      />
+                      {turn.id !== "briefing" && <Feedback key={turn.id} turnId={turn.id} language={language} />}
+                    </div>
+                  )
                 ))}
                 {(streaming || streamError) && pendingQuestion && (
                   <div className="mira-turn">

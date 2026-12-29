@@ -181,3 +181,15 @@ export const askMira = async (
     h.signal.removeEventListener("abort", onParentAbort);
   }
 };
+
+export async function sendReaction(body: {
+  target: "briefing" | "suggestion" | "turn" | "memory";
+  id: string;
+  value: string;
+}): Promise<void> {
+  await miraFetch("/mira/reactions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}

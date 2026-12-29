@@ -6,7 +6,7 @@ import { rowsInScope } from "@/lib/freshness/format";
 import { useFreshness } from "@/lib/freshness/useFreshness";
 import { paths } from "@/shell/nav/paths";
 import { useAppNavigate } from "@/shell/nav/useAppNavigate";
-import { useMira } from "@/shell";
+import { BriefingCard, useMira } from "@/shell";
 import { useImport, useScope } from "../../shell/scope/ScopeContext";
 import {
   getAllocation,
@@ -180,6 +180,8 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
           contractWealth={contractWealth}
         />
       </div>
+
+      <BriefingCard />
 
       {(allocation.status === "data" || contractWealth) && (
         <ShareOfWealth data={allocation.data} contractWealth={contractWealth} />

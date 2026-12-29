@@ -41,6 +41,14 @@ export const MIRA_COPY: Record<Lang, {
   undo: string;
   loading: string;
   receiptFailed: string;
+  briefingTitle: string;
+  closePopupAriaLabel: string;
+  notUsefulToast: string;
+  memoryConfirmedToast: string;
+  memoryForgottenToast: string;
+  memoryUpdatedToast: string;
+  suggestionNotedToast: string;
+  openItAgain: string;
 }> = {
   en: {
     name: "Mira",
@@ -93,6 +101,14 @@ export const MIRA_COPY: Record<Lang, {
     undo: "Undo",
     loading: "Loading…",
     receiptFailed: "I couldn't finish that. Please try again.",
+    briefingTitle: "While you were away",
+    closePopupAriaLabel: "Close the pop-up",
+    notUsefulToast: "Noted. Less like this.",
+    memoryConfirmedToast: "Got it. Saved.",
+    memoryForgottenToast: "Forgotten.",
+    memoryUpdatedToast: "Updated.",
+    suggestionNotedToast: "Noted.",
+    openItAgain: "Open it again",
   },
   hi: {
     name: "Mira",
@@ -141,6 +157,14 @@ export const MIRA_COPY: Record<Lang, {
     undo: "वापस लीजिए",
     loading: "खुल रहा है…",
     receiptFailed: "यह पूरा नहीं हो सका। कृपया फिर कोशिश कीजिए।",
+    briefingTitle: "जब आप नहीं थे",
+    closePopupAriaLabel: "पॉप-अप बंद कीजिए",
+    notUsefulToast: "समझ गया। ऐसा कम दिखाएँगे।",
+    memoryConfirmedToast: "समझ गया। सहेज लिया।",
+    memoryForgottenToast: "भुला दिया गया।",
+    memoryUpdatedToast: "बदल दिया गया।",
+    suggestionNotedToast: "नोट कर लिया।",
+    openItAgain: "फिर से खोलिए",
   },
 };
 

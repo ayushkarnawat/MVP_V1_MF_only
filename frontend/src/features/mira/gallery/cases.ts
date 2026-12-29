@@ -7,9 +7,20 @@ import { m6 } from "../fixtures/m6";
 import { m7 } from "../fixtures/m7";
 import { m8 } from "../fixtures/m8";
 import { m9 } from "../fixtures/m9";
+import { k1 } from "../fixtures/k1";
+import { k2 } from "../fixtures/k2";
+import { k3 } from "../fixtures/k3";
+import { k4 } from "../fixtures/k4";
+import { k5 } from "../fixtures/k5";
+import { k6 } from "../fixtures/k6";
+import { k7 } from "../fixtures/k7";
+import { k8 } from "../fixtures/k8";
+import { liveOpenAwayLong } from "../fixtures/liveOpenAwayLong";
+import { liveOpenWhy } from "../fixtures/liveOpenWhy";
+import { liveOpenWhatToDo } from "../fixtures/liveOpenWhatToDo";
 import type { GalleryCase } from "../uiTypes";
 
-export const GALLERY_CASES: GalleryCase[] = [m1, m2, m3, m4, m5, m6, m7, m8, m9];
+export const GALLERY_CASES: GalleryCase[] = [m1, m2, m3, m4, m5, m6, m7, m8, m9, k1, k2, k3, k4, k5, k6, k7, k8, liveOpenAwayLong, liveOpenWhy, liveOpenWhatToDo];
 
 export function getGalleryCase(name: string | null): GalleryCase | undefined {
   if (!name) return undefined;
