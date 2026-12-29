@@ -4,6 +4,11 @@ from uuid import UUID
 
 import pytest
 
+from fastapi.testclient import TestClient
+
+from app.api.mira.status import consented_user
+from app.db.session import get_db
+from app.main import app
 from app.models.enums import ImportStatus, PlanNameVariant, PlanType, Relationship, SchemePlanType, TransactionType
 from app.models.folio import Folio, normalise_folio_key
 from app.models.journal import JournalNote
@@ -177,9 +182,12 @@ def test_hindi_digits():
 def test_nothing_about_the_picture_is_stored(portfolio_world):
     db, user, _, _ = portfolio_world
     rows = [
-        {'text': 'Alpha Flexi Cap', 'box': [[10, 10], [150, 10], [150, 30], [10, 30]], 'confidence': 0.95},
-        {'text': '100.000', 'box': [[180, 10], [240, 10], [240, 30], [180, 30]], 'confidence': 0.95},
-        {'text': '₹10,000', 'box': [[260, 10], [340, 10], [340, 30], [260, 30]], 'confidence': 0.95},
+        {'text': 'Fund', 'box': [[10, 0], [150, 0], [150, 10], [10, 10]], 'confidence': 0.99},
+        {'text': 'Units', 'box': [[180, 0], [240, 0], [240, 10], [180, 10]], 'confidence': 0.99},
+        {'text': 'Current Value', 'box': [[260, 0], [340, 0], [340, 10], [260, 10]], 'confidence': 0.99},
+        {'text': 'Alpha Flexi Cap', 'box': [[10, 20], [150, 20], [150, 40], [10, 40]], 'confidence': 0.95},
+        {'text': '100.000', 'box': [[180, 20], [240, 20], [240, 40], [180, 40]], 'confidence': 0.95},
+        {'text': '₹10,000', 'box': [[260, 20], [340, 20], [340, 40], [260, 40]], 'confidence': 0.95},
     ]
     job = engine.start(db, user, Source('holdings', rows=rows))
     done = engine.confirm(db, user, job.id)
@@ -191,3 +199,144 @@ def test_nothing_about_the_picture_is_stored(portfolio_world):
     decrypted = decrypt_bytes(stored.preview_encrypted)
     assert b'confidence' not in decrypted
     assert b'box' not in decrypted
+
+
+def test_two_pictures_never_join_into_one_row():
+    lines = [
+        {'picture': 0, 'text': 'Fund', 'x': 10, 'y': 0, 'w': 100, 'h': 15, 'sure': True},
+        {'picture': 0, 'text': 'Current Value', 'x': 200, 'y': 0, 'w': 100, 'h': 15, 'sure': True},
+        {'picture': 0, 'text': 'Alpha Fund', 'x': 10, 'y': 30, 'w': 100, 'h': 15, 'sure': True},
+        {'picture': 0, 'text': '10000', 'x': 200, 'y': 30, 'w': 80, 'h': 15, 'sure': True},
+        {'picture': 1, 'text': 'Fund', 'x': 10, 'y': 0, 'w': 100, 'h': 15, 'sure': True},
+        {'picture': 1, 'text': 'Current Value', 'x': 200, 'y': 0, 'w': 100, 'h': 15, 'sure': True},
+        {'picture': 1, 'text': 'Direct Plan', 'x': 10, 'y': 30, 'w': 100, 'h': 15, 'sure': True},
+        {'picture': 1, 'text': '5000', 'x': 200, 'y': 30, 'w': 80, 'h': 15, 'sure': True},
+    ]
+    table = rows_to_table(lines)
+    assert len(table.rows) == 2
+    assert table.rows[0]['fund'] == 'Alpha Fund'
+    assert table.rows[1]['fund'] == 'Direct Plan'
+
+
+def test_columns_by_headings_and_hindi_and_invested_never_value():
+    # Without headings -> unsure
+    no_head = rows_to_table([
+        {'text': 'Alpha Fund', 'x': 10, 'y': 10, 'w': 100, 'h': 15, 'sure': True},
+        {'text': '10000', 'x': 200, 'y': 10, 'w': 80, 'h': 15, 'sure': True},
+    ])
+    assert no_head.rows[0]['unsure'] is True
+
+    # Invested and P&L are never the value; 1.42 L, 2.5 Cr, लाख, करोड़ work; 1,0000 is unsure
+    with_head = rows_to_table([
+        {'text': 'स्कीम', 'x': 10, 'y': 0, 'w': 80, 'h': 15, 'sure': True},
+        {'text': 'निवेश', 'x': 120, 'y': 0, 'w': 80, 'h': 15, 'sure': True},
+        {'text': 'लाभ', 'x': 220, 'y': 0, 'w': 80, 'h': 15, 'sure': True},
+        {'text': 'वर्तमान मूल्य', 'x': 320, 'y': 0, 'w': 100, 'h': 15, 'sure': True},
+        {'text': 'Fund A', 'x': 10, 'y': 30, 'w': 80, 'h': 15, 'sure': True},
+        {'text': '1.42 L', 'x': 120, 'y': 30, 'w': 80, 'h': 15, 'sure': True},
+        {'text': '2.5 Cr', 'x': 220, 'y': 30, 'w': 80, 'h': 15, 'sure': True},
+        {'text': '3 लाख', 'x': 320, 'y': 30, 'w': 100, 'h': 15, 'sure': True},
+        {'text': 'Fund B', 'x': 10, 'y': 60, 'w': 80, 'h': 15, 'sure': True},
+        {'text': '1,0000', 'x': 320, 'y': 60, 'w': 100, 'h': 15, 'sure': True},
+    ])
+    assert with_head.rows[0]['value'] == '300000.00'
+    assert with_head.rows[0]['unsure'] is False
+    assert with_head.rows[1]['unsure'] is True
+
+    invested_only = rows_to_table([
+        {'text': 'Fund', 'x': 10, 'y': 0, 'w': 80, 'h': 15, 'sure': True},
+        {'text': 'Invested', 'x': 120, 'y': 0, 'w': 80, 'h': 15, 'sure': True},
+        {'text': 'P&L', 'x': 220, 'y': 0, 'w': 80, 'h': 15, 'sure': True},
+        {'text': 'Fund C', 'x': 10, 'y': 30, 'w': 80, 'h': 15, 'sure': True},
+        {'text': '10000', 'x': 120, 'y': 30, 'w': 80, 'h': 15, 'sure': True},
+        {'text': '500', 'x': 220, 'y': 30, 'w': 80, 'h': 15, 'sure': True},
+    ])
+    assert invested_only.rows[0]['value'] is None
+    assert invested_only.rows[0]['unsure'] is True
+
+
+def test_check_table_cells_warn_and_independent_corrections(portfolio_world):
+    db, user, _, _ = portfolio_world
+    rows = [
+        {'text': 'Fund', 'x': 10, 'y': 0, 'w': 100, 'h': 15, 'confidence': 0.99},
+        {'text': 'Units', 'x': 150, 'y': 0, 'w': 80, 'h': 15, 'confidence': 0.99},
+        {'text': 'Current Value', 'x': 260, 'y': 0, 'w': 100, 'h': 15, 'confidence': 0.99},
+        {'text': 'Alpha Flexi', 'x': 10, 'y': 30, 'w': 100, 'h': 15, 'confidence': 0.50},
+        {'text': '100', 'x': 150, 'y': 30, 'w': 80, 'h': 15, 'confidence': 0.50},
+        {'text': '10000', 'x': 260, 'y': 30, 'w': 100, 'h': 15, 'confidence': 0.50},
+    ]
+    job = engine.start(db, user, Source('holdings', rows=rows))
+    table_block = next(b for b in job.blocks if b.type == 'rows')
+    assert table_block.rows[0].warn is True
+    assert table_block.rows[0].cells == ['100', '10000.00']
+    # Correcting fund leaves units and value unsure
+    after_fund = engine.change(db, user, job.id, {'fields': {'row_0_fund': 'Alpha Flexi Cap'}})
+    assert after_fund.status == 'needs'
+    after_units = engine.change(db, user, job.id, {'fields': {'row_0_units': '100'}})
+    assert after_units.status == 'needs'
+    after_value = engine.change(db, user, job.id, {'fields': {'row_0_value': '10000'}})
+    assert after_value.status == 'ready'
+
+
+def test_compare_sheet_route_before_and_after_yes(portfolio_world):
+    db, user, _, _ = portfolio_world
+    rows = [
+        {'text': 'Fund', 'x': 10, 'y': 0, 'w': 120, 'h': 15, 'confidence': 0.99},
+        {'text': 'Units', 'x': 160, 'y': 0, 'w': 80, 'h': 15, 'confidence': 0.99},
+        {'text': 'Current Value', 'x': 260, 'y': 0, 'w': 100, 'h': 15, 'confidence': 0.99},
+        {'text': 'Alpha Flexi Cap Fund - Direct Plan - Growth', 'x': 10, 'y': 30, 'w': 140, 'h': 15, 'confidence': 0.99},
+        {'text': '100.000', 'x': 160, 'y': 30, 'w': 80, 'h': 15, 'confidence': 0.99},
+        {'text': '9950', 'x': 260, 'y': 30, 'w': 100, 'h': 15, 'confidence': 0.99},
+    ]
+    job = engine.start(db, user, Source('holdings', rows=rows))
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[consented_user] = lambda: user
+    try:
+        client = TestClient(app)
+        before_resp = client.get(f'/mira/sheets/compare?id={job.id}')
+        assert before_resp.status_code == 200
+        before_sheet = before_resp.json()
+        assert before_sheet['left'][0]['rows'][0]['value'] == '₹9,950'
+        assert before_sheet['right'][0]['type'] == 'figure'
+
+        done = engine.confirm(db, user, job.id)
+        assert any(b.type == 'next' and any(i.do.kind == 'sheet' and i.do.sheet == 'compare' for i in b.items) for b in done.blocks)
+        after_resp = client.get(f'/mira/sheets/compare?id={done.id}')
+        assert after_resp.status_code == 200
+        after_sheet = after_resp.json()
+        assert after_sheet['left'][0]['rows'][0]['value'] == '₹9,950'
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_compare_sums_same_fund_across_people_and_folios(portfolio_world):
+    db, user, _, _ = portfolio_world
+    spouse = HouseholdMember(
+        user_id=user.id, name='Spouse Investor', relationship=Relationship.SPOUSE,
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(spouse)
+    db.flush()
+    direct = db.query(Scheme).filter(Scheme.amfi_code == '900001').one()
+    f3 = Folio(
+        household_member_id=spouse.id, scheme_id=direct.id, folio_number='5555/66',
+        folio_key=normalise_folio_key('5555/66'), plan_type=PlanType.DIRECT,
+    )
+    db.add(f3)
+    db.flush()
+    imp = Import(household_member_id=spouse.id, status=ImportStatus.CONFIRMED, uploaded_at=datetime.now(timezone.utc))
+    db.add(imp)
+    db.flush()
+    db.add(Transaction(
+        folio_id=f3.id, import_id=imp.id, date=date(2025, 1, 1), type=TransactionType.PURCHASE,
+        amount=Decimal('5000.00'), units=Decimal('50.000'), nav=Decimal('100.00'),
+    ))
+    db.commit()
+
+    ctx = SkillContext(db=db, user=user, member_ids=None, member_label='family', today=date(2026, 12, 20), language='en')
+    other = [
+        Line(fund='Alpha Flexi Cap Fund - Direct Plan - Growth', value=Decimal('15000.00'), units=Decimal('150.000')),
+        Line(fund='Beta Liquid Fund - Direct Plan - Growth', value=Decimal('2500.00'), units=Decimal('50.000')),
+    ]
+    causes = explain_gap(ctx, other)
+    assert causes == []

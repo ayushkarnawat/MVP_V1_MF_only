@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
-from app.services.vault.reading import Reading
+from app.services.mira.picture_rows import rows_to_table
+from app.services.vault.reading import Reading, read_document
 
 PaperPlace = Literal['portfolio', 'vault', 'gold', 'property', 'left_out', 'question']
 
@@ -20,15 +21,25 @@ _INDIAN_AMOUNT_RE = re.compile(
 _KIND_RULES: tuple[tuple[str, PaperPlace, tuple[str, ...]], ...] = (
     ('demat statement', 'vault', ('demat', 'depository', 'nsdl', 'cdsl', 'dp id', 'boid')),
     ('gains report', 'vault', ('capital gain', 'capital gains', 'stcg', 'ltcg', 'realised gain', 'realized gain')),
+    ('policy', 'vault', ('policy', 'insurance', 'sum assured', 'policyholder', 'insurance premium', 'premium due', 'premium receipt', 'premium paid', 'term plan', 'endowment', 'lic')),
     ('nominee letter', 'vault', ('nominee', 'nomination', 'nomination registration')),
     ('jewellery bill', 'vault', ('jewellery', 'jewelry', 'hallmark', 'huid', 'making charges', 'tanishq', 'malabar', 'kalyan', 'bullion', '22k', '24k', 'karat', 'carat')),
     ('sale deed', 'vault', ('sale deed', 'conveyance', 'stamp duty', 'sub-registrar', 'immovable property', 'title deed', 'vendee')),
     ('deposit receipt', 'vault', ('fixed deposit', 'term deposit', 'deposit receipt', 'maturity amount', 'maturity date', 'fdr', 'fd no')),
     ('loan statement', 'vault', ('home loan', 'loan statement', 'loan account', 'emi', 'principal outstanding', 'repayment schedule', 'sanction letter')),
     ('rent agreement', 'vault', ('rent agreement', 'lease deed', 'tenancy', 'leave and license', 'monthly rent', 'landlord', 'tenant')),
-    ('policy', 'vault', ('policy', 'insurance', 'sum assured', 'policyholder', 'premium', 'term plan', 'endowment', 'lic')),
     ('statement', 'portfolio', ('consolidated account statement', 'mutual fund', 'cams', 'kfintech', 'folio', 'statement of account')),
 )
+
+_KIND_PATTERNS: tuple[tuple[str, PaperPlace, re.Pattern[str]], ...] = tuple(
+    (
+        kind,
+        place,
+        re.compile('|'.join(rf'\b{re.escape(kw)}\b' for kw in keywords), re.IGNORECASE),
+    )
+    for kind, place, keywords in _KIND_RULES
+)
+_DEMAT_RE = re.compile(r'\b(?:demat|nsdl|cdsl|boid|dp id)\b', re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -96,17 +107,16 @@ def sort_paper(reading: Reading | None, lines: Sequence[str | Mapping]) -> Sorte
 
     if reading is not None:
         if reading.doc_class == 'cas':
-            if any(kw in joined for kw in ('demat', 'nsdl', 'cdsl', 'boid', 'dp id')):
-                return Sorted('demat statement', 'vault', reading.investor_name, True, '', amount, amount_unsure)
-            return Sorted('statement', 'portfolio', reading.investor_name, True, '', amount, amount_unsure)
+            kind = 'demat statement' if _DEMAT_RE.search(joined) else 'statement'
+            return Sorted(kind, 'portfolio', reading.investor_name, True, '', amount, amount_unsure)
         if reading.doc_class == 'gains':
             return Sorted('gains report', 'vault', reading.investor_name, True, '', amount, amount_unsure)
 
     if not texts and (reading is None or reading.doc_class == 'unreadable'):
         return Sorted('photo of something else', 'left_out', None, False, 'papers.left_out.unreadable', None, False)
 
-    for kind, place, keywords in _KIND_RULES:
-        if any(kw in joined for kw in keywords):
+    for kind, place, pattern in _KIND_PATTERNS:
+        if pattern.search(joined):
             person = reading.investor_name if reading else None
             return Sorted(kind, place, person, True, '', amount, amount_unsure)
 
@@ -114,3 +124,30 @@ def sort_paper(reading: Reading | None, lines: Sequence[str | Mapping]) -> Sorte
         return Sorted('statement', 'portfolio', reading.investor_name, True, '', amount, amount_unsure)
 
     return Sorted('photo of something else', 'left_out', None, False, 'papers.left_out.other', amount, amount_unsure)
+
+
+def choose_kind(files: Sequence, rows: Sequence[Mapping]) -> str:
+    """Choose 'holdings', 'statement', or 'papers' from the uploaded files and OCR rows."""
+    if not files and rows:
+        table = rows_to_table(rows)
+        holding_lines = sum(
+            1 for r in table.rows
+            if not r.get('is_total') and r.get('fund') and r.get('value') is not None
+        )
+        if holding_lines >= 2:
+            return 'holdings'
+
+    if len(files) == 1:
+        item = files[0]
+        data = item['data'] if isinstance(item, Mapping) else getattr(item, 'data', b'')
+        mime = item['mime'] if isinstance(item, Mapping) else getattr(item, 'mime', '')
+        name = item['name'] if isinstance(item, Mapping) else getattr(item, 'name', '')
+        if mime == 'application/pdf' or str(name).lower().endswith('.pdf') or data.lstrip().startswith(b'%PDF-'):
+            try:
+                reading = read_document(data, 'application/pdf')
+            except Exception:
+                reading = None
+            if reading is not None and (reading.locked or reading.doc_class == 'cas'):
+                return 'statement'
+
+    return 'papers'

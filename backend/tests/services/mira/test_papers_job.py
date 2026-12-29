@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from io import BytesIO
 from uuid import UUID
 
@@ -10,14 +10,24 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from app.api.mira.status import consented_user
 from app.db.session import get_db
 from app.main import app
+from app.models.admin import AdminUser
+from app.models.admin_modules import ContentVersion
+from app.models.app_settings import AppSetting
 from app.models.enums import Relationship
+from app.models.journal import JournalNote
+from app.models.mira import MiraJob
 from app.models.user import HouseholdMember, User
 from app.models.vault import VaultDocument
 from app.services.import_.crypto import encrypt_pan, hash_pan
+from app.services.legal.consent import ConsentEvidence
 from app.services.mira.errors import MiraError
-from app.services.mira.jobs import engine
+from app.services.mira.jobs import engine, store
 from app.services.mira.jobs.recipe import Source, Upload
+from app.services.mira.sorter import choose_kind, sort_paper
+from app.services.settings import clear_settings_cache
 from app.services.stored_objects import storage as vault_storage
+from app.services.vault import consent as vault_consent
+from app.services.vault.documents import file_document
 
 
 def _pdf(*lines: str, password: str | None = None) -> bytes:
@@ -65,7 +75,21 @@ def world(db_session, monkeypatch, tmp_path):
         pan_lookup_hash=hash_pan('BXQPS5678L'),
     )
     db.add_all([me, meera])
+    admin = AdminUser(email='admin@example.com', name='Admin', role='owner', status='active')
+    db.add(admin)
+    db.flush()
+    db.add(ContentVersion(
+        kind='consent', key='vault_storing', version=1,
+        body={'text': 'Vault storing consent'}, status='published',
+        effective_from=date(2026, 1, 1), created_by=admin.id,
+    ))
+    db.flush()
+    vault_consent.give(
+        db, user_id=user.id, key='vault_storing', version='1',
+        evidence=ConsentEvidence(None, None, None, None), now=datetime.now(timezone.utc),
+    )
     db.commit()
+    clear_settings_cache()
     monkeypatch.setattr(vault_storage.vault_file_storage, '_base_dir', tmp_path / 'vault')
     return db, user, me, meera
 
@@ -185,3 +209,142 @@ def test_eleventh_minute_page_reload_finds_the_job_again(world):
         assert any(item['id'] == started.id and item['kind'] == 'papers' and item['status'] == 'ready' for item in items)
     finally:
         app.dependency_overrides.clear()
+
+
+def test_demat_cas_is_statement_never_filed(world):
+    db, user, _, _ = world
+    uploads = [
+        Upload('nsdl_cas.pdf', _pdf('Consolidated Account Statement', 'NSDL Demat Account', 'PAN: ABCDE1234K')),
+        Upload('policy.pdf', _pdf('Life Insurance Policy', 'PAN: ABCDE1234K')),
+    ]
+    job = engine.start(db, user, Source('papers', uploads))
+    assert job.papers[0].place == 'portfolio'
+    assert 'statement' in job.papers[0].note.lower()
+    assert any(b.type == 'next' and any(item.do.kind == 'open' and item.do.href == '/import' for item in b.items) for b in job.blocks)
+    done = engine.confirm(db, user, job.id)
+    assert done.status == 'done'
+    filed = db.query(VaultDocument).filter(VaultDocument.user_id == user.id, VaultDocument.deleted_at.is_(None)).all()
+    assert [d.title for d in filed] == ['policy.pdf']
+
+
+def test_too_big_for_vault_setting_and_refused_by_file_document(world):
+    db, user, me, _ = world
+    db.add(AppSetting(key='vault.upload_max_mb', value=1))
+    db.commit()
+    clear_settings_cache()
+    dup_bytes = _pdf('Life Insurance Policy', 'PAN: ABCDE1234K', 'Policyholder: Invented Owner')
+    file_document(
+        db, user_id=user.id, data=dup_bytes, name='existing.pdf', mime='application/pdf',
+        kind='other', source='upload', member_id=me.id, title='existing.pdf',
+    )
+    db.commit()
+    big_bytes = _pdf('Life Insurance Policy', 'PAN: ABCDE1234K') + (b' ' * (1024 * 1024 + 50))
+    uploads = [
+        Upload('huge.pdf', big_bytes),
+        Upload('dup.pdf', dup_bytes),
+        Upload('good.pdf', _pdf('Rent Agreement', 'Monthly Rent', 'PAN: ABCDE1234K')),
+    ]
+    job = engine.start(db, user, Source('papers', uploads))
+    assert job.papers[0].place == 'left_out'
+    assert '1 MB' in job.papers[0].note
+    assert job.papers[1].place == 'left_out'
+    assert "couldn't save" in job.papers[1].note.lower() or "couldn’t save" in job.papers[1].note.lower()
+    assert job.papers[2].place == 'vault'
+    done = engine.confirm(db, user, job.id)
+    assert done.status == 'done'
+    clear_settings_cache()
+
+
+def test_vault_permission_needed_first(db_session, monkeypatch, tmp_path):
+    db = db_session
+    user = User(phone_number='9000000399', created_at=datetime.now(timezone.utc))
+    db.add(user)
+    db.flush()
+    db.add(HouseholdMember(
+        user_id=user.id, name='No Consent', relationship=Relationship.SELF,
+        created_at=datetime.now(timezone.utc),
+        pan_encrypted=encrypt_pan('ABCDE1234K'), pan_lookup_hash=hash_pan('ABCDE1234K'),
+    ))
+    db.commit()
+    monkeypatch.setattr(vault_storage.vault_file_storage, '_base_dir', tmp_path / 'vault')
+    job = engine.start(db, user, Source('papers', [Upload('policy.pdf', _pdf('Life Insurance Policy', 'PAN: ABCDE1234K'))]))
+    assert job.status == 'needs'
+    assert any(b.type == 'next' and any(item.do.kind == 'open' and item.do.href == '/vault' for item in b.items) for b in job.blocks)
+    with pytest.raises(MiraError, match='busy'):
+        engine.confirm(db, user, job.id)
+
+
+def test_file_names_and_titles_masked(world):
+    db, user, _, _ = world
+    uploads = [Upload('ABCDE1234K_policy.pdf', _pdf('Life Insurance Policy', 'PAN: ABCDE1234K'))]
+    job = engine.start(db, user, Source('papers', uploads))
+    assert 'ABCDE1234K' not in job.papers[0].name
+    done = engine.confirm(db, user, job.id)
+    assert done.status == 'done'
+    filed = db.query(VaultDocument).filter(VaultDocument.user_id == user.id, VaultDocument.deleted_at.is_(None)).one()
+    assert 'ABCDE1234K' not in filed.title
+
+
+def test_sorter_word_order_and_whole_words():
+    assert sort_paper(None, ['Life Insurance Policy', 'Nominee: Meera']).kind == 'policy'
+    assert sort_paper(None, ['Premium member benefits']).place == 'left_out'
+    assert sort_paper(None, ['Public notice']).place == 'left_out'
+
+
+def test_picture_index_and_fileless_note(world):
+    db, user, me, _ = world
+    rows = [
+        {'picture': 0, 'text': 'Life Insurance Policy ABCDE1234K'},
+        {'picture': 1, 'text': 'Rent Agreement Monthly Rent'},
+    ]
+    src = Source('papers', rows=rows)
+    job = engine.start(db, user, src)
+    assert src.rows == []
+    assert len(job.papers) == 2
+    job = engine.change(db, user, job.id, {'fields': {f'person_{job.papers[0].id}': str(me.id), f'person_{job.papers[1].id}': str(me.id)}})
+    done = engine.confirm(db, user, job.id)
+    assert done.status == 'done'
+    notes = db.query(JournalNote).filter(JournalNote.user_id == user.id, JournalNote.deleted_at.is_(None)).all()
+    assert len(notes) == 2
+    assert all('ABCDE1234K' not in n.body_text for n in notes)
+
+
+def test_bytes_stored_once_in_job(world):
+    db, user, _, _ = world
+    job = engine.start(db, user, Source('papers', [Upload('policy.pdf', _pdf('Life Insurance Policy', 'PAN: ABCDE1234K'))]))
+    stored = db.get(MiraJob, UUID(job.id))
+    draft_docs = store.unseal(stored.preview_encrypted)['preview']['draft']['documents']
+    assert 'data' not in draft_docs[0]
+    assert draft_docs[0]['file_index'] == 0
+
+
+def test_undo_gone_and_changed_papers(world):
+    db, user, _, meera = world
+    uploads = [
+        Upload('p1.pdf', _pdf('Life Insurance Policy', 'PAN: ABCDE1234K')),
+        Upload('p2.pdf', _pdf('Rent Agreement', 'Monthly Rent', 'PAN: ABCDE1234K')),
+    ]
+    job = engine.start(db, user, Source('papers', uploads))
+    done = engine.confirm(db, user, job.id)
+    docs = db.query(VaultDocument).filter(VaultDocument.user_id == user.id).order_by(VaultDocument.title).all()
+    docs[0].deleted_at = datetime.now(timezone.utc)
+    docs[1].member_id = meera.id
+    db.commit()
+    blocked = engine.undo_job(db, user, done.id)
+    assert blocked.status == 'done'
+    assert docs[1].title in (blocked.toast or '')
+
+
+def test_choose_kind():
+    holdings_rows = [
+        {'text': 'Fund', 'x': 10, 'y': 10, 'w': 80, 'h': 20},
+        {'text': 'Current Value', 'x': 200, 'y': 10, 'w': 80, 'h': 20},
+        {'text': 'Alpha Fund', 'x': 10, 'y': 40, 'w': 80, 'h': 20},
+        {'text': '10000', 'x': 200, 'y': 40, 'w': 80, 'h': 20},
+        {'text': 'Beta Fund', 'x': 10, 'y': 70, 'w': 80, 'h': 20},
+        {'text': '5000', 'x': 200, 'y': 70, 'w': 80, 'h': 20},
+    ]
+    assert choose_kind([], holdings_rows) == 'holdings'
+    assert choose_kind([Upload('locked.pdf', _pdf('Secret', password='pw'))], []) == 'statement'
+    assert choose_kind([Upload('cas.pdf', _pdf('Consolidated Account Statement', 'CAMS'))], []) == 'statement'
+    assert choose_kind([Upload('policy.pdf', _pdf('Life Insurance Policy'))], []) == 'papers'

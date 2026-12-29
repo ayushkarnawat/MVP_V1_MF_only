@@ -6,12 +6,15 @@ import json
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
+from sqlalchemy import select
+
+from app.models.journal import JournalNote
 from app.services.import_.preview_store import serialize
 from app.services.journal.notes import create_note, soft_delete
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
 from app.services.mira.picture_rows import normalize_indian_digits, rows_to_table
-from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Row, RowsBlock, SentenceBlock
+from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Row, RowsBlock, SentenceBlock, SheetAction
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.doing import TEXTS
@@ -80,7 +83,10 @@ class Holdings:
                 rows[idx][col] = str(dec.quantize(Decimal('0.01'))) if col == 'value' else str(dec)
             else:
                 rows[idx][col] = value
-            rows[idx]['unsure'] = False
+            rows[idx][f'unsure_{col}'] = False
+            rows[idx]['unsure'] = bool(
+                rows[idx].get('unsure_fund') or rows[idx].get('unsure_units') or rows[idx].get('unsure_value')
+            )
         return {**draft, 'rows': rows}
 
     def preview(self, ctx: Context, draft: Draft) -> Preview:
@@ -91,23 +97,33 @@ class Holdings:
         table_rows: list[Row] = []
         unsure_keys: list[str] = []
         for idx, r in enumerate(rows):
-            field_key = f'row_{idx}_value'
-            unsure = bool(r.get('unsure'))
-            if unsure:
-                unsure_keys.append(field_key)
-            preview.fields.append(Field(
-                key=field_key,
-                label=r.get('fund') or f'Row {idx + 1}',
-                value=r.get('value'),
-                kind='money',
-                unsure=unsure,
-            ))
+            fund_key = f'row_{idx}_fund'
+            units_key = f'row_{idx}_units'
+            value_key = f'row_{idx}_value'
+            u_fund = bool(r.get('unsure_fund'))
+            u_units = bool(r.get('unsure_units'))
+            u_value = bool(r.get('unsure_value'))
+            unsure = bool(r.get('unsure') or u_fund or u_units or u_value)
+
+            if u_value:
+                unsure_keys.append(value_key)
+            if u_units:
+                unsure_keys.append(units_key)
+            if u_fund:
+                unsure_keys.append(fund_key)
+
+            row_label = r.get('fund') or f'Row {idx + 1}'
+            preview.fields.append(Field(key=value_key, label=row_label, value=r.get('value'), kind='money', unsure=u_value or (unsure and not u_units and not u_fund)))
+            preview.fields.append(Field(key=units_key, label=row_label, value=r.get('units'), kind='text', unsure=u_units))
+            preview.fields.append(Field(key=fund_key, label=row_label, value=r.get('fund'), kind='text', unsure=u_fund))
+
             table_rows.append(Row(
                 label=r.get('fund') or '',
                 value=r.get('value'),
                 sub=r.get('units'),
-                cells=[str(r.get('fund') or ''), str(r.get('units') or ''), str(r.get('value') or '')],
-                field=field_key,
+                warn=unsure,
+                cells=[str(r.get('units') or '-'), str(r.get('value') or '-')],
+                field=value_key,
                 mark='ask' if unsure else 'ok',
             ))
 
@@ -120,12 +136,16 @@ class Holdings:
 
         not_stored_text = line(ctx, TEXTS, 'picture.not_stored')
         add_stmt_label = COMMON['button.add_statement'][ctx.language][0]
+        compare_label = line(ctx, TEXTS, 'compare.title')
         preview.blocks = [
             RowsBlock(type='rows', style='table', plain='; '.join(r.label for r in table_rows),
                       head=columns, rows=table_rows),
             SentenceBlock(type='sentence', plain=not_stored_text, text=not_stored_text, small=True),
-            NextBlock(type='next', plain=add_stmt_label, style='foot',
-                      items=[Next(label=add_stmt_label, do=Open(kind='open', href='/import'))]),
+            NextBlock(type='next', plain=f'{compare_label} {add_stmt_label}', style='foot',
+                      items=[
+                          Next(label=compare_label, primary=True, do=SheetAction(kind='sheet', sheet='compare')),
+                          Next(label=add_stmt_label, do=Open(kind='open', href='/import')),
+                      ]),
         ]
         preview.steps = [Row(label=line(ctx, TEXTS, 'job.nothing_saved'), mark='ok')]
         return preview
@@ -143,10 +163,23 @@ class Holdings:
             links=[],
         )
         ctx.toast = line(ctx, TEXTS, 'job.done')
-        return [StepDone('journal_note', str(note.id), None)]
+        return [StepDone('journal_note', str(note.id), {'version': note.version, 'title': note.title})]
+
+    def depends_on(self, ctx: Context, step: StepDone) -> str | None:
+        note = ctx.db.scalar(select(JournalNote).where(JournalNote.id == UUID(step.target_id), JournalNote.user_id == ctx.user.id))
+        if note is None or note.deleted_at is not None:
+            return None
+        before = step.before or {}
+        if note.version != before.get('version', 1) or note.title != before.get('title'):
+            return note.title
+        return None
 
     def undo(self, ctx: Context, step: StepDone) -> None:
-        soft_delete(ctx.db, user_id=ctx.user.id, note_id=UUID(step.target_id))
+        note = ctx.db.scalar(select(JournalNote).where(
+            JournalNote.id == UUID(step.target_id), JournalNote.user_id == ctx.user.id, JournalNote.deleted_at.is_(None),
+        ))
+        if note is not None:
+            soft_delete(ctx.db, user_id=ctx.user.id, note_id=note.id)
 
 
 recipe = Holdings()
