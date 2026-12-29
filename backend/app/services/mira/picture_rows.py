@@ -18,8 +18,20 @@ _LONG_DIGITS_RE = re.compile(r'(?<!\d)\d{13,19}(?!\d)')
 _ACCOUNT_KEYWORD_RE = re.compile(r'(?:account|acct|a/c|खाता)', re.IGNORECASE)
 _OTHER_LABEL_RE = re.compile(r'folio|phone|mobile|फ़ोलियो|फोलियो|फ़ोन|फोन|मोबाइल', re.IGNORECASE)
 _ACCOUNT_NUM_RE = re.compile(r'(?<!\d)(?:\d{9,18}|\d{3,6}(?:[ -]\d{3,6}){2,4})(?!\d)')
-_MONEY_RE = re.compile(r'^[₹rs.\s]*([0-9][0-9,]*(?:\.[0-9]+)?)$', re.IGNORECASE)
-_NUMBER_RE = re.compile(r'^([0-9][0-9,]*(?:\.[0-9]+)?)$')
+_MONEY_RE = re.compile(r'^[₹rs.\s]*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(lakh|lac|cr|crore|l|k|लाख|करोड़)?$', re.IGNORECASE)
+_NUMBER_RE = re.compile(r'^([0-9][0-9,]*(?:\.[0-9]+)?)\s*(lakh|lac|cr|crore|l|k|लाख|करोड़)?$', re.IGNORECASE)
+_VALID_WESTERN_COMMA_RE = re.compile(r'^\d{1,3}(?:,\d{3})+$')
+_VALID_INDIAN_COMMA_RE = re.compile(r'^\d{1,2}(?:,\d{2})*,\d{3}$')
+
+_HEADING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ('value', ('current value', 'market value', 'वर्तमान मूल्य', 'मौजूदा कीमत', 'current', 'value', 'मूल्य', 'कीमत')),
+    ('invested', ('invested', 'investment', 'cost', 'निवेशित', 'निवेश')),
+    ('pnl', ('p&l', 'pnl', 'gain', 'profit', 'return', 'लाभ', 'मुनाफ़ा', 'रिटर्न')),
+    ('units', ('units', 'unit', 'यूनिट्स', 'यूनिट')),
+    ('nav', ('nav', 'price', 'एनएवी', 'दाम')),
+    ('fund', ('scheme name', 'fund name', 'scheme', 'fund', 'फंड', 'स्कीम')),
+)
+_NUMERIC_COLS = frozenset({'units', 'nav', 'invested', 'value', 'pnl'})
 
 
 @dataclass(frozen=True)
@@ -124,38 +136,66 @@ def _coerce_line(raw: Mapping, prev_text: str | None) -> OcrBoxLine | None:
     return OcrBoxLine(text=masked, x=x, y=y, w=w, h=h, sure=sure)
 
 
-def _parse_decimal(text: str) -> Decimal | None:
-    cleaned = text.strip().replace('₹', '').replace(',', '').strip()
-    if not cleaned:
-        return None
-    match = _MONEY_RE.match(text.strip()) or _NUMBER_RE.match(cleaned)
+def _parse_amount(text: str) -> tuple[Decimal | None, bool, bool]:
+    """Parse an amount or number. Returns (value, is_money, comma_unsure)."""
+    raw = normalize_indian_digits(text).strip()
+    if not raw:
+        return None, False, False
+    is_money = '₹' in raw or bool(re.match(r'^(?:rs\.?|inr)\b', raw, re.IGNORECASE))
+    cleaned = re.sub(r'^(?:₹|rs\.?|inr)\s*', '', raw, flags=re.IGNORECASE).strip()
+    match = _MONEY_RE.match(raw) or _NUMBER_RE.match(cleaned)
     if not match:
-        return None
+        return None, False, False
+    num_part = match.group(1)
+    suffix = (match.group(2) or '').lower()
+    if suffix:
+        is_money = True
+    int_part = num_part.split('.', 1)[0]
+    comma_unsure = ',' in int_part and not (
+        _VALID_WESTERN_COMMA_RE.match(int_part) or _VALID_INDIAN_COMMA_RE.match(int_part)
+    )
     try:
-        return Decimal(match.group(1).replace(',', ''))
+        value = Decimal(num_part.replace(',', ''))
     except InvalidOperation:
-        return None
+        return None, False, False
+    if suffix in ('lakh', 'lac', 'l', 'लाख'):
+        value *= Decimal('100000')
+    elif suffix in ('cr', 'crore', 'करोड़'):
+        value *= Decimal('10000000')
+    elif suffix == 'k':
+        value *= Decimal('1000')
+    return value, is_money, comma_unsure
+
+
+def _heading_kind(text: str) -> str | None:
+    lowered = text.strip().lower()
+    for col, keywords in _HEADING_RULES:
+        if any(kw in lowered for kw in keywords):
+            return col
+    return None
 
 
 def _is_header(cells: list[OcrBoxLine]) -> bool:
-    joined = ' '.join(c.text.lower() for c in cells)
-    return any(w in joined for w in ('scheme', 'fund', 'units', 'current value', 'invested', 'nav')) and not any(
-        _parse_decimal(c.text) is not None for c in cells
-    )
+    if any(_parse_amount(c.text)[0] is not None for c in cells):
+        return False
+    return any(_heading_kind(c.text) is not None for c in cells)
 
 
-def rows_to_table(lines: Sequence[Mapping]) -> Table:
-    """Group OCR lines by coordinates into a holdings table, merging wrapped fund names."""
+def _x_center(cell: OcrBoxLine) -> float:
+    return cell.x + (cell.w / 2.0 if cell.w > 0 else 0.0)
+
+
+def _picture_rows(pic_lines: Sequence[Mapping]) -> list[dict]:
     parsed: list[OcrBoxLine] = []
     prev_raw: str | None = None
-    for raw in lines:
+    for raw in pic_lines:
         item = _coerce_line(raw, prev_raw)
         if item is not None:
             parsed.append(item)
             prev_raw = str(raw.get('text', ''))
 
     if not parsed:
-        return Table(columns=['fund', 'units', 'value'], rows=[], unclear=[])
+        return []
 
     heights = [item.h for item in parsed if item.h > 0]
     med_h = median(heights) if heights else 20.0
@@ -172,59 +212,111 @@ def rows_to_table(lines: Sequence[Mapping]) -> Table:
     for row in visual_rows:
         row.sort(key=lambda item: item.x)
 
+    numeric_headers: list[tuple[str, float]] = []
     table_rows: list[dict] = []
-    unclear: list[str] = []
 
     for row_cells in visual_rows:
         if _is_header(row_cells):
+            found = []
+            for cell in row_cells:
+                col = _heading_kind(cell.text)
+                if col in _NUMERIC_COLS:
+                    found.append((col, _x_center(cell)))
+            if found:
+                numeric_headers = found
             continue
-        text_parts: list[str] = []
-        numeric_parts: list[tuple[str, Decimal, bool]] = []
-        row_unsure = False
+
+        text_cells: list[OcrBoxLine] = []
+        numeric_cells: list[tuple[OcrBoxLine, Decimal, bool, bool]] = []
 
         for cell in row_cells:
-            num = _parse_decimal(cell.text)
+            num, is_money, comma_unsure = _parse_amount(cell.text)
             if num is not None:
-                numeric_parts.append((cell.text, num, cell.sure))
-                if not cell.sure:
-                    row_unsure = True
+                numeric_cells.append((cell, num, is_money, comma_unsure))
             else:
-                text_parts.append(cell.text)
-                if not cell.sure and any(ch.isdigit() for ch in cell.text):
-                    row_unsure = True
+                text_cells.append(cell)
 
         # Continuation line: wrapped fund name in the left column with no numeric cells.
-        if text_parts and not numeric_parts and table_rows:
+        if text_cells and not numeric_cells and table_rows:
             prev = table_rows[-1]
             if prev['fund'] and not prev.get('is_total'):
-                prev['fund'] = f"{prev['fund']} {' '.join(text_parts)}".strip()
-                if row_unsure:
+                prev['fund'] = f"{prev['fund']} {' '.join(c.text for c in text_cells)}".strip()
+                if any(not c.sure for c in text_cells):
+                    prev['unsure_fund'] = True
                     prev['unsure'] = True
                 continue
 
-        if not text_parts and not numeric_parts:
+        if not text_cells and not numeric_cells:
             continue
 
-        fund_name = ' '.join(text_parts).strip()
+        fund_name = ' '.join(c.text for c in text_cells).strip()
+        unsure_fund = any(not c.sure for c in text_cells)
+        if not fund_name and table_rows and table_rows[-1]['fund'] and not table_rows[-1].get('is_total') and table_rows[-1]['units'] is None and table_rows[-1]['value'] is None:
+            prev = table_rows.pop()
+            fund_name = prev['fund']
+            unsure_fund = unsure_fund or bool(prev.get('unsure_fund'))
+        elif text_cells and numeric_cells and table_rows and table_rows[-1]['fund'] and not table_rows[-1].get('is_total') and table_rows[-1]['units'] is None and table_rows[-1]['value'] is None:
+            prev = table_rows.pop()
+            fund_name = f"{prev['fund']} {fund_name}".strip()
+            unsure_fund = unsure_fund or bool(prev.get('unsure_fund'))
+
         is_total = fund_name.lower() in ('total', 'grand total', 'कुल') or fund_name.lower().startswith('total ')
 
         value_str: str | None = None
         units_str: str | None = None
-        if len(numeric_parts) >= 2:
-            units_str = str(numeric_parts[0][1])
-            value_str = str(numeric_parts[-1][1].quantize(Decimal('0.01')))
-        elif len(numeric_parts) == 1:
-            value_str = str(numeric_parts[0][1].quantize(Decimal('0.01')))
+        unsure_units = False
+        unsure_value = False
 
-        row_idx = len(table_rows)
-        if row_unsure:
-            unclear.append(f'row_{row_idx}')
+        if numeric_headers:
+            assigned_cols: set[str] = set()
+            has_value_col = any(col == 'value' for col, _ in numeric_headers)
+            if not has_value_col and not is_total:
+                unsure_value = True
+            for cell, num, _, comma_unsure in numeric_cells:
+                cx = _x_center(cell)
+                dists = sorted(((abs(cx - hx), col) for col, hx in numeric_headers), key=lambda p: p[0])
+                best_dist, best_col = dists[0]
+                ambiguous = len(dists) > 1 and abs(dists[1][0] - best_dist) <= max(15.0, cell.w * 0.25)
+                if best_col in assigned_cols:
+                    ambiguous = True
+                assigned_cols.add(best_col)
 
+                if best_col == 'units':
+                    units_str = str(num)
+                    if not cell.sure or comma_unsure or ambiguous:
+                        unsure_units = True
+                elif best_col == 'value':
+                    value_str = str(num.quantize(Decimal('0.01')))
+                    if not cell.sure or comma_unsure or ambiguous:
+                        unsure_value = True
+                elif ambiguous:
+                    near_cols = {best_col, dists[1][1]} if len(dists) > 1 else {best_col}
+                    if 'value' in near_cols:
+                        unsure_value = True
+                    if 'units' in near_cols:
+                        unsure_units = True
+        else:
+            # Without headings, mark numeric assignments unsure.
+            if len(numeric_cells) >= 2:
+                units_str = str(numeric_cells[0][1])
+                value_str = str(numeric_cells[-1][1].quantize(Decimal('0.01')))
+                unsure_units = True
+                unsure_value = True
+            elif len(numeric_cells) == 1:
+                value_str = str(numeric_cells[0][1].quantize(Decimal('0.01')))
+                unsure_value = True
+            else:
+                unsure_value = True
+
+        row_unsure = unsure_fund or unsure_units or unsure_value
         table_rows.append({
             'fund': fund_name,
             'units': units_str,
             'value': value_str,
             'unsure': row_unsure,
+            'unsure_fund': unsure_fund,
+            'unsure_units': unsure_units,
+            'unsure_value': unsure_value,
             'is_total': is_total,
         })
 
@@ -233,12 +325,26 @@ def rows_to_table(lines: Sequence[Mapping]) -> Table:
     item_rows = [r for r in table_rows if not r.get('is_total') and r.get('value') is not None]
     if total_rows and item_rows:
         expected = sum((Decimal(r['value']) for r in item_rows), Decimal('0.00'))
-        for idx, r in enumerate(table_rows):
+        for r in table_rows:
             if r.get('is_total') and r.get('value') is not None:
                 if abs(expected - Decimal(r['value'])) > Decimal('0.01'):
                     r['unsure'] = True
-                    key = f'row_{idx}'
-                    if key not in unclear:
-                        unclear.append(key)
+                    r['unsure_value'] = True
 
+    return table_rows
+
+
+def rows_to_table(lines: Sequence[Mapping]) -> Table:
+    """Group OCR lines by picture and coordinates into a holdings table, merging wrapped fund names."""
+    by_picture: dict[int, list[Mapping]] = {}
+    for raw in lines:
+        pic = raw.get('picture', 0)
+        pic_idx = int(pic) if pic is not None else 0
+        by_picture.setdefault(pic_idx, []).append(raw)
+
+    table_rows: list[dict] = []
+    for pic_idx in sorted(by_picture):
+        table_rows.extend(_picture_rows(by_picture[pic_idx]))
+
+    unclear = [f'row_{idx}' for idx, r in enumerate(table_rows) if r.get('unsure')]
     return Table(columns=['fund', 'units', 'value'], rows=table_rows, unclear=unclear)

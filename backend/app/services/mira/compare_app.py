@@ -11,7 +11,8 @@ from uuid import UUID
 from sqlalchemy import select
 
 from app.models.enums import PlanType, SchemePlanType
-from app.models.mira import MiraPreference
+from app.models.journal import JournalNote
+from app.models.mira import MiraJobStep, MiraPreference
 from app.models.reference import NavHistory, Scheme
 from app.models.user import HouseholdMember
 from app.services.dashboard.holdings import compute_holdings
@@ -19,7 +20,7 @@ from app.services.mira import sheet
 from app.services.mira.jobs import store
 from app.services.mira.jobs.recipe import Context as JobContext
 from app.services.mira.money_text import day, rupees
-from app.services.mira.schemas import Row, RowsBlock, SentenceBlock, WideSheet
+from app.services.mira.schemas import FigureBlock, MissingBlock, Row, RowsBlock, SentenceBlock, WideSheet
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.doing import TEXTS
@@ -97,51 +98,83 @@ def explain_gap(ctx, other: list[Line]) -> list[Cause]:
     other_by_norm: dict[str, Line] = {}
     for ln in other:
         key = _norm_name(ln.fund)
-        if key not in other_by_norm:
+        existing = other_by_norm.get(key)
+        if existing is None:
             other_by_norm[key] = ln
+        else:
+            combined_units = (
+                (existing.units + ln.units)
+                if existing.units is not None and ln.units is not None
+                else (existing.units if existing.units is not None else ln.units)
+            )
+            other_by_norm[key] = Line(
+                fund=existing.fund,
+                value=_q(existing.value + ln.value),
+                units=combined_units,
+                nav=existing.nav or ln.nav,
+                as_of=existing.as_of or ln.as_of,
+                plan_type=existing.plan_type or ln.plan_type,
+            )
+
+    grouped_active: dict[str, dict] = {}
+    for h in active:
+        key = _norm_name(h.scheme_name)
+        entry = grouped_active.get(key)
+        if entry is None:
+            grouped_active[key] = {
+                'scheme_id': h.scheme_id,
+                'scheme_name': h.scheme_name,
+                'plan_type': h.plan_type,
+                'current_value': Decimal(h.current_value),
+                'units_held': Decimal(h.units_held),
+                'current_nav': Decimal(h.current_nav),
+                'current_nav_date': h.current_nav_date,
+            }
+        else:
+            entry['current_value'] += Decimal(h.current_value)
+            entry['units_held'] += Decimal(h.units_held)
 
     missing_causes: list[Cause] = []
     plan_causes: list[Cause] = []
     date_causes: list[Cause] = []
     units_causes: list[Cause] = []
 
-    for h in active:
-        key = _norm_name(h.scheme_name)
+    for key, h in grouped_active.items():
         match = other_by_norm.get(key)
-        u_val = _q(Decimal(h.current_value))
+        u_val = _q(h['current_value'])
         if match is None:
-            missing_causes.append(Cause(u_val, line(ctx, TEXTS, 'gap.fund_missing', fund=h.scheme_name)))
+            missing_causes.append(Cause(u_val, line(ctx, TEXTS, 'gap.fund_missing', fund=h['scheme_name'])))
             continue
 
-        u_units = Decimal(h.units_held)
-        u_nav = Decimal(h.current_nav)
-        u_date = h.current_nav_date
+        u_units = h['units_held']
+        u_nav = h['current_nav']
+        u_date = h['current_nav_date']
         used_nav = u_nav
 
         # 2. Regular against direct price
         is_regular_other = (
             match.plan_type == 'regular'
-            or ('regular' in match.fund.lower() and h.plan_type == PlanType.DIRECT)
+            or ('regular' in match.fund.lower() and h['plan_type'] == PlanType.DIRECT)
         )
-        if is_regular_other and h.plan_type == PlanType.DIRECT and u_date is not None:
-            reg_nav = _sibling_regular_nav(ctx.db, UUID(h.scheme_id), match.as_of or u_date)
+        if is_regular_other and h['plan_type'] == PlanType.DIRECT and u_date is not None:
+            reg_nav = _sibling_regular_nav(ctx.db, UUID(h['scheme_id']), match.as_of or u_date)
             if reg_nav is None and match.nav is not None and match.as_of in (None, u_date):
                 reg_nav = Decimal(match.nav)
             if reg_nav is not None and reg_nav != u_nav:
                 # Compare against same-date direct NAV if date also differs, else u_nav
                 base_direct_nav = u_nav
                 if match.as_of is not None and match.as_of < u_date:
-                    older_direct = _stored_nav(ctx.db, UUID(h.scheme_id), match.as_of)
+                    older_direct = _stored_nav(ctx.db, UUID(h['scheme_id']), match.as_of)
                     if older_direct is not None:
                         base_direct_nav = Decimal(older_direct[1])
                 plan_amt = _q((base_direct_nav - reg_nav) * u_units)
                 if plan_amt != Decimal('0.00'):
-                    plan_causes.append(Cause(plan_amt, line(ctx, TEXTS, 'gap.plan', fund=h.scheme_name)))
+                    plan_causes.append(Cause(plan_amt, line(ctx, TEXTS, 'gap.plan', fund=h['scheme_name'])))
                     used_nav = reg_nav
 
         # 3. Older price date
         if match.as_of is not None and u_date is not None and match.as_of < u_date:
-            older_direct = _stored_nav(ctx.db, UUID(h.scheme_id), match.as_of)
+            older_direct = _stored_nav(ctx.db, UUID(h['scheme_id']), match.as_of)
             old_nav = Decimal(older_direct[1]) if older_direct is not None else (Decimal(match.nav) if match.nav is not None else None)
             if old_nav is not None and old_nav != u_nav:
                 date_amt = _q((u_nav - old_nav) * u_units)
@@ -159,13 +192,46 @@ def explain_gap(ctx, other: list[Line]) -> list[Cause]:
                 units_amt = _q(diff_units * eff_nav)
                 if units_amt != Decimal('0.00'):
                     units_causes.append(
-                        Cause(units_amt, line(ctx, TEXTS, 'gap.units', fund=h.scheme_name, units=str(abs(diff_units))))
+                        Cause(units_amt, line(ctx, TEXTS, 'gap.units', fund=h['scheme_name'], units=str(abs(diff_units))))
                     )
 
     explained = _q(sum((c.amount for c in (missing_causes + plan_causes + date_causes + units_causes)), Decimal('0')))
     unexplained = _q(total_gap - explained)
     unknown_causes = [Cause(unexplained, line(ctx, TEXTS, 'gap.unknown'))] if unexplained != Decimal('0.00') else []
     return missing_causes + plan_causes + date_causes + units_causes + unknown_causes
+
+
+def _cell_text(cell: dict) -> str:
+    parts: list[str] = []
+    for block in cell.get('content', []):
+        for inline in block.get('content', []):
+            if inline.get('type') == 'text' and inline.get('text'):
+                parts.append(str(inline['text']))
+    return ''.join(parts).strip()
+
+
+def _lines_from_note(note: JournalNote) -> list[Line]:
+    out: list[Line] = []
+    for node in (note.body_json or {}).get('content', []):
+        if node.get('type') != 'table':
+            continue
+        for row in node.get('content', []):
+            cells = row.get('content', [])
+            if not cells or all(c.get('type') == 'tableHeader' for c in cells):
+                continue
+            fund = _cell_text(cells[0]) if len(cells) > 0 else ''
+            units_txt = _cell_text(cells[1]) if len(cells) > 1 else ''
+            value_txt = _cell_text(cells[2]) if len(cells) > 2 else ''
+            if fund.lower() in ('total', 'grand total', 'कुल') or fund.lower().startswith('total '):
+                continue
+            if not value_txt or value_txt == '-':
+                continue
+            out.append(Line(
+                fund=fund,
+                value=Decimal(value_txt),
+                units=Decimal(units_txt) if units_txt and units_txt != '-' else None,
+            ))
+    return out
 
 
 @sheet('compare')
@@ -179,7 +245,21 @@ def compare_sheet(db, user, id: str | None = None, month: str | None = None, mem
     other: list[Line] = []
     if id:
         job_row = store.owned(db, user, id)
-        if job_row.preview_encrypted:
+        if job_row.status == 'done':
+            step = db.scalar(select(MiraJobStep).where(
+                MiraJobStep.job_id == job_row.id,
+                MiraJobStep.target_kind == 'journal_note',
+                MiraJobStep.undone_at.is_(None),
+            ).order_by(MiraJobStep.step_no.desc()).limit(1))
+            if step is not None:
+                note_row = db.scalar(select(JournalNote).where(
+                    JournalNote.id == UUID(step.target_id),
+                    JournalNote.user_id == user.id,
+                    JournalNote.deleted_at.is_(None),
+                ))
+                if note_row is not None:
+                    other = _lines_from_note(note_row)
+        elif job_row.preview_encrypted:
             payload = store.unseal(job_row.preview_encrypted)
             for row in payload.get('preview', {}).get('draft', {}).get('rows', []):
                 if row.get('is_total') or row.get('value') is None:
@@ -190,15 +270,50 @@ def compare_sheet(db, user, id: str | None = None, month: str | None = None, mem
                     units=Decimal(str(row['units'])) if row.get('units') else None,
                 ))
 
+    member_ids = _member_ids_for(ctx)
+    holdings = asyncio.run(compute_holdings(ctx.db, member_ids, allow_stale_today=True, stored_only=True))
+    active = [h for h in holdings if not h.nav_unavailable and h.current_value is not None]
+    unifolio_total = _q(sum((Decimal(h.current_value) for h in active), Decimal('0')))
+    other_total = _q(sum((Decimal(ln.value) for ln in other), Decimal('0')))
+    total_gap = _q(unifolio_total - other_total)
+
     causes = explain_gap(ctx, other)
-    rows = [Row(label=c.why, value=rupees(c.amount), tone='up' if c.amount > 0 else 'down' if c.amount < 0 else 'plain') for c in causes]
+    unknown_label = line(ctx, TEXTS, 'gap.unknown')
+    reason_rows = [
+        Row(
+            label=f'{rupees(c.amount)}: {c.why}',
+            mark='q' if c.why == unknown_label else 'ok',
+            mark_text=str(idx),
+            tone='up' if c.amount > 0 else 'down' if c.amount < 0 else 'plain',
+        )
+        for idx, c in enumerate(causes, start=1)
+    ]
     note = COMMON['check.likely'][lang][0]
-    title = TEXTS.get('compare.title', {}).get(lang, ('compare.title',))[0]
+    not_stored = line(ctx, TEXTS, 'picture.not_stored')
+    title = line(ctx, TEXTS, 'compare.title')
+    ours_label = line(ctx, TEXTS, 'compare.ours')
+    theirs_label = line(ctx, TEXTS, 'compare.theirs')
+    diff_label = line(ctx, TEXTS, 'compare.difference')
+    left_totals = [
+        Row(label=theirs_label, value=rupees(other_total)),
+        Row(label=ours_label, value=rupees(unifolio_total)),
+    ]
+    gap_tone = 'up' if total_gap > 0 else 'down' if total_gap < 0 else 'plain'
+    unexplained_causes = [c for c in causes if c.why == unknown_label]
+    missing_title = f'{rupees(unexplained_causes[0].amount)}: {unknown_label}' if unexplained_causes else diff_label
+
     return WideSheet(
         sheet='compare',
         id=id or 'compare',
         title=title,
         subtitle=note,
-        left=[RowsBlock(type='rows', style='facts', plain='; '.join(r.label for r in rows), rows=rows)],
-        right=[SentenceBlock(type='sentence', plain=note, text=note, small=True)],
+        left=[
+            RowsBlock(type='rows', style='cards', plain=f'{theirs_label} {rupees(other_total)}; {ours_label} {rupees(unifolio_total)}', rows=left_totals),
+            SentenceBlock(type='sentence', plain=not_stored, text=not_stored, small=True),
+        ],
+        right=[
+            FigureBlock(type='figure', value=rupees(abs(total_gap)), tone=gap_tone, caption=diff_label, plain=f'{diff_label} {rupees(total_gap)}'),
+            RowsBlock(type='rows', style='checks', plain='; '.join(r.label for r in reason_rows), rows=reason_rows),
+            MissingBlock(type='missing', title=missing_title, text=note, plain=f'{missing_title} {note}'),
+        ],
     )

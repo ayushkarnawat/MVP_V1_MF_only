@@ -5,7 +5,7 @@ from app.api.mira import MiraRoute
 from app.api.mira.status import consented_user
 from app.db.session import get_db
 from app.models.user import User
-from app.services.mira import load_sheet, sheet
+from app.services.mira import compare_app, load_sheet, sheet  # noqa: F401
 from app.services.mira.schemas import Sheet, WideSheet
 
 router = APIRouter(route_class=MiraRoute)
