@@ -56,20 +56,6 @@ Quantum ESG Best In Class Strategy Fund
 
 
 def test_a_role_quantum_does_not_print_is_kept_from_the_earlier_month(db_session):
-    scheme = Scheme(id=uuid.uuid4(), scheme_name="Quantum ELSS Tax Saver Fund - Direct Plan - Growth",
-                    amc_name="Quantum Mutual Fund", isin="INF000000Q01", amfi_code="999001")
-    db_session.add(scheme)
-    db_session.commit()
-    person = {"name": "Ketan Gujarathi", "since_raw": None}
-    upsert_scheme_fund_managers(db_session, scheme, [{**person, "role": "Associate Fund Manager"}],
-                                date(2026, 10, 1), "exact", None)
-    upsert_scheme_fund_managers(db_session, scheme, [{**person, "role": None, "role_not_printed": True}],
-                                date(2026, 12, 1), "exact", None)
-    row = db_session.query(SchemeFundManager).filter_by(reference_period=date(2026, 12, 1)).one()
-    assert row.role == "Associate Fund Manager"
-
-
-def test_a_role_quantum_does_not_print_is_kept_from_the_earlier_month(db_session):
     scheme = Scheme(id=uuid.uuid4(), amfi_code="999001", name="Quantum ELSS Tax Saver Fund - Direct Plan",
                     base_name="Quantum ELSS Tax Saver Fund", amc_name="Quantum Mutual Fund",
                     sebi_category="ELSS", isin="INF000000Q01")

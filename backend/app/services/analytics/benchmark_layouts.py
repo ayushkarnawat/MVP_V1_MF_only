@@ -70,6 +70,8 @@ def _name(lines: list[str], start: str, offset: int) -> str | None:
     text = re.split(r"(?<=TRI)\.\s+|(?<=Index)\.\s+", text, maxsplit=1)[0]
     # "(Tier 1)", and Axis's "(AMFI tier I Benchmark)" (Nov 2026), label the name; not part of it.
     text = re.sub(r"\s*\((?:AMFI\s+)?Tier\s*(?:1|I)(?:\s+Benchmark)?\)\s*$", "", text, flags=re.I).strip()
+    # Motilal's risk dial label shares the line with the wrapped "Return Index".
+    text = re.sub(r"(?<=Index)(?:\s+(?:Very|Low|Moderate|Moderately|High))+$", "", text)
     return text if _START.match(text) else None
 
 

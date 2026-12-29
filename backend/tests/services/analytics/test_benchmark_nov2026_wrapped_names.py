@@ -15,6 +15,7 @@ from app.services.analytics.benchmark_layouts import benchmark_block
     ("Benchmark Name: Domestic Prices of Gold\nName of Fund Manager:\nMr. A B", "Domestic Prices of Gold"),
     ("Benchmark: Domestic Price of Gold Name of Fund Managers: For Equity Component\nMr. A B",
      "Domestic Price of Gold"),
+    ("Benchmark Name : Nifty Private Bank Total\nReturn Index Low\nAUM", "Nifty Private Bank Total Return Index"),
     ("Benchmark: Nifty 500 TRI\nTotal Expense Ratio\n1.2%", "Nifty 500 TRI"),
 ])
 def test_wrapped_names(page, expected):
