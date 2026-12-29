@@ -18,7 +18,7 @@ def current(db, kind, key, *, on: date):
 
 def draft(db, actor, *, kind, key, body, effective_from, reason, needs_legal_ok=False):
     authorize(actor)
-    if kind not in {"consent", "tutorial", "email_template", "registrar_steps"} or not key.strip():
+    if kind not in {"consent", "tutorial", "email_template", "registrar_steps", "mira_explainer"} or not key.strip():
         raise ValueError("Invalid content kind or key")
     if kind == "email_template":
         template(body)

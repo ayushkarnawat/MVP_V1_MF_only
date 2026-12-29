@@ -1,0 +1,56 @@
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from app.models.admin import AdminUser
+from app.models.admin_modules import ContentVersion
+from app.models.mira import MiraLibrarySection
+from app.services.admin import content
+
+
+@pytest.fixture
+def actor(db_session):
+    row = AdminUser(name='Invented Editor', email='editor@example.test', role='owner', status='active')
+    db_session.add(row)
+    db_session.flush()
+    return row
+
+
+def test_drafts_are_loaded_once_without_publication(db_session, actor):
+    from app.services.mira.library import load_library_drafts
+    from app.services.mira.library_drafts import DRAFTS
+    assert len(load_library_drafts(db_session, actor)) == 40
+    assert load_library_drafts(db_session, actor) == []
+    versions = list(db_session.scalars(select(ContentVersion)))
+    assert len(versions) == 40 and {r.status for r in versions} == {'draft'}
+    assert all(r.approved_by is None and r.published_at is None for r in versions)
+    sections = list(db_session.scalars(select(MiraLibrarySection)))
+    assert len(sections) == 80
+    for topic, heading, body, hi_heading, hi_body in DRAFTS:
+        assert {(s.language, s.heading, s.body) for s in sections if s.topic_key == topic} == {
+            ('en', heading, body), ('hi', hi_heading, hi_body)}
+
+
+def test_unapproved_or_expired_section_is_not_used(db_session, actor):
+    from app.services.mira.library import find_section, load_library_drafts
+    rows = load_library_drafts(db_session, actor)
+    row = next(r for r in rows if r.key == 'nav')
+    assert find_section(db_session, 'nav', 'en') is None
+    content.approve(db_session, actor, row.id, reason='Synthetic review')
+    assert find_section(db_session, 'nav', 'en') is None
+    content.publish(db_session, actor, row.id, reason='Synthetic publication')
+    section = find_section(db_session, 'nav', 'hi')
+    assert section is not None and section.language == 'hi'
+    section.review_due_on = date.today() - timedelta(days=1)
+    db_session.flush()
+    assert find_section(db_session, 'nav', 'hi') is None
+    assert find_section(db_session, 'nav', 'en') is not None
+    row.effective_from = date.today() + timedelta(days=1)
+    db_session.flush()
+    assert find_section(db_session, 'nav', 'en') is None
+
+
+def test_admin_accepts_explainer_kind():
+    from app.api.admin.content import Draft
+    assert Draft(kind='mira_explainer', key='nav', body={}, effective_from=date.today(), reason='Review').kind == 'mira_explainer'
