@@ -7,6 +7,7 @@ import { EmailPage } from "./features/email/EmailPage";
 import { FlagsPage } from "./features/flags/FlagsPage";
 import { JobsPage } from "./features/jobs/JobsPage";
 import { MfCentralPage } from "./features/mf-central/MfCentralPage";
+import { MiraAdminPage } from "./features/mira/MiraAdminPage";
 import { PageSpeedPage } from "./features/speed/PageSpeedPage";
 import { PrivacyPage } from "./features/privacy/PrivacyPage";
 import { PipelinesPage } from "./features/pipelines/PipelinesPage";
@@ -92,6 +93,7 @@ function ProtectedAdminLayout() {
         <Route path="imports" element={<QualityPage me={me} />} />
         <Route path="sources" element={<SourcesPage me={me} />} />
         <Route path="radar" element={<RadarPage me={me} />} />
+        <Route path="mira" element={<MiraAdminPage me={me} />} />
         <Route path="settings" element={<SettingsPage me={me} />} />
         <Route path="tax-rules" element={<TaxRulesPage me={me} />} />
         {/* Tax D3: the page moved to its own menu entry; the old address still opens it. */}

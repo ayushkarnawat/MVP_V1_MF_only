@@ -199,6 +199,59 @@ export const MIRA_COPY: Record<Lang, {
   pageOverlap: string;
   pageVault: string;
   pagePlanning: string;
+  consentGreeting: string;
+  consentIntro: string;
+  miraMayRead: string;
+  yourPortfolio: string;
+  consentPortfolioSub: string;
+  consentNeededBadge: string;
+  yourJournal: string;
+  consentJournalSub: string;
+  yourVault: string;
+  consentVaultSub: string;
+  consentChk1: string;
+  consentChk2: string;
+  consentChk3: string;
+  consentAgree: string;
+  consentNotNow: string;
+  consentReadNotice: string;
+  consentVoicePicNote: string;
+  consentFullNoticeText: string;
+  settingsIntro: string;
+  settingsPortfolioAgreed: string;
+  settingsPortfolioAgreedPlain: string;
+  settingsPortfolioNotAgreed: string;
+  settingsJournalSub: string;
+  settingsVaultSub: string;
+  settingsAdultsSub: string;
+  settingsChildrenLabel: string;
+  settingsChildrenSub: string;
+  settingsBlocked: string;
+  miraMayRemember: string;
+  saveMyChats: string;
+  saveMyChatsSub: string;
+  rememberFacts: string;
+  rememberFactsSub: string;
+  memoryEdit: string;
+  memoryDelete: string;
+  deleteEverything: string;
+  stopUsingMira: string;
+  stopConfirmTitle: string;
+  stopConfirmBody: string;
+  stopConfirmButton: string;
+  deleteAllConfirmTitle: string;
+  deleteAllConfirmBody: string;
+  savedChatsTitle: string;
+  savedChatsBanner: string;
+  keepThemFor: string;
+  days30: string;
+  days90: string;
+  year1: string;
+  savedChatsOffNote: string;
+  deleteAllChats: string;
+  noSavedChats: string;
+  remindersTitle: string;
+  noReminders: string;
 }> = {
   en: {
     name: "Mira",
@@ -409,6 +462,59 @@ export const MIRA_COPY: Record<Lang, {
     pageOverlap: "Overlap",
     pageVault: "Vault",
     pagePlanning: "Planning",
+    consentGreeting: "Before we start, {name}",
+    consentIntro: "Mira answers questions about your money, using what is already in Unifolio. It runs on Unifolio’s own server. Nothing goes to another AI company.",
+    miraMayRead: "Mira may read",
+    yourPortfolio: "Your portfolio",
+    consentPortfolioSub: "And the family members you can already see",
+    consentNeededBadge: "Needed",
+    yourJournal: "Your Journal notes",
+    consentJournalSub: "Quoted, never changed",
+    yourVault: "Your Vault documents",
+    consentVaultSub: "Read only to answer you",
+    consentChk1: "Mira changes nothing without your yes.",
+    consentChk2: "Mira never buys, sells or moves money.",
+    consentChk3: "You can stop at any time in Data & Privacy.",
+    consentAgree: "Agree and start",
+    consentNotNow: "Not now",
+    consentReadNotice: "Read the full notice",
+    consentVoicePicNote: "Voice and pictures are asked for separately, the first time you use them.",
+    consentFullNoticeText: "Mira runs on Unifolio’s own server and reads only the parts you turn on. You can change these choices or stop using Mira at any time in Data & Privacy.",
+    settingsIntro: "What Mira may read and remember. Mira runs on Unifolio’s own server.",
+    settingsPortfolioAgreed: "Agreed {date}",
+    settingsPortfolioAgreedPlain: "Agreed",
+    settingsPortfolioNotAgreed: "Off until you turn it on",
+    settingsJournalSub: "Quoted, never changed",
+    settingsVaultSub: "Off until you turn it on",
+    settingsAdultsSub: "Adults you can already see",
+    settingsChildrenLabel: "Children",
+    settingsChildrenSub: "Not available yet",
+    settingsBlocked: "Blocked",
+    miraMayRemember: "Mira may remember",
+    saveMyChats: "Save my chats",
+    saveMyChatsSub: "Off unless you turn it on",
+    rememberFacts: "Remember facts I confirm",
+    rememberFactsSub: "Mira asks before saving one",
+    memoryEdit: "Edit",
+    memoryDelete: "Delete",
+    deleteEverything: "Delete everything Mira remembers",
+    stopUsingMira: "Stop using Mira",
+    stopConfirmTitle: "Stop using Mira?",
+    stopConfirmBody: "Turning Mira off deletes your saved chats, remembered facts, and watches and reminders.",
+    stopConfirmButton: "Stop and delete",
+    deleteAllConfirmTitle: "Delete everything Mira remembers?",
+    deleteAllConfirmBody: "This removes all saved facts, saved chats, and watches and reminders.",
+    savedChatsTitle: "Saved chats",
+    savedChatsBanner: "Only you can see these",
+    keepThemFor: "Keep them for",
+    days30: "30 days",
+    days90: "90 days",
+    year1: "1 year",
+    savedChatsOffNote: "Turning this off deletes all saved chats.",
+    deleteAllChats: "Delete all chats",
+    noSavedChats: "No saved chats.",
+    remindersTitle: "Watches and reminders",
+    noReminders: "No watches or reminders.",
   },
   hi: {
     name: "Mira",
@@ -615,6 +721,59 @@ export const MIRA_COPY: Record<Lang, {
     pageOverlap: "ओवरलैप",
     pageVault: "वॉल्ट",
     pagePlanning: "प्लानिंग",
+    consentGreeting: "शुरू करने से पहले, {name}",
+    consentIntro: "Mira आपके पैसों से जुड़े सवालों के जवाब देती है, Unifolio में मौजूद जानकारी के आधार पर। यह Unifolio के अपने सर्वर पर चलती है। किसी दूसरी AI कंपनी को कुछ नहीं जाता।",
+    miraMayRead: "Mira क्या पढ़ सकती है",
+    yourPortfolio: "आपका पोर्टफोलियो",
+    consentPortfolioSub: "और परिवार के वे सदस्य जिन्हें आप पहले से देख सकते हैं",
+    consentNeededBadge: "ज़रूरी",
+    yourJournal: "आपके जर्नल नोट्स",
+    consentJournalSub: "केवल उद्धृत, कभी बदले नहीं जाते",
+    yourVault: "आपके वॉल्ट दस्तावेज़",
+    consentVaultSub: "केवल जवाब देने के लिए पढ़े जाते हैं",
+    consentChk1: "Mira आपकी हाँ के बिना कुछ नहीं बदलती।",
+    consentChk2: "Mira कभी पैसे नहीं खरीदती, बेचती या भेजती।",
+    consentChk3: "आप डेटा और प्राइवेसी में कभी भी रोक सकते हैं।",
+    consentAgree: "सहमत हूँ, शुरू करें",
+    consentNotNow: "अभी नहीं",
+    consentReadNotice: "पूरा नोटिस पढ़ें",
+    consentVoicePicNote: "आवाज़ और तस्वीरों की अनुमति पहली बार इस्तेमाल करने पर अलग से माँगी जाती है।",
+    consentFullNoticeText: "Mira Unifolio के अपने सर्वर पर चलती है और केवल वही हिस्से पढ़ती है जिन्हें आप चालू करते हैं। आप डेटा और प्राइवेसी में इन्हें कभी भी बदल या रोक सकते हैं।",
+    settingsIntro: "Mira क्या पढ़ और याद रख सकती है। Mira Unifolio के अपने सर्वर पर चलती है।",
+    settingsPortfolioAgreed: "सहमति {date}",
+    settingsPortfolioAgreedPlain: "सहमति दी गई",
+    settingsPortfolioNotAgreed: "चालू करने तक बंद",
+    settingsJournalSub: "केवल उद्धृत, कभी बदले नहीं जाते",
+    settingsVaultSub: "चालू करने तक बंद",
+    settingsAdultsSub: "वयस्क जिन्हें आप पहले से देख सकते हैं",
+    settingsChildrenLabel: "बच्चे",
+    settingsChildrenSub: "अभी उपलब्ध नहीं",
+    settingsBlocked: "बंद",
+    miraMayRemember: "Mira क्या याद रख सकती है",
+    saveMyChats: "मेरी बातचीत सेव करें",
+    saveMyChatsSub: "चालू करने तक बंद",
+    rememberFacts: "मेरे पक्के किए तथ्य याद रखें",
+    rememberFactsSub: "सेव करने से पहले Mira पूछती है",
+    memoryEdit: "बदलें",
+    memoryDelete: "हटाएँ",
+    deleteEverything: "Mira जो याद रखती है सब हटाएँ",
+    stopUsingMira: "Mira का उपयोग बंद करें",
+    stopConfirmTitle: "Mira का उपयोग बंद करें?",
+    stopConfirmBody: "Mira बंद करने पर आपकी सेव बातचीत, याद रखे तथ्य, और वॉच व रिमाइंडर हटा दिए जाएँगे।",
+    stopConfirmButton: "बंद करें और हटाएँ",
+    deleteAllConfirmTitle: "Mira जो याद रखती है सब हटाएँ?",
+    deleteAllConfirmBody: "इससे सभी याद रखे तथ्य, सेव बातचीत, और वॉच व रिमाइंडर हट जाएँगे।",
+    savedChatsTitle: "सेव बातचीत",
+    savedChatsBanner: "केवल आप इन्हें देख सकते हैं",
+    keepThemFor: "इतने दिन रखें",
+    days30: "30 दिन",
+    days90: "90 दिन",
+    year1: "1 साल",
+    savedChatsOffNote: "इसे बंद करने पर सभी सेव बातचीत हट जाती हैं।",
+    deleteAllChats: "सभी बातचीत हटाएँ",
+    noSavedChats: "कोई सेव बातचीत नहीं है।",
+    remindersTitle: "वॉच और रिमाइंडर",
+    noReminders: "कोई वॉच या रिमाइंडर नहीं है।",
   },
 };
 

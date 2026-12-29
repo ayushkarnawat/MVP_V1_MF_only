@@ -950,6 +950,10 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
               close();
               void navigate("/profile/data-privacy");
             }}
+            onConsentAgreed={next => {
+              setStatus(next);
+              setConsentNeeded(!next.consent?.mira);
+            }}
             onChangeLanguage={handleChangeLanguage}
             languageBusy={languageBusy}
             onShowToast={text => showToast(text)}

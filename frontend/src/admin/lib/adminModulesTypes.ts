@@ -88,7 +88,7 @@ export type ConsentTrailRow = JsonObject;
 // Email, versioned content and public banner (AD2-9).
 export type EmailTiles = JsonObject & { bounced_pct: DecimalString };
 export interface EmailLogRow { at: string; to_masked: string; email_label: string; came_back: string }
-export type ContentKind = "consent" | "tutorial" | "email_template" | "registrar_steps";
+export type ContentKind = "consent" | "tutorial" | "email_template" | "registrar_steps" | "mira_explainer";
 export type ContentStatus = "draft" | "approved" | "published" | "retired";
 export interface ContentVersion {
   id: string; kind: ContentKind; key: string; version: number; body: JsonValue;

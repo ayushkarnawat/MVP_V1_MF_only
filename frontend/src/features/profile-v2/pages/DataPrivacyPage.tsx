@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { MiraSettings } from "@/shell";
 import { getMyConsents, type MyConsent } from "@/features/legal/api";
 import { TermsSection } from "@/features/profile/TermsSection";
 import { ProfileFrame } from "../ProfileFrame";
@@ -52,6 +53,10 @@ export default function DataPrivacyPage() {
           />
 
           <VaultConsentCard />
+
+          <Suspense fallback={null}>
+            <MiraSettings />
+          </Suspense>
 
           <StoredDataNote />
 
