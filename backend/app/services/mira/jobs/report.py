@@ -1,0 +1,168 @@
+"""The report recipe: start a background report job via api/reports.py, and cancel or delete on undo."""
+from __future__ import annotations
+
+import asyncio
+import threading
+from uuid import UUID
+
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
+from sqlalchemy import select
+
+from app.models.user import HouseholdMember
+from app.services.mira.errors import MiraError
+from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
+from app.services.mira.jobs.say import fingerprint_hash, read_request, text_or_key, validate_member
+from app.services.mira.schemas import Field, Need, Option, Row
+
+_REPORT_KINDS = ('tax', 'journal', 'mira_receipt')
+
+
+def _dispatch_background(job_id: str, user_id: UUID, kind: str, params: dict) -> None:
+    from app.api.reports import _tasks, run_document
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        threading.Thread(
+            target=lambda: asyncio.run(run_document(job_id, user_id, kind, params)),
+            daemon=True,
+        ).start()
+        return
+    task = loop.create_task(run_document(job_id, user_id, kind, params))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+
+
+class ReportRecipe:
+    kind = 'report'
+
+    def read(self, ctx: Context, source: Source) -> Draft:
+        if source.text:
+            parsed = read_request(source.text, ctx)
+            if parsed and parsed.get('kind') == 'report':
+                return parsed
+        return {
+            'kind': 'report',
+            'member_id': None,
+            'member_unsure': False,
+            'report_kind': None,
+            'params': {},
+        }
+
+    def select_person(self, ctx: Context, draft: Draft, member_id: str) -> Draft:
+        valid = validate_member(ctx, member_id)
+        return {**draft, 'member_id': valid, 'member_unsure': False}
+
+    def change_fields(self, ctx: Context, draft: Draft, fields: dict) -> Draft:
+        updated = dict(draft)
+        for key, value in fields.items():
+            if key == 'member_id':
+                updated['member_id'] = validate_member(ctx, value) if value is not None else None
+                updated['member_unsure'] = False
+            elif key == 'report_kind':
+                if value not in _REPORT_KINDS:
+                    raise MiraError('not_found', ctx.language)
+                updated['report_kind'] = value
+            elif key == 'params' and isinstance(value, dict):
+                updated['params'] = dict(value)
+            else:
+                raise MiraError('not_found', ctx.language)
+        return updated
+
+    def preview(self, ctx: Context, draft: Draft) -> Preview:
+        members = list(ctx.db.scalars(
+            select(HouseholdMember).where(HouseholdMember.user_id == ctx.user.id).order_by(HouseholdMember.created_at)
+        ))
+        member_names = {str(m.id): m.name for m in members}
+        member_id = draft.get('member_id')
+        if member_id and member_id not in member_names:
+            raise MiraError('not_found', ctx.language)
+
+        report_kind = draft.get('report_kind')
+        fields = [
+            Field(
+                key='report_kind',
+                label=text_or_key(ctx, 'job.field.report_kind'),
+                value=report_kind,
+                kind='choice',
+                options=[Option(key=k, label=k) for k in _REPORT_KINDS],
+                unsure=report_kind not in _REPORT_KINDS,
+            ),
+            Field(
+                key='member_id',
+                label=text_or_key(ctx, 'job.field.person'),
+                value=member_id,
+                kind='person',
+                options=[Option(key=str(m.id), label=m.name) for m in members],
+                unsure=bool(draft.get('member_unsure')),
+            ),
+        ]
+        needs = None
+        for f in fields:
+            if f.unsure or (f.key == 'report_kind' and not f.value):
+                needs = Need(
+                    kind='person' if f.kind == 'person' else 'field',
+                    key=f.key,
+                    text=text_or_key(ctx, 'say.one_thing', field=f.label),
+                    options=f.options,
+                )
+                break
+
+        fp = fingerprint_hash(
+            ctx,
+            draft,
+            select(HouseholdMember.__table__).where(HouseholdMember.user_id == ctx.user.id),
+        )
+        return Preview(
+            draft=dict(draft),
+            fingerprint=fp,
+            person=member_names.get(member_id) if member_id else None,
+            steps=[Row(label=text_or_key(ctx, 'say.understood'), mark='ok')],
+            fields=fields,
+            needs=needs,
+        )
+
+    def do(self, ctx: Context, preview: Preview) -> list[StepDone]:
+        from app.api.reports import _create
+
+        draft = preview.draft
+        kind = draft.get('report_kind')
+        if kind not in _REPORT_KINDS:
+            raise MiraError('failed', ctx.language)
+        params = dict(draft.get('params') or {})
+        member_id = draft.get('member_id')
+        if member_id:
+            validate_member(ctx, member_id)
+            params.setdefault('member_id', member_id)
+
+        try:
+            created = _create(ctx.db, ctx.user, kind, params)
+        except (HTTPException, ValueError):
+            raise MiraError('failed', ctx.language) from None
+
+        if isinstance(created, JSONResponse):
+            code = 'busy' if created.status_code == 409 else 'limit_reached'
+            raise MiraError(code, ctx.language)
+
+        job_id, validated_params = created
+        ctx.after_commit.append(lambda: _dispatch_background(job_id, ctx.user.id, kind, validated_params))
+        return [StepDone('report_job', str(job_id), None)]
+
+    def undo(self, ctx: Context, step: StepDone) -> None:
+        from app.services.export import jobs
+        from app.services.vault.documents import delete_documents
+
+        job = jobs.read_job(step.target_id)
+        if job is None or job.get('status') == 'preparing':
+            jobs.request_cancel(step.target_id)
+            return
+        doc_id = job.get('saved_document_id')
+        if job.get('status') == 'ready' and doc_id:
+            try:
+                delete_documents(ctx.db, user_id=ctx.user.id, ids=[UUID(doc_id)])
+            except (HTTPException, ValueError):
+                raise MiraError('failed', ctx.language) from None
+
+
+recipe = ReportRecipe()
