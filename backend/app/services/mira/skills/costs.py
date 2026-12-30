@@ -13,6 +13,8 @@ from app.services.mira.registry import skill
 from app.services.mira.skills.portfolio import PackIn, examples, figure, pack_scope, packed
 from app.services.mira.skills.shared import line, missing_lines, stored_holdings
 from app.services.mira.templates.costs import TEXTS
+from app.services.mira.templates.fund import TEXTS as FUND_TEXTS
+from app.services.mira.money_text import rupees
 from app.services.tax.rules import NoTaxRule
 from app.services.tax.whatif_exit_load import exit_load_for
 from app.services.tax.whatif_lots import SellInput, WhatIfInputError, select_lots
@@ -52,19 +54,28 @@ def exit_load_today(ctx, q):
     rule = exit_load_for(ctx.db, scheme.id, ctx.today)
     if rule is None:
         return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.exit_load_today.unknown', fund=scheme.name),))
-    if rule == 'none':
-        holdings = [row for row in stored_holdings(ctx, scope) if row.scheme_id == str(scheme.id)]
-        if not holdings or any(row.current_value is None for row in holdings) or q.amount > sum((Decimal(row.current_value) for row in holdings), Decimal('0')):
-            return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),))
-        return packed(ctx, scope, 'costs.exit_load_today', (figure(scope, 'exit_load', Decimal('0')),))
     if scope.member_id is None:
-        raise MiraError('not_found', ctx.language)
+        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.exit_load_today.pick_person'),))
+    holdings = [row for row in stored_holdings(ctx, scope) if row.scheme_id == str(scheme.id)]
+    if not holdings or any(row.current_value is None for row in holdings):
+        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, FUND_TEXTS, 'fund.no_price', fund=scheme.name),))
+    value = sum((Decimal(row.current_value) for row in holdings), Decimal('0'))
+    if q.amount > value:
+        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.exit_load_today.too_much',
+                      fund=scheme.name, value=rupees(value)),))
     try:
         page = select_lots(ctx.db, member_id=scope.member_id, sell=SellInput(scheme.id, None, 'amount', q.amount),
                            sale_date=ctx.today)
-    except (NoTaxRule, WhatIfInputError):
+    except WhatIfInputError as error:
+        if error.code == 'recent_price_missing':
+            return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, FUND_TEXTS, 'fund.no_price', fund=scheme.name),))
+        reason = 'costs.exit_load_today.locked' if error.code == 'sale_over_holding' else 'costs.exit_load_today.unknown'
+        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, reason, fund=scheme.name),))
+    except NoTaxRule:
         return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),))
-    if page.blocked or not page.lots or any(lot.load is None for lot in page.lots):
-        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),))
+    if not page.lots or any(lot.load is None for lot in page.lots):
+        return packed(ctx, scope, 'costs.exit_load_today', missing=(line(ctx, TEXTS, 'costs.exit_load_today.unknown', fund=scheme.name),))
     return packed(ctx, scope, 'costs.exit_load_today',
-        (figure(scope, 'exit_load', sum((lot.load for lot in page.lots), Decimal('0'))),), missing=missing_lines(ctx, scope))
+        (figure(scope, 'exit_load', sum((lot.load for lot in page.lots), Decimal('0'))),
+         figure(scope, 'sale_value', q.amount), figure(scope, 'fund', scheme.name, 'text')),
+        missing=missing_lines(ctx, scope))

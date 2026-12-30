@@ -26,7 +26,7 @@ def test_sale_what_if_uses_run_whatif_and_lists_not_included(sample_family, monk
     def page(db, request):
         assert request.member_id == sample_family.member_ids[0]
         assert request.sells[0].value == Decimal('20') and request.sale_date == sample_family.today
-        return SimpleNamespace(costs=SimpleNamespace(reinvestable='17', tax_total='2', exit_load='1', sale_value='20'),
+        return SimpleNamespace(costs=SimpleNamespace(reinvestable='17', tax_total='2', exit_load='1', sale_value='20', stt='0'),
             withheld=None, blocked=[], needs_input=[], unavailable_funds=[SimpleNamespace(scheme_name='Invented Unpriced Fund')], warnings=[], surcharge_notice=None,
             settings_used=SimpleNamespace(rates_as_on=sample_family.today))
     monkeypatch.setattr(pack, 'run_whatif', page)

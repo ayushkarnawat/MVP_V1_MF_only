@@ -6,7 +6,7 @@ from app.models.reference import Scheme
 from test_portfolio import family, sample_family, run, values
 
 
-@pytest.mark.parametrize('key', ['expense', 'exit_load_today', pytest.param('regular_vs_direct', marks=pytest.mark.xfail(strict=True, reason='not built yet, run 2a2'))])
+@pytest.mark.parametrize('key', ['expense', 'exit_load_today', 'regular_vs_direct'])
 def test_same_number_as_the_page(sample_family, key):
     ctx = sample_family
     fund = ctx.db.query(Scheme).first()
@@ -29,8 +29,11 @@ def test_exit_load_unknown_is_missing_not_zero(sample_family):
 
 def test_known_no_exit_load_is_zero(sample_family, monkeypatch):
     import app.services.mira.skills.costs as pack
+    from types import SimpleNamespace
     monkeypatch.setattr(pack, 'exit_load_for', lambda *a: 'none')
-    result = run(sample_family, 'costs.exit_load_today', fund=sample_family.db.query(Scheme).first().id, amount='20')
+    monkeypatch.setattr(pack, 'select_lots', lambda *a, **kw: SimpleNamespace(lots=[SimpleNamespace(load=Decimal('0'))], blocked=[]))
+    result = run(sample_family, 'costs.exit_load_today', fund=sample_family.db.query(Scheme).first().id,
+                 member_id=sample_family.member_ids[0], amount='20')
     assert values(result)['exit_load'] == Decimal('0')
 
 

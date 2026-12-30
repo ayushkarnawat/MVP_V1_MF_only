@@ -1,0 +1,222 @@
+"""Select approved sentences and bind existing facts. Never calculate a figure."""
+from collections.abc import Callable
+
+from app.services.mira.skills.base import Figure, SkillResult
+
+Slots = dict[str, Figure | str]
+Sentences = list[tuple[str, Slots]]
+
+
+def _facts(result: SkillResult) -> dict[str, Figure]:
+    rows = [row for group in result.rows.values() for row in group]
+    return {**(dict(rows[0]) if rows else {}),
+            **{f.key: f for row in rows[:1] for f in row.values()},
+            **{f.key: f for f in result.figures}}
+
+
+def _bind(result, who, key, **aliases) -> Sentences:
+    facts = _facts(result)
+    slots: Slots = {'who': who}
+    for slot, source in aliases.items():
+        if source not in facts:
+            return []
+        slots[slot] = facts[source]
+    return [(key, slots)]
+
+
+def total_value(r, language, who):
+    return _bind(r, who, r.formula, total='total')
+
+
+def change_explained(r, language, who):
+    facts = _facts(r)
+    if 'total_change' not in facts:
+        return []
+    value = facts['total_change'].value
+    case = 'up' if value > 0 else 'down' if value < 0 else 'flat'
+    return _bind(r, who, r.formula + '.' + case, change='change_magnitude' if 'change_magnitude' in facts else 'total_change',
+                 new_money='new_money', market='market', since='since')
+
+
+def portfolio_returns(r, language, who):
+    return _bind(r, who, r.formula, xirr='lifetime_xirr', since='since')
+
+
+def allocation(r, language, who):
+    return _bind(r, who, r.formula, largest='largest', share='share')
+
+
+def holdings(r, language, who):
+    return _bind(r, who, r.formula, count='fund_count', largest='largest')
+
+
+def movers(r, language, who):
+    return _bind(r, who, r.formula, fund='fund' if 'fund' in _facts(r) else 'name', change='mover_change', since='since')
+
+
+def money_in_out(r, language, who):
+    month = 'period' in _facts(r)
+    return _bind(r, who, r.formula + ('.month' if month else ''), put_in='put_in', taken_out='taken_out',
+                 **({'period': 'period'} if month else {'since': 'since'}))
+
+
+def benchmark_gap(r, language, who):
+    facts = _facts(r)
+    if 'gap' not in facts:
+        return []
+    case = 'period_ahead' if facts['gap'].value >= 0 else 'period_behind'
+    return _bind(r, who, r.formula + '.' + case, gap='gap_magnitude' if 'gap_magnitude' in facts else 'gap',
+                 benchmark='benchmark', period='period')
+
+
+def fund_facts(r, language, who):
+    complete = {'started', 'size'} <= _facts(r).keys()
+    return _bind(r, who, r.formula + ('' if complete else '.short'), fund='fund', category='category', house='house',
+                 **({'started': 'started', 'size': 'size'} if complete else {}))
+
+
+def fund_returns(r, language, who):
+    facts = _facts(r)
+    period = facts.get('return_pct')
+    short = period and period.period in ('1M', '3M', '6M', 'short')
+    index = {'benchmark', 'benchmark_return_pct'} <= facts.keys()
+    case = 'short' if short else 'index' if index else 'alone'
+    return _bind(r, who, r.formula + '.' + case, fund='fund', value='return_pct', period='period',
+                 **({'benchmark': 'benchmark', 'benchmark_value': 'benchmark_return_pct'} if index and not short else {}))
+
+
+def fund_risk(r, language, who):
+    return _bind(r, who, r.formula + '.plain', fund='fund', fall='fall', period='period')
+
+
+def fund_holds(r, language, who):
+    facts = _facts(r)
+    debt = 'kind' in facts and facts['kind'].value == 'debt'
+    return _bind(r, who, r.formula + ('.bonds' if debt else ''), fund='fund', largest='largest', share='share',
+                 **({} if debt else {'count': 'stock_count'}))
+
+
+def fund_manager(r, language, who):
+    since = 'since' in _facts(r)
+    return _bind(r, who, r.formula + ('' if since else '.plain'), fund='fund', manager='manager',
+                 **({'since': 'since'} if since else {}))
+
+
+def fund_costs(r, language, who):
+    held = {'annual_cost', 'holding_value'} <= _facts(r).keys()
+    return _bind(r, who, r.formula + ('' if held else '.not_held'), fund='fund', expense='expense',
+                 **({'value': 'holding_value', 'rupees': 'annual_cost'} if held else {}))
+
+
+def fund_changes(r, language, who):
+    facts = _facts(r)
+    count = facts.get('change_count')
+    if count is None:
+        return []
+    return _bind(r, who, r.formula + ('.none' if count.value == 0 else ''), fund='fund', since='since',
+                 **({} if count.value == 0 else {'count': 'change_count'}))
+
+
+def sip_list(r, language, who):
+    return _bind(r, who, r.formula, count='sip_count', total='sip_monthly')
+
+
+def sip_missed(r, language, who):
+    period = 'period' in _facts(r)
+    return _bind(r, who, r.formula + ('' if period else '.so_far'), count='missed_count',
+                 **({'period': 'period'} if period else {}))
+
+
+def sip_history(r, language, who):
+    fund = 'fund' in _facts(r)
+    return _bind(r, who, r.formula + ('.plain' if fund else '.all'), installments='installments', invested='sip_invested',
+                 **({'fund': 'fund'} if fund else {}))
+
+
+def transactions(r, language, who):
+    return _bind(r, who, r.formula, count='transaction_count')
+
+
+def payouts(r, language, who):
+    period = 'period' in _facts(r)
+    return _bind(r, who, r.formula + ('' if period else '.so_far'), total='payout_total',
+                 **({'period': 'period'} if period else {}))
+
+
+def two_funds(r, language, who):
+    return _bind(r, who, r.formula, fund='fund', fund_b='fund_b', share='overlap_share')
+
+
+def all_funds(r, language, who):
+    one = 'fund_b' not in _facts(r)
+    return _bind(r, who, 'overlap.one_fund' if one else r.formula, fund='fund' if 'fund' in _facts(r) else 'name',
+                 share='overlap_share', **({} if one else {'fund_b': 'fund_b'}))
+
+
+def sector(r, language, who):
+    return _bind(r, who, r.formula, sector='name', amount='sector_amount', share='sector_share')
+
+
+def stock(r, language, who):
+    return _bind(r, who, r.formula, company='name', count='fund_count', amount='stock_amount', share='stock_share')
+
+
+def regular_vs_direct(r, language, who):
+    none = 'extra' not in _facts(r)
+    main = _bind(r, who, r.formula + '.none') if none else _bind(r, who, r.formula, extra='extra')
+    return main + [(r.formula + '.note', {})]
+
+
+def expense(r, language, who):
+    return _bind(r, who, r.formula, rupees='annual_cost', share='expense')
+
+
+def exit_load(r, language, who):
+    load = _facts(r).get('exit_load')
+    if load is None:
+        return []
+    return _bind(r, who, r.formula + ('.none' if load.value == 0 else ''), fund='fund', amount='sale_value',
+                 **({} if load.value == 0 else {'load': 'exit_load'}))
+
+
+def gains(r, language, who):
+    return _bind(r, who, r.formula, tax='estimated_tax', year='year')
+
+
+def allowance(r, language, who):
+    if 'members' in r.rows and len(r.rows['members']) > 1:
+        return _bind(r, who, r.formula + '.family', year='year')
+    return _bind(r, who, r.formula, left='allowance_left', limit='allowance_limit', year='year')
+
+
+def lots(r, language, who):
+    fund = 'fund' in _facts(r)
+    return _bind(r, who, r.formula + ('' if fund else '.all'), count='lot_count', **({'fund': 'fund'} if fund else {}))
+
+
+def turning(r, language, who):
+    return _bind(r, who, r.formula, count='lot_count', date='until')
+
+
+def sale(r, language, who):
+    return _bind(r, who, r.formula, amount='sale_value', receive='receive', tax='tax', load='exit_load')
+
+
+def report(r, language, who):
+    return _bind(r, who, r.formula, year='year')
+
+
+SLOTS: dict[str, Callable[[SkillResult, str, str], Sentences]] = {
+    'portfolio.total_value': total_value, 'portfolio.change_explained': change_explained,
+    'portfolio.returns': portfolio_returns, 'portfolio.allocation': allocation,
+    'portfolio.holdings': holdings, 'portfolio.movers': movers, 'portfolio.money_in_out': money_in_out,
+    'portfolio.benchmark_gap': benchmark_gap, 'fund.facts': fund_facts, 'fund.returns': fund_returns,
+    'fund.risk': fund_risk, 'fund.holds': fund_holds, 'fund.manager': fund_manager,
+    'fund.costs': fund_costs, 'fund.changes': fund_changes, 'sips.list': sip_list,
+    'sips.missed': sip_missed, 'sips.history': sip_history, 'sips.find_transaction': transactions,
+    'sips.payouts': payouts, 'overlap.two_funds': two_funds, 'overlap.all_funds': all_funds,
+    'overlap.sector': sector, 'overlap.stock': stock, 'costs.regular_vs_direct': regular_vs_direct,
+    'costs.expense': expense, 'costs.exit_load_today': exit_load, 'tax.gains_this_year': gains,
+    'tax.allowance_left': allowance, 'tax.lots': lots, 'tax.turning_long_term': turning,
+    'tax.sale_what_if': sale, 'tax.report': report,
+}
