@@ -28,7 +28,7 @@ class SettingsError(Exception):
 
 @dataclass(frozen=True)
 class SettingSpec:
-    kind: Literal["int", "decimal", "time", "bool", "str", "exit_load", "month_day", "percent_list", "corporate_actions", "domain_list", "registrar_map"]
+    kind: Literal["int", "decimal", "time", "bool", "str", "exit_load", "month_day", "percent_list", "corporate_actions", "domain_list", "registrar_map", "packs"]
     min: int | Decimal | None = None
     max: int | Decimal | None = None
     default: Any = None
@@ -72,6 +72,9 @@ SETTING_SPECS: dict[str, SettingSpec] = {
     "vault.registrar_by_amc": SettingSpec("registrar_map", default={}),
     "notify.quiet_from": SettingSpec("time", default="21:00"),
     "notify.quiet_until": SettingSpec("time", default="08:00"),
+    "mira.packs_off": SettingSpec("packs", default=[]),
+    "mira.questions_a_day": SettingSpec("int", 1, 500, 60),
+    "mira.characters": SettingSpec("int", 100, 1000, 500),
 }
 
 
@@ -113,6 +116,11 @@ def _normalize(key: str, value: Any) -> Any:
     _safe_key(key)
     spec = setting_spec(key)
     try:
+        if spec.kind == "packs" and isinstance(value, list):
+            from app.services.mira.registry import all_skills
+            valid_packs = {skill.pack for skill in all_skills()}
+            if all(isinstance(pack, str) and pack in valid_packs for pack in value):
+                return list(dict.fromkeys(value))
         if spec.kind == "domain_list" and isinstance(value, list):
             label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
             if all(isinstance(domain, str) and len(domain) <= 253 and

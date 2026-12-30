@@ -64,6 +64,10 @@ def publish(db, actor, row_id, *, reason):
         raise PermissionError("Legal approval required")
     if row.status not in {"draft", "approved"}:
         raise ValueError("Content is not publishable")
+    if row.kind == "consent" and (row.key == "mira" or row.key.startswith("mira_")):
+        text_hi = row.body.get("text_hi") if isinstance(row.body, dict) else None
+        if not isinstance(text_hi, str) or not text_hi.strip():
+            raise ValueError("Hindi text (text_hi) is required for Mira consent")
     audit(db, actor, "content.publish", str(row.id), reason=reason)
     row.status, row.published_at = "published", datetime.now(timezone.utc)
     db.flush()

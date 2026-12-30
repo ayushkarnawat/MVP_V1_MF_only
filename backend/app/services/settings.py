@@ -64,6 +64,8 @@ KNOWN_SETTING_KEYS: dict[str, tuple[Any, str]] = {
     "reminders.sgb_maturity_days": (60, "days"),
     "reminders.loan_balance_months": (6, "months"),
     "mira.packs_off": ([], "packs"),
+    "mira.questions_a_day": (60, "questions"),
+    "mira.characters": (500, "characters"),
 }
 KNOWN_FLAG_KEYS: tuple[str, ...] = ("mfcentral", "vault_forwarding", "scenario_hypotheticals", "gold", "real_estate", "assets.minors_enabled", "mira", "mira_model", "mira_checker", "mira_suggestions", "mira_voice", "mira_pictures")
 
