@@ -14,7 +14,8 @@ The chat that deployed `amc-all-rc1` to `factsheet-nov-rc2` is being retired. Th
 
 1. Expense ratios. The 27 and 29 December runs failed because AMFI refused further requests (`429 Too Many
    Requests`) after a few hundred pages. The 30 December 09:00 run failed differently: AMFI did not answer in time
-   (`ReadTimeout`), no refusal. Both are AMFI's site, not a fund house's. Rerun started 30 December, about 09:25.
+   (`ReadTimeout`), no refusal. Both are AMFI's site, not a fund house's. Rerun at 09:23 on 30 December succeeded in under a minute (8,559 of 8,912
+   schemes matched). The current version fetches one file instead of hundreds of pages. Nothing to do.
 2. Holdings by hand (due 14 January): the owner reported on 30 December that these are mostly done. Not rechecked here.
 3. Collector: set up in Chrome on the owner's laptop (owner, 30 December); the intern is being told.
 4. Fund page: the database has price dates of 29 December for 4,019 of 4,326 live funds, and fund sizes as on
