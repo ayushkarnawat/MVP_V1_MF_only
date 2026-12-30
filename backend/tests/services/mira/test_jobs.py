@@ -291,7 +291,7 @@ def test_system_generated_cash_flow_does_not_block_undo(setup):
     assert engine.undo_job(db, user, job.id).status == 'undone'
 
 
-def test_unlabelled_change_uses_holding_name_instead_of_table(setup):
+def test_unlabelled_change_is_named_in_words_not_by_its_table(setup):
     from app.models.assets import AssetValuation
     db, user, _, engine, _, _ = setup
     job = engine.confirm(db, user, start(setup).id)
@@ -300,7 +300,7 @@ def test_unlabelled_change_uses_holding_name_instead_of_table(setup):
     db.commit()
     result = engine.undo_job(db, user, job.id)
     assert result.status == 'done'
-    assert 'Invented Coin' in result.toast and 'asset_valuations' not in result.toast
+    assert 'a new value' in result.toast and 'asset_valuations' not in result.toast
 
 
 def test_expire_waiting_honors_an_aware_now(setup):

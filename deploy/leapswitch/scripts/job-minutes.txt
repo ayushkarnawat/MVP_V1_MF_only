@@ -22,6 +22,7 @@ journal-nightly 90
 market-cap-half-yearly 90
 mira-world 90
 mira-world-night 90
+mira-jobs-expire 3
 monthly-reminders 30
 nav-daily 90
 nav-daily-retry-1 90

@@ -105,6 +105,9 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 35 7,10,13,16,19,22 *  *  * $RUN mira-world            -m app.scripts.mira_world
 0  2 *  *  *                 $RUN mira-world-night      -m app.scripts.mira_world
 
+# Papers and drafts that waited for a Yes for more than 24 hours are deleted, also while Mira is off.
+*/15 * *  *  *               $RUN mira-jobs-expire      -m app.scripts.mira_jobs_expire
+
 # Memory watch over the tightest window in the 16 GB budget: both daily
 # batch jobs above (05:45/05:55) plus analytics-recompute-all's 5-slot
 # worker pool (06:30) overlapping daytime use -- added 16 Oct 2026 alongside

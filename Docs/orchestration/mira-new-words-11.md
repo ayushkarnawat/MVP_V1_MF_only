@@ -212,3 +212,12 @@ Written on 30 December 2026, for goals and the 1,000 lives, “just say it”, r
 | 206 | Extra cost a year | साल का अतिरिक्त ख़र्च |
 | 207 | No SIP payment has been missed so far. | अब तक SIP की कोई क़िस्त नहीं छूटी। |
 | 208 | No SIP payment was due in {period}. | {period} में SIP की कोई क़िस्त नहीं थी। |
+| 209 | a change to its details | इसकी जानकारी में बदलाव |
+| 210 | a change of owners | मालिकों में बदलाव |
+| 211 | a payment | एक भुगतान |
+| 212 | a new value | एक नया दाम |
+| 213 | a loan | एक लोन |
+| 214 | a loan balance | लोन का बकाया |
+| 215 | a regular payment | एक नियमित भुगतान |
+| 216 | a new area rate | इलाके का नया रेट |
+| 217 | a reminder setting | रिमाइंडर में बदलाव |

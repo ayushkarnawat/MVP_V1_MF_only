@@ -7,6 +7,8 @@ from app.models.assets import Asset, AssetLiability, PropertyRecurringItem
 from app.models.notifications import Notification, NotificationDelivery
 from app.services.assets.privacy import _entries
 from app.services.assets.reminders import KINDS
+from app.services.mira.skills.shared import line
+from app.services.mira.templates.doing import TEXTS
 
 
 def _asset_rows(db, user_id, asset_id):
@@ -88,6 +90,6 @@ def dependent(ctx, step, saved):
             previous = [row for row in previous if row['source'] not in ('schedule', 'rbi_notice', 'estimate')]
         if rows != previous:
             changed = next((row for row in rows if row not in previous), None)
-            asset_name = current['assets'][0]['name']
-            return (changed.get('item_label') or changed.get('lender') or asset_name) if changed else asset_name
+            named = changed and (changed.get('item_label') or changed.get('lender'))   # the person's own word for it
+            return named or line(ctx, TEXTS, f'job.later.{table if changed else "assets"}')
     return None

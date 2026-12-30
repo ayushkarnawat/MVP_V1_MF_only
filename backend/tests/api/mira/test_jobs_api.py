@@ -59,3 +59,21 @@ def test_asset_delete_returns_204_and_hides_other_owners(signed_in, asset_class,
     assert client.delete(f'/{route}/{uuid4()}').status_code == 404
     assert client.delete(f'/{route}/{key}').status_code == 204
     assert db.get(Asset, key) is None
+
+
+def test_dropped_files_without_a_kind_are_sorted(signed_in, monkeypatch):
+    _, _, client = signed_in
+    from app.api.mira import jobs as route
+    from tests.services.mira.test_papers_job import _pdf
+    started = []
+
+    def start(db, user, source):
+        started.append(source.kind)
+        raise route.MiraError('bad_file')
+    monkeypatch.setattr(route.engine, 'start', start)
+    pdf = ('files[]', ('locked.pdf', _pdf('Life Insurance Policy'), 'application/pdf'))
+    client.post('/mira/jobs', files=[pdf, pdf])
+    client.post('/mira/jobs', files=[pdf], data={'kind': 'statement'})
+    assert started == ['papers', 'statement']
+    empty = client.post('/mira/jobs', data={'text': 'hello'})
+    assert empty.json()['code'] == 'bad_file' and len(started) == 2

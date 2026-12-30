@@ -13,6 +13,7 @@ from app.services.mira.errors import MiraError
 from app.services.mira.jobs import engine
 from app.services.mira.jobs.recipe import Source, Upload
 from app.services.mira.schemas import Job, Strict
+from app.services.mira.sorter import choose_kind
 from app.services.vault.reading import safety_check
 
 router = APIRouter(route_class=MiraRoute)
@@ -26,7 +27,7 @@ class Patch(Strict):
 
 
 @router.post('/jobs', response_model=Job)
-def start_job(kind: str = Form(...), text: Annotated[str, Form(max_length=500)] = '',
+def start_job(kind: str | None = Form(None), text: Annotated[str, Form(max_length=500)] = '',
               rows: str = Form('[]'), files: list[UploadFile] = File(default=[], alias='files[]'),
               db: Session = Depends(get_db), user: User = Depends(consented_user)):
     try:
@@ -44,6 +45,10 @@ def start_job(kind: str = Form(...), text: Annotated[str, Form(max_length=500)] 
         if safety_check(data, name, mime, max_bytes=20 * 1024 * 1024):
             raise MiraError('bad_file')
         uploads.append(Upload(name, data, mime))
+    if kind is None:   # the drop area does not know what was dropped
+        if not uploads and not lines:
+            raise MiraError('bad_file')
+        kind = choose_kind(uploads, lines)
     return engine.start(db, user, Source(kind, uploads, text, lines))
 
 
