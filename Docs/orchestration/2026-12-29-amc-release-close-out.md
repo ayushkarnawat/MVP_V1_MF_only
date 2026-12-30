@@ -2,17 +2,18 @@
 
 The chat that deployed `amc-all-rc1` to `factsheet-nov-rc2` is being retired. This is its hand-over.
 
-## Fixed, on the shared branch, not yet on staging
+## Factsheet download fix: on staging since 30 December
 
-- Sundaram and Jio BlackRock factsheet downloads follow their redesigned sites (`c4b2aa71`; tag
-  `factsheet-nov-rc4` is that one commit on top of `friday-ter-rc1`). Both checked against the live sites from a laptop.
-- It goes to staging with the next deploy. It must be there before the monthly factsheet job on 10 January.
-- The staging server had 7.9 GiB free on 29 December and a backend rebuild needs 10 GiB. The large items are
-  the old backend images (`before-lt-sips-rr`, about 2 GB, is the oldest).
+- Sundaram and Jio BlackRock factsheet downloads follow their redesigned sites. Staging runs tag
+  `factsheet-nov-rc4` (`d0e9b574`: that one commit on top of `friday-ter-rc1`).
+- After the deploy both downloads worked from the server (Sundaram 98 pages, Jio BlackRock 47).
+- To make room, the oldest backend image (`before-lt-sips-rr`) and the unused `node:20-alpine` image and
+  `frontend/node_modules` were removed. About 9.7 GiB was free afterwards.
 
 ## Open
 
-1. Expense ratios: the 29 December run failed on AMFI's rate limit. Check the run of 30 December, 09:00.
+1. Expense ratios: the 30 December 09:00 run failed (AMFI did not answer in time, `ReadTimeout`). The last good run
+   was 29 December, 19:12. Check the next run.
 2. Holdings by hand before 14 January: Bajaj Finserv, Angel One, Trust, WhiteOak, Groww, AlphaGrep. Taurus: no file found.
 3. Collector: set up in Google Chrome on both laptops.
 4. Fund page screens (real price date, fund size "as on") have not been looked at; needs an app sign-in.
