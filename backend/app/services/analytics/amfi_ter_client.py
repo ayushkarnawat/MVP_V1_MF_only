@@ -185,12 +185,19 @@ async def _fetch_ter_rows(month: str) -> list[dict]:
     rate-limits them, so a run could not read them all."""
     async with httpx.AsyncClient(event_hooks=client_hooks("amfi_ter"), timeout=_TER_HTTP_TIMEOUT) as client:
         for attempt in range(_ATTEMPTS):
-            response = await client.get(
-                AMFI_TER_DATA_URL,
-                params={'MF_ID': 'All', 'Month': month, 'strCat': -1, 'strType': -1, 'excel': 'true'},
-                headers={'Referer': AMFI_TER_REFERER},
-            )
-            if response.status_code != 429 or attempt == _ATTEMPTS - 1:
+            last = attempt == _ATTEMPTS - 1
+            try:
+                response = await client.get(
+                    AMFI_TER_DATA_URL,
+                    params={'MF_ID': 'All', 'Month': month, 'strCat': -1, 'strType': -1, 'excel': 'true'},
+                    headers={'Referer': AMFI_TER_REFERER},
+                )
+            except httpx.TransportError:  # a slow or dropped reply, not a refusal
+                if last:
+                    raise
+                await _sleep(60)
+                continue
+            if response.status_code != 429 or last:
                 break
             try:
                 delay = int(response.headers.get('Retry-After', '60'))

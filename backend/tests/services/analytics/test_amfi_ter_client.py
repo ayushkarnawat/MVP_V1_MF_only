@@ -611,3 +611,17 @@ def test_refresh_ter_fails_without_clearing_when_the_feed_has_no_sebi_codes():
     ):
         assert asyncio.run(refresh_ter_data(db)) is False
     assert db.get(SchemeTer, (scheme.id, date(2026, 8, 1))).ter_value == Decimal("0.75")
+
+
+def test_one_slow_reply_is_asked_again(monkeypatch):
+    """30 Dec 09:00 on staging: one ReadTimeout failed the whole day's run."""
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 1:
+            raise httpx.ReadTimeout('slow', request=request)
+        return httpx.Response(200, content=ter_workbook([('E/1', 'Example Fund', datetime(2026, 12, 1), 1.85, 0.75)]))
+
+    _amfi_file(monkeypatch, handler)
+    assert len(asyncio.run(_fetch_ter_rows('12-2026'))) == 1 and len(calls) == 2
