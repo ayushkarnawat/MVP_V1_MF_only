@@ -70,3 +70,95 @@ def test_two_tabs_at_once(setup, monkeypatch):
     assert result.status == 'done'
     assert confirm() == result
     assert db.query(Asset).filter_by(user_id=user_id).count() == 1
+
+
+def test_second_tab_starts_during_preview_and_get_never_waits(setup, monkeypatch):
+    db, user, _, engine, recipe, example = setup
+    job = engine.start(db, user, recipe.Source(kind='gold'))
+    entered, release = Event(), Event()
+    original = example.preview
+    from threading import Lock
+    guard = Lock()
+    first_preview = True
+
+    def slow(ctx, draft):
+        nonlocal first_preview
+        with guard:
+            first = first_preview
+            first_preview = False
+        if first:
+            entered.set()
+            assert release.wait(10)
+        return original(ctx, draft)
+
+    monkeypatch.setattr(example, 'preview', slow)
+    user_id, binding = user.id, db.get_bind()
+
+    def operation(name):
+        with Session(binding) as other:
+            return getattr(engine, name)(other, other.get(User, user_id), job.id)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        first = pool.submit(operation, 'confirm')
+        assert entered.wait(10)
+        read = pool.submit(operation, 'get')
+        assert read.result(timeout=2).status == 'ready'
+        second = pool.submit(operation, 'confirm')
+        second_result = second.result(timeout=10)
+        release.set()
+        assert first.result(timeout=10) == second_result
+    assert second_result.status == 'done'
+    assert db.query(Asset).filter_by(user_id=user_id).count() == 1
+
+
+def test_get_does_not_wait_for_slow_do(setup, monkeypatch):
+    db, user, _, engine, recipe, example = setup
+    job = engine.start(db, user, recipe.Source(kind='gold'))
+    entered, release = Event(), Event()
+    original = example.do
+
+    def slow(ctx, preview):
+        entered.set()
+        assert release.wait(10)
+        return original(ctx, preview)
+
+    monkeypatch.setattr(example, 'do', slow)
+    user_id, binding = user.id, db.get_bind()
+    def operation(name):
+        with Session(binding) as other:
+            return getattr(engine, name)(other, other.get(User, user_id), job.id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(operation, 'confirm')
+        assert entered.wait(10)
+        try:
+            assert pool.submit(operation, 'get').result(timeout=2).status == 'ready'
+        finally:
+            release.set()
+        assert first.result(timeout=10).status == 'done'
+
+
+def test_get_does_not_wait_for_password_read(setup, monkeypatch):
+    db, user, _, engine, recipe, example = setup
+    job = engine.start(db, user, recipe.Source(kind='gold'))
+    entered, release = Event(), Event()
+    def unlock(ctx, draft, source, password, paper_id):
+        entered.set()
+        assert release.wait(10)
+        return draft
+    monkeypatch.setattr(example, 'unlock', unlock, raising=False)
+    user_id, binding = user.id, db.get_bind()
+    def change():
+        with Session(binding) as other:
+            return engine.change(other, other.get(User, user_id), job.id, {'password': 'invented'})
+    def get():
+        with Session(binding) as other:
+            return engine.get(other, other.get(User, user_id), job.id)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(change)
+        assert entered.wait(10)
+        try:
+            assert pool.submit(get).result(timeout=2).status == 'ready'
+        finally:
+            release.set()
+        assert first.result(timeout=10).status == 'ready'

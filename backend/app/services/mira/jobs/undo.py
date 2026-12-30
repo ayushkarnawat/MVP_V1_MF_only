@@ -65,13 +65,29 @@ def restore_asset(db, snapshot):
         db.flush()
 
 
+def already_removed(ctx, step):
+    if step.target_kind in ('gold', 'property'):
+        return ctx.db.get(Asset, UUID(step.target_id)) is None
+    if step.target_kind == 'import':
+        from app.models.imports import Import
+        return ctx.db.get(Import, UUID(step.target_id)) is None
+    return False
+
+
 def dependent(ctx, step, saved):
     if step.target_kind not in ('gold', 'property') or not saved.get('after'):
         return None
     current = snapshot_asset(ctx.db, ctx.user.id, step.target_id)
     for table, rows in current.items():
+        if table in ('notifications', 'notification_deliveries'):
+            continue
+        if table == 'asset_cash_flows':
+            rows = [row for row in rows if row['source'] not in ('schedule', 'rbi_notice', 'estimate')]
         previous = saved['after'].get(table, [])
+        if table == 'asset_cash_flows':
+            previous = [row for row in previous if row['source'] not in ('schedule', 'rbi_notice', 'estimate')]
         if rows != previous:
             changed = next((row for row in rows if row not in previous), None)
-            return (changed.get('item_label') or changed.get('lender') or table) if changed else table
+            asset_name = current['assets'][0]['name']
+            return (changed.get('item_label') or changed.get('lender') or asset_name) if changed else asset_name
     return None

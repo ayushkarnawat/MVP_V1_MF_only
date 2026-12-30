@@ -59,6 +59,7 @@ class Context:
     after_commit: list[Callable[[], None]] = field(default_factory=list)
     after_rollback: list[Callable[[], None]] = field(default_factory=list)
     toast: str | None = None
+    undo_targets: set[str] = field(default_factory=set)
 
 
 class Recipe(Protocol):
