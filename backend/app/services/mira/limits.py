@@ -12,6 +12,7 @@ from app.models.mira import MiraPreference, MiraUsageDaily
 from app.services.mira.dates import day_ist
 from app.services.mira.errors import MiraError
 from app.services.mira.schemas import Lang
+from app.services.settings import get_setting
 
 DAILY_QUESTIONS = 60
 MAX_CHARACTERS = 500
@@ -22,8 +23,9 @@ def _insert(db, table):
     return (postgresql if db.get_bind().dialect.name == 'postgresql' else sqlite).insert(table)
 
 
-def check_length(text: str, language: Lang) -> None:
-    if len(text) > MAX_CHARACTERS:
+def check_length(text: str, language: Lang, db=None) -> None:
+    limit = get_setting(db, 'mira.characters', MAX_CHARACTERS) if db is not None else MAX_CHARACTERS
+    if len(text) > limit:
         raise MiraError('too_long', language)
 
 
@@ -38,9 +40,10 @@ def take_turn(db, user, now: datetime, language: Lang = 'en') -> datetime:
     if busy_until is not None and busy_until > now:
         raise MiraError('busy', language)
     day = day_ist(now)
+    daily_limit = get_setting(db, 'mira.questions_a_day', DAILY_QUESTIONS, on=day)
     db.execute(_insert(db, MiraUsageDaily).values(user_id=user.id, day=day).on_conflict_do_nothing(index_elements=['user_id', 'day']))
     counted = db.execute(update(MiraUsageDaily).where(
-        MiraUsageDaily.user_id == user.id, MiraUsageDaily.day == day, MiraUsageDaily.questions < DAILY_QUESTIONS)
+        MiraUsageDaily.user_id == user.id, MiraUsageDaily.day == day, MiraUsageDaily.questions < daily_limit)
         .values(questions=MiraUsageDaily.questions + 1), execution_options={'synchronize_session': 'fetch'})
     if counted.rowcount != 1:
         raise MiraError('limit_reached', language)
