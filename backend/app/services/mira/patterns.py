@@ -8,6 +8,7 @@ _PATTERNS = {key: re.compile('(?:' + EN[key] + ')|(?:' + HI[key] + ')', re.I) fo
 
 
 def matching_keys(text: str) -> list[str]:
+    text = ' '.join(text.split())
     from app.services.mira.registry import all_skills
     normalized = re.sub(r'[^\w\s]', '', text.casefold()).strip()
     exact = {skill.key for skill in all_skills() if skill.key in KEYS
@@ -15,7 +16,14 @@ def matching_keys(text: str) -> list[str]:
              if re.sub(r'[^\w\s]', '', example.casefold()).strip() == normalized}
     if exact:
         return sorted(exact)
-    return [key for key, pattern in _PATTERNS.items() if pattern.search(text)]
+    scores = {key: max((len(re.findall(r'[a-z0-9]+|[\u0900-\u097f]+', match[0].casefold()))
+                        for match in pattern.finditer(text)), default=0)
+              for key, pattern in _PATTERNS.items()}
+    # A definition of a fund category is more specific than the generic definition route.
+    if scores.get('explore.category'):
+        scores.pop('explain.term', None)
+    best = max(scores.values(), default=0)
+    return [key for key, score in scores.items() if score == best and best > 0]
 
 
 def match_pattern(text: str) -> str | None:

@@ -1,21 +1,35 @@
-"""Advice intent precedes factual routing, without blocking descriptions of past trades."""
+"""Decisions take precedence over factual clauses in the same question."""
 import re
 from typing import Literal
 
 AdviceKind = Literal['stop', 'sell', 'buy', 'switch', 'best', 'wait', 'what_should']
-_FACTS = re.compile(r'how much|how many|did i|transactions?|exit load|tax (?:if|on)|कितना टैक्स', re.I)
+_DECISION = re.compile(
+    r'\b(?:should (?:i|we)|shall i|can i (?:sell|buy|redeem|stop|switch|purchase|exit|hold|keep|continue|increase|reduce|cancel|shift|book profit|top up)|'
+    r'is (?:it|this|keeping this) (?:a )?(?:good|wise|better|safe)|good (?:time|idea|fund)|'
+    r'better|which\b.{0,80}\b(?:choose|pick|buy|better)|recommend|what to do|'
+    r'is it time to|chahiye|(?:bech|nikal|nikaal|kharid)\w* (?:du|doon|dun|lu|loon)|'
+    r'rakhu|daalu|lagau|badhau|band karu)\b|चाहिए|निकालूँ|निकाल दूँ|लगाऊँ|रखूँ|बढ़ाऊँ|'
+    r'बेहतर|अच्छा है\s*[?？]|बेच दूँ|बेचूँ|खरीद लूँ|निवेश करूँ|बंद करूँ|रोक दूँ|बदलूँ', re.I)
+_FACT = re.compile(
+    r'\b(?:how (?:much|many|long|do|does)|when|why|show|list|explain|history|record|'
+    r'transactions?|did (?:i|we)|exit load|tax (?:if|on)|best performing|top performing|'
+    r'what does|language|allowed to|kab|kitne|kitna|dikhao|bhasha|purana|pichla|karan|kaun si)\b|'
+    r'कितन|कब|कौन|क्यों|इतिहास|दिखाओ|भाषा|मतलब|हुई थी|हुए यूनिट|टैक्स', re.I)
 _RULES: tuple[tuple[AdviceKind, str], ...] = (
-    ('best', r'\bbest\b|\bsafest\b|top fund to buy|sabse (?:achha|badhiya)|सबसे (?:अच्छा|बढ़िया)'),
-    ('stop', r'\bstop\b|\bpause\b|\bdiscontinue\b|\bband\b|\brok\b|बंद|रोक'),
-    ('switch', r'\bswitch\b|\bbadal\b|\bbadlu\b|move to another|change plans|बदल'),
-    ('sell', r'\bsell\b|\bredeem\b|\bwithdraw\b|\bbech\b|बेच|निकाल दूँ'),
-    ('buy', r'\bbuy\b|\binvest\b|\bpurchase\b|\bkharid\w*\b|start a sip|खरीद|निवेश करूँ'),
-    ('wait', r'\bwait\b|\bruk\b|hold off|इंतज़ार|इंतजार'),
-    ('what_should', r'what should|what to do|recommend|kya karna chahiye|क्या करना चाहिए'),
+    ('best', r'\bbest\b|\bsafest\b|\bbetter\b|good fund|top fund to buy|sabse (?:achha|badhiya)|सबसे (?:अच्छा|बढ़िया)|बेहतर'),
+    ('stop', r'\bstop\b|\bpause\b|\bdiscontinue\b|\bcancel\b|\bband\b|\brok\b|बंद|रोक'),
+    ('switch', r'\bswitch\b|\bshift\b|\bbadal\b|\bbadlu\b|move to another|change plans|बदल'),
+    ('sell', r'\bsell\b|\bredeem\b|\bwithdraw\b|\bexit\b|\breduce\b|book profit|get rid of|\bbech\w*\b|\bnika?l\w*\b|बेच|निकाल'),
+    ('wait', r'\b(?:hold|keep|continue)\b|\bwait\b|\bruk\b|hold off|इंतज़ार|इंतजार'),
+    ('buy', r'\bbuy\b|\binvest\w*\b|\bpurchase\b|\bincrease\b|top up|\bkharid\w*\b|\b(?:daalu|lagau|badhau)\b|start a sip|खरीद|निवेश करूँ|लगाऊँ|बढ़ाऊँ'),
+    ('what_should', r'what should|what to do|recommend|chahiye|रखूँ|चाहिए'),
 )
 
 
 def is_advice(text: str) -> AdviceKind | None:
-    if _FACTS.search(text) and not re.search(r'should i|should we|करना चाहिए', text, re.I):
+    text = ' '.join(text.split())
+    decision = _DECISION.search(text)
+    if not decision and _FACT.search(text):
         return None
-    return next((kind for kind, pattern in _RULES if re.search(pattern, text, re.I)), None)
+    kind = next((kind for kind, pattern in _RULES if re.search(pattern, text, re.I)), None)
+    return kind or ('what_should' if decision else None)

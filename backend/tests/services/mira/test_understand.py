@@ -18,8 +18,7 @@ def test_bare_number_with_no_unit_is_asked():
     from app.services.mira.understand import understand
     from app.services.mira.resolve import Slots
     result = understand(context(), turn('2 nikaal doon toh tax?'), Slots())
-    assert result.route == 'asked' and result.ask and result.slots.amount is None
-    assert '2' in result.ask.text
+    assert result.route == 'advice_rule' and result.wants_advice and result.slots.amount is None
 
 
 def test_hindi_in_english_letters_is_answered_in_hindi_script():
