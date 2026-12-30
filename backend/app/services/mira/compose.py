@@ -4,7 +4,8 @@ from string import Formatter
 
 from app.services.admin.degraded import record_degraded
 from app.services.mira.money_text import show
-from app.services.mira.schemas import Block, FigureBlock, MissingBlock, SentenceBlock
+from app.services.mira.schemas import Block, FigureBlock, MissingBlock, SentenceBlock, Row, RowsBlock
+from app.services.mira.sentence_slots import SLOTS
 from app.services.mira.skills.base import Figure, SkillResult
 from app.services.mira.templates import say, sentences
 from app.services.mira.templates.working import TEXTS as LABELS
@@ -24,6 +25,15 @@ def all_figures(result: SkillResult) -> tuple[Figure, ...]:
 
 
 def result_sentences(result: SkillResult, language: str, turn_id: str = '') -> list[str]:
+    selector = SLOTS.get(result.formula)
+    if selector is not None:
+        facts = all_figures(result)
+        if not facts:
+            return []
+        return [say(key, language, turn_id=turn_id, **{
+                    name: show(value.value, value.unit, language) if isinstance(value, Figure) else value
+                    for name, value in slots.items()})
+                for key, slots in selector(result, language, facts[0].owner)]
     grouped = defaultdict(list)
     for figure in result.figures:
         grouped[(figure.owner, figure.period)].append(figure)
@@ -72,21 +82,41 @@ def compose(ctx, understood: Understood, results: list[SkillResult]) -> list[Blo
         figures = all_figures(result)
         if figures and not rendered:
             record_degraded('mira', 'sentence_missing', 'compose', 'Approved sentence unavailable')
-            text = say('talk.fallback', language)
-            blocks.append(_sentence(text))
-        for figure in figures:
+            if result.formula not in SLOTS:
+                blocks.append(_sentence(say('talk.fallback', language)))
+            else:
+                text = say('error.figure_check', language)
+                blocks.append(MissingBlock(type='missing', plain=text, title=say('missing.title', language), text=text))
+        row_figures = {id(f) for rows in result.rows.values() for row in rows for f in row.values()}
+        for figure in result.figures:
+            if figure.unit in ('text', 'date') or figure.key in ('change_magnitude', 'gap_magnitude') or id(figure) in row_figures:
+                continue
             label = LABELS.get('figure.' + figure.key)
             if label is None:
                 record_degraded('mira', 'figure_label_missing', 'compose', 'Approved figure label unavailable')
                 text = say('error.figure_check', language)
-                blocks.append(MissingBlock(type='missing', plain=text, title=say('ask.which', language), text=text))
+                blocks.append(MissingBlock(type='missing', plain=text, title=say('missing.title', language), text=text))
                 continue
             value = show(figure.value, figure.unit, language)
             caption = label[language][0] + '\n' + figure.owner + (' · ' + figure.period if figure.period else '')
             blocks.append(FigureBlock(type='figure', value=value, tone='plain', caption=caption,
                                       plain=caption + ': ' + value))
+        for group in result.rows.values():
+            rows = []
+            for row in group:
+                name = row.get('name')
+                numeric = [f for f in row.values() if f.unit in ('inr', 'pct', 'units', 'count')]
+                for f in numeric[:1] or list(row.values())[:1]:
+                    label = show(name.value, name.unit, language) if name else f.owner
+                    value = show(f.value, f.unit, language)
+                    sub = f.owner + (' · ' + f.period if f.period else '')
+                    rows.append(Row(label=label, value=value, sub=sub,
+                                    cells=[show(item.value, item.unit, language) for item in row.values()]))
+            if rows:
+                blocks.append(RowsBlock(type='rows', style='table', rows=rows,
+                                        plain='\n'.join(row.label + ': ' + (row.value or '') for row in rows)))
         for text in result.missing:
-            blocks.append(MissingBlock(type='missing', plain=text, title=say('ask.which', language), text=text))
+            blocks.append(MissingBlock(type='missing', plain=text, title=say('missing.title', language), text=text))
         if not figures and not result.missing:
             blocks.append(_sentence(say('state.empty', language)))
     return blocks

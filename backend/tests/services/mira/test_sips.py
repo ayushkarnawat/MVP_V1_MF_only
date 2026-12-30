@@ -42,7 +42,7 @@ def test_stopped_sip_is_not_listed_as_active(sample_family):
     assert not result.figures and result.missing
 
     result = run(ctx, 'sips.missed')
-    assert not result.figures and result.missing
+    assert values(result)['missed_count'] == Decimal('9')
 
 
 def test_missing_text_for_each_pack(sample_family):

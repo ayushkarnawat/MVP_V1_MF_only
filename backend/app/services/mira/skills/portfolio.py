@@ -16,7 +16,7 @@ from app.services.home.context import load_home_inputs, valued_amounts_by_scheme
 from app.services.home.wealth import build_wealth_series
 from app.services.mira.registry import skill
 from app.services.mira.skills.base import Figure, MemberIn, SkillContext, SkillResult, scope_for
-from app.services.mira.skills.shared import line, missing_lines, stored_holdings
+from app.services.mira.skills.shared import line, missing_lines, stored_holdings, period_words
 from app.services.mira.templates.portfolio import TEXTS
 
 SWITCHES = (TransactionType.SWITCH_IN, TransactionType.SWITCH_OUT)
@@ -48,7 +48,7 @@ class ReturnsIn(MemberIn):
            ('hi-en', 'Mummy ka portfolio kitne ka hai?'),
        ))
 def total_value(ctx: SkillContext, q: TotalValueIn) -> SkillResult:
-    scope = scope_for(ctx, q)
+    scope = pack_scope(ctx, q)
     holdings = stored_holdings(ctx, scope)
     missing = missing_lines(ctx, scope, not_counted_funds(holdings))
     amounts = valued_amounts_by_scheme(holdings)
@@ -85,7 +85,7 @@ def _switches_on_the_way(ctx, scope, wealth):
            ('hi-en', 'Pichle price ke baad kya badla?'),
        ))
 def change_explained(ctx: SkillContext, q: ChangeExplainedIn) -> SkillResult:
-    scope = scope_for(ctx, q)
+    scope = pack_scope(ctx, q)
     inputs = asyncio.run(load_home_inputs(ctx.db, scope, ctx.today,
                                          nav_start=ctx.today - timedelta(days=400), view='fund'))
     missing = missing_lines(ctx, scope, inputs.not_counted)
@@ -103,6 +103,7 @@ def change_explained(ctx: SkillContext, q: ChangeExplainedIn) -> SkillResult:
     figures = [Figure(key, value, 'inr', scope.member_name, q.period, wealth.end)
                for key, value in lines if value or key not in ('moving', 'other')]
     figures.append(Figure('since', wealth.start_effective, 'date', scope.member_name, q.period, wealth.end))
+    figures.append(Figure('change_magnitude', abs(total_change), 'inr', scope.member_name, q.period, wealth.end))
     return SkillResult(tuple(figures), {}, missing, 'portfolio.change_explained', {'nav': wealth.end}, 'home-wealth')
 
 
@@ -120,7 +121,7 @@ def change_explained(ctx: SkillContext, q: ChangeExplainedIn) -> SkillResult:
            ('hi-en', 'Purane investment ka XIRR kya bana?'),
        ))
 def returns(ctx: SkillContext, q: ReturnsIn) -> SkillResult:
-    scope = scope_for(ctx, q)
+    scope = pack_scope(ctx, q)
     holdings = stored_holdings(ctx, scope)
     summary = calculate_dashboard_xirr(ctx.db, list(scope.member_ids), holdings)
     # The service gives fractions (0.142). Every percentage in Mira is out of a hundred.
@@ -156,7 +157,7 @@ from app.models.enums import BenchmarkIndex, Relationship
 from app.models.user import HouseholdMember
 from app.services.dashboard.cash_flow import compute_cash_flow
 from app.services.home.allocation import load_allocation
-from app.services.home.benchmarks import load_cap_mix, recommend_benchmark
+from app.services.home.benchmarks import load_cap_mix, recommend_benchmark, HOME_BENCHMARKS
 from app.services.mira.errors import MiraError
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.fund import TEXTS as FUND_TEXTS
@@ -183,6 +184,10 @@ def pack_scope(ctx, q):
         error.reason = 'guard.child'
         raise error
     people = [person for person in people if person.relationship != Relationship.CHILD]
+    if not people and scope.member_ids:
+        error = MiraError('not_found', ctx.language)
+        error.reason = 'guard.child'
+        raise error
     ids = tuple(dict.fromkeys(person.id for person in people))
     owner = people[0].name if len(people) == 1 else scope.member_name
     return replace(scope, member_ids=ids, member_id=ids[0] if len(ids) == 1 else None,
@@ -220,8 +225,19 @@ def examples(subject, hindi):
 def allocation(ctx, q):
     scope = pack_scope(ctx, q)
     members = [(mid, ctx.db.get(HouseholdMember, mid).name) for mid in scope.member_ids]
-    page = asyncio.run(load_allocation(ctx.db, ctx.user.id, scope=scope.scope,
-        household_member_ids=scope.member_ids, members=members, on=ctx.today))
+    if scope.scope == 'aggregate' and set(scope.member_ids) != set(ctx.member_ids):
+        from app.services.home.allocation import build_allocation
+        pages = [asyncio.run(load_allocation(ctx.db, ctx.user.id, scope='member',
+                    household_member_ids=(mid,), members=[(mid, name)], on=ctx.today)) for mid, name in members]
+        amounts = {key: sum((row.value for page in pages for row in page.classes
+                             if row.key == key and row.value is not None), Decimal('0'))
+                   for key in ('equity', 'debt', 'gold', 'real_estate', 'others')}
+        page = build_allocation(total_value=sum(amounts.values(), Decimal('0')), mix=None, buckets=amounts, members=None)
+        page = replace(page, approximate=any(p.approximate for p in pages),
+                       not_counted=tuple(fund for p in pages for fund in p.not_counted))
+    else:
+        page = asyncio.run(load_allocation(ctx.db, ctx.user.id, scope=scope.scope,
+            household_member_ids=scope.member_ids, members=members, on=ctx.today))
     rows = tuple({'name': figure(scope, 'name', row.label, 'text'),
                   'value': figure(scope, 'allocation_value', row.value),
                   'share': figure(scope, 'share', row.percentage, 'pct')}
@@ -230,7 +246,9 @@ def allocation(ctx, q):
     if page.approximate:
         missing += (line(ctx, COMMON, 'check.estimate'),)
     return packed(ctx, scope, 'portfolio.allocation',
-        (figure(scope, 'allocation_total', page.total_value),) if rows else (),
+        (figure(scope, 'allocation_total', page.total_value),
+         figure(scope, 'largest', max(rows, key=lambda row: row['value'].value)['name'].value, 'text'),
+         max(rows, key=lambda row: row['value'].value)['share']) if rows else (),
         rows={'allocation': rows} if rows else {}, missing=missing, card='home-allocation')
 
 
@@ -240,10 +258,17 @@ def allocation(ctx, q):
 def holdings(ctx, q):
     scope = pack_scope(ctx, q)
     page = stored_holdings(ctx, scope)
-    rows = tuple({'name': figure(scope, 'name', row.scheme_name, 'text'),
-                  'value': Figure('holding_value', Decimal(row.current_value), 'inr', row.household_member_name, None, row.current_nav_date)}
-                 for row in page if row.current_value is not None)
-    figures = tuple(row['value'] for row in rows)
+    grouped = {}
+    for row in page:
+        if row.current_value is None:
+            continue
+        name, value, on = grouped.get(row.scheme_id, (row.scheme_name, Decimal('0'), row.current_nav_date))
+        grouped[row.scheme_id] = (name, value + Decimal(row.current_value), on)
+    rows = tuple({'name': figure(scope, 'name', name, 'text'),
+                  'value': figure(scope, 'holding_value', value, as_of=on)}
+                 for name, value, on in sorted(grouped.values(), key=lambda item: -item[1]))
+    figures = (figure(scope, 'fund_count', Decimal(len(rows)), 'count'),
+               figure(scope, 'largest', rows[0]['name'].value, 'text')) if rows else ()
     return packed(ctx, scope, 'portfolio.holdings', figures, rows={'holdings': rows} if rows else {},
                   missing=missing_lines(ctx, scope, not_counted_funds(page)), card='mf-overview-glance')
 
@@ -255,8 +280,9 @@ def movers(ctx, q):
     scope = pack_scope(ctx, q)
     page = asyncio.run(load_home_inputs(ctx.db, scope, ctx.today, nav_start=ctx.today - timedelta(days=15), view='fund'))
     changes = sorted(page.movers.funds, key=lambda row: -abs(row.change))
-    figures = tuple(figure(scope, 'mover_change', row.change, as_of=page.movers.as_of_nav_date) for row in changes)
-    rows = tuple({'name': figure(scope, 'name', row.name, 'text'), 'change': value} for row, value in zip(changes, figures))
+    rows = tuple({'name': figure(scope, 'name', row.name, 'text'),
+                  'change': figure(scope, 'mover_change', row.change, as_of=page.movers.as_of_nav_date)} for row in changes)
+    figures = (figure(scope, 'since', page.movers.previous_nav_date, 'date'),) if page.movers.previous_nav_date and rows else ()
     missing = missing_lines(ctx, scope, page.not_counted)
     if page.movers.previous_nav_date is None:
         figures, rows = (), ()
@@ -278,7 +304,10 @@ def money_in_out(ctx, q):
     if q.period:
         page = [row for row in page if row.date.isoformat()[:7] == q.period]
     figures = (figure(scope, 'put_in', sum((Decimal(row.amount) for row in page if row.direction == 'debit'), Decimal('0'))),
-               figure(scope, 'taken_out', sum((Decimal(row.amount) for row in page if row.direction == 'credit'), Decimal('0')))) if page else ()
+               figure(scope, 'taken_out', sum((Decimal(row.amount) for row in page if row.direction == 'credit'), Decimal('0'))),
+               figure(scope, 'since', min(row.date for row in page), 'date')) if page else ()
+    if figures and q.period:
+        figures += (figure(scope, 'period', period_words(q.period, ctx.language), 'text'),)
     return packed(ctx, scope, 'portfolio.money_in_out', figures, missing=missing_lines(ctx, scope), card='mf-overview-glance')
 
 
@@ -292,7 +321,16 @@ class BenchmarkIn(MemberIn):
 def benchmark_gap(ctx, q):
     scope = pack_scope(ctx, q)
     inputs = asyncio.run(load_home_inputs(ctx.db, scope, ctx.today, nav_start=ctx.today - timedelta(days=400)))
-    choice = recommend_benchmark(load_cap_mix(ctx.db, ctx.user.id, scope=scope.scope, household_member_ids=scope.member_ids))
+    if scope.scope == 'aggregate' and set(scope.member_ids) != set(ctx.member_ids):
+        from app.services.analytics.cap_allocation import build_cap_allocation
+        from app.services.analytics.lookthrough import build_lookthrough_table
+        from app.services.mira.skills.shared import stored_disclosure
+        cap = build_cap_allocation(ctx.db, build_lookthrough_table(asyncio.run(stored_disclosure(ctx.db, scope.member_ids))))
+        mix = None if cap.hide_headlines else {row.key: Decimal(row.percentage_equity) for row in cap.buckets
+                                              if row.key in ('LARGE', 'MID', 'SMALL')}
+    else:
+        mix = load_cap_mix(ctx.db, ctx.user.id, scope=scope.scope, household_member_ids=scope.member_ids)
+    choice = recommend_benchmark(mix)
     page = build_wealth_series(ctx.db, scope, inputs, today=ctx.today, period=q.period, benchmark=choice.index)
     missing = missing_lines(ctx, scope, inputs.not_counted)
     if page.change_pct is None or page.benchmark is None or page.benchmark.pct is None or not page.benchmark.available:
@@ -300,5 +338,8 @@ def benchmark_gap(ctx, q):
     return packed(ctx, scope, 'portfolio.benchmark_gap',
         (figure(scope, 'gap', page.change_pct - page.benchmark.pct, 'pct', q.period, page.end),
          figure(scope, 'portfolio_period_pct', page.change_pct, 'pct', q.period, page.end),
-         figure(scope, 'benchmark_period_pct', page.benchmark.pct, 'pct', q.period, page.end)),
+         figure(scope, 'benchmark_period_pct', page.benchmark.pct, 'pct', q.period, page.end),
+         figure(scope, 'gap_magnitude', abs(page.change_pct - page.benchmark.pct), 'pct', q.period, page.end),
+         figure(scope, 'benchmark', next(option.label for option in HOME_BENCHMARKS if option.index == choice.index), 'text'),
+         figure(scope, 'period', period_words(q.period, ctx.language), 'text')),
         missing=missing, dates={'nav': page.end}, card='home-wealth')

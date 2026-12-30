@@ -24,6 +24,9 @@ def sample_family(family, monkeypatch):
             return connect(sock, address)
         pytest.fail('Network is forbidden')
     monkeypatch.setattr(socket.socket, 'connect', local_only)
+    def no_dns(*args, **kwargs):
+        pytest.fail('Network is forbidden')
+    monkeypatch.setattr(socket, 'getaddrinfo', no_dns)
     return family[0]
 
 
@@ -58,7 +61,7 @@ def test_same_number_as_the_page(sample_family, key, headline):
         expected = page.total_value
     elif key == 'holdings':
         page = asyncio.run(compute_holdings(ctx.db, ctx.member_ids, allow_stale_today=True, stored_only=True))
-        expected = Decimal(page[0].current_value)
+        expected = sum((Decimal(row.current_value) for row in page), Decimal('0'))
     elif key == 'money_in_out':
         page = compute_cash_flow(ctx.db, ctx.member_ids)
         expected = sum((Decimal(r.amount) for r in page if r.direction == 'debit'), Decimal('0'))
@@ -72,7 +75,13 @@ def test_same_number_as_the_page(sample_family, key, headline):
             assert page.benchmark is None or not page.benchmark.available
             assert not result.figures and result.missing
             return
-    assert values(run(ctx, 'portfolio.' + key))[headline] == expected
+    result = run(ctx, 'portfolio.' + key)
+    if key == 'holdings':
+        assert result.rows['holdings'][0]['value'].value == expected
+    elif key == 'movers':
+        assert result.rows['funds'][0]['change'].value == expected
+    else:
+        assert values(result)[headline] == expected
 
 
 def test_missing_text_for_each_pack(sample_family):
