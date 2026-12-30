@@ -63,6 +63,10 @@ def world(db_session, monkeypatch, tmp_path):
     parsed = family_result([{'name': me.name, 'pan': 'ABCDE1234K'}])
     monkeypatch.setattr(statement, 'parse_cas_pdf_bytes', lambda *args, **kwargs: copy.deepcopy(parsed))
     monkeypatch.setattr(statement, 'client', AsyncMock())
+    from app.api import imports as routes
+    monkeypatch.setattr(routes, '_prefetch_member_nav_history', AsyncMock())
+    monkeypatch.setattr(routes, 'rebuild_member_snapshots', lambda *args: None)
+    monkeypatch.setattr(routes, 'try_claim_recompute', lambda *args: False)
     monkeypatch.setattr(service, '_fetch_nav_history', AsyncMock(return_value=None))
     monkeypatch.setattr(file_storage.default_file_storage, '_base_dir', tmp_path / 'cas')
     data = pdf('Consolidated Account Statement', 'CAMS', 'Name: Invented Owner', 'PAN: ABCDE1234K')
@@ -335,3 +339,179 @@ def test_person_option_uses_the_patch_person_contract(world):
     assert changed.status == 'ready'
     assert db.query(HouseholdMember).count() == 2
     assert engine.confirm(db, user, job.id).status == 'done'
+
+
+def test_summary_first_page_uses_real_parser(world, monkeypatch):
+    from app.services.import_.parser import parse_cas_pdf_bytes
+    monkeypatch.setattr(world[4], 'parse_cas_pdf_bytes', parse_cas_pdf_bytes)
+    data = Path('../Docs/CAS Files/synthetic/pdfs/errors/err_summary.pdf').read_bytes()
+    job = start(world, data)
+    job = world[5].change(world[0], world[1], job.id, {'password': 'MF@123'})
+    assert job.status == 'needs'
+    assert any('summary' in block.plain.lower() for block in job.blocks)
+    assert any(item.do.href == '/import' for block in job.blocks if block.type == 'next' for item in block.items)
+
+
+def test_parser_receives_original_bytes_and_password(world, monkeypatch):
+    db, user, _, _, statement, engine, _, _, parsed, _ = world
+    data = pdf('Consolidated Account Statement', 'CAMS', 'Name: Invented Owner',
+               'PAN: ABCDE1234K', password='invented-pass')
+    seen = []
+    def parse(data, password):
+        seen.append((data, password))
+        return copy.deepcopy(parsed)
+    monkeypatch.setattr(statement, 'parse_cas_pdf_bytes', parse)
+    job = start(world, data)
+    engine.change(db, user, job.id, {'password': 'invented-pass'})
+    assert seen == [(data, 'invented-pass')]
+
+
+def test_two_unknown_people_each_need_their_own_yes(world):
+    db, user, _, _, _, engine, _, _, parsed, _ = world
+    parsed.__dict__.update(family_result([
+        {'name': 'Invented First', 'pan': 'DLKMN4321N'},
+        {'name': 'Invented Second', 'pan': 'CQWPA1234B'},
+    ]).__dict__)
+    job = start(world)
+    assert 'Invented First' in job.needs.text
+    job = engine.change(db, user, job.id, {'person': job.needs.options[0].key})
+    assert job.status == 'needs' and 'Invented Second' in job.needs.text
+    assert db.query(HouseholdMember).count() == 2
+    job = engine.change(db, user, job.id, {'person': job.needs.options[0].key})
+    assert job.status == 'ready'
+    engine.confirm(db, user, job.id)
+    assert db.query(HouseholdMember).count() == 4
+
+
+def test_same_person_candidate_opens_import_page(world):
+    db, _, _, meera, _, _, _, _, parsed, _ = world
+    meera.name = 'Kiran Sharma'
+    meera.pan_encrypted = meera.pan_lookup_hash = None
+    db.commit()
+    parsed.__dict__.update(family_result([{'name': 'Kiran S', 'pan': 'DLKMN4321N'}]).__dict__)
+    job = start(world)
+    assert job.status == 'needs' and job.needs.kind == 'field'
+    assert any(item.do.href == '/import' for block in job.blocks if block.type == 'next' for item in block.items)
+    assert db.query(HouseholdMember).count() == 2
+
+
+def test_missing_self_pan_opens_import_page(world):
+    _, _, me, _, _, _, _, _, parsed, _ = world
+    parsed.__dict__.update(family_result([{'name': me.name, 'pan': None}]).__dict__)
+    job = start(world)
+    assert job.status == 'needs' and job.needs.kind == 'field'
+    assert any(item.do.href == '/import' for block in job.blocks if block.type == 'next' for item in block.items)
+
+
+def test_undo_already_deleted_import_is_successful(world):
+    from app.services.import_.deletion import delete_import
+    db, user, _, _, _, engine, _, _, _, _ = world
+    job = engine.confirm(db, user, start(world).id)
+    key = db.scalar(select(Import.id).where(Import.status == ImportStatus.CONFIRMED))
+    delete_import(db, user.id, key, 'single')
+    assert engine.undo_job(db, user, job.id).status == 'undone'
+
+
+def test_two_months_in_one_job_do_not_block_each_others_undo(world, monkeypatch):
+    from dataclasses import replace
+    from datetime import date
+    db, user, _, _, statement, engine, Source, Upload, parsed, data = world
+    def parse(data, password):
+        result = copy.deepcopy(parsed)
+        if b'February' in data:
+            result.transactions = [replace(row, txn_date=date(2024, 2, 1), amount=Decimal('6000')) for row in result.transactions]
+        return result
+    monkeypatch.setattr(statement, 'parse_cas_pdf_bytes', parse)
+    job = engine.start(db, user, Source('statement', [Upload('January.pdf', data), Upload('February.pdf',
+        pdf('Consolidated Account Statement', 'CAMS', 'February', 'PAN: ABCDE1234K'))]))
+    engine.confirm(db, user, job.id)
+    assert len(transaction_rows(db)) == 2
+    assert engine.undo_job(db, user, job.id).status == 'undone'
+    assert transaction_rows(db) == []
+
+
+def test_outer_commit_runs_import_and_delete_followups(world, monkeypatch):
+    from app.api import imports as routes
+    db, user, me, _, _, engine, _, _, _, _ = world
+    calls = []
+    def record(name):
+        def run(*args):
+            assert db.scalar(select(MiraJob.status)) in ('done', 'undone')
+            calls.append(name)
+        return run
+    async def prefetch(*args):
+        record('prefetch')()
+    monkeypatch.setattr(routes, 'invalidate_holdings_cache', record('invalidate'))
+    monkeypatch.setattr(routes, '_prefetch_member_nav_history', prefetch)
+    monkeypatch.setattr(routes, 'rebuild_member_snapshots', record('snapshots'))
+    monkeypatch.setattr(routes, 'try_claim_recompute', lambda *args: True)
+    monkeypatch.setattr(routes, '_dispatch_recompute_and_release_claim_on_failure', record('dispatch'))
+    job = engine.confirm(db, user, start(world).id)
+    assert calls == ['invalidate', 'prefetch', 'snapshots', 'dispatch']
+    calls.clear()
+    engine.undo_job(db, user, job.id)
+    assert calls == ['invalidate', 'snapshots', 'dispatch']
+
+
+def test_typed_pan_mismatch_opens_page_and_changes_no_person(world):
+    from app.models.enums import MemberPanSource
+    db, _, _, meera, _, _, _, _, parsed, _ = world
+    meera.pan_source = MemberPanSource.USER_ENTERED
+    meera.pan_verified_at = None
+    db.commit()
+    parsed.__dict__.update(family_result([{'name': meera.name, 'pan': 'DLKMN4321N'}]).__dict__)
+    job = start(world)
+    assert job.status == 'needs' and job.needs.kind == 'field'
+    assert any(item.do.href == '/import' for block in job.blocks if block.type == 'next' for item in block.items)
+    db.refresh(meera)
+    assert meera.pan_lookup_hash == hash_pan('BXQPS5678L')
+
+
+def test_unnamed_person_opens_page(world):
+    _, _, _, _, _, _, _, _, parsed, _ = world
+    parsed.__dict__.update(family_result([{'name': 'Invented', 'pan': 'DLKMN4321N', 'needs_name': True}]).__dict__)
+    job = start(world)
+    assert job.status == 'needs' and job.needs.kind == 'field'
+    assert any(item.do.href == '/import' for block in job.blocks if block.type == 'next' for item in block.items)
+
+
+def test_failed_followup_does_not_remove_committed_statement(world, monkeypatch):
+    from app.api import imports as routes
+    from app.services.import_ import file_storage
+    db, user, _, _, _, engine, _, _, _, _ = world
+    def fail(*args):
+        raise RuntimeError('invented followup failure')
+    monkeypatch.setattr(routes, 'rebuild_member_snapshots', fail)
+    job = start(world)
+    with pytest.raises(RuntimeError, match='invented followup failure'):
+        engine.confirm(db, user, job.id)
+    assert engine.get(db, user, job.id).status == 'done'
+    assert db.query(Import).filter(Import.status == ImportStatus.CONFIRMED).count() == 1
+    assert len(list(file_storage.default_file_storage._base_dir.rglob('*.pdf'))) == 1
+
+
+def test_preview_does_not_remove_another_tabs_page_session(world, monkeypatch):
+    from app.services.import_ import service
+    original = service.start_import_session
+    async def concurrent(*args, **kwargs):
+        result = await original(*args, **kwargs)
+        service._preview_sessions['invented-other-tab'] = {'marker': True}
+        return result
+    monkeypatch.setattr(service, 'start_import_session', concurrent)
+    try:
+        start(world)
+        assert service._preview_sessions.get('invented-other-tab') == {'marker': True}
+    finally:
+        service._preview_sessions.pop('invented-other-tab', None)
+
+
+def test_followups_keep_the_import_pages_member_order(world, monkeypatch):
+    from app.api import imports as routes
+    db, user, me, meera, statement, engine, _, _, _, _ = world
+    requested = sorted([me.id, meera.id], key=str, reverse=True)
+    seen = []
+    monkeypatch.setattr(routes, 'invalidate_holdings_cache', seen.append)
+    ctx = engine.context(db, user)
+    statement._followups(ctx, requested)
+    ctx.after_commit[0]()
+    assert seen == requested

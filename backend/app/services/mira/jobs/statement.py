@@ -1,12 +1,14 @@
 """The statement recipe delegates parsing, matching, confirmation and deletion to the import page."""
 import asyncio
 import hashlib
+from copy import deepcopy
 from dataclasses import replace
 from datetime import datetime, timezone
 from uuid import UUID, uuid4, uuid5, NAMESPACE_OID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from fastapi import BackgroundTasks
 
 from app.models.enums import ImportStatus, Relationship
 from app.models.folio import Folio, normalise_folio_key
@@ -32,7 +34,7 @@ from app.services.mira.skills.shared import line
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.doing import TEXTS
 from app.services.vault.matching import match_owner
-from app.services.vault.reading import read_document, safety_check, unlock, WrongPassword
+from app.services.vault.reading import read_document, safety_check, WrongPassword
 
 # Injection point for the same optional client as the import services; tests always supply a stand-in.
 client = None
@@ -70,12 +72,9 @@ def _read(ctx, upload, key, password=None):
         reading = read_document(upload.data, upload.mime, password=password)
         if reading.locked:
             return {**doc, 'mode': 'password', 'wrong': False}
+        parsed = parse_cas_pdf_bytes(upload.data, password or '')
         if reading.doc_class != 'cas':
             raise MiraError('bad_file', ctx.language)
-        plain = unlock(upload.data, password or '')
-        if safety_check(plain, upload.name, upload.mime, max_bytes=20 * 1024 * 1024):
-            raise MiraError('bad_file', ctx.language)
-        parsed = parse_cas_pdf_bytes(plain, '')
     except WrongPassword:
         return {**doc, 'mode': 'password', 'wrong': True}
     except ParseError as error:
@@ -149,6 +148,49 @@ class DeferredDeletes:
         self.ctx.after_commit.append(lambda: _cleanup(reference))
 
 
+class Followups:
+    """Run the page's post-commit work after the engine's real transaction."""
+    def __init__(self, ctx):
+        self.ctx = ctx
+        self.members = {}
+        self.imports = {}
+
+    def __call__(self):
+        from app.api import imports as routes
+        from app.services.events.registry import run_after_import_detail, _sqlite_transaction
+        from app.services.events.worth_noting import import_journal_summary
+
+        db = self.ctx.db
+        for import_id in self.imports:
+            try:
+                _sqlite_transaction(db)
+                with db.begin_nested():
+                    result = asyncio.run(run_after_import_detail(db, import_id))
+                    import_journal_summary(db, import_id, result)
+                db.commit()
+            except Exception:
+                db.rollback()
+                record_degraded('mira', 'statement_journal_failed', 'statement', 'Import journal generation failed')
+        tasks = BackgroundTasks()
+        for member_id in self.members:
+            routes.invalidate_holdings_cache(member_id)
+            if db.get(HouseholdMember, member_id) is not None:
+                if self.imports:
+                    tasks.add_task(routes._prefetch_member_nav_history, member_id)
+                tasks.add_task(routes.rebuild_member_snapshots, member_id)
+        routes.claim_and_dispatch_recompute(db, self.ctx.user.id, tasks)
+        asyncio.run(tasks())
+
+
+def _followups(ctx, member_ids, import_ids=()):
+    work = next((callback for callback in ctx.after_commit if isinstance(callback, Followups)), None)
+    if work is None:
+        work = Followups(ctx)
+        ctx.after_commit.append(work)
+    work.members.update(dict.fromkeys(member_ids))
+    work.imports.update(dict.fromkeys(import_ids))
+
+
 class Statement:
     kind = 'statement'
 
@@ -167,22 +209,43 @@ class Statement:
         return {**draft, 'documents': [replacement if doc['id'] == selected['id'] else doc for doc in documents]}
 
     def change_fields(self, ctx, draft, fields):
-        result = dict(draft)
         if set(fields) == {'add_member'} and fields['add_member'] == 'yes':
-            result['add_member'] = True
+            pending = self.preview(ctx, draft).needs
+            if pending is None or pending.kind != 'person':
+                raise MiraError('not_found', ctx.language)
+            return self.select_person(ctx, draft, pending.options[0].key)
         else:
             raise MiraError('not_found', ctx.language)
-        return result
 
     def select_person(self, ctx, draft, person):
         plans = [plan for doc in draft['documents'] if doc['mode'] == 'cas' for plan in _plans(ctx, doc['parsed'])]
-        if person == 'add_member' and any(plan.member_id is None for plan in plans):
+        if person == 'add_member':
             return self.change_fields(ctx, draft, {'add_member': 'yes'})
+        pending = self.preview(ctx, draft).needs
+        if pending and pending.kind == 'person' and person in {option.key for option in pending.options or []}:
+            return {**draft, 'accepted_people': [*draft.get('accepted_people', []), person]}
         if person not in {str(plan.member_id) for plan in plans if plan.member_id}:
             raise MiraError('not_found', ctx.language)
         return {**draft, 'member_id': person}
 
     def preview(self, ctx, draft):
+        # The page may reserve PANs and sweep expired sessions. Roll back all of it.
+        sessions = []
+        try:
+            connection = ctx.db.connection()
+            if connection.dialect.name == 'sqlite' and not connection.connection.driver_connection.in_transaction:
+                connection.exec_driver_sql('BEGIN')
+            sandbox = connection.begin_nested()
+            try:
+                with _child_session(ctx.db) as work:
+                    return self._preview(replace(ctx, db=work), deepcopy(draft), sessions)
+            finally:
+                sandbox.rollback()
+        finally:
+            for key in sessions:
+                service._preview_sessions.pop(key, None)
+
+    def _preview(self, ctx, draft, sessions):
         documents = draft['documents']
         preview = Preview(draft=dict(draft), fingerprint=_fingerprint(ctx, documents))
         member_ids = set()
@@ -211,10 +274,11 @@ class Statement:
             member_ids.update(str(plan.member_id) for plan in known)
             owner_id = doc.get('member_id') or (str(known[0].member_id) if len(known) == 1 else None)
             for plan in plans:
-                if plan.member_id is None and not draft.get('add_member'):
+                consent_key = f"add_member:{doc['id']}:{plan.person_key}"
+                if plan.member_id is None and consent_key not in draft.get('accepted_people', []):
                     preview.needs = preview.needs or Need(kind='person', paper_id=doc['id'],
                         text=_text(ctx, 'statement.stranger', name=plan.name),
-                        options=[Option(key='add_member', label=COMMON['button.yes'][ctx.language][0])])
+                        options=[Option(key=consent_key, label=COMMON['button.yes'][ctx.language][0])])
             owner = ctx.db.get(HouseholdMember, UUID(owner_id)) if owner_id else None
             if owner:
                 require_member(ctx.db, ctx.user.id, owner.id)
@@ -231,9 +295,35 @@ class Statement:
             if owner:
                 preview.steps.append(Row(label=_text(ctx, 'statement.yours' if owner.relationship == Relationship.SELF
                     else 'statement.other_member', who=owner.name), mark='ok'))
-            page = asyncio.run(service.build_import_preview(parsed, doc['name'], doc['pdf'], client=client,
-                db=ctx.db, user_id=ctx.user.id, household_member_id=UUID(owner_id) if owner_id else None))
-            # The read-only page builder's RAM session is not durable until the import page starts it.
+            member = owner or ctx.db.scalar(select(HouseholdMember).where(
+                HouseholdMember.user_id == ctx.user.id, HouseholdMember.relationship == Relationship.SELF))
+            if member is None:
+                raise MiraError('not_found', ctx.language)
+            page = None
+            try:
+                page = asyncio.run(service.start_import_session(ctx.db, ctx.user.id, member, parsed,
+                    doc['name'], doc['pdf'], client=client))
+                sessions.append(page.session_id)
+            except service.ImportPromptError as error:
+                if error.session_id:
+                    sessions.append(error.session_id)
+                if error.code == 'member_not_in_file' and all(plan.status != 'me' for plan in plans) and all(
+                        person.pan for person in parsed.people):
+                    try:
+                        page = service.acknowledge_prompt(ctx.db, error.session_id, ctx.user.id, error.code)
+                    except service.ImportPromptError:
+                        pass
+            unsupported = (page is None or any(plan.same_person_member_id for plan in plans)
+                or any(person.needs_name for person in parsed.people)
+                or any(plan.name_update == 'ask' for plan in plans)
+                or bool(parsed.unassigned_folio_keys)
+                or any(plan.status == 'me' and not person.pan for plan in plans
+                       for person in parsed.people if person.key == plan.person_key))
+            if unsupported:
+                text = _text(ctx, 'job.opens_page')
+                preview.needs = Need(kind='field', text=text, paper_id=doc['id'])
+                preview.blocks.extend([_sentence(text), _open(ctx, text, '/import')])
+                continue
             page_state = service._preview_sessions.pop(page.session_id)
             by_person = {plan.person_key: plan for plan in plans}
             for index, scheme in enumerate(parsed.schemes):
@@ -279,7 +369,9 @@ class Statement:
                     page = asyncio.run(service.start_import_session(work, ctx.user.id, member, doc['parsed'],
                         doc['name'], doc['pdf'], client=client))
                 except service.ImportPromptError as error:
-                    if error.code == 'member_not_in_file' and preview.draft.get('add_member'):
+                    if error.code == 'member_not_in_file' and all(
+                            plan.member_id is not None or f"add_member:{doc['id']}:{plan.person_key}"
+                            in preview.draft.get('accepted_people', []) for plan in plans):
                         page = service.acknowledge_prompt(work, error.session_id, ctx.user.id, error.code)
                     else:
                         record_degraded('mira', 'statement_review_needed', 'statement', 'Import page review required')
@@ -288,6 +380,7 @@ class Statement:
                 def before_commit(transaction, ids):
                     for import_id in ids:
                         record = transaction.get(Import, import_id)
+                        _followups(ctx, [record.household_member_id], [record.id])
                         steps.append(StepDone('import', str(import_id), {'group': str(record.upload_group_id)}))
                         if record.file_reference:
                             reference = record.file_reference
@@ -313,16 +406,22 @@ class Statement:
         require_member(ctx.db, ctx.user.id, target.household_member_id)
         linked = select(TransactionImport.transaction_id).where(TransactionImport.import_id == target.id)
         later = ctx.db.scalar(select(Import).join(TransactionImport, TransactionImport.import_id == Import.id).where(
-            TransactionImport.transaction_id.in_(linked), Import.id != target.id,
+            TransactionImport.transaction_id.in_(linked), Import.id.notin_([UUID(key) for key in ctx.undo_targets] or [target.id]),
             Import.uploaded_at > target.uploaded_at).limit(1))
         if later is None:
             folios = select(Transaction.folio_id).where(Transaction.import_id == target.id)
             later = ctx.db.scalar(select(Import).join(Transaction, Transaction.import_id == Import.id).where(
-                Transaction.folio_id.in_(folios), Import.uploaded_at > target.uploaded_at).limit(1))
+                Transaction.folio_id.in_(folios),
+                Import.id.notin_([UUID(key) for key in ctx.undo_targets] or [target.id]),
+                Import.uploaded_at > target.uploaded_at).limit(1))
         return _text(ctx, 'statement.what', source=later.source_cas_type.value if later.source_cas_type else '') if later else None
 
     def undo(self, ctx, step):
         with _child_session(ctx.db) as work:
+            target = work.get(Import, UUID(step.target_id))
+            if target is None:
+                return
+            _followups(ctx, [target.household_member_id])
             delete_import(work, ctx.user.id, UUID(step.target_id), 'single', storage=DeferredDeletes(ctx))
 
 

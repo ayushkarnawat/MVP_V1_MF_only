@@ -1,6 +1,7 @@
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
+from time import sleep
 
 from fastapi import HTTPException
 from sqlalchemy import and_, or_, select, update
@@ -10,7 +11,7 @@ from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs import recipe, store
-from app.services.mira.jobs.undo import dependent, snapshot_asset
+from app.services.mira.jobs.undo import dependent, snapshot_asset, already_removed
 from app.services.mira.schemas import Job
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.doing import TEXTS
@@ -56,16 +57,20 @@ def _output(ctx, row):
                    select(MiraJobStep.id).where(MiraJobStep.job_id == row.id, MiraJobStep.undone_at.is_(None)).limit(1))))
 
 
+def _utc(value):
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
 def _expire(ctx, row):
     now = datetime.now(timezone.utc)
     until = row.expires_at
     # A lease prevents another tab from treating an active import's own commit as a crash.
-    if row.status == 'running' and row.confirmed_at and row.confirmed_at.replace(tzinfo=timezone.utc) < now - timedelta(minutes=5):
+    if row.status == 'running' and row.confirmed_at and _utc(row.confirmed_at) < now - timedelta(minutes=5):
         if ctx.db.scalar(select(MiraJobStep.id).where(MiraJobStep.job_id == row.id).limit(1)) is None:
             row.status = 'ready'
             record_degraded('mira', 'job_recovered', 'jobs', 'Unfinished job claim recovered')
             ctx.db.commit()
-    if (until is not None and until.replace(tzinfo=timezone.utc) <= now
+    if (until is not None and _utc(until) <= now
             and row.status in ('reading', 'needs', 'ready')):
         row.status, row.preview_encrypted, row.source = 'expired', None, None
         ctx.db.commit()
@@ -82,17 +87,24 @@ def _load(db, user, job_id, *, lock=False):
 
 
 def get(db, user, job_id) -> Job:
-    ctx, row = _load(db, user, job_id, lock=True)
+    ctx, row = _load(db, user, job_id)
     return _output(ctx, row)
 
 
 def list_jobs(db, user) -> list[Job]:
     keys = list(db.scalars(select(MiraJob.id).where(MiraJob.user_id == user.id).order_by(MiraJob.created_at.desc())))
-    return [get(db, user, key) for key in keys]
+    result = []
+    for key in keys:
+        try:
+            result.append(get(db, user, key))
+        except MiraError as error:
+            if error.code != 'not_found':
+                raise
+    return result
 
 
 def expire_waiting(db, *, now=None) -> int:
-    now = now or datetime.now(timezone.utc)
+    now = _utc(now or datetime.now(timezone.utc))
     steps = select(MiraJobStep.id).where(MiraJobStep.job_id == MiraJob.id).exists()
     rows = list(db.scalars(select(MiraJob).where(MiraJob.expires_at <= now, or_(
         MiraJob.status.in_(('reading', 'needs', 'ready')),
@@ -126,7 +138,7 @@ def start(db, user, source: recipe.Source) -> Job:
 
 
 def change(db, user, job_id, patch: dict) -> Job:
-    ctx, row = _load(db, user, job_id, lock=True)
+    ctx, row = _load(db, user, job_id)
     if row.status == 'expired':
         raise MiraError('expired', ctx.language)
     if row.status not in ('ready', 'needs'):
@@ -134,6 +146,8 @@ def change(db, user, job_id, patch: dict) -> Job:
     handler = recipe.for_kind(row.kind)
     payload = store.unseal(row.preview_encrypted)
     draft = payload['preview']['draft']
+    previous = row.preview_encrypted
+    db.commit()  # Release the read transaction before PDF or price work.
     # Password is only passed as a transient argument; never merged into saved state.
     if patch.get('password') is not None:
         unlock = getattr(handler, 'unlock', None)
@@ -157,13 +171,21 @@ def change(db, user, job_id, patch: dict) -> Job:
     for member_id in preview.draft.get('member_ids', []):
         _member(ctx, member_id)
     _member(ctx, preview.draft.get('member_id'))
+    row = store.owned(db, user, job_id, lock=True)
+    if row.status not in ('ready', 'needs') or row.preview_encrypted != previous:
+        db.rollback()
+        raise MiraError('changed', ctx.language)
     _save(row, payload['source'], preview)
     db.commit()
     return _output(ctx, row)
 
 
 def confirm(db, user, job_id) -> Job:
-    ctx, row = _load(db, user, job_id, lock=True)
+    ctx, row = _load(db, user, job_id)
+    while row.status == 'running':
+        db.rollback()
+        sleep(0.05)
+        ctx, row = _load(db, user, job_id)
     if row.status in ('done', 'undone'):
         return _output(ctx, row)
     if row.status == 'expired':
@@ -172,7 +194,16 @@ def confirm(db, user, job_id) -> Job:
         raise MiraError('busy', ctx.language)
     handler = recipe.for_kind(row.kind)
     payload = store.unseal(row.preview_encrypted)
+    previous = row.preview_encrypted
+    db.commit()
     preview = handler.preview(ctx, payload['preview']['draft'])
+    row = store.owned(db, user, job_id, lock=True)
+    if row.status in ('running', 'done', 'undone'):
+        db.rollback()
+        return confirm(db, user, job_id)
+    if row.status != 'ready' or row.preview_encrypted != previous:
+        db.rollback()
+        raise MiraError('changed', ctx.language)
     _member(ctx, preview.draft.get('member_id'))
     if preview.fingerprint != row.preview_hash or preview.needs is not None:
         _save(row, payload['source'], preview)
@@ -185,8 +216,6 @@ def confirm(db, user, job_id) -> Job:
         return get(db, user, job_id)
     db.commit()
     row_id = row.id
-    # The outer lock survives the import services' SAVEPOINT commits.
-    store.owned(db, user, row_id, lock=True)
 
     def finish(transaction, steps):
         current = store.owned(transaction, user, row_id, lock=True)
@@ -211,9 +240,7 @@ def confirm(db, user, job_id) -> Job:
         steps = handler.do(ctx, preview)
         finish(db, steps)
         db.commit()
-        for callback in ctx.after_commit:
-            callback()
-    except BaseException:
+    except BaseException as error:
         db.rollback()
         for callback in ctx.after_rollback:
             callback()
@@ -221,7 +248,14 @@ def confirm(db, user, job_id) -> Job:
         if current.status == 'running':
             current.status = 'ready'
             db.commit()
+            if isinstance(error, MiraError) and error.code == 'changed':
+                refreshed = handler.preview(ctx, payload['preview']['draft'])
+                current = store.owned(db, user, row_id, lock=True)
+                _save(current, payload['source'], refreshed)
+                db.commit()
         raise
+    for callback in ctx.after_commit:
+        callback()
     return get(db, user, row_id)
 
 
@@ -233,9 +267,12 @@ def undo_job(db, user, job_id) -> Job:
         raise MiraError('not_found', ctx.language)
     handler = recipe.for_kind(row.kind)
     steps = list(db.scalars(select(MiraJobStep).where(MiraJobStep.job_id == row.id).order_by(MiraJobStep.step_no.desc())))
+    ctx.undo_targets = {saved.target_id for saved in steps}
     for saved in steps:
         data = store.unseal(saved.before_encrypted)
         step = recipe.StepDone(saved.target_kind, saved.target_id, data['before'])
+        if already_removed(ctx, step):
+            continue
         later = dependent(ctx, step, data)
         check = getattr(handler, 'depends_on', None)
         later = later or (check(ctx, step) if check else None)
@@ -260,14 +297,16 @@ def undo_job(db, user, job_id) -> Job:
     try:
         for saved in steps:
             data = store.unseal(saved.before_encrypted)
-            handler.undo(ctx, recipe.StepDone(saved.target_kind, saved.target_id, data['before']))
+            step = recipe.StepDone(saved.target_kind, saved.target_id, data['before'])
+            if not already_removed(ctx, step):
+                handler.undo(ctx, step)
         finish(db)
         db.commit()
-        for callback in ctx.after_commit:
-            callback()
     except BaseException:
         db.rollback()
         raise
+    for callback in ctx.after_commit:
+        callback()
     return get(db, user, row.id)
 
 

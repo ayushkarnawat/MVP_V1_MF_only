@@ -214,3 +214,100 @@ def test_waiting_files_are_reaped_without_opening_the_job(setup):
     db.refresh(row)
     assert row.status == 'expired'
     assert row.preview_encrypted is None and row.source is None
+
+
+def test_deleted_member_job_does_not_hide_other_jobs(setup):
+    db, user, member, engine, _, example = setup
+    hidden = start(setup)
+    from app.services.mira.jobs import store
+    row = db.get(MiraJob, UUID(hidden.id))
+    row.member_id = None
+    db.commit()
+    member.relationship = Relationship.SPOUSE
+    db.flush()
+    db.delete(member)
+    db.commit()
+    example.read = lambda ctx, source: {}
+    visible = start(setup)
+    assert [job.id for job in engine.list_jobs(db, user)] == [visible.id]
+    with pytest.raises(MiraError, match='not_found'):
+        engine.get(db, user, hidden.id)
+
+
+def test_expiry_preserves_an_aware_timezone(setup):
+    db, user, _, engine, _, _ = setup
+    job = start(setup)
+    row = db.get(MiraJob, UUID(job.id))
+    row.expires_at = datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=-8))) + timedelta(hours=1)
+    engine._expire(engine.context(db, user), row)
+    assert row.status == 'ready'
+
+
+def test_undo_already_deleted_asset_is_successful(setup):
+    db, user, _, engine, _, _ = setup
+    job = engine.confirm(db, user, start(setup).id)
+    from app.services.gold.remove import remove_holding
+    asset = db.scalar(select(Asset))
+    remove_holding(db, user_id=user.id, holding_id=asset.id)
+    db.commit()
+    assert engine.undo_job(db, user, job.id).status == 'undone'
+
+
+def test_changed_during_do_saves_a_new_preview(setup, monkeypatch):
+    from app.services.mira.schemas import Need
+    db, user, _, engine, recipe, example = setup
+    job = start(setup)
+    def refused(ctx, preview):
+        monkeypatch.setattr(example, 'preview', lambda ctx, draft: recipe.Preview(
+            draft=draft, fingerprint='new', needs=Need(kind='field', text='Invented missing choice')))
+        raise MiraError('changed')
+    monkeypatch.setattr(example, 'do', refused)
+    with pytest.raises(MiraError, match='changed'):
+        engine.confirm(db, user, job.id)
+    assert engine.get(db, user, job.id).status == 'needs'
+
+
+def test_system_asset_rows_do_not_block_undo(setup):
+    from app.models.notifications import Notification, NotificationKind
+    db, user, _, engine, _, _ = setup
+    job = engine.confirm(db, user, start(setup).id)
+    asset = db.scalar(select(Asset))
+    db.add(NotificationKind(key='asset_value_stale', label='Invented', channels=['in_app'], default_on={},
+                            can_turn_off=True, email_mode='never', template_key='invented', sort_order=1))
+    db.flush()
+    db.add(Notification(account_id=user.id, kind='asset_value_stale', title='Invented', body='Invented',
+                        facts={'asset_id': str(asset.id)}, dedupe_key='invented'))
+    db.commit()
+    assert engine.undo_job(db, user, job.id).status == 'undone'
+
+
+def test_system_generated_cash_flow_does_not_block_undo(setup):
+    db, user, _, engine, _, _ = setup
+    job = engine.confirm(db, user, start(setup).id)
+    asset = db.scalar(select(Asset))
+    db.add(AssetCashFlow(asset_id=asset.id, flow_date=datetime.now().date(), kind='income',
+                         amount=Decimal('10'), source='schedule'))
+    db.commit()
+    assert engine.undo_job(db, user, job.id).status == 'undone'
+
+
+def test_unlabelled_change_uses_holding_name_instead_of_table(setup):
+    from app.models.assets import AssetValuation
+    db, user, _, engine, _, _ = setup
+    job = engine.confirm(db, user, start(setup).id)
+    asset = db.scalar(select(Asset))
+    db.add(AssetValuation(asset_id=asset.id, as_of=datetime.now().date(), value=Decimal('200'), source='self'))
+    db.commit()
+    result = engine.undo_job(db, user, job.id)
+    assert result.status == 'done'
+    assert 'Invented Coin' in result.toast and 'asset_valuations' not in result.toast
+
+
+def test_expire_waiting_honors_an_aware_now(setup):
+    db, _, _, engine, _, _ = setup
+    job = start(setup)
+    row = db.get(MiraJob, UUID(job.id))
+    now = datetime.now(timezone.utc)
+    row.expires_at = now - timedelta(minutes=1)
+    db.commit()
+    assert engine.expire_waiting(db, now=now.astimezone(timezone(timedelta(hours=-8)))) == 1
