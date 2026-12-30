@@ -48,7 +48,7 @@ def test_chats_off_by_default_and_gone_after_24_hours(db_session):
     user = _make_user(db_session)
     assert load_status(db_session, user).saved_chats_days is None
 
-    t0 = datetime(2026, 12, 29, 1, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 12, 28, 20, 15, tzinfo=timezone.utc)  # 01:45 in India
     thread = create_thread(db_session, user, now=t0)
     assert thread.saved is False
     assert thread.expires_at == t0 + timedelta(hours=24)
@@ -68,17 +68,18 @@ def test_chats_off_by_default_and_gone_after_24_hours(db_session):
 
     assert list_threads(db_session, user) == []
 
+    thread_id, turn_id = thread.id, turn.id
     # Before 24h: still present.
-    run_nightly(t0 + timedelta(hours=23), session_factory=lambda: _SessionBox(db_session))
-    assert db_session.get(MiraThread, thread.id) is not None
+    run_nightly(t0 + timedelta(hours=1), session_factory=lambda: _SessionBox(db_session))
+    assert db_session.get(MiraThread, thread_id) is not None
 
     # After 24h: thread, turn, receipt, and feedback are gone.
     res = run_nightly(t0 + timedelta(hours=24, minutes=1), session_factory=lambda: _SessionBox(db_session))
     assert res['counts']['unsaved_threads'] == 1
-    assert db_session.get(MiraThread, thread.id) is None
-    assert db_session.scalar(select(MiraTurn).where(MiraTurn.thread_id == thread.id)) is None
-    assert db_session.scalar(select(MiraReceipt).where(MiraReceipt.turn_id == turn.id)) is None
-    assert db_session.scalar(select(MiraFeedback).where(MiraFeedback.turn_id == turn.id)) is None
+    assert db_session.get(MiraThread, thread_id) is None
+    assert db_session.scalar(select(MiraTurn).where(MiraTurn.thread_id == thread_id)) is None
+    assert db_session.scalar(select(MiraReceipt).where(MiraReceipt.turn_id == turn_id)) is None
+    assert db_session.scalar(select(MiraFeedback).where(MiraFeedback.turn_id == turn_id)) is None
 
 
 def test_saved_for_30_90_or_365_days(db_session):
@@ -86,7 +87,7 @@ def test_saved_for_30_90_or_365_days(db_session):
 
     user = _make_user(db_session, '+919000000102')
     set_preferences(db_session, user, saved_chats_days=30)
-    t0 = datetime(2026, 11, 1, 10, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 10, 31, 20, 15, tzinfo=timezone.utc)  # 01:45 in India
     thread = create_thread(db_session, user, now=t0)
     db_session.add(MiraTurn(
         user_id=user.id,
@@ -102,14 +103,15 @@ def test_saved_for_30_90_or_365_days(db_session):
     assert 'ABCDE1234F' not in listed[0].title
     assert len(listed[0].title) <= 60
 
+    thread_id = thread.id
     # At 29 days: kept.
     run_nightly(t0 + timedelta(days=29), session_factory=lambda: _SessionBox(db_session))
-    assert db_session.get(MiraThread, thread.id) is not None
+    assert db_session.get(MiraThread, thread_id) is not None
 
     # At 31 days: deleted.
     res = run_nightly(t0 + timedelta(days=31), session_factory=lambda: _SessionBox(db_session))
     assert res['counts']['saved_threads'] == 1
-    assert db_session.get(MiraThread, thread.id) is None
+    assert db_session.get(MiraThread, thread_id) is None
 
 
 def test_delete_thread_cascades(db_session):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -332,7 +333,10 @@ def _testers(db: Session) -> list[MiraAdminTester]:
         return []
     user_ids = {u.id for u in users}
     for raw_id in allow_set:
-        extra = db.get(User, raw_id) if len(raw_id) == 36 else None
+        try:
+            extra = db.get(User, UUID(str(raw_id)))
+        except ValueError:
+            extra = None
         if extra is not None and extra.id not in user_ids:
             users.append(extra)
             user_ids.add(extra.id)

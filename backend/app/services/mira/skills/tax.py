@@ -1,8 +1,7 @@
 """Thin, read-only adapters to the dated Tax & Gains and what-if engines."""
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
-from typing import Literal
 
 from pydantic import Field
 from app.models.reference import Scheme
@@ -15,7 +14,7 @@ from app.services.mira.skills.shared import line, missing_lines
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.tax import TEXTS
 from app.services.tax.classes import TaxClass
-from app.services.tax.lots import build_lots, exemption_used_this_year, lots_turning_long_term, realised_sales
+from app.services.tax.lots import build_lots, exemption_used_this_year, lots_turning_long_term
 from app.services.tax.report import tax_report
 from app.services.tax.report import tax_year_bounds
 from app.services.tax.rules import NoTaxRule, rule_for

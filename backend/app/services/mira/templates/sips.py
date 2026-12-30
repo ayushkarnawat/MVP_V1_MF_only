@@ -22,4 +22,6 @@ TEXTS = {
     "sips.history.plain": {"en": ("**{installments}** payments into {fund} so far, {invested} in all.",), "hi": ("{fund} में अब तक **{installments}** क़िस्तें, कुल {invested}।",)},
     "sips.history.all": {"en": ("**{installments}** SIP payments so far, {invested} in all.",), "hi": ("अब तक **{installments}** SIP क़िस्तें, कुल {invested}।",)},
     "sips.payouts.so_far": {"en": ("{who:S} funds have paid out **{total}** so far.",), "hi": ("{who:ke} फंड से अब तक **{total}** मिले हैं।",)},
+    "sips.missed.none_so_far": {"en": ("No SIP payment has been missed so far.",), "hi": ("अब तक SIP की कोई क़िस्त नहीं छूटी।",)},
+    "sips.missed.not_due": {"en": ("No SIP payment was due in {period}.",), "hi": ("{period} में SIP की कोई क़िस्त नहीं थी।",)},
 }

@@ -117,7 +117,7 @@ def run_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, *,
 
     on_set = set(body.goal_ids)
     specs = sorted((_goal_spec(g, moves, today) for g in goals), key=lambda s: s[2])
-    max_months = max((s[2] * 12 for s in specs), default=12)
+    max_months = max((s[2] * 12 for s in specs), default=12) + 12  # one more year: "try that" moves a goal by one
     paths = draw_blocks(months.values, seed, max_months)
     prefixes = [build_prefix(p) for p in paths]
 

@@ -118,12 +118,12 @@ def make_columns(
         col_from = lo + idx * step
         col_to = lo + (idx + 1) * step
         ok_flag = col_ok[idx] if edge is None else (idx >= edge)
-        columns.append(LifeColumn(
-            from_=str(round(col_from)),
-            to=str(round(col_to)),
-            ok=ok_flag,
-            life_ids=buckets[idx],
-        ))
+        columns.append(LifeColumn(**{
+            'from': str(round(col_from)),
+            'to': str(round(col_to)),
+            'ok': ok_flag,
+            'life_ids': buckets[idx],
+        }))
     return columns
 
 

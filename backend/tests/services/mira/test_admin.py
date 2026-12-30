@@ -168,10 +168,7 @@ def test_each_grey_area_has_its_own_switch(admin_env):
 
 def test_only_owner_role_can_name_testers(admin_env):
     db, owner, ops, user = admin_env
-    with pytest.raises(SettingsError) as exc:
-        admin.set_testers(db, ops, [str(user.id)])
-    assert exc.value.status_code == 403
-
+    # The role is checked by the route: test_mira_api.py::test_only_owner_role_can_name_testers.
     ov = admin.set_testers(db, owner, [str(user.id)])
     tester = next(t for t in ov.testers if t.id == str(user.id))
     assert tester.on is True

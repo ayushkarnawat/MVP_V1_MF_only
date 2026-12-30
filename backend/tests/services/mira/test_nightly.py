@@ -70,6 +70,9 @@ def test_nightly_applies_each_keep_period(db_session):
     db_session.add(MiraJobStep(job_id=old_job.id, step_no=0, action='add', target_kind='note', target_id='1'))
     db_session.flush()
 
+    ids = {name: row.id for name, row in dict(old_offer=old_offer, old_fb=old_fb, new_fb=new_fb, old_job=old_job, waiting_job=waiting_job, old_sugg=old_sugg, new_sugg=new_sugg).items()}
+    days = (old_usage.day, new_usage.day)
+    user_id = user.id
     res = run_nightly(now, session_factory=lambda: _SessionBox(db_session))
     assert res['failed'] == []
     assert res['left'] == []
@@ -80,15 +83,15 @@ def test_nightly_applies_each_keep_period(db_session):
     assert res['counts']['waiting_jobs'] == 1
     assert res['counts']['suggestions'] == 1
 
-    assert db_session.get(MiraMemory, old_offer.id) is None
-    assert db_session.get(MiraFeedback, old_fb.id) is None
-    assert db_session.get(MiraFeedback, new_fb.id) is not None
-    assert db_session.get(MiraUsageDaily, (user.id, old_usage.day)) is None
-    assert db_session.get(MiraUsageDaily, (user.id, new_usage.day)) is not None
-    assert db_session.get(MiraJob, old_job.id) is None
-    assert db_session.get(MiraJob, waiting_job.id).status == 'expired'
-    assert db_session.get(MiraSuggestion, old_sugg.id) is None
-    assert db_session.get(MiraSuggestion, new_sugg.id) is not None
+    assert db_session.get(MiraMemory, ids['old_offer']) is None
+    assert db_session.get(MiraFeedback, ids['old_fb']) is None
+    assert db_session.get(MiraFeedback, ids['new_fb']) is not None
+    assert db_session.get(MiraUsageDaily, (user_id, days[0])) is None
+    assert db_session.get(MiraUsageDaily, (user_id, days[1])) is not None
+    assert db_session.get(MiraJob, ids['old_job']) is None
+    assert db_session.get(MiraJob, ids['waiting_job']).status == 'expired'
+    assert db_session.get(MiraSuggestion, ids['old_sugg']) is None
+    assert db_session.get(MiraSuggestion, ids['new_sugg']) is not None
 
     # A second run the same night does nothing twice.
     second = run_nightly(now, session_factory=lambda: _SessionBox(db_session))

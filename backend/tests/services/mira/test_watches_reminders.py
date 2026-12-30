@@ -33,7 +33,7 @@ def _make_user_with_member(db, phone='+919000000110'):
     user = User(phone_number=phone, created_at=datetime.now(timezone.utc))
     db.add(user)
     db.flush()
-    member = HouseholdMember(user_id=user.id, name='Self Member', relationship=Relationship.SELF)
+    member = HouseholdMember(user_id=user.id, name='Self Member', relationship=Relationship.SELF, created_at=datetime.now(timezone.utc))
     db.add(member)
     db.flush()
     return user, member

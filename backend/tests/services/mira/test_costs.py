@@ -6,7 +6,7 @@ from app.models.reference import Scheme
 from test_portfolio import family, sample_family, run, values
 
 
-@pytest.mark.parametrize('key', ['expense', 'exit_load_today', 'regular_vs_direct'])
+@pytest.mark.parametrize('key', ['expense', 'exit_load_today'])
 def test_same_number_as_the_page(sample_family, key):
     ctx = sample_family
     fund = ctx.db.query(Scheme).first()

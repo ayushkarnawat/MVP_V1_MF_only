@@ -63,21 +63,23 @@ def _option_key(scheme: Scheme) -> str:
     return " ".join(w for w in words if w not in ("direct", "regular", "plan"))
 
 
-def _direct_ter_gaps(db: Session, holdings: list[HoldingRow], ter_by_scheme: dict[str, tuple[Decimal, date]]) -> dict[str, Decimal]:
+def _direct_ter_gaps(db: Session, holdings: list[HoldingRow], ter_by_scheme: dict[str, tuple[Decimal, date]],
+                     *, held: PlanType = PlanType.DIRECT) -> dict[str, Decimal]:
     """Percentage points by which each fully-Direct held scheme is cheaper than its own
-    Regular sibling (same AMC and base name, first by AMFI code, as distributor_comparison.py)."""
+    Regular sibling (same AMC and base name, first by AMFI code, as distributor_comparison.py).
+    `held=PlanType.REGULAR` gives the same gap for the Regular funds someone holds."""
     if db is None:  # unit tests drive the weighting with patched holdings and no session
         return {}
     plans: dict[str, set] = {}
     for holding in holdings:
         plans.setdefault(holding.scheme_id, set()).add(holding.plan_type)
-    direct_ids = [uuid.UUID(sid) for sid, kinds in plans.items() if kinds == {PlanType.DIRECT} and sid in ter_by_scheme]
+    direct_ids = [uuid.UUID(sid) for sid, kinds in plans.items() if kinds == {held} and sid in ter_by_scheme]
     if not direct_ids:
         return {}
     schemes = db.query(Scheme).filter(Scheme.id.in_(direct_ids), Scheme.base_name.isnot(None)).all()
     siblings = db.query(Scheme).filter(
         Scheme.amc_name.in_({s.amc_name for s in schemes}), Scheme.base_name.in_({s.base_name for s in schemes}),
-        Scheme.plan_type == SchemePlanType.REGULAR,
+        Scheme.plan_type == (SchemePlanType.REGULAR if held == PlanType.DIRECT else SchemePlanType.DIRECT),
     ).order_by(Scheme.amfi_code, Scheme.id).all()
     sibling_of: dict[tuple, uuid.UUID] = {}
     for sibling in siblings:
@@ -89,8 +91,12 @@ def _direct_ter_gaps(db: Session, holdings: list[HoldingRow], ter_by_scheme: dic
         # Each TER comes from its own latest period; a gap is only honest when both are the same month.
         if sibling_ter is not None and sibling_ter[1] != ter_by_scheme[str(scheme.id)][1]:
             continue
-        if sibling_ter is not None and sibling_ter[0] > ter_by_scheme[str(scheme.id)][0]:
-            gaps[str(scheme.id)] = sibling_ter[0] - ter_by_scheme[str(scheme.id)][0]
+        if sibling_ter is None:
+            continue
+        own = ter_by_scheme[str(scheme.id)][0]
+        gap = sibling_ter[0] - own if held == PlanType.DIRECT else own - sibling_ter[0]
+        if gap > 0:
+            gaps[str(scheme.id)] = gap
     return gaps
 
 

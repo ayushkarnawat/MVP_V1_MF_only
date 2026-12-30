@@ -50,7 +50,7 @@ def test_same_number_as_the_page(sample_family, key, headline):
     from app.services.home.context import load_home_inputs
     from app.services.home.wealth import build_wealth_series
     from app.services.mira.skills.base import MemberIn, scope_for
-    from app.services.dashboard.cash_flow import compute_cash_flow
+    from app.services.analytics.investment_withdrawal import compute_investment_withdrawal
     from app.services.dashboard.holdings import compute_holdings
     from app.models.enums import BenchmarkIndex
     ctx = sample_family
@@ -63,8 +63,8 @@ def test_same_number_as_the_page(sample_family, key, headline):
         page = asyncio.run(compute_holdings(ctx.db, ctx.member_ids, allow_stale_today=True, stored_only=True))
         expected = sum((Decimal(row.current_value) for row in page), Decimal('0'))
     elif key == 'money_in_out':
-        page = compute_cash_flow(ctx.db, ctx.member_ids)
-        expected = sum((Decimal(r.amount) for r in page if r.direction == 'debit'), Decimal('0'))
+        page = asyncio.run(compute_investment_withdrawal(ctx.db, ctx.member_ids, stored_only=True))
+        expected = Decimal(page.total_invested)
     else:
         inputs = asyncio.run(load_home_inputs(ctx.db, scope, ctx.today, nav_start=date(2025, 12, 1)))
         if key == 'movers':

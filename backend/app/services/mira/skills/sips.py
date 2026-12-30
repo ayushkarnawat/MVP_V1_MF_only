@@ -16,7 +16,7 @@ from app.models.transaction import Transaction
 from app.models.user import HouseholdMember
 from app.services.dashboard.cash_flow import compute_cash_flow
 from app.services.dashboard.holdings import _process_folio_lots
-from app.services.dashboard.sip import (compute_active_sips, compute_sips_for_month, sip_streams,
+from app.services.dashboard.sip import (compute_active_sips, sip_streams,
     is_stopped, statement_date, _references, _folio_transactions_by_id)
 from app.services.lot_rules import paid_amount
 from app.services.mira.money_text import day
@@ -53,7 +53,7 @@ def _owner(ctx, scope, member_id):
     return replace(scope, member_name=ctx.db.get(HouseholdMember, UUID(str(member_id))).name)
 
 
-def _streams(ctx, scope, q, *, active_only=False):
+def _streams(ctx, scope, q, *, active_only=False, held_only=False):
     folios = ctx.db.scalars(select(Folio).where(Folio.household_member_id.in_(scope.member_ids))).all()
     references = _references(ctx.db, folios)
     by_folio = _folio_transactions_by_id(ctx.db, folios)
@@ -61,7 +61,9 @@ def _streams(ctx, scope, q, *, active_only=False):
             for reference in [statement_date(folio, references, ctx.today)]
             for stream in sip_streams([SimpleNamespace(type=t.type, date=t.date, amount=paid_amount(t), units=t.units)
                                       for t in by_folio.get(folio.id, [])], reference)
-            if not active_only or not is_stopped(stream, _process_folio_lots(by_folio.get(folio.id, []))[0], reference)]
+            if not active_only or not is_stopped(stream, _process_folio_lots(by_folio.get(folio.id, []))[0], reference)
+            # A folio sold to zero ended on purpose: its old statement is no cutoff and nothing in it was missed.
+            if not held_only or _process_folio_lots(by_folio.get(folio.id, []))[0] > 0]
 
 
 @skill(key='sips.list', pack='sips', version=1, inputs=SipsIn, consent='mira', card='mf-overview-glance',
@@ -96,7 +98,7 @@ def active_list(ctx, q):
 def missed(ctx, q):
     scope = pack_scope(ctx, q)
     start, end = _period(ctx, q)
-    streams = _streams(ctx, scope, q)
+    streams = _streams(ctx, scope, q, held_only=True)
     # Use the detector's own missed count, due dates and statement cutoff.
     missing_payments = [(folio, stream.due(n), stream.amount) for folio, stream, reference in streams
         for n in range(1, stream.missed(reference) + 1) if not q.period or start <= stream.due(n) <= min(end, ctx.today)]
@@ -109,10 +111,11 @@ def missed(ctx, q):
         return packed(ctx, scope, 'sips.missed', missing=warnings +
             (line(ctx, TEXTS, 'sips.missed.not_covered', date=day(cutoff, ctx.language), period=period_words(q.period, ctx.language)),))
     if not missing_payments:
-        due = any(start <= on <= end for _, stream, _ in streams for on, _ in stream.paid)
-        if not q.period or not due:
+        if not q.period:
+            return packed(ctx, scope, 'sips.missed', missing=warnings + (line(ctx, TEXTS, 'sips.missed.none_so_far'),))
+        if not any(start <= on <= end for _, stream, _ in streams for on, _ in stream.paid):
             return packed(ctx, scope, 'sips.missed', missing=warnings +
-                (line(ctx, TEXTS, 'sips.list.none', who=scope.member_name),))
+                (line(ctx, TEXTS, 'sips.missed.not_due', period=period_words(q.period, ctx.language)),))
         return packed(ctx, scope, 'sips.missed', missing=warnings +
             (line(ctx, TEXTS, 'sips.missed.none', period=period_words(q.period, ctx.language)),))
     rows = tuple({'date': figure(person, 'payment_date', on, 'date'), 'amount': figure(person, 'sip_amount', amount)}

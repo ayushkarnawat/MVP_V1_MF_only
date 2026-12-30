@@ -6,7 +6,8 @@ from uuid import UUID
 from pydantic import Field
 
 from app.models.reference import Scheme
-from app.services.analytics.ter import _weighted_ter_for_holdings
+from app.models.enums import PlanType
+from app.services.analytics.ter import _direct_ter_gaps, _latest_ter_for_scheme, _weighted_ter_for_holdings
 from app.services.dashboard.schemas import not_counted_funds
 from app.services.mira.errors import MiraError
 from app.services.mira.registry import skill
@@ -41,6 +42,31 @@ def expense(ctx, q):
     return packed(ctx, scope, 'costs.expense',
         (figure(scope, 'annual_cost', Decimal(page.cost_1y)), figure(scope, 'expense', Decimal(page.weighted_ter), 'pct')),
         missing=missing, dates={'reference': page.reference_period} if page.reference_period else {})
+
+
+@skill(key='costs.regular_vs_direct', pack='costs', version=1, inputs=PackIn, consent='mira', card='mf-overview-glance',
+       examples=examples('what my regular plans cost me extra', 'Regular plan ka extra kharch'),
+       covers='The yearly cost difference between the regular plans held and the direct plans of the same funds; total costs are costs.expense.')
+def regular_vs_direct(ctx, q):
+    scope = pack_scope(ctx, q)
+    holdings = [row for row in stored_holdings(ctx, scope) if q.fund is None or row.scheme_id == str(q.fund)]
+    if not holdings:
+        return packed(ctx, scope, 'costs.regular_vs_direct')
+    missing = missing_lines(ctx, scope, not_counted_funds(holdings))
+    regular = [row for row in holdings if row.plan_type == PlanType.REGULAR]
+    if not regular:
+        return packed(ctx, scope, 'costs.regular_vs_direct', (figure(scope, 'kind', PlanType.DIRECT.value, 'text'),), missing=missing)
+    ters = {row.scheme_id: ter for row in regular if (ter := _latest_ter_for_scheme(ctx.db, UUID(row.scheme_id)))}
+    # A fund held in both plans is left out of the page's gap; here only its regular part counts.
+    gaps = _direct_ter_gaps(ctx.db, regular, ters, held=PlanType.REGULAR)
+    counted = [row for row in regular if row.scheme_id in gaps and row.current_value is not None]
+    if len(counted) < len(regular):
+        missing += (line(ctx, TEXTS, 'costs.missing', years=str(ctx.today.year)),)
+    if not counted:
+        return packed(ctx, scope, 'costs.regular_vs_direct', missing=missing)
+    extra = sum((Decimal(row.current_value) * gaps[row.scheme_id] / 100 for row in counted), Decimal('0')).quantize(Decimal('0.01'))
+    return packed(ctx, scope, 'costs.regular_vs_direct', (figure(scope, 'extra', extra),), missing=missing,
+                  dates={'reference': max(ters[row.scheme_id][1] for row in counted)})
 
 
 @skill(key='costs.exit_load_today', pack='costs', version=1, inputs=ExitIn, consent='mira', card='mf-tax-working',

@@ -265,7 +265,7 @@ def test_ready_results_agree_with_page_and_have_their_own_sentence(ready_family,
 def test_ready_agreement_walks_every_unblocked_a4_registry_entry():
     from app.services.mira.registry import all_skills
     packs = {'portfolio', 'fund', 'sips', 'overlap', 'costs', 'tax'}
-    assert {s.key for s in all_skills() if s.pack in packs} - {'portfolio.money_in_out', 'costs.regular_vs_direct'} == set(READY_KEYS)
+    assert {s.key for s in all_skills() if s.pack in packs} - {'portfolio.money_in_out', 'costs.regular_vs_direct', 'circle.points'} == set(READY_KEYS)
 
 
 def test_money_in_out_matches_page_when_payment_is_reversed(sample_family):
@@ -711,4 +711,76 @@ def test_each_a4_sentence_is_approved_and_verifiable(language, key, fields):
     result = SkillResult(figures, {}, (), key, {}, None)
     text = result_sentences(result, language)
     assert text, key
-    assert not verify([SentenceBlock(type='sentence', text=t, plain=t) for t in text], [result])
+    assert not verify([SentenceBlock(type='sentence', text=t, plain=t.replace('**', '')) for t in text], [result])
+
+
+def _plan_family(ctx, *, regular=True, regular_ter='1.50', direct_ter='0.50', direct_month=date(2026, 11, 1)):
+    from app.models.enums import PlanType, SchemePlanType
+    from app.models.reference import SchemeTer
+    held = ctx.db.query(Scheme).first()
+    held.amc_name, held.base_name = 'Invented AMC', 'Invented Trial Fund'
+    held.plan_type = SchemePlanType.REGULAR if regular else SchemePlanType.DIRECT
+    for folio in ctx.db.query(Folio).filter_by(scheme_id=held.id):
+        folio.plan_type = PlanType.REGULAR if regular else PlanType.DIRECT
+    direct = Scheme(name='Invented Trial Fund', base_name='Invented Trial Fund', amc_name='Invented AMC',
+                    sebi_category=held.sebi_category, plan_type=SchemePlanType.DIRECT)
+    ctx.db.add(direct)
+    ctx.db.flush()
+    ctx.db.add(SchemeTer(scheme_id=held.id, reference_period=date(2026, 11, 1), ter_value=Decimal(regular_ter)))
+    if regular:
+        ctx.db.add(SchemeTer(scheme_id=direct.id, reference_period=direct_month, ter_value=Decimal(direct_ter)))
+    ctx.db.flush()
+
+
+def test_regular_plans_cost_the_gap_to_their_direct_twin(sample_family):
+    from app.services.mira.skills.shared import stored_holdings
+    from app.services.mira.skills.base import MemberIn, scope_for
+    ctx = sample_family
+    _plan_family(ctx)
+    held = sum(Decimal(row.current_value) for row in stored_holdings(ctx, scope_for(ctx, MemberIn(member_id=None))))
+    result = run(ctx, 'costs.regular_vs_direct')
+    assert values(result)['extra'] == (held / 100).quantize(Decimal('0.01'))
+
+
+@pytest.mark.parametrize('kwargs', [{'direct_month': date(2026, 9, 1)}, {'direct_ter': '1.50'}])
+def test_regular_plan_without_an_honest_gap_is_missing_not_zero(sample_family, kwargs):
+    ctx = sample_family
+    _plan_family(ctx, **kwargs)
+    result = run(ctx, 'costs.regular_vs_direct')
+    assert 'extra' not in values(result) and result.missing
+
+
+def test_all_direct_plans_say_so(sample_family):
+    from app.services.mira.compose import result_sentences
+    _plan_family(sample_family, regular=False)
+    result = run(sample_family, 'costs.regular_vs_direct')
+    assert any('direct plans' in text for text in result_sentences(result, 'en'))
+
+
+def test_no_missed_sip_is_said_plainly_and_not_as_no_sip(sample_family):
+    ctx = sample_family
+    add_sip(ctx, months=(10, 11, 12))
+    texts = ' '.join(run(ctx, 'sips.missed').missing)
+    assert 'missed so far' in texts and 'no running SIP' not in texts
+
+
+def test_a_sold_out_folio_neither_blocks_nor_adds_misses(sample_family):
+    ctx = sample_family
+    add_sip(ctx, months=(10, 11, 12))
+    held = ctx.db.query(Folio).first()
+    scheme = Scheme(name='Invented Sold Fund', amc_name='Invented AMC', sebi_category='Other')
+    ctx.db.add(scheme)
+    ctx.db.flush()
+    sold = Folio(household_member_id=held.household_member_id, scheme_id=scheme.id, folio_number='SOLD-1',
+                 folio_key='SOLD1', plan_type=held.plan_type)
+    ctx.db.add(sold)
+    ctx.db.flush()
+    source = ctx.db.query(Transaction).first().import_id
+    for month in (1, 2, 3):
+        ctx.db.add(Transaction(folio_id=sold.id, import_id=source, type=TransactionType.PURCHASE_SIP,
+                               date=date(2024, month, 5), amount=Decimal('50'), units=Decimal('5'), nav=Decimal('10')))
+    ctx.db.add(Transaction(folio_id=sold.id, import_id=source, type=TransactionType.REDEMPTION,
+                           date=date(2024, 3, 31), amount=Decimal('150'), units=Decimal('15'), nav=Decimal('10')))
+    ctx.db.flush()
+    whole = run(ctx, 'sips.missed')
+    assert 'missed_count' not in values(whole) and 'missed so far' in ' '.join(whole.missing)

@@ -1,6 +1,6 @@
 """Stored fund page figures, without substituting missing values."""
 import asyncio
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID

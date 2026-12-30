@@ -153,9 +153,9 @@ from uuid import UUID
 
 from pydantic import Field, field_validator
 
-from app.models.enums import BenchmarkIndex, Relationship
+from app.models.enums import Relationship
 from app.models.user import HouseholdMember
-from app.services.dashboard.cash_flow import compute_cash_flow
+from app.services.analytics.investment_withdrawal import compute_investment_withdrawal
 from app.services.home.allocation import load_allocation
 from app.services.home.benchmarks import load_cap_mix, recommend_benchmark, HOME_BENCHMARKS
 from app.services.mira.errors import MiraError
@@ -300,12 +300,12 @@ class CashFlowIn(MemberIn):
        covers='Totals recorded external cash flows over all statement history; market movements are portfolio.change_explained.')
 def money_in_out(ctx, q):
     scope = pack_scope(ctx, q)
-    page = compute_cash_flow(ctx.db, list(scope.member_ids))
-    if q.period:
-        page = [row for row in page if row.date.isoformat()[:7] == q.period]
-    figures = (figure(scope, 'put_in', sum((Decimal(row.amount) for row in page if row.direction == 'debit'), Decimal('0'))),
-               figure(scope, 'taken_out', sum((Decimal(row.amount) for row in page if row.direction == 'credit'), Decimal('0'))),
-               figure(scope, 'since', min(row.date for row in page), 'date')) if page else ()
+    page = asyncio.run(compute_investment_withdrawal(ctx.db, list(scope.member_ids), stored_only=True))
+    months = [bucket for bucket in page.monthly if q.period in (None, bucket.period) and bucket.entries]
+    put_in, taken_out = ((months[0].invested, months[0].withdrawn) if q.period and months
+                         else (page.total_invested, page.total_withdrawn))
+    figures = (figure(scope, 'put_in', Decimal(put_in)), figure(scope, 'taken_out', Decimal(taken_out)),
+               figure(scope, 'since', min(entry.date for bucket in months for entry in bucket.entries), 'date')) if months else ()
     if figures and q.period:
         figures += (figure(scope, 'period', period_words(q.period, ctx.language), 'text'),)
     return packed(ctx, scope, 'portfolio.money_in_out', figures, missing=missing_lines(ctx, scope), card='mf-overview-glance')

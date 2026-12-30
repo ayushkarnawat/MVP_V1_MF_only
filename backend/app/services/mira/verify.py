@@ -47,6 +47,22 @@ def _figure_problem(value: str, caption: str, figures: tuple[Figure, ...]) -> st
     return 'value'
 
 
+def _row_problem(row, results: list[SkillResult], figures: tuple[Figure, ...]) -> str | None:
+    """A table row is one row of one result: its name, its value and its cells belong together."""
+    if row.value is None:
+        return None
+    for result in results:
+        for source in (item for group in result.rows.values() for item in group):
+            texts = {show(f.value, f.unit, lang) for f in source.values() for lang in ('en', 'hi')}
+            name = source.get('name')
+            names = {show(name.value, name.unit, lang) for lang in ('en', 'hi')} if name else {f.owner for f in source.values()}
+            subs = {f.owner + (' · ' + f.period if f.period else '') for f in source.values()
+                    if row.value in (show(f.value, f.unit, 'en'), show(f.value, f.unit, 'hi'))}
+            if row.label in names and row.value in texts and (row.sub or '') in subs and set(row.cells or ()) <= texts:
+                return None
+    return _figure_problem(row.value, row.label + '\n' + (row.sub or ''), figures)
+
+
 _VISIBLE = {'text', 'plain', 'caption', 'label', 'sub', 'title', 'small', 'mark_text', 'head', 'cells',
             'check', 'value', 'shown', 'x', 'y', 'y2', 'amount', 'subtitle', 'toast'}
 
@@ -82,7 +98,7 @@ def verify(blocks: list[Block], results: list[SkillResult], *, ask: Ask | None =
     allowed |= {text.replace('**', '') for text in tuple(allowed)}
     shown = {show(f.value, f.unit, lang) for f in figures for lang in ('en', 'hi')}
     known_numbers = set().union(*(_numbers(text) for text in shown),
-                                *(_numbers(f.period or '') for f in figures))
+                                *(_numbers((f.period or '') + ' ' + f.owner) for f in figures))
     problems = []
     for index, block in enumerate(blocks):
         # Scan every visible field, including accessibility text and quoted document values.
@@ -96,11 +112,9 @@ def verify(blocks: list[Block], results: list[SkillResult], *, ask: Ask | None =
             code = _figure_problem(block.value, block.caption or '', figures)
         elif block.type == 'rows':
             for row in block.rows:
-                if row.value is not None:
-                    caption = row.label + '\n' + (row.sub or '')
-                    issue = _figure_problem(row.value, caption, figures)
-                    if issue:
-                        problems.append(Problem(issue, index))
+                issue = _row_problem(row, results, figures)
+                if issue:
+                    problems.append(Problem(issue, index))
         elif block.type in ('sentence', 'missing'):
             if block.plain != block.text.replace('**', ''):
                 problems.append(Problem('plain', index))
