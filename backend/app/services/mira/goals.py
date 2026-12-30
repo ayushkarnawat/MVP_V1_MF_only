@@ -1,0 +1,298 @@
+"""Goal parsing, storage, and 6% inflation projection (B5)."""
+import calendar
+import re
+from datetime import date, datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.models.mira import MiraGoalProfile
+from app.models.user import User
+from app.services.dashboard.member_details import require_member
+from app.services.mira.dates import today_ist
+from app.services.mira.errors import MiraError
+from app.services.mira.money_text import day, rupees
+from app.services.mira.resolve import read_amounts, read_periods
+from app.services.mira.schemas import Goal, GoalAsk, GoalDraft, GoalKind, Lang, Row
+from app.services.mira.status import load_status
+from app.services.mira.templates import say, sentences
+
+NON_MOVABLE_KINDS: frozenset[str] = frozenset({'college', 'retirement', 'parents'})
+
+_PRIMARY_GOAL_MAP: dict[str, tuple[GoalKind, str]] = {
+    'retirement': ('retirement', 'Retirement'),
+    'childrens_education': ('college', "Children's education"),
+    'buy_home': ('home', 'House'),
+}
+
+_KIND_KEYWORDS: tuple[tuple[GoalKind, tuple[str, ...]], ...] = (
+    ('college', ('college', 'university', 'education', 'school', 'degree', 'study', 'studies', 'padhai', 'कॉलेज', 'पढ़ाई', 'स्कूल')),
+    ('retirement', ('retirement', 'retire', 'pension', 'stop work', 'रिटायरमेंट', 'सेवानिवृत्ति')),
+    ('home', ('house', 'home', 'flat', 'apartment', 'ghar', 'makaan', 'घर', 'मकान', 'फ्लैट')),
+    ('car', ('car', 'vehicle', 'bike', 'gaadi', 'कार', 'गाड़ी')),
+    ('wedding', ('wedding', 'marriage', 'shaadi', 'shadi', 'शादी', 'विवाह')),
+    ('business', ('business', 'startup', 'shop', 'bakery', 'व्यापार', 'बिजनेस')),
+    ('career_break', ('career break', 'sabbatical')),
+    ('job_loss', ('job loss', 'emergency')),
+    ('trip', ('trip', 'travel', 'vacation', 'holiday', 'tour', 'यात्रा', 'घूमने')),
+)
+
+_YEAR_RE = re.compile(
+    r'(?:(?:by|in|before|till|until)\s+)?\b((?:19|20)\d{2})\b(?:\s*(?:mein|me|tak|में|तक))?',
+    re.I,
+)
+_REL_YEARS_RE = re.compile(
+    r'(?:(?:in|within|after)\s+)?(\d+(?:\.\d+)?)\s*(?:years?|yrs?|saal|साल|वर्ष)(?:\s*(?:mein|me|baad|में|बाद))?',
+    re.I,
+)
+_AMOUNT_SPAN_RE = re.compile(
+    r'(?:(?:around|about|roughly|for|worth)\s+)?'
+    r'(?:[-−]?\s*(?:₹|rs\.?|inr|रु\.?|रुपये)?\s*'
+    r'(?:\d+(?:,\d+)*(?:\.\d+)?|dedh|डेढ़|pachas|पचास)\s*'
+    r'(?:lakhs?|lacs?|crores?|cr|thousand|haza?ar|k|लाख|करोड़|हज़ार|हजार)?)'
+    r'(?:\s*(?:mein|me|ka|ki|ke|में|का|की|के))?',
+    re.I,
+)
+
+
+def is_movable(kind: str) -> bool:
+    return kind not in NON_MOVABLE_KINDS
+
+
+def cost_by_then(amount: Decimal, years: Decimal | int | float) -> Decimal:
+    """Project `amount` forward at 6% a year, rounded half-up to two decimal places."""
+    exponent = Decimal(str(years))
+    factor = Decimal('1.06') ** exponent
+    return (Decimal(amount) * factor).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
+def _text(key: str, language: Lang, **slots) -> str:
+    if key in sentences():
+        return say(key, language, **slots)
+    return key
+
+
+def _add_years(base: date, years_val: float) -> date:
+    whole = int(years_val)
+    extra_months = round((years_val - whole) * 12)
+    total_months = base.month - 1 + whole * 12 + extra_months
+    year = base.year + total_months // 12
+    month = total_months % 12 + 1
+    dom = min(base.day, calendar.monthrange(year, month)[1])
+    return date(year, month, dom)
+
+
+def _classify_kind(text: str) -> GoalKind:
+    lowered = text.casefold()
+    for kind, keywords in _KIND_KEYWORDS:
+        if any(re.search(r'(?<!\w)' + re.escape(kw) + r'(?!\w)', lowered) for kw in keywords):
+            return kind
+    if re.search(r'\bparents\b', lowered) and not re.search(r'\btake\b.*\bparents\b', lowered):
+        return 'parents'
+    return 'own'
+
+
+def _clean_name(raw: str) -> str:
+    cleaned = _YEAR_RE.sub(' ', raw)
+    cleaned = _REL_YEARS_RE.sub(' ', cleaned)
+    cleaned = _AMOUNT_SPAN_RE.sub(' ', cleaned)
+    cleaned = re.sub(r'[,.;:!?]+', ' ', cleaned)
+    cleaned = re.sub(r'^\s*(?:i|we)?\s*(?:want|need|would like|plan|am saving|are saving|saving|save)?\s*(?:to|for)?\s+', ' ', cleaned, flags=re.I)
+    cleaned = re.sub(r'\b(?:around|about|roughly|costs?|costing|by|in|for|worth|money|ke liye|ka|ki|ke|mein|me|के लिए|में)\s*$', ' ', cleaned, flags=re.I)
+    cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+    if not cleaned:
+        return ''
+    return cleaned[0].upper() + cleaned[1:48]
+
+
+def _format_amount(value: Decimal) -> str:
+    if value == value.to_integral_value():
+        return str(value.quantize(Decimal('1')))
+    return format(value.normalize(), 'f')
+
+
+def read_goal(text: str, today: date | None = None, *, draft: GoalDraft | None = None, language: Lang = 'en') -> GoalDraft:
+    """Parse a goal description, merge with an optional draft, and ask for any missing piece."""
+    today = today or today_ist()
+    name = draft.name if draft and draft.name else ''
+    kind: GoalKind = draft.kind if draft and draft.name else 'own'
+    amount_today: str | None = draft.amount_today if draft else None
+    target_date: str | None = draft.target_date if draft else None
+    past_year: int | None = None
+
+    amounts = [a.value for a in read_amounts(text) if a.value > 0]
+    if amounts:
+        amount_today = _format_amount(amounts[0])
+
+    periods = read_periods(text, today)
+    if periods and re.search(r'\b\d{4}-\d{2}-\d{2}\b', text):
+        candidate = periods[0].end
+        if candidate < today:
+            past_year = candidate.year
+        else:
+            target_date = candidate.isoformat()
+    else:
+        year_match = _YEAR_RE.search(text)
+        if year_match:
+            year = int(year_match.group(1))
+            if year < today.year:
+                past_year = year
+            else:
+                target_date = date(year, 12, 31).isoformat()
+        else:
+            rel_match = _REL_YEARS_RE.search(text)
+            if rel_match:
+                yrs = float(rel_match.group(1))
+                if yrs <= 0:
+                    past_year = today.year
+                else:
+                    target_date = _add_years(today, yrs).isoformat()
+
+    if not name:
+        extracted = _clean_name(text)
+        if extracted:
+            name = extracted
+            kind = _classify_kind(text)
+
+    if not name:
+        return GoalDraft(kind='own', name='', amount_today=amount_today, target_date=target_date, rows=[],
+                         ask=GoalAsk(text=say('goal.ask.what', language), options=[]))
+
+    if amount_today is None:
+        opts = ['5 लाख', '10 लाख', '25 लाख'] if language == 'hi' else ['5 lakh', '10 lakh', '25 lakh']
+        return GoalDraft(kind=kind, name=name, amount_today=None, target_date=target_date, rows=[],
+                         ask=GoalAsk(text=say('goal.ask.how_much', language), options=opts))
+
+    if past_year is not None and target_date is None:
+        return GoalDraft(kind=kind, name=name, amount_today=amount_today, target_date=None, rows=[],
+                         ask=GoalAsk(text=say('goal.past_year', language, year=past_year), options=[]))
+
+    if target_date is None:
+        opts = ['2 साल में', '4 साल में', '7 साल में'] if language == 'hi' else ['in 2 years', 'in 4 years', 'in 7 years']
+        return GoalDraft(kind=kind, name=name, amount_today=amount_today, target_date=None, rows=[],
+                         ask=GoalAsk(text=say('goal.ask.by_when', language), options=opts))
+
+    target_dt = date.fromisoformat(target_date)
+    years_dec = max(Decimal('0'), Decimal(str((target_dt - today).days)) / Decimal('365.25'))
+    projected = cost_by_then(Decimal(amount_today), years_dec)
+    rows = [
+        Row(label=_text('goal.row.cost_today', language), value=rupees(amount_today)),
+        Row(label=_text('goal.row.when', language), value=day(target_dt, language)),
+        Row(label=_text('goal.row.cost_by_then', language), value=rupees(projected)),
+    ]
+    return GoalDraft(kind=kind, name=name, amount_today=amount_today, target_date=target_date, rows=rows, ask=None)
+
+
+def _to_goal(row: MiraGoalProfile) -> Goal:
+    return Goal(
+        id=str(row.id),
+        kind=row.goal,  # type: ignore[arg-type]
+        name=row.name,
+        amount_today=_format_amount(row.amount) if row.amount is not None else None,
+        target_date=row.target_date.isoformat() if row.target_date is not None else None,
+        movable=is_movable(row.goal),
+        on=bool(row.included),
+    )
+
+
+def list_goals(db: Session, user: User, member_id: str | None = None) -> list[Goal]:
+    language = load_status(db, user).language
+    parsed_member: UUID | None = None
+    if member_id is not None:
+        try:
+            parsed_member = UUID(str(member_id))
+            require_member(db, user.id, parsed_member)
+        except (ValueError, HTTPException):
+            raise MiraError('not_found', language) from None
+
+    stmt = select(MiraGoalProfile).where(MiraGoalProfile.user_id == user.id, MiraGoalProfile.goal != 'about_me')
+    if parsed_member is not None:
+        stmt = stmt.where(MiraGoalProfile.member_id == parsed_member)
+    rows = list(db.scalars(stmt.order_by(MiraGoalProfile.updated_at, MiraGoalProfile.id)))
+
+    if not rows and parsed_member is None and user.primary_goals:
+        # First offers come from users.primary_goals when no goals exist yet.
+        has_any = db.scalar(select(MiraGoalProfile.id).where(MiraGoalProfile.user_id == user.id))
+        if has_any is None:
+            for pg in user.primary_goals:
+                mapped = _PRIMARY_GOAL_MAP.get(pg)
+                if mapped is None:
+                    continue
+                kind, label = mapped
+                row = MiraGoalProfile(
+                    user_id=user.id,
+                    goal=kind,
+                    name=label,
+                    amount=None,
+                    target_date=None,
+                    movable=is_movable(kind),
+                    included=True,
+                )
+                db.add(row)
+                rows.append(row)
+            if rows:
+                db.flush()
+
+    return [_to_goal(r) for r in rows]
+
+
+def save_goals(db: Session, user: User, goals: list[Goal]) -> list[Goal]:
+    language = load_status(db, user).language
+    existing = {
+        row.id: row
+        for row in db.scalars(select(MiraGoalProfile).where(MiraGoalProfile.user_id == user.id, MiraGoalProfile.goal != 'about_me'))
+    }
+    now = datetime.now(timezone.utc)
+    kept_ids: set[UUID] = set()
+    result_rows: list[MiraGoalProfile] = []
+
+    for item in goals:
+        amount = Decimal(item.amount_today) if item.amount_today is not None else None
+        target_dt = date.fromisoformat(item.target_date) if item.target_date is not None else None
+        movable = is_movable(item.kind)
+
+        if item.id.startswith('new-'):
+            row = MiraGoalProfile(
+                id=uuid4(),
+                user_id=user.id,
+                goal=item.kind,
+                name=item.name,
+                amount=amount,
+                target_date=target_dt,
+                movable=movable,
+                included=item.on,
+                updated_at=now,
+            )
+            db.add(row)
+            result_rows.append(row)
+            kept_ids.add(row.id)
+            continue
+
+        try:
+            gid = UUID(item.id)
+        except ValueError:
+            raise MiraError('not_found', language) from None
+
+        row = existing.get(gid)
+        if row is None:
+            # Either unknown or belongs to another household: refuse with not_found.
+            raise MiraError('not_found', language)
+        row.goal = item.kind
+        row.name = item.name
+        row.amount = amount
+        row.target_date = target_dt
+        row.movable = movable
+        row.included = item.on
+        row.updated_at = now
+        result_rows.append(row)
+        kept_ids.add(gid)
+
+    for gid in list(existing):
+        if gid not in kept_ids:
+            db.execute(delete(MiraGoalProfile).where(MiraGoalProfile.id == gid, MiraGoalProfile.user_id == user.id))
+
+    db.flush()
+    return [_to_goal(r) for r in result_rows]
