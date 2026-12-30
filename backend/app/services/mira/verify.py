@@ -5,9 +5,11 @@ from decimal import Decimal, InvalidOperation
 
 from app.services.mira.compose import all_figures, result_sentences
 from app.services.mira.money_text import show
-from app.services.mira.schemas import Block
+from app.services.mira.schemas import Ask, Block
 from app.services.mira.skills.base import Figure, SkillResult
+from app.services.mira.templates import say
 from app.services.mira.templates.common import TEXTS as COMMON
+from app.services.mira.templates.working import TEXTS as LABELS
 
 
 @dataclass(frozen=True)
@@ -32,7 +34,12 @@ def _figure_problem(value: str, caption: str, figures: tuple[Figure, ...]) -> st
     by_period = [f for f in by_owner if (f.period or '') == period]
     if not by_period:
         return 'period'
-    if any(value == show(f.value, f.unit, lang) for f in by_period for lang in ('en', 'hi')):
+    matching = [f for f in by_period if any(value == show(f.value, f.unit, lang) for lang in ('en', 'hi'))]
+    if matching:
+        label, separator, _ = caption.partition('\n')
+        if not separator or not any(label in LABELS.get('figure.' + f.key, {}).get(lang, ())
+                                    for f in matching for lang in ('en', 'hi')):
+            return 'label'
         return None
     numeric = _number(value)
     if numeric is not None and any(isinstance(f.value, Decimal) and f.value == numeric for f in by_period):
@@ -40,34 +47,66 @@ def _figure_problem(value: str, caption: str, figures: tuple[Figure, ...]) -> st
     return 'value'
 
 
-def verify(blocks: list[Block], results: list[SkillResult]) -> list[Problem]:
+_VISIBLE = {'text', 'plain', 'caption', 'label', 'sub', 'title', 'small', 'mark_text', 'head', 'cells',
+            'check', 'value', 'shown', 'x', 'y', 'y2', 'amount', 'subtitle', 'toast'}
+
+
+def _visible(value, field: str = ''):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from _visible(item, key)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _visible(item, field)
+    elif isinstance(value, str) and field in _VISIBLE:
+        yield value
+
+
+def _numbers(text: str) -> set[Decimal]:
+    text = text.translate(str.maketrans('०१२३४५६७८९', '0123456789'))
+    return {Decimal(n.replace(',', '').replace('−', '-')) for n in
+            re.findall(r'[−-]?\d[\d,]*(?:\.\d+)?', text)}
+
+
+def verify(blocks: list[Block], results: list[SkillResult], *, ask: Ask | None = None) -> list[Problem]:
     figures = tuple(f for result in results for f in all_figures(result))
     allowed = {text for row in COMMON.values() for versions in row.values() for text in versions if '{' not in text}
+    allowed.update(say('talk.fallback', lang) for lang in ('en', 'hi'))
     allowed.update(text for result in results for text in result.missing)
-    # Enumerate all approved sentence versions; variant choice is not a numerical fact.
+    if ask:
+        allowed.add(ask.text)
     for result in results:
         for lang in ('en', 'hi'):
             for version in ['', *(str(n) for n in range(30))]:
                 allowed.update(result_sentences(result, lang, version))
+    allowed |= {text.replace('**', '') for text in tuple(allowed)}
     shown = {show(f.value, f.unit, lang) for f in figures for lang in ('en', 'hi')}
+    known_numbers = set().union(*(_numbers(text) for text in shown),
+                                *(_numbers(f.period or '') for f in figures))
     problems = []
     for index, block in enumerate(blocks):
+        # Scan every visible field, including accessibility text and quoted document values.
+        if any(text not in allowed and not _numbers(text) <= known_numbers
+               for text in _visible(block.model_dump())):
+            problems.append(Problem('value', index))
         code = None
         if block.type == 'figure':
+            if block.plain not in (block.value, (block.caption or '') + ': ' + block.value):
+                problems.append(Problem('plain', index))
             code = _figure_problem(block.value, block.caption or '', figures)
         elif block.type == 'rows':
             for row in block.rows:
                 if row.value is not None:
-                    issue = _figure_problem(row.value, row.sub or '', figures)
+                    caption = row.label + '\n' + (row.sub or '')
+                    issue = _figure_problem(row.value, caption, figures)
                     if issue:
                         problems.append(Problem(issue, index))
         elif block.type in ('sentence', 'missing'):
+            if block.plain != block.text.replace('**', ''):
+                problems.append(Problem('plain', index))
             text = block.text
             if text not in allowed:
-                amounts = re.findall(r'[−-]?₹[\d,]+(?:\.\d+)?|[−-]?\d+(?:\.\d+)?%', text)
-                if any(amount not in shown for amount in amounts):
-                    code = 'value'
-                elif figures and not any(f.owner.casefold() in text.casefold() for f in figures):
+                if figures and not any(f.owner.casefold() in text.casefold() for f in figures):
                     code = 'owner'
                 else:
                     code = 'text'
