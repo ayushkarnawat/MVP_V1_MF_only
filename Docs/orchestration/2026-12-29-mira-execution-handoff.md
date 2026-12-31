@@ -187,6 +187,7 @@ The same way as Rule Radar and the AMC pipelines. **This replaces "one Opus revi
 3. **No second Opus review** (owner, 31 December 2026: "lets skip the second opus review"). Each run of repairs is still checked once before it is merged, and all tests still run.
 4. The rest of T7 (security review, full test suites, the record files) and everything else that staging needs.
 5. Tell the owner that everything is done. **Then stop.** Do not write, offer or start the staging guide.
+   **With the guide and the prompt, remind the owner to send the checker folder** `C:\Users\Dell\mira-data\checker` to the manager by USB or Drive (owner's request, 31 December; steps in `2026-12-31-mira-checker-hand-over.md`).
 6. **Only on the owner's word:** write the guide (read `deploy-guide-standing-lessons.md` first), commit and push it with everything else the other laptop needs, and give the owner ONE copy-paste prompt in the chat for the manager's Claude.
 
 The manager stages from **another laptop**: whatever is only here does not exist for them. Before the prompt goes out, check from a fresh clone of GitHub that the guide, the tag, the scripts and the fingerprints are there. The model files are too big for git: they need a GitHub release, and **uploading to a release needs its own yes from the owner**. The files marked "on this laptop only" above stay here.
