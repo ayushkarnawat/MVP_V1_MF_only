@@ -2,7 +2,7 @@
 import calendar
 import re
 from datetime import date, datetime, timezone
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -40,14 +40,50 @@ _KIND_KEYWORDS: tuple[tuple[GoalKind, tuple[str, ...]], ...] = (
     ('trip', ('trip', 'travel', 'vacation', 'holiday', 'tour', 'यात्रा', 'घूमने')),
 )
 
+_HINDI_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
+_NUMBER_WORDS: dict[str, str] = {
+    'ek': '1', 'one': '1', 'एक': '1',
+    'do': '2', 'two': '2', 'दो': '2',
+    'teen': '3', 'three': '3', 'तीन': '3',
+    'char': '4', 'chaar': '4', 'four': '4', 'चार': '4',
+    'paanch': '5', 'panch': '5', 'five': '5', 'पाँच': '5', 'पांच': '5',
+    'chhe': '6', 'chhah': '6', 'six': '6', 'छह': '6',
+    'saat': '7', 'seven': '7', 'सात': '7',
+    'aath': '8', 'eight': '8', 'आठ': '8',
+    'nau': '9', 'nine': '9', 'नौ': '9',
+    'das': '10', 'ten': '10', 'दस': '10',
+    'gyarah': '11', 'eleven': '11', 'ग्यारह': '11',
+    'barah': '12', 'twelve': '12', 'बारह': '12',
+    'pandrah': '15', 'fifteen': '15', 'पंद्रह': '15',
+    'atharah': '18', 'eighteen': '18', 'अठारह': '18',
+    'bees': '20', 'twenty': '20', 'बीस': '20',
+    'pachchis': '25', 'पच्चीस': '25',
+    'tees': '30', 'thirty': '30', 'तीस': '30',
+    'dedh': '1.5', 'डेढ़': '1.5',
+    'dhai': '2.5', 'ढाई': '2.5',
+}
+_TIME_UNIT_LOOKAHEAD = r'(?=\s+(?:years?|yrs?|saal|साल|वर्ष|months?|mos?|mahine|mahina|महीने|महीना)(?!\w))'
+_WORD_NUM_RE = re.compile(
+    r'(?<!\w)(' + '|'.join(re.escape(w) for w in sorted(_NUMBER_WORDS, key=len, reverse=True)) + r')' + _TIME_UNIT_LOOKAHEAD,
+    re.I,
+)
 _YEAR_RE = re.compile(
     r'(?:(?:by|in|before|till|until)\s+)?\b((?:19|20)\d{2})\b(?:\s*(?:mein|me|tak|में|तक))?',
+    re.I,
+)
+_NEXT_YEAR_RE = re.compile(
+    r'(?:next\s+year|agle\s+saal|अगले\s+साल)(?:\s*(?:mein|me|tak|में|तक))?',
     re.I,
 )
 _REL_YEARS_RE = re.compile(
     r'(?:(?:in|within|after)\s+)?(\d+(?:\.\d+)?)\s*(?:years?|yrs?|saal|साल|वर्ष)(?:\s*(?:mein|me|baad|में|बाद))?',
     re.I,
 )
+_REL_MONTHS_RE = re.compile(
+    r'(?:(?:in|within|after)\s+)?(\d+(?:\.\d+)?)\s*(?:months?|mos?|mahine|mahina|महीने|महीना)(?:\s*(?:mein|me|baad|में|बाद))?',
+    re.I,
+)
+_BARE_NUMBER_RE = re.compile(r'(?<![\w.])(\d{1,3}(?:,\d{2,3})+|\d+(?:\.\d+)?)(?![\w.])')
 _AMOUNT_SPAN_RE = re.compile(
     r'(?:(?:around|about|roughly|for|worth)\s+)?'
     r'(?:[-−]?\s*(?:₹|rs\.?|inr|रु\.?|रुपये)?\s*'
@@ -75,14 +111,23 @@ def _text(key: str, language: Lang, **slots) -> str:
     return key
 
 
-def _add_years(base: date, years_val: float) -> date:
-    whole = int(years_val)
-    extra_months = round((years_val - whole) * 12)
-    total_months = base.month - 1 + whole * 12 + extra_months
+def _add_months(base: date, months: int) -> date:
+    total_months = base.month - 1 + months
     year = base.year + total_months // 12
     month = total_months % 12 + 1
     dom = min(base.day, calendar.monthrange(year, month)[1])
     return date(year, month, dom)
+
+
+def _add_years(base: date, years_val: float) -> date:
+    whole = int(years_val)
+    extra_months = round((years_val - whole) * 12)
+    return _add_months(base, whole * 12 + extra_months)
+
+
+def _normalize_goal_text(text: str) -> str:
+    norm = text.translate(_HINDI_DIGITS)
+    return _WORD_NUM_RE.sub(lambda m: _NUMBER_WORDS[m.group(1).casefold()], norm)
 
 
 def _classify_kind(text: str) -> GoalKind:
@@ -97,7 +142,9 @@ def _classify_kind(text: str) -> GoalKind:
 
 def _clean_name(raw: str) -> str:
     cleaned = _YEAR_RE.sub(' ', raw)
+    cleaned = _NEXT_YEAR_RE.sub(' ', cleaned)
     cleaned = _REL_YEARS_RE.sub(' ', cleaned)
+    cleaned = _REL_MONTHS_RE.sub(' ', cleaned)
     cleaned = _AMOUNT_SPAN_RE.sub(' ', cleaned)
     cleaned = re.sub(r'[,.;:!?]+', ' ', cleaned)
     cleaned = re.sub(r'^\s*(?:i|we)?\s*(?:want|need|would like|plan|am saving|are saving|saving|save)?\s*(?:to|for)?\s+', ' ', cleaned, flags=re.I)
@@ -114,48 +161,104 @@ def _format_amount(value: Decimal) -> str:
     return format(value.normalize(), 'f')
 
 
+def _parse_amount(raw: str | None, language: Lang) -> Decimal | None:
+    if raw is None:
+        return None
+    try:
+        val = Decimal(raw)
+    except (InvalidOperation, ValueError, TypeError):
+        raise MiraError('failed', language) from None
+    if not val.is_finite() or val < 0:
+        raise MiraError('failed', language)
+    return val
+
+
+def _parse_date(raw: str | None, language: Lang) -> date | None:
+    if raw is None:
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except (ValueError, TypeError):
+        raise MiraError('failed', language) from None
+
+
+def _bare_large_amount(norm: str, *, expecting_amount: bool) -> Decimal | None:
+    stripped = _YEAR_RE.sub(' ', norm)
+    stripped = _NEXT_YEAR_RE.sub(' ', stripped)
+    stripped = _REL_YEARS_RE.sub(' ', stripped)
+    stripped = _REL_MONTHS_RE.sub(' ', stripped)
+    for match in _BARE_NUMBER_RE.finditer(stripped):
+        token = match.group(1)
+        has_comma = ',' in token
+        val = Decimal(token.replace(',', ''))
+        if val <= 0:
+            continue
+        if has_comma or val >= Decimal('10000') or (expecting_amount and not (1900 <= val <= 2100)):
+            return val
+    return None
+
+
 def read_goal(text: str, today: date | None = None, *, draft: GoalDraft | None = None, language: Lang = 'en') -> GoalDraft:
     """Parse a goal description, merge with an optional draft, and ask for any missing piece."""
     today = today or today_ist()
+    if draft is not None:
+        _parse_amount(draft.amount_today, language)
+        _parse_date(draft.target_date, language)
     name = draft.name if draft and draft.name else ''
     kind: GoalKind = draft.kind if draft and draft.name else 'own'
     amount_today: str | None = draft.amount_today if draft else None
     target_date: str | None = draft.target_date if draft else None
     past_year: int | None = None
 
-    amounts = [a.value for a in read_amounts(text) if a.value > 0]
+    norm = _normalize_goal_text(text)
+    amounts = [a.value for a in read_amounts(norm) if a.value > 0]
+    if not amounts:
+        bare = _bare_large_amount(norm, expecting_amount=bool(draft and draft.amount_today is None))
+        if bare is not None:
+            amounts = [bare]
     if amounts:
         amount_today = _format_amount(amounts[0])
 
-    periods = read_periods(text, today)
-    if periods and re.search(r'\b\d{4}-\d{2}-\d{2}\b', text):
+    max_date = _add_years(today, 50)
+    periods = read_periods(norm, today)
+    if periods and re.search(r'\b\d{4}-\d{2}-\d{2}\b', norm):
         candidate = periods[0].end
         if candidate < today:
             past_year = candidate.year
-        else:
+        elif candidate <= max_date:
             target_date = candidate.isoformat()
     else:
-        year_match = _YEAR_RE.search(text)
+        year_match = _YEAR_RE.search(norm)
         if year_match:
             year = int(year_match.group(1))
             if year < today.year:
                 past_year = year
-            else:
+            elif year - today.year <= 50:
                 target_date = date(year, 12, 31).isoformat()
+        elif _NEXT_YEAR_RE.search(norm):
+            target_date = _add_years(today, 1).isoformat()
         else:
-            rel_match = _REL_YEARS_RE.search(text)
+            rel_match = _REL_YEARS_RE.search(norm)
             if rel_match:
                 yrs = float(rel_match.group(1))
                 if yrs <= 0:
                     past_year = today.year
-                else:
+                elif yrs <= 50:
                     target_date = _add_years(today, yrs).isoformat()
+            else:
+                rel_m_match = _REL_MONTHS_RE.search(norm)
+                if rel_m_match:
+                    mos = float(rel_m_match.group(1))
+                    if mos <= 0:
+                        past_year = today.year
+                    elif mos <= 600:
+                        target_date = _add_months(today, round(mos)).isoformat()
 
     if not name:
-        extracted = _clean_name(text)
+        extracted = _clean_name(norm)
         if extracted:
             name = extracted
-            kind = _classify_kind(text)
+            kind = _classify_kind(norm)
 
     if not name:
         return GoalDraft(kind='own', name='', amount_today=amount_today, target_date=target_date, rows=[],
@@ -208,33 +311,36 @@ def list_goals(db: Session, user: User, member_id: str | None = None) -> list[Go
         except (ValueError, HTTPException):
             raise MiraError('not_found', language) from None
 
-    stmt = select(MiraGoalProfile).where(MiraGoalProfile.user_id == user.id, MiraGoalProfile.goal != 'about_me')
+    stmt = select(MiraGoalProfile).where(
+        MiraGoalProfile.user_id == user.id,
+        MiraGoalProfile.goal.notin_(('about_me', 'list_saved')),
+    )
     if parsed_member is not None:
         stmt = stmt.where(MiraGoalProfile.member_id == parsed_member)
     rows = list(db.scalars(stmt.order_by(MiraGoalProfile.updated_at, MiraGoalProfile.id)))
 
     if not rows and parsed_member is None and user.primary_goals:
-        # First offers come from users.primary_goals when no goals exist yet.
-        has_any = db.scalar(select(MiraGoalProfile.id).where(MiraGoalProfile.user_id == user.id))
-        if has_any is None:
+        # First offers come from users.primary_goals only while the person has never saved a list.
+        has_saved = db.scalar(
+            select(MiraGoalProfile.id).where(MiraGoalProfile.user_id == user.id, MiraGoalProfile.goal != 'about_me')
+        )
+        if has_saved is None:
+            offers: list[Goal] = []
             for pg in user.primary_goals:
                 mapped = _PRIMARY_GOAL_MAP.get(pg)
                 if mapped is None:
                     continue
                 kind, label = mapped
-                row = MiraGoalProfile(
-                    user_id=user.id,
-                    goal=kind,
+                offers.append(Goal(
+                    id=f'new-{kind}',
+                    kind=kind,
                     name=label,
-                    amount=None,
+                    amount_today=None,
                     target_date=None,
                     movable=is_movable(kind),
-                    included=True,
-                )
-                db.add(row)
-                rows.append(row)
-            if rows:
-                db.flush()
+                    on=True,
+                ))
+            return offers
 
     return [_to_goal(r) for r in rows]
 
@@ -243,15 +349,20 @@ def save_goals(db: Session, user: User, goals: list[Goal]) -> list[Goal]:
     language = load_status(db, user).language
     existing = {
         row.id: row
-        for row in db.scalars(select(MiraGoalProfile).where(MiraGoalProfile.user_id == user.id, MiraGoalProfile.goal != 'about_me'))
+        for row in db.scalars(
+            select(MiraGoalProfile).where(
+                MiraGoalProfile.user_id == user.id,
+                MiraGoalProfile.goal.notin_(('about_me', 'list_saved')),
+            )
+        )
     }
     now = datetime.now(timezone.utc)
     kept_ids: set[UUID] = set()
     result_rows: list[MiraGoalProfile] = []
 
     for item in goals:
-        amount = Decimal(item.amount_today) if item.amount_today is not None else None
-        target_dt = date.fromisoformat(item.target_date) if item.target_date is not None else None
+        amount = _parse_amount(item.amount_today, language)
+        target_dt = _parse_date(item.target_date, language)
         movable = is_movable(item.kind)
 
         if item.id.startswith('new-'):
@@ -293,6 +404,19 @@ def save_goals(db: Session, user: User, goals: list[Goal]) -> list[Goal]:
     for gid in list(existing):
         if gid not in kept_ids:
             db.execute(delete(MiraGoalProfile).where(MiraGoalProfile.id == gid, MiraGoalProfile.user_id == user.id))
+
+    marker = db.scalar(
+        select(MiraGoalProfile).where(MiraGoalProfile.user_id == user.id, MiraGoalProfile.goal == 'list_saved')
+    )
+    if marker is None:
+        db.add(MiraGoalProfile(
+            user_id=user.id,
+            goal='list_saved',
+            name='list_saved',
+            movable=False,
+            included=False,
+            updated_at=now,
+        ))
 
     db.flush()
     return [_to_goal(r) for r in result_rows]

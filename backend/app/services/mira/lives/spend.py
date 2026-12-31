@@ -24,8 +24,8 @@ def _spend_sliders(body: LivesIn, years: int, spend_val: Decimal, language: Lang
     pot_val = Decimal(body.pot)
     return [
         make_slider('spend_monthly', text_or_key('lives.slider.spend_monthly', language), 20000, max(200000, int(spend_val) * 2), 5000, spend_val, 'inr', language),
-        make_slider('years', text_or_key('lives.slider.years', language), 10, 30, 1, years, 'years', language),
-        make_slider('pot', text_or_key('lives.slider.pot', language), 0, max(int(pot_val * 2), 1000000), 100000, pot_val, 'inr', language),
+        make_slider('years', text_or_key('lives.slider.years_last', language), 10, max(30, years), 1, years, 'years', language),
+        make_slider('pot', text_or_key('lives.slider.pot_spend', language), 0, max(int(pot_val * 2), 1000000), 100000, pot_val, 'inr', language),
     ]
 
 
@@ -97,17 +97,24 @@ def run_spend(body: LivesIn, months: Months, seed: int, *, today: date, language
         pos = 0.42 * (out / n_months) if out else 0.42 + 0.58 * (v / c2)
         entries.append((k, pos, out == 0))
 
-    columns = make_columns(entries, lo=0.0, hi=1.0, align_frac=0.42)
+    columns = make_columns(
+        entries,
+        lo=0.0,
+        hi=1.0,
+        align_frac=0.42,
+        from_label=say('lives.edge.early', language),
+        to_label=say('lives.edge.over', language),
+    )
 
     def _say_row(item: tuple[int, float, int, float]) -> str:
         _, v, out, _ = item
         if out:
             yr = today.year + math.ceil(out / 12)
-            return str(yr)
-        return short_rupees(v, language)
+            return say('lives.value.out', language, year=yr)
+        return say('lives.value.left', language, amount=short_rupees(v, language))
 
     tiles = [
-        Row(label=text_or_key('lives.tile.lasts', language), value=f'{reached} / 1,000'),
+        Row(label=text_or_key('lives.tile.lasts', language), value=say('lives.tile.of', language, n=reached)),
         Row(label=text_or_key('lives.tile.middle', language), value=_say_row(so[500])),
         Row(label=text_or_key('lives.tile.p10', language), value=_say_row(so[100])),
     ]
@@ -115,7 +122,7 @@ def run_spend(body: LivesIn, months: Months, seed: int, *, today: date, language
         total=NUM_LIVES,
         reached=reached,
         columns=columns,
-        markers=[Marker(label=f'{years}y', at='0.42')],
+        markers=[Marker(label=say('lives.marker.lasts', language, years=years), at='0.42')],
         tiles=tiles,
         per_goal=[],
         sentence=say('lives.spend', language, reached=reached, years=years),
@@ -134,7 +141,7 @@ def one_spend(body: LivesIn, months: Months, seed: int, life: int, *, today: dat
     spend = float(body.spend_monthly or body.monthly or '60000')
     pot = float(body.pot)
 
-    path = draw_blocks(months.values, seed, n_months)[life]
+    path = draw_blocks(months.values, seed, n_months, n_lives=life + 1)[life]
     v, out, _, series = _simulate_spend(path, pot, spend)
     ok = out == 0
     dd, at = drawdown_stats(path[:len(series) - 1] or path[:1])

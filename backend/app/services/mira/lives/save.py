@@ -1,4 +1,5 @@
 """Single savings goal simulation across 1,000 lives (B6)."""
+import calendar
 import math
 from datetime import date
 from decimal import Decimal
@@ -20,13 +21,25 @@ from app.services.mira.schemas import Lang, LivesIn, LivesOut, Marker, OneLife, 
 from app.services.mira.templates import say
 
 
-def _years_for(body: LivesIn, today: date) -> float:
-    if body.years is not None:
-        return max(1.0, float(body.years))
-    if body.target_date:
-        dt = date.fromisoformat(body.target_date)
-        return max(1.0, (dt - today).days / 365.25)
-    return 3.0
+def _add_years(base: date, years: int) -> date:
+    year = base.year + years
+    dom = min(base.day, calendar.monthrange(year, base.month)[1])
+    return date(year, base.month, dom)
+
+
+def _horizon(body: LivesIn, today: date, goal_target_date: str | None) -> tuple[int, date, int, int]:
+    """Return (n_months, target_dt, slider_years, max_slider_years)."""
+    effective_date = body.target_date or goal_target_date
+    if effective_date:
+        saved_dt = date.fromisoformat(effective_date)
+        setup_years = max(1, round((saved_dt - today).days / 365.25))
+        if body.years is None or body.years == setup_years:
+            n_months = max(1, (saved_dt.year - today.year) * 12 + (saved_dt.month - today.month))
+            return n_months, saved_dt, setup_years, max(10, setup_years)
+        slider_years = body.years
+        return slider_years * 12, _add_years(today, slider_years), slider_years, max(10, setup_years, slider_years)
+    slider_years = body.years if body.years is not None else 3
+    return slider_years * 12, _add_years(today, slider_years), slider_years, max(10, slider_years)
 
 
 def _note_text(months: Months, language: Lang) -> str:
@@ -38,7 +51,7 @@ def _note_text(months: Months, language: Lang) -> str:
     return ' '.join(parts)
 
 
-def _save_sliders(body: LivesIn, years_val: float, target_val: float, language: Lang) -> list:
+def _save_sliders(body: LivesIn, years_val: int, max_years: int, target_val: float, language: Lang) -> list:
     pot_val = Decimal(body.pot)
     monthly_val = Decimal(body.monthly)
     tgt_dec = Decimal(str(round(target_val)))
@@ -46,15 +59,15 @@ def _save_sliders(body: LivesIn, years_val: float, target_val: float, language: 
     min_tgt = max(50000, int(tgt_dec * Decimal('0.4')))
     return [
         make_slider('monthly', text_or_key('lives.slider.monthly', language), 0, max(50000, int(monthly_val) * 2), 1000, monthly_val, 'inr', language),
-        make_slider('years', text_or_key('lives.slider.years', language), 1, 10, 1, round(years_val), 'years', language),
+        make_slider('years', text_or_key('lives.slider.years', language), 1, max_years, 1, years_val, 'years', language),
         make_slider('amount', text_or_key('lives.slider.amount', language), min_tgt, max_tgt, 50000, tgt_dec, 'inr', language),
         make_slider('pot', text_or_key('lives.slider.pot', language), 0, max(int(pot_val * 2), 1000000), 50000, pot_val, 'inr', language),
     ]
 
 
-def run_save(body: LivesIn, months: Months, seed: int, *, goal_label: str, today: date, language: Lang) -> LivesOut:
-    years_val = _years_for(body, today)
-    n_months = max(1, round(years_val * 12))
+def run_save(body: LivesIn, months: Months, seed: int, *, goal_label: str, goal_target_date: str | None = None,
+             today: date, language: Lang) -> LivesOut:
+    n_months, target_dt, slider_years, max_years = _horizon(body, today, goal_target_date)
     target = float(body.amount or '0')
     pot = float(body.pot)
     monthly = float(body.monthly)
@@ -70,7 +83,7 @@ def run_save(body: LivesIn, months: Months, seed: int, *, goal_label: str, today
             sentence=say('lives.missing', language, months=months.months_of_history),
             help=None,
             try_that=None,
-            sliders=_save_sliders(body, years_val, target, language),
+            sliders=_save_sliders(body, slider_years, max_years, target, language),
             note=_note_text(months, language),
             missing=missing_block(months.months_of_history, language),
             months_of_history=months.months_of_history,
@@ -86,12 +99,19 @@ def run_save(body: LivesIn, months: Months, seed: int, *, goal_label: str, today
     sorted_vals = sorted(r[1] for r in results)
     reached = sum(1 for _, _, ok in results if ok)
     hi = max(target * 2.4, sorted_vals[990], 1e5)
-    columns = make_columns(results, lo=0.0, hi=hi, align_frac=None)
+    align_frac = min(1.0, max(0.0, target / hi))
+    columns = make_columns(
+        results,
+        lo=0.0,
+        hi=hi,
+        align_frac=align_frac,
+        from_label=short_rupees(0, language),
+        to_label=say('lives.edge.over', language),
+    )
 
-    target_dt = date.fromisoformat(body.target_date) if body.target_date else date(today.year + round(years_val), today.month, min(today.day, 28))
     date_str = day(target_dt, language)
     tiles = [
-        Row(label=text_or_key('lives.tile.reached', language), value=f'{reached} / 1,000'),
+        Row(label=text_or_key('lives.tile.reached', language), value=say('lives.tile.of', language, n=reached)),
         Row(label=text_or_key('lives.tile.middle', language), value=short_rupees(sorted_vals[500], language)),
         Row(label=text_or_key('lives.tile.p10', language), value=short_rupees(sorted_vals[100], language)),
     ]
@@ -106,21 +126,21 @@ def run_save(body: LivesIn, months: Months, seed: int, *, goal_label: str, today
         sentence=say('lives.save', language, reached=reached, goal=goal_label, date=date_str),
         help=None,
         try_that=None,
-        sliders=_save_sliders(body, years_val, target, language),
+        sliders=_save_sliders(body, slider_years, max_years, target, language),
         note=_note_text(months, language),
         missing=None,
         months_of_history=months.months_of_history,
     )
 
 
-def one_save(body: LivesIn, months: Months, seed: int, life: int, *, today: date, language: Lang) -> OneLife:
-    years_val = _years_for(body, today)
-    n_months = max(1, round(years_val * 12))
+def one_save(body: LivesIn, months: Months, seed: int, life: int, *, goal_target_date: str | None = None,
+             today: date, language: Lang) -> OneLife:
+    n_months, _, _, _ = _horizon(body, today, goal_target_date)
     target = float(body.amount or '0')
     pot = float(body.pot)
     monthly = float(body.monthly)
 
-    path = draw_blocks(months.values, seed, n_months)[life]
+    path = draw_blocks(months.values, seed, n_months, n_lives=life + 1)[life]
     v = pot
     series = [v]
     for r in path:

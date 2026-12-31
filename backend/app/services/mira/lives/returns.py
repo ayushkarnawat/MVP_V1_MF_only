@@ -7,7 +7,7 @@ from decimal import Decimal
 from statistics import median
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.models.assets import Asset, AssetOwner
@@ -97,25 +97,42 @@ def monthly_returns(db: Session, member_ids: list[UUID], today: date) -> Months:
         for s in db.scalars(select(Scheme).where(Scheme.id.in_(held_ids))).all()
     }
 
-    # One query for all held funds' month-end prices.
+    # One query for all held funds' month-end prices (excluding the present, unfinished month).
+    cutoff = today.replace(day=1)
     nav_rows = db.execute(
         select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav)
-        .where(NavHistory.scheme_id.in_(held_ids), NavHistory.date <= today)
+        .where(NavHistory.scheme_id.in_(held_ids), NavHistory.date < cutoff)
         .order_by(NavHistory.scheme_id, NavHistory.date)
     ).all()
     held_navs = _month_end_navs(list(nav_rows))
     scheme_returns = {sid: _monthly_return_map(held_navs.get(sid, {})) for sid in held_ids}
 
-    young_ids = [sid for sid in held_ids if len(scheme_returns[sid]) < 36]
+    young_ids = sorted(sid for sid in held_ids if len(scheme_returns[sid]) < 36)
     filled_from: list[FilledFund] = []
     if young_ids:
-        categories = {schemes[sid].sebi_category for sid in young_ids if sid in schemes and schemes[sid].sebi_category}
+        cat_young: dict[str, list[UUID]] = defaultdict(list)
+        for sid in young_ids:
+            if sid in schemes and schemes[sid].sebi_category:
+                cat_young[schemes[sid].sebi_category].append(sid)
         peer_ids_by_cat: dict[str, list[UUID]] = {}
         all_peer_ids: list[UUID] = []
-        for cat in categories:
+        for cat, sids in sorted(cat_young.items()):
+            cat_before = cutoff
+            first_dates = [
+                date(min(scheme_returns[sid])[0], min(scheme_returns[sid])[1], 1)
+                for sid in sids
+                if scheme_returns[sid]
+            ]
+            if len(first_dates) == len(sids):
+                cat_before = max(first_dates)
             peers = list(db.scalars(
                 select(Scheme.id)
-                .where(Scheme.sebi_category == cat, Scheme.id.notin_(held_ids))
+                .where(
+                    Scheme.sebi_category == cat,
+                    Scheme.id.notin_(held_ids),
+                    exists(select(NavHistory.id).where(NavHistory.scheme_id == Scheme.id, NavHistory.date < cat_before)),
+                )
+                .order_by(Scheme.id)
                 .limit(30)
             ).all())
             peer_ids_by_cat[cat] = peers
@@ -125,7 +142,7 @@ def monthly_returns(db: Session, member_ids: list[UUID], today: date) -> Months:
         if all_peer_ids:
             peer_nav_rows = db.execute(
                 select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav)
-                .where(NavHistory.scheme_id.in_(all_peer_ids), NavHistory.date <= today)
+                .where(NavHistory.scheme_id.in_(all_peer_ids), NavHistory.date < cutoff)
                 .order_by(NavHistory.scheme_id, NavHistory.date)
             ).all()
             peer_navs = _month_end_navs(list(peer_nav_rows))
@@ -152,8 +169,15 @@ def monthly_returns(db: Session, member_ids: list[UUID], today: date) -> Months:
                 filled_from.append(FilledFund(scheme.name, before_dt, scheme.sebi_category))
 
     all_months = sorted({ym for rets in scheme_returns.values() for ym in rets})
+    total_pot = float(pot)
     portfolio_returns: list[float] = []
+    prev_ym: tuple[int, int] | None = None
     for ym in all_months:
+        if prev_ym is not None:
+            expected_ym = (prev_ym[0] + 1, 1) if prev_ym[1] == 12 else (prev_ym[0], prev_ym[1] + 1)
+            if ym != expected_ym:
+                portfolio_returns.clear()
+        prev_ym = ym
         num = 0.0
         den = 0.0
         for sid, w in weights.items():
@@ -162,8 +186,11 @@ def monthly_returns(db: Session, member_ids: list[UUID], today: date) -> Months:
                 wf = float(w)
                 num += wf * r
                 den += wf
-        if den > 0:
+        if den >= 0.8 * total_pot and den > 0:
             portfolio_returns.append(num / den)
+        else:
+            # History begins after any month where covered funds hold less than 80% of value.
+            portfolio_returns.clear()
 
     return Months(
         values=tuple(portfolio_returns),

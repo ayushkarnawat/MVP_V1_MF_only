@@ -128,3 +128,91 @@ def test_skipped_question_is_not_asked_again(db_session):
     save_about(db_session, user, skip='loans')
 
     assert next_question(db_session, user) is None
+
+
+def test_list_goals_offers_without_inserting_and_empty_save_stays_empty(db_session):
+    user = User(
+        phone_number='+919000000057',
+        primary_goals=['retirement', 'childrens_education', 'buy_home'],
+        created_at=datetime.now(timezone.utc),
+    )
+    db_session.add(user)
+    db_session.flush()
+
+    # Even after about_me is saved, unsaved primary_goals are offered with new-<kind> ids and never inserted.
+    save_about(db_session, user, comfort='calm')
+    offers = list_goals(db_session, user)
+    assert [g.id for g in offers] == ['new-retirement', 'new-college', 'new-home']
+    rows_in_db = db_session.scalars(
+        select(MiraGoalProfile).where(MiraGoalProfile.user_id == user.id, MiraGoalProfile.goal != 'about_me')
+    ).all()
+    assert rows_in_db == []
+
+    # Saving an empty list writes the list_saved marker, so future reads stay empty.
+    assert save_goals(db_session, user, []) == []
+    assert list_goals(db_session, user) == []
+
+
+def test_read_goal_multilingual_sentences():
+    today = date(2026, 12, 30)
+    cases = [
+        # 9 English
+        ('Car in 18 months, 8 lakh', 'car', '800000', '2028-06-30'),
+        ('Europe trip next year, 5 lakh', 'trip', '500000', '2027-12-30'),
+        ('A car for 800000 in 2029', 'car', '800000', '2029-12-31'),
+        ('Buy a house for 8,00,000 in 3 years', 'home', '800000', '2029-12-30'),
+        ('Wedding in 4 years, 15 lakh', 'wedding', '1500000', '2030-12-30'),
+        ('Start a bakery in 2030, 12 lakh', 'business', '1200000', '2030-12-31'),
+        ('College fund in 5 years, 25 lakh', 'college', '2500000', '2031-12-30'),
+        ('Retirement in 2045, 2 crore', 'retirement', '20000000', '2045-12-31'),
+        ('Emergency fund in 2 years, 3 lakh', 'job_loss', '300000', '2028-12-30'),
+        # 9 Hindi script
+        ('कार २०२९ में, 8 लाख', 'car', '800000', '2029-12-31'),
+        ('बेटी की कॉलेज के लिए २०३२ में, 20 लाख', 'college', '2000000', '2032-12-31'),
+        ('घर अगले साल, 25 लाख', 'home', '2500000', '2027-12-30'),
+        ('शादी दो साल में, 15 लाख', 'wedding', '1500000', '2028-12-30'),
+        ('यात्रा 18 महीने में, 4 लाख', 'trip', '400000', '2028-06-30'),
+        ('व्यापार पाँच साल में, 10 लाख', 'business', '1000000', '2031-12-30'),
+        ('रिटायरमेंट 2040 में, 1 करोड़', 'retirement', '10000000', '2040-12-31'),
+        ('गाड़ी 3 साल में, 800000', 'car', '800000', '2029-12-30'),
+        ('पढ़ाई ४ साल में, १० लाख', 'college', '1000000', '2030-12-30'),
+        # 9 Hindi in English letters (Hinglish)
+        ('car do saal mein, 8 lakh', 'car', '800000', '2028-12-30'),
+        ('ghar paanch saal mein, 30 lakh', 'home', '3000000', '2031-12-30'),
+        ('trip agle saal, 3 lakh', 'trip', '300000', '2027-12-30'),
+        ('shaadi 18 mahine mein, 12 lakh', 'wedding', '1200000', '2028-06-30'),
+        ('beti ki padhai 2032 mein, 20 lakh', 'college', '2000000', '2032-12-31'),
+        ('gaadi 8,00,000, teen saal mein', 'car', '800000', '2029-12-30'),
+        ('business char saal mein, 15 lakh', 'business', '1500000', '2030-12-30'),
+        ('retirement 2042 mein, 2 crore', 'retirement', '20000000', '2042-12-31'),
+        ('makaan 6 saal mein, 50 lakh', 'home', '5000000', '2032-12-30'),
+    ]
+    assert len(cases) >= 25
+    for text, exp_kind, exp_amt, exp_date in cases:
+        draft = read_goal(text, today)
+        assert draft.kind == exp_kind, text
+        assert draft.amount_today == exp_amt, text
+        assert draft.target_date == exp_date, text
+        assert draft.ask is None, text
+
+    # More than 50 years ahead: ask for the date instead of accepting.
+    far_year = read_goal('Retirement in 2090, 1 crore', today)
+    assert far_year.target_date is None
+    assert far_year.ask is not None
+
+    far_rel = read_goal('Car in 55 years, 10 lakh', today)
+    assert far_rel.target_date is None
+    assert far_rel.ask is not None
+
+
+def test_invalid_goal_amounts_and_dates_raise_failed(db_session):
+    user = _make_user(db_session, '+919000000058')
+    bad_items = [
+        Goal(id='new-1', kind='car', name='Car', amount_today='-100', target_date='2030-12-31', movable=True, on=True),
+        Goal(id='new-2', kind='car', name='Car', amount_today='abc', target_date='2030-12-31', movable=True, on=True),
+        Goal(id='new-3', kind='car', name='Car', amount_today='NaN', target_date='2030-12-31', movable=True, on=True),
+        Goal(id='new-4', kind='car', name='Car', amount_today='500000', target_date='not-a-date', movable=True, on=True),
+    ]
+    for item in bad_items:
+        with pytest.raises(MiraError, match='failed'):
+            save_goals(db_session, user, [item])

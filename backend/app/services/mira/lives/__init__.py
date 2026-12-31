@@ -1,6 +1,7 @@
 """1,000 lives simulator: setup, batch simulation, and single-life drilldown (B6)."""
+import math
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -83,8 +84,8 @@ def setup_lives(db: Session, user: User, member_id: str | None = None, today: da
             spend_val = Decimal('60000')
             sliders = [
                 make_slider('spend_monthly', text_or_key('lives.slider.spend_monthly', language), 20000, 200000, 5000, spend_val, 'inr', language),
-                make_slider('years', text_or_key('lives.slider.years', language), 10, 30, 1, years, 'years', language),
-                make_slider('pot', text_or_key('lives.slider.pot', language), 0, max(int(pot * 2), 1000000), 100000, pot, 'inr', language),
+                make_slider('years', text_or_key('lives.slider.years_last', language), 10, max(30, years), 1, years, 'years', language),
+                make_slider('pot', text_or_key('lives.slider.pot_spend', language), 0, max(int(pot * 2), 1000000), 100000, pot, 'inr', language),
             ]
         else:
             years = max(1, round((date.fromisoformat(g.target_date) - today).days / 365.25)) if g.target_date else 3
@@ -93,12 +94,14 @@ def setup_lives(db: Session, user: User, member_id: str | None = None, today: da
             max_tgt = max(int(amt_dec * 2), 1000000)
             sliders = [
                 make_slider('monthly', text_or_key('lives.slider.monthly', language), 0, max(50000, int(monthly) * 2), 1000, monthly, 'inr', language),
-                make_slider('years', text_or_key('lives.slider.years', language), 1, 10, 1, years, 'years', language),
+                make_slider('years', text_or_key('lives.slider.years', language), 1, max(10, years), 1, years, 'years', language),
                 make_slider('amount', text_or_key('lives.slider.amount', language), min_tgt, max_tgt, 50000, amt_dec, 'inr', language),
                 make_slider('pot', text_or_key('lives.slider.pot', language), 0, max(int(pot * 2), 1000000), 50000, pot, 'inr', language),
             ]
 
         subtitle = text_or_key('lives.setup.pot_line', language, pot=pot_word) if pot > 0 else text_or_key('lives.setup.no_pot', language)
+        title = say('lives.title.spend', language) if mode == 'spend' else say('lives.title.save', language, goal=g.name)
+        question = say('lives.setup.question_spend', language) if mode == 'spend' else say('lives.setup.question', language, goal=g.name)
         lives_goals.append(LivesGoal(
             goal_id=g.id,
             label=g.name,
@@ -106,8 +109,8 @@ def setup_lives(db: Session, user: User, member_id: str | None = None, today: da
             movable=g.movable,
             on=g.on,
             looking_at=looking_at,
-            title=g.name,
-            question=text_or_key('lives.setup.question', language, goal=g.name),
+            title=title,
+            question=question,
             subtitle=subtitle,
             note=note,
             pot=pot_str,
@@ -118,9 +121,10 @@ def setup_lives(db: Session, user: User, member_id: str | None = None, today: da
     all_view: LivesAll | None = None
     if ready_save_count >= 2:
         all_sliders = [
-            make_slider('monthly', text_or_key('lives.slider.monthly', language), 0, max(100000, int(monthly) * 2), 1000, monthly, 'inr', language),
+            make_slider('monthly', text_or_key('lives.slider.monthly_all', language), 0, max(100000, int(monthly) * 2), 1000, monthly, 'inr', language),
             make_slider('pot', text_or_key('lives.slider.pot', language), 0, max(int(pot * 2), 1000000), 50000, pot, 'inr', language),
         ]
+        all_subtitle = text_or_key('lives.setup.pot_line_all', language, pot=pot_word) if pot > 0 else text_or_key('lives.setup.no_pot', language)
         all_view = LivesAll(
             label=text_or_key('lives.all.label', language),
             movable=True,
@@ -128,39 +132,86 @@ def setup_lives(db: Session, user: User, member_id: str | None = None, today: da
             looking_at=looking_at,
             title=text_or_key('lives.all.title', language),
             question=text_or_key('lives.all.question', language),
-            subtitle=text_or_key('lives.setup.pot_line', language, pot=pot_word),
+            subtitle=all_subtitle,
             note=note,
             pot=pot_str,
             sliders=all_sliders,
         )
 
-    examples = [
-        'Take my parents to Europe in 2029, around 8 lakh',
-        "My sister's wedding in 3 years, 15 lakh",
-        'Start a bakery, 12 lakh',
-    ]
+    if language == 'hi':
+        examples = [
+            '2029 में माता-पिता को यूरोप ले जाना है, लगभग 8 लाख',
+            'बहन की शादी 3 साल में, 15 लाख',
+            'बेकरी शुरू करनी है, 12 लाख',
+        ]
+    else:
+        examples = [
+            'Take my parents to Europe in 2029, around 8 lakh',
+            "My sister's wedding in 3 years, 15 lakh",
+            'Start a bakery, 12 lakh',
+        ]
     return LivesSetup(goals=lives_goals, all=all_view, examples=examples, missing=miss)
+
+
+def _check_non_neg_decimal(raw: str | None, language: Lang, *, required: bool = False) -> None:
+    if raw is None:
+        if required:
+            raise MiraError('failed', language)
+        return
+    try:
+        val = Decimal(raw)
+    except (InvalidOperation, ValueError, TypeError):
+        raise MiraError('failed', language) from None
+    if not val.is_finite() or val < 0 or not math.isfinite(float(val)):
+        raise MiraError('failed', language)
+
+
+def validate_lives_input(body: LivesIn, language: Lang) -> None:
+    _check_non_neg_decimal(body.pot, language, required=True)
+    _check_non_neg_decimal(body.monthly, language, required=True)
+    _check_non_neg_decimal(body.amount, language)
+    _check_non_neg_decimal(body.spend_monthly, language)
+    if body.target_date is not None:
+        try:
+            date.fromisoformat(body.target_date)
+        except ValueError:
+            raise MiraError('failed', language) from None
+    if body.years is not None and not (1 <= body.years <= 50):
+        raise MiraError('failed', language)
+    if body.moves is not None:
+        for delta in body.moves.values():
+            if isinstance(delta, bool) or not (-50 <= delta <= 50):
+                raise MiraError('failed', language)
 
 
 def run_lives(body: LivesIn, months: Months, seed: int, *, goals: list[Goal] | None = None,
               today: date | None = None, language: Lang = 'en') -> LivesOut:
+    validate_lives_input(body, language)
     today = today or today_ist()
     if body.mode == 'spend':
         return run_spend(body, months, seed, today=today, language=language)
     if body.mode == 'all':
         return run_together(body, months, goals or [], seed, today=today, language=language)
-    goal_label = next((g.name for g in (goals or []) if g.id in body.goal_ids), '') or 'your goal'
-    return run_save(body, months, seed, goal_label=goal_label, today=today, language=language)
+    goal = next((g for g in (goals or []) if g.id in body.goal_ids), None)
+    goal_label = goal.name if goal else 'your goal'
+    goal_target_date = goal.target_date if goal else None
+    return run_save(body, months, seed, goal_label=goal_label, goal_target_date=goal_target_date,
+                    today=today, language=language)
 
 
 def one_life(body: LivesIn, months: Months, seed: int, life: int, *, goals: list[Goal] | None = None,
              today: date | None = None, language: Lang = 'en') -> OneLife:
+    validate_lives_input(body, language)
+    if months.months_of_history < 36:
+        raise MiraError('not_found', language)
     today = today or today_ist()
     if body.mode == 'spend':
         return one_spend(body, months, seed, life, today=today, language=language)
     if body.mode == 'all':
         return one_together(body, months, goals or [], seed, life, today=today, language=language)
-    return one_save(body, months, seed, life, today=today, language=language)
+    goal = next((g for g in (goals or []) if g.id in body.goal_ids), None)
+    goal_target_date = goal.target_date if goal else None
+    return one_save(body, months, seed, life, goal_target_date=goal_target_date, today=today, language=language)
 
 
 __all__ = ['Months', 'monthly_returns', 'one_life', 'run_lives', 'seed_for', 'setup_lives']

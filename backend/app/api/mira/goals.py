@@ -22,9 +22,7 @@ class GoalReadIn(Strict):
 @router.get('/goals', response_model=list[Goal])
 def get_goals(member_id: str | None = None, db: Session = Depends(get_db),
               user: User = Depends(consented_user)):
-    result = list_goals(db, user, member_id=member_id)
-    db.commit()
-    return result
+    return list_goals(db, user, member_id=member_id)
 
 
 @router.put('/goals', response_model=list[Goal])
