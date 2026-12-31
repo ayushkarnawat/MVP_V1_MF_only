@@ -12,10 +12,18 @@ from sqlalchemy import select
 from app.models.user import HouseholdMember
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
-from app.services.mira.jobs.say import fingerprint_hash, read_request, text_or_key, validate_member
+from app.services.mira.jobs.say import (
+    fingerprint_hash,
+    read_request,
+    reject_pan,
+    text_or_key,
+    today_ist,
+    validate_member,
+)
 from app.services.mira.schemas import Field, Need, Option, Row
+from app.services.tax.report import available_tax_years
 
-_REPORT_KINDS = ('tax', 'journal', 'mira_receipt')
+_REPORT_KINDS = ('tax', 'journal')
 
 
 def _dispatch_background(job_id: str, user_id: UUID, kind: str, params: dict) -> None:
@@ -39,6 +47,7 @@ class ReportRecipe:
 
     def read(self, ctx: Context, source: Source) -> Draft:
         if source.text:
+            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'report':
                 return parsed
@@ -47,7 +56,9 @@ class ReportRecipe:
             'member_id': None,
             'member_unsure': False,
             'report_kind': None,
-            'params': {},
+            'tax_year': None,
+            'which': 'all',
+            'filter': {},
         }
 
     def select_person(self, ctx: Context, draft: Draft, member_id: str) -> Draft:
@@ -55,6 +66,7 @@ class ReportRecipe:
         return {**draft, 'member_id': valid, 'member_unsure': False}
 
     def change_fields(self, ctx: Context, draft: Draft, fields: dict) -> Draft:
+        reject_pan(ctx, fields)
         updated = dict(draft)
         for key, value in fields.items():
             if key == 'member_id':
@@ -64,7 +76,19 @@ class ReportRecipe:
                 if value not in _REPORT_KINDS:
                     raise MiraError('not_found', ctx.language)
                 updated['report_kind'] = value
+            elif key == 'tax_year':
+                updated['tax_year'] = value
+            elif key == 'which':
+                updated['which'] = value
+            elif key == 'filter' and isinstance(value, dict):
+                updated['filter'] = dict(value)
             elif key == 'params' and isinstance(value, dict):
+                if 'tax_year' in value:
+                    updated['tax_year'] = value['tax_year']
+                if 'which' in value:
+                    updated['which'] = value['which']
+                if 'filter' in value and isinstance(value['filter'], dict):
+                    updated['filter'] = dict(value['filter'])
                 updated['params'] = dict(value)
             else:
                 raise MiraError('not_found', ctx.language)
@@ -80,6 +104,11 @@ class ReportRecipe:
             raise MiraError('not_found', ctx.language)
 
         report_kind = draft.get('report_kind')
+        years = available_tax_years(ctx.db, today=today_ist(ctx))
+        tax_year = draft.get('tax_year')
+        if not tax_year and report_kind == 'tax' and len(years) == 1:
+            tax_year = years[0]
+
         fields = [
             Field(
                 key='report_kind',
@@ -88,6 +117,14 @@ class ReportRecipe:
                 kind='choice',
                 options=[Option(key=k, label=k) for k in _REPORT_KINDS],
                 unsure=report_kind not in _REPORT_KINDS,
+            ),
+            Field(
+                key='tax_year',
+                label=text_or_key(ctx, 'job.field.year'),
+                value=tax_year,
+                kind='choice',
+                options=[Option(key=y, label=y) for y in years] or None,
+                unsure=report_kind == 'tax' and not tax_year,
             ),
             Field(
                 key='member_id',
@@ -100,7 +137,7 @@ class ReportRecipe:
         ]
         needs = None
         for f in fields:
-            if f.unsure or (f.key == 'report_kind' and not f.value):
+            if f.unsure:
                 needs = Need(
                     kind='person' if f.kind == 'person' else 'field',
                     key=f.key,
@@ -127,14 +164,26 @@ class ReportRecipe:
         from app.api.reports import _create
 
         draft = preview.draft
+        reject_pan(ctx, draft)
         kind = draft.get('report_kind')
         if kind not in _REPORT_KINDS:
             raise MiraError('failed', ctx.language)
-        params = dict(draft.get('params') or {})
+
         member_id = draft.get('member_id')
         if member_id:
             validate_member(ctx, member_id)
-            params.setdefault('member_id', member_id)
+
+        if kind == 'tax':
+            years = available_tax_years(ctx.db, today=today_ist(ctx))
+            tax_year = draft.get('tax_year') or (years[0] if len(years) == 1 else None)
+            if not tax_year:
+                raise MiraError('failed', ctx.language)
+            params: dict = {'tax_year': str(tax_year), 'for': member_id or 'family'}
+        else:
+            flt = dict(draft.get('filter') or {})
+            if member_id and 'member_id' not in flt:
+                flt['member_id'] = member_id
+            params = {'which': draft.get('which') or 'all', 'filter': flt}
 
         try:
             created = _create(ctx.db, ctx.user, kind, params)

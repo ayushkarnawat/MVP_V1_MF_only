@@ -12,11 +12,12 @@ from app.models.enums import Relationship
 from app.models.folio import Folio
 from app.models.imports import Import
 from app.models.journal import JournalNoteLink
+from app.models.mira import MiraGoalProfile, MiraJob, MiraPitch, MiraPromise, MiraWatch, UserReminder
 from app.models.user import HouseholdMember
 from app.models.vault import VaultDocument
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
-from app.services.mira.jobs.say import child_session, fingerprint_hash, read_request, text_or_key
+from app.services.mira.jobs.say import child_session, fingerprint_hash, read_request, reject_pan, text_or_key
 from app.services.mira.schemas import Field, Need, Option, Row
 
 _ALLOWED_RELATIONSHIPS = ('spouse', 'parent', 'child', 'sibling', 'other')
@@ -27,12 +28,14 @@ class MemberRecipe:
 
     def read(self, ctx: Context, source: Source) -> Draft:
         if source.text:
+            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'member':
                 return {'kind': 'member', 'name': parsed.get('name'), 'relationship': parsed.get('relationship')}
         return {'kind': 'member', 'name': None, 'relationship': None}
 
     def change_fields(self, ctx: Context, draft: Draft, fields: dict) -> Draft:
+        reject_pan(ctx, fields)
         updated = dict(draft)
         for key, value in fields.items():
             if key == 'name':
@@ -98,6 +101,7 @@ class MemberRecipe:
         from app.services.import_.name_match import InvalidPersonNameError
 
         draft = preview.draft
+        reject_pan(ctx, draft)
         rel = draft.get('relationship')
         if rel not in _ALLOWED_RELATIONSHIPS or not draft.get('name'):
             raise MiraError('failed', ctx.language)
@@ -122,17 +126,39 @@ class MemberRecipe:
         )
         if member is None:
             return None
-        has_dep = any([
-            ctx.db.scalar(select(Import.id).where(Import.household_member_id == member_id).limit(1)),
-            ctx.db.scalar(select(AssetOwner.id).where(AssetOwner.household_member_id == member_id).limit(1)),
-            ctx.db.scalar(select(Folio.id).where(Folio.household_member_id == member_id).limit(1)),
-            ctx.db.scalar(select(Contact.id).where(Contact.household_member_id == member_id, Contact.deleted_at.is_(None)).limit(1)),
-            ctx.db.scalar(select(VaultDocument.id).where(VaultDocument.member_id == member_id, VaultDocument.deleted_at.is_(None)).limit(1)),
-            ctx.db.scalar(select(JournalNoteLink.note_id).where(
-                JournalNoteLink.kind == 'member', JournalNoteLink.target_id == str(member_id)
-            ).limit(1)),
-        ])
-        return member.name if has_dep else None
+        if (rem := ctx.db.scalar(select(UserReminder).where(UserReminder.member_id == member_id).limit(1))):
+            return rem.title or 'reminder'
+        if (watch := ctx.db.scalar(select(MiraWatch).where(MiraWatch.member_id == member_id).limit(1))):
+            return watch.skill_key or 'watch'
+        if (goal := ctx.db.scalar(select(MiraGoalProfile).where(MiraGoalProfile.member_id == member_id).limit(1))):
+            return goal.name or 'goal'
+        if ctx.db.scalar(select(MiraPitch.id).where(MiraPitch.member_id == member_id).limit(1)):
+            return 'pitch'
+        if (promise := ctx.db.scalar(select(MiraPromise).where(MiraPromise.member_id == member_id).limit(1))):
+            return promise.claim_key or 'promise'
+        if (job := ctx.db.scalar(select(MiraJob).where(
+            MiraJob.member_id == member_id, MiraJob.status.in_(('reading', 'needs', 'ready', 'done'))
+        ).limit(1))):
+            return job.kind
+        if ctx.db.scalar(select(Import.id).where(Import.household_member_id == member_id).limit(1)):
+            return 'statement'
+        if ctx.db.scalar(select(AssetOwner.id).where(AssetOwner.household_member_id == member_id).limit(1)):
+            return 'asset'
+        if (folio := ctx.db.scalar(select(Folio).where(Folio.household_member_id == member_id).limit(1))):
+            return folio.folio_number or 'folio'
+        if (contact := ctx.db.scalar(select(Contact).where(
+            Contact.household_member_id == member_id, Contact.deleted_at.is_(None)
+        ).limit(1))):
+            return contact.name or 'contact'
+        if (doc := ctx.db.scalar(select(VaultDocument).where(
+            VaultDocument.member_id == member_id, VaultDocument.deleted_at.is_(None)
+        ).limit(1))):
+            return doc.title or 'document'
+        if ctx.db.scalar(select(JournalNoteLink.note_id).where(
+            JournalNoteLink.kind == 'member', JournalNoteLink.target_id == str(member_id)
+        ).limit(1)):
+            return 'note'
+        return None
 
     def undo(self, ctx: Context, step: StepDone) -> None:
         from app.services.import_.deletion import (
