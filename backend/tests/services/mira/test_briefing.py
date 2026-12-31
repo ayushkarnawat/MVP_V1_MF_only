@@ -69,7 +69,7 @@ def test_not_in_your_prices_yet_line(away):
     ctx.db.scalar(select(MiraWorldEvent)).starts_at=NOW-timedelta(hours=1);ctx.db.flush()
     row=saved(away)
     result=module.current(ctx.db,ctx.user,NOW)
-    assert row is None and result is None
+    assert row is not None and row.facts_json['pending'] and result.rows[1].label=='Not in your prices yet'
 
 
 def test_shown_once_a_visit_and_not_again_on_refresh(away):

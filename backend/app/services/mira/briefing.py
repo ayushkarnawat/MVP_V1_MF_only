@@ -1,7 +1,7 @@
 """Stored, consented briefings. Reading never calculates an answer or fetches news."""
 import asyncio
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
@@ -20,6 +20,7 @@ from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES
 from app.services.home.context import ScopeContext, load_home_inputs
+from app.services.home.units import build_units_timeline
 from app.services.home.wealth import _period_flows, build_wealth_series
 from app.services.import_.crypto import decrypt_bytes, encrypt_bytes
 from app.services.mira.dates import IST
@@ -71,13 +72,100 @@ def _value(fund, on):
     return units * price if price is not None else None
 
 
+def _units(points, on):
+    return next((u for d, u in reversed(points) if d <= on), ZERO)
+
+
 def _known_prices(db, ids, on):
+    held = {sid for sid, points in build_units_timeline(db, ids).items() if _units(points, on) > 0}
     return {str(sid): stamp.isoformat() for sid, stamp in db.execute(
-        select(Folio.scheme_id, func.max(NavHistory.date)).join(NavHistory, NavHistory.scheme_id == Folio.scheme_id)
-        .where(Folio.household_member_id.in_(ids), NavHistory.date <= on).group_by(Folio.scheme_id))}
+        select(NavHistory.scheme_id, func.max(NavHistory.date)).where(
+            NavHistory.scheme_id.in_(held), NavHistory.date <= on,
+            NavHistory.date >= on-timedelta(days=10)).group_by(NavHistory.scheme_id))}
 
 
-def make_briefing(db, user, since, until) -> BriefingFacts | None:
+def _same_clash(one, two):
+    """One sale between two people is told once, also when the buyer's next instalment comes."""
+    return one.get('sale_id') == two.get('sale_id') and one.get('clash', {}).get('members') == two.get('clash', {}).get('members')
+
+
+def clash_waits(db, user, facts):
+    newest = db.scalar(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
+        MiraBriefing.text_encrypted.is_not(None)).order_by(MiraBriefing.until.desc(), MiraBriefing.id.desc()).limit(1))
+    return newest is not None and newest.shown_at is None and bool(newest.facts_json.get('clash')) and _same_clash(newest.facts_json, facts)
+
+
+def _last_shown(db, user):
+    """The last pop-up about prices. A clash tells nothing about them, so the move behind it is still to be told."""
+    return next((row for row in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
+        MiraBriefing.text_encrypted.is_not(None), MiraBriefing.shown_at.is_not(None))
+        .order_by(MiraBriefing.until.desc())) if not row.facts_json.get('clash')), None)
+
+
+def _clash_seen(db, user, facts):
+    return any(row.facts_json.get('clash') and _same_clash(row.facts_json, facts)
+        for row in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
+            MiraBriefing.text_encrypted.is_not(None), MiraBriefing.shown_at.is_not(None))))
+
+
+def _can_save(db, user, facts):
+    if facts.get('clash') and _clash_seen(db, user, facts):
+        return False
+    if facts.get('pending'):
+        return not any(row.facts_json.get('event_id') == facts['event_id'] for row in db.scalars(
+            select(MiraBriefing).where(MiraBriefing.user_id == user.id, MiraBriefing.text_encrypted.is_not(None))))
+    newest = next((row for row in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
+        MiraBriefing.text_encrypted.is_not(None)).order_by(MiraBriefing.until.desc(), MiraBriefing.id.desc()))
+        if facts.get('clash') or not row.facts_json.get('clash')), None)
+    if newest:
+        old, new = newest.facts_json.get('price_dates'), facts.get('price_dates')
+        if old and new:
+            return any(stamp > old.get(sid, '') for sid, stamp in new.items())
+        return newest.facts_json.get('nav_as_of', '') < facts.get('nav_as_of', '')
+    return True
+
+
+def _pending_briefing(db, user, since, until, ids, maps, inputs):
+    total = sum((mapped.total_value for mapped in maps), ZERO)
+    if total <= 0 or inputs.nav_as_of is None:
+        return None
+    candidates = []
+    saved_events = {row.facts_json.get('event_id') for row in db.scalars(select(MiraBriefing).where(
+        MiraBriefing.user_id == user.id, MiraBriefing.text_encrypted.is_not(None)))}
+    for event in events_since(db, until-timedelta(days=2)):
+        if str(event.id) in saved_events:
+            continue
+        if utc(event.starts_at) > until or not event_after_move(event, inputs.nav_as_of):
+            continue
+        sector = next((t['key'] for t in event.main_tags if t['kind'] == 'sector'), None)
+        if sector is None:
+            continue
+        # No market move is required or inferred for news that is not priced yet.
+        sector_event = replace(event, tags=tuple(t for t in event.main_tags if t['kind'] == 'sector' and t['key'] == sector))
+        affected = [t for mapped in maps if (t := touches(sector_event, mapped))]
+        named = {name for t in affected for name in t.funds}
+        priced = [f.navs[-1][0] for f in inputs.funds if f.name in named and f.navs]
+        if not priced or not all(event_after_move(event, stamp) for stamp in priced):
+            continue
+        amount = sum((t.amount for t in affected), ZERO)
+        score = amount / total / (2 if waved_away(db, user, event.kind) else 1)
+        if score >= max(Decimal('0.001'), Decimal('2000') / total):
+            candidates.append((score, str(event.id), event, sector, affected, amount, max(priced)))
+    if not candidates:
+        return None
+    _, _, event, sector, affected, amount, price_day = max(candidates, key=lambda c: c[:2])
+    named = {name for t in affected for name in t.funds}
+    facts = dict(event_id=str(event.id), event_kind=event.kind, member_ids=[str(mid) for mid in ids],
+        scheme_ids=[str(f.scheme_id) for f in inputs.funds if f.name in named], sector=sector,
+        figures=dict(affected=str(amount), share_pct=str(amount / total * 100)),
+        nav_as_of=price_day.isoformat(), news_as_of=until.isoformat(), pending=True,
+        event_at=utc(event.starts_at).isoformat(),
+        price_dates={str(f.scheme_id): max(d for d, _ in f.navs if d <= inputs.nav_as_of).isoformat()
+                     for f in inputs.funds if f.navs and any(d <= inputs.nav_as_of for d, _ in f.navs)})
+    return BriefingFacts(since, until, facts, {lang: f'“{event.title}”.' for lang in ('en', 'hi')}, None)
+
+
+def make_briefing(db, user, since, until, *, include_clashes=True) -> BriefingFacts | None:
     status = load_status(db, user)
     if not status.enabled or not status.consent['mira'] or not status.popup:
         return None
@@ -91,25 +179,31 @@ def make_briefing(db, user, since, until) -> BriefingFacts | None:
     for mid in ids:
         require_member(db, user.id, mid)
     from app.services.mira.family_clash import find_clashes
-    clashes = find_clashes(db, user, until.astimezone(IST).date())
-    if clashes:
-        clash = clashes[0]
+    clashes = find_clashes(db, user, until.astimezone(IST).date()) if include_clashes else []
+    if any(clash_waits(db, user, clash.facts) for clash in clashes):      # nobody has seen it yet: nothing may take its place
+        return None
+    for clash in clashes:
+        if _clash_seen(db, user, clash.facts):
+            continue
         pair = [UUID(mid) for mid in clash.facts['clash']['members']]
-        dated = db.execute(select(Folio.scheme_id, func.max(NavHistory.date)).join(NavHistory,
-            NavHistory.scheme_id == Folio.scheme_id).where(Folio.household_member_id.in_(pair),
-            NavHistory.date <= until.astimezone(IST).date()).group_by(Folio.scheme_id)).all()
-        if dated:
-            blocks = {lang: [b.model_dump(mode='json') for b in clash.blocks(lang)] for lang in ('en', 'hi')}
-            # Missing cost words must follow the reader's language too.
-            for lang, values in blocks.items():
-                for block in values:
-                    if block['type'] == 'missing':
-                        block['text'] = block['plain'] = say('error.figure_check', lang)
-            sentences = {lang: ' '.join(b['text'] for b in values if b['type'] in {'sentence','missing'}) for lang, values in blocks.items()}
-            facts = {**clash.facts, 'member_ids': [str(mid) for mid in pair],
-                'scheme_ids': [str(sid) for sid, _ in dated], 'nav_as_of': min(d for _, d in dated).isoformat(),
-                'news_as_of': until.isoformat()}
-            return BriefingFacts(since, until, facts, sentences, None, blocks)
+        sid = UUID(clash.facts['scheme_id'])
+        stamp = db.scalar(select(func.max(NavHistory.date)).where(NavHistory.scheme_id == sid,
+            NavHistory.date <= until.astimezone(IST).date()))
+        if stamp is None:
+            record_degraded('mira', 'clash_prices_missing', 'briefing', 'Stored clash fund price unavailable')
+            continue
+        facts = {**clash.facts, 'member_ids': [str(mid) for mid in pair],
+            'scheme_ids': [str(sid)], 'nav_as_of': stamp.isoformat(),
+            'price_dates': {str(sid): stamp.isoformat()}, 'news_as_of': until.isoformat()}
+        if not _can_save(db, user, facts):
+            continue
+        blocks = {lang: [b.model_dump(mode='json') for b in clash.blocks(lang)] for lang in ('en', 'hi')}
+        for lang, values in blocks.items():
+            for block in values:
+                if block['type'] == 'missing':
+                    block['text'] = block['plain'] = say('error.figure_check', lang)
+        sentences = {lang: ' '.join(b['text'] for b in values if b['type'] in {'sentence','missing'}) for lang, values in blocks.items()}
+        return BriefingFacts(since, until, facts, sentences, None, blocks)
     scope = ScopeContext('aggregate', None, ids, (), None)
     on, start = until.astimezone(IST).date(), since.astimezone(IST).date()
     ctx = SkillContext(db, user, list(ids), '', on, status.language)
@@ -119,23 +213,24 @@ def make_briefing(db, user, since, until) -> BriefingFacts | None:
     marker = next((r for r in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id)
         .order_by(MiraBriefing.until.desc())) if r.facts_json.get('visit', {}).get('at') == since.isoformat()), None)
     snapshot = marker.facts_json['visit'].get('known_price_date') if marker else None
-    known = [max((d for d, _ in f.navs if d <= known_day), default=None) for f in inputs.funds]
-    if snapshot:
+    floor = start-timedelta(days=10)
+    known = [max((d for d, _ in f.navs if floor <= d <= known_day), default=None)
+             for f in inputs.funds if _units(f.units_timeline, local.date()) > 0]
+    if snapshot and floor <= datetime.fromisoformat(snapshot).date() <= known_day:
         start = datetime.fromisoformat(snapshot).date()
     elif known and all(d is not None for d in known):
         start = min(known)
-    shown = db.scalar(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
-        MiraBriefing.text_encrypted.is_not(None), MiraBriefing.shown_at.is_not(None))
-        .order_by(MiraBriefing.until.desc()).limit(1))
+    shown = _last_shown(db, user)
     if shown:
         since = max(since, utc(shown.until))
         start = max(start, datetime.fromisoformat(shown.facts_json['nav_as_of']).date())
+    start = max(start, since.astimezone(IST).date()-timedelta(days=10))
+    maps = [build_map(db, user, mid, on) for mid in ids]
     if not inputs.funds or inputs.nav_as_of is None or inputs.nav_as_of <= start:
-        return None
+        return _pending_briefing(db, user, since, until, ids, maps, inputs)
     wealth = build_wealth_series(db, scope, inputs, today=on, period='custom', custom=(start, inputs.nav_as_of))
     if wealth.empty or wealth.end_value <= 0:
         return None
-    maps = [build_map(db, user, mid, on) for mid in ids]
     family_value = sum((mapped.total_value for mapped in maps), ZERO)
     if family_value <= 0:
         return None
@@ -172,7 +267,7 @@ def make_briefing(db, user, since, until) -> BriefingFacts | None:
             continue
         candidates.append((score, str(event.id), event, affected, max(options)))
     if not candidates:
-        return None
+        return _pending_briefing(db, user, since, until, ids, maps, inputs)
     _, _, event, affected, (_, fund, sid, change) = max(candidates, key=lambda c: c[:2])
     amount = sum((t.amount for t in affected), ZERO)
     total = sum((m.total_value for m in maps), ZERO)
@@ -203,15 +298,8 @@ def save_briefing(db, user, value):
     if value is None:
         return None
     db.scalar(select(MiraPreference).where(MiraPreference.user_id == user.id).with_for_update())
-    newest = db.scalar(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
-        MiraBriefing.text_encrypted.is_not(None)).order_by(MiraBriefing.until.desc(), MiraBriefing.id.desc()).limit(1))
-    if newest:
-        old, new = newest.facts_json.get('price_dates'), value.facts.get('price_dates')
-        if old and new:
-            if not any(stamp > old.get(sid, '') for sid, stamp in new.items()):
-                return None
-        elif newest.facts_json.get('nav_as_of', '') >= value.facts.get('nav_as_of', ''):
-            return None
+    if not _can_save(db, user, value.facts):
+        return None
     payload = {**value.sentences, **({'clash_blocks': value.blocks} if value.blocks else {})}
     row = MiraBriefing(user_id=user.id, since=value.since, until=value.until, facts_json=value.facts,
         text_encrypted=encrypt_bytes(json.dumps(payload, ensure_ascii=False).encode()))
@@ -228,10 +316,8 @@ def briefing_since(db, user, now):
         .order_by(MiraBriefing.until.desc())) if r.facts_json.get('visit')), None)
     pref = db.get(MiraPreference, user.id)
     previous = datetime.fromisoformat(marker.facts_json['visit']['since']) if marker else pref.last_seen_at if pref and pref.last_seen_at else now-timedelta(days=30)
-    shown = db.scalar(select(MiraBriefing.until).where(MiraBriefing.user_id == user.id,
-        MiraBriefing.text_encrypted.is_not(None), MiraBriefing.shown_at.is_not(None))
-        .order_by(MiraBriefing.until.desc()).limit(1))
-    return max(utc(previous), utc(shown) if shown else utc(previous), utc(now)-timedelta(days=30))
+    shown = _last_shown(db, user)
+    return max(utc(previous), utc(shown.until) if shown else utc(previous), utc(now)-timedelta(days=30))
 
 
 def _readable(db, user, row):

@@ -152,6 +152,9 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
         if person.name.split()[0].casefold() in _ALSO_WORDS:
             match_text = re.sub(r'(?<!\w)' + re.escape(person.name.split()[0]) + r"(?:['’]s)?(?!\w)", ' ', match_text, flags=re.I)
     keys = matching_keys(' '.join(match_text.split()))
+    if not keys:
+        from app.services.mira.whose import as_my
+        keys = matching_keys(as_my(' '.join(match_text.split()), [p.name for p in people]))
     if not people and not set(keys) - {'explore.compare', 'overlap.two_funds', 'fund.facts'}:
         from app.services.mira.asked_inputs import pair_skill
         pair = pair_skill(text)

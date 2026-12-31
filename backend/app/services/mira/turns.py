@@ -24,7 +24,7 @@ from app.models.user import HouseholdMember, User
 from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.import_.crypto import encrypt_bytes
-from app.services.mira import guards, memory, threads, where
+from app.services.mira import guards, memory, threads, where, whose
 from app.services.mira import advise as advice_answers
 from app.services.mira.advice_rules import is_advice
 from app.services.mira.asked_inputs import completes, read_inputs
@@ -48,6 +48,7 @@ from app.services.mira.skills.shared import period_words
 from app.services.mira.model_client import ModelClient
 from app.services.mira.skill_prompt import approved_model, classify
 from app.services.mira.status import load_status
+from app.services.settings import flag_enabled
 from app.services.mira.talk.converse import QUICK_SECONDS, needs_words, own_words, without_words
 from app.services.mira.talk.facts import answer_sheet, sheet_for
 from app.services.mira.templates import say, sentences
@@ -191,8 +192,7 @@ def _choices(understood, body):
     key = understood.skill_key or match_pattern(body.text) or understood.slots.skill_key
     if not key:
         return understood
-    family = any(c.kind == 'person' and c.key == 'family' for c in body.chips or [])
-    slots = replace(understood.slots, skill_key=key, member_id=None if family else understood.slots.member_id)
+    slots = replace(understood.slots, skill_key=key)      # a person named in the question stays, also on the family view
     chosen = {chip.kind: chip.key for chip in body.chips or []}
     if body.source != 'button' or not chosen:
         return replace(understood, slots=slots)
@@ -339,12 +339,30 @@ def _reply_to_ask(ctx, body, slots, pending):
     return Understood('button', slots.skill_key, slots, language=language, question=text)
 
 
+def _has_data(db, user_id, member_ids):
+    return bool(db.scalar(select(Folio.id).where(Folio.household_member_id.in_(member_ids)).limit(1)) or
+                db.scalar(select(Asset.id).where(Asset.user_id == user_id, Asset.status == 'active').limit(1)))
+
+
+def _needs_person(understood, asks_advice, suggests):
+    """Is "my" in this question about somebody's money? Not when the answer is the same for everybody."""
+    if asks_advice or understood.wants_advice:
+        return suggests                       # without suggestions there is one sentence for all
+    if understood.slots.member_id or understood.sentence or understood.out_of_domain:
+        return False
+    if understood.ask and understood.ask.text == say('ask.which_person', understood.language):
+        return False
+    keys = [understood.skill_key] if not understood.ask else [understood.slots.skill_key, *(o.key for o in understood.options)]
+    known = {s.key for s in all_skills()}
+    return any(key in known and whose.personal(key) for key in keys)
+
+
 def save_turn(db, user, body, turn, skill_results=(), slots=None, *, offer_memory=True, pending=None):
     row = db.get(MiraTurn, UUID(turn.id))
     if row is None:
         row = MiraTurn(id=UUID(turn.id), user_id=user.id, thread_id=UUID(turn.thread_id))
         db.add(row)
-    row.question_encrypted = encrypt_bytes(body.text.encode())
+    row.question_encrypted = encrypt_bytes(turn.question.encode())
     row.language, row.route_step = turn.language, turn.route
     row.skill_keys = [key for key, _ in skill_results]
     db.flush()
@@ -362,7 +380,7 @@ def save_turn(db, user, body, turn, skill_results=(), slots=None, *, offer_memor
         turn.blocks.append(_buttons([Next(label=label, do=ReceiptAction(kind='receipt', id=receipt_id))]))
     pref = load_status(db, user)
     if offer_memory and pref.remember_facts:
-        offer = memory.offer_memory(body.text, turn.language, db=db, user=user, turn_id=row.id, remember_facts=True)
+        offer = memory.offer_memory(turn.question, turn.language, db=db, user=user, turn_id=row.id, remember_facts=True)
         if offer:
             turn.blocks.append(_buttons([offer]))
     row.blocks = [block.model_dump(mode='json') for block in turn.blocks]
@@ -514,25 +532,44 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         # when understand closes its connection at the classifier boundary.
         slots = _slots(thread.slots)
         user_id, member_ids, member_label = user.id, ctx.member_ids, ctx.member_label
-        understood = _reply_to_ask(ctx, body, slots, (thread.slots or {}).get('ask'))
+        pending = (thread.slots or {}).get('ask')
+        said_whose = whose.picked(ctx, body.text, thread.id, pending)
+        if not said_whose and not pending and any(c.kind == 'person' and c.key == 'family' for c in body.chips or []):
+            said_whose = whose.again(ctx, body.text, thread.id, slots)
+        if said_whose:                        # the first question again, now for one person or for everybody
+            body = body.model_copy(update={'text': said_whose.question})
+            turn.question = said_whose.said_as
+        if pending and pending['key'] == whose.ASK:
+            pending = None
+        understood = _reply_to_ask(ctx, body, slots, pending)
         replied = understood is not None      # the words of a reply or a button are no new question
         family = any(c.kind == 'person' and c.key == 'family' for c in body.chips or [])
         # A year or an amount completes the question about one person; a newly chosen question starts with everybody.
-        if replied and family and understood.slots.skill_key != slots.skill_key:
+        if replied and family and understood.slots.skill_key != slots.skill_key and not slots.whose:
             understood = replace(understood, slots=replace(understood.slots, member_id=None))
         if not replied:
+            goes_on = re.match(r'\s*(?:and|aur|और)(?![\w\u0900-\u097f])', body.text, re.I)
+            person = said_whose.member_id if said_whose else whose.follows(ctx, body.text, slots.member_id) if (
+                family and slots.whose and goes_on) else None
             if family:
-                slots = replace(slots, member_id=None)
-            if (thread.slots or {}).get('ask') and not re.match(r'\s*(?:and|aur|और)\b', body.text, re.I):
+                slots = replace(slots, member_id=None, whose=False)
+            if pending and not re.match(r'\s*(?:and|aur|और)\b', body.text, re.I):
                 slots = replace(slots, skill_key=None)
             understood = _choices(understand(ctx, body, slots), body)
+            if person and not understood.slots.member_id:
+                understood = replace(understood, slots=replace(understood.slots, member_id=person))
+            understood = replace(understood, slots=replace(understood.slots, whose=bool(family and understood.slots.member_id),
+                                                             asked=said_whose.turn if said_whose else ''))
         asks_advice = understood.wants_advice or understood.skill_key in advice_answers.KEYS
         # Explore's own order is a fact, so "best large cap funds" gets the list and no pick.
         listed = (understood.inputs['sort'] if understood.skill_key == advice_answers.SORT else
                   None if replied else advice_answers.sort_request(ctx, body.text))
-        whom = None if replied else advice_answers.asked_person(ctx, body.text)
+        whom = None if replied else advice_answers.asked_person(ctx, body.text) or person
         around = not replied and advice_answers.looks_around(body.text) and not understood.skill_key
         names = tuple(m.name for m in ctx.members)
+        ask_whose = whose.options(ctx.members, turn.language) if (
+            family and not replied and not said_whose and not listed and whom is None and whose.says_my(body.text)) else []
+        suggests = bool(ask_whose) and flag_enabled(db, 'mira_suggestions', account_id=user_id)
         db.close()
         unknown = understood.ask and not understood.options and understood.ask.text == say('ask.which', understood.language)
         if not replied and not listed and not around and (unknown or understood.guessed):
@@ -549,6 +586,13 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         user = db.get(User, user_id)
         ctx = SkillContext(db, user, member_ids, member_label, today_ist(), turn.language)
         results, executions = [], []
+        if len(ask_whose) > 2 and _needs_person(understood, asks_advice or around, suggests) and _has_data(db, user_id, member_ids):
+            turn.route = 'asked'
+            turn.blocks = [_sentence(whose.ASK, turn.language),
+                           _buttons([Next(label=o['label'], do=Ask(kind='ask', text=o['label'])) for o in ask_whose])]
+            save_turn(db, user, body, turn, slots=replace(slots, skill_key=None, asked=''), pending={'key': whose.ASK, 'options': ask_whose, 'turn': turn.id})
+            _finish(db, user, until, cancelled, finished)
+            return turn
         advice = None
         if listed:
             advice = advice_answers.sorted_answer(ctx, *listed)
@@ -587,9 +631,7 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             save_turn(db, user, body, turn, slots=replace(understood.slots, skill_key=advice.keep, amount=None, fund_id=advice.fund), pending=pending)
             _finish(db, user, until, cancelled, finished)
             return turn
-        has_data = True if understood.out_of_domain or understood.wants_advice or understood.sentence else bool(
-            db.scalar(select(Folio.id).where(Folio.household_member_id.in_(member_ids)).limit(1)) or
-            db.scalar(select(Asset.id).where(Asset.user_id == user_id, Asset.status == 'active').limit(1)))
+        has_data = understood.out_of_domain or understood.wants_advice or understood.sentence or _has_data(db, user_id, member_ids)
         if not has_data:
             turn.blocks = [_sentence('state.empty', turn.language), _buttons([Next(
                 label=say('button.add_statement', turn.language), do=Open(kind='open', href='/import'))])]
@@ -637,7 +679,8 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                 on_step(say('step.checking', turn.language))
                 turn.blocks = _checked(ctx, understood, results)
                 if not replied:
-                    turn.blocks = _own_words(db, user, ctx, body, understood, results, turn.blocks, on_step) or turn.blocks
+                    # The words are about the person picked, so they answer the question with that name in it.
+                    turn.blocks = _own_words(db, user, ctx, body.model_copy(update={'text': turn.question}), understood, results, turn.blocks, on_step) or turn.blocks
                 turn.highlight = next((r.card for r in results if r.card), None)
             if not results or not any(r.figures or r.rows or r.missing for r in results):
                 turn.blocks = _examples(body.page, turn.language)

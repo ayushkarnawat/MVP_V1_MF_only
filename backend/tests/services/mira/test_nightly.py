@@ -116,6 +116,7 @@ def test_nightly_stays_inside_0130_to_0530(db_session):
         'suggestions',
         'watches',
         'reminders',
+        'suggestions_later',
     ]
 
 
@@ -140,7 +141,7 @@ def test_nightly_cutoff_inside_long_part(db_session, monkeypatch):
     ticks = iter([datetime(2026, 12, 30, 2, 0, tzinfo=IST)] * 10 + [datetime(2026, 12, 30, 5, 30, tzinfo=IST)])
     res = run_nightly(start, session_factory=lambda: _SessionBox(db_session), clock=lambda: next(ticks))
     assert seen == [min(w1.id, w2.id)]      # they are taken by id, and ids are random
-    assert res['left'] == ['watches', 'reminders']
+    assert res['left'] == ['watches', 'reminders', 'suggestions_later']
 
 
 def test_nightly_just_after_midnight_ist(db_session):
@@ -149,3 +150,25 @@ def test_nightly_just_after_midnight_ist(db_session):
     res = run_nightly(now_utc, session_factory=lambda: _SessionBox(db_session))
     assert res['failed'] == []
     assert res['left'] == []
+
+
+def test_nightly_checks_how_older_suggestions_did(db_session):
+    from datetime import date
+    from decimal import Decimal
+    from app.models.reference import NavHistory, Scheme
+    from app.services.mira.suggest_record import record_suggestion
+    user = _make_user(db_session, '+919000000123')
+    fund = Scheme(name='Made Up Fund Growth', amc_name='Made Up AMC', sebi_category='Equity Scheme - Large Cap Fund',
+                  plan_type='direct', option_kind='growth', is_active=True)
+    db_session.add(fund)
+    db_session.flush()
+    db_session.add_all([NavHistory(scheme_id=fund.id, date=date(2026, 11, 13), nav=Decimal('100')),
+                        NavHistory(scheme_id=fund.id, date=date(2026, 12, 29), nav=Decimal('90'))])
+    row = record_suggestion(db_session, user.id, kind='buy', scheme_id=fund.id, amount=Decimal('10000'), reasons=[], risks=[],
+                            created_at=datetime(2026, 11, 13, 10, tzinfo=timezone.utc))
+    start = datetime(2026, 12, 30, 1, 45, tzinfo=IST)
+    first = run_nightly(start, session_factory=lambda: _SessionBox(db_session))
+    assert first['failed'] == [] and first['counts']['suggestions_later'] == 1
+    assert row.later_result_json['fund_return_pct'] == '-10.00'
+    second = run_nightly(start + timedelta(days=1), session_factory=lambda: _SessionBox(db_session))
+    assert second['counts']['suggestions_later'] == 0

@@ -15,6 +15,7 @@ from app.models.transaction import Transaction
 from app.services.admin.degraded import record_degraded
 from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES
 from app.services.analytics.scheme_universe import load_pool
+from app.services.explore.category_groups import group_for
 from app.services.analytics.lookthrough import build_lookthrough_table, compute_disclosure_scope
 from app.services.mira.skills.portfolio import _switches_on_the_way
 from app.services.home.context import load_home_inputs
@@ -62,7 +63,24 @@ def _empty(subject, scope):
 
 def _foreign_share(ctx, scope, holdings):
     table = build_lookthrough_table(asyncio.run(compute_disclosure_scope(ctx.db, list(scope.member_ids), holdings=holdings)))
-    return sum((row.exposure_pct for row in table.rows if row.asset_type == AssetType.EQUITY_INTERNATIONAL), ZERO)
+    international = {r.scheme_id for r in holdings if group_for(r.sebi_category, r.scheme_name) == 'international'}
+    total = sum((Decimal(r.current_value) for r in holdings if r.current_value is not None), ZERO)
+    classified = sum((Decimal(r.current_value) for r in holdings
+                      if r.scheme_id in international and r.current_value is not None), ZERO)
+    # Whole foreign funds and disclosed foreign shares of other funds are disjoint.
+    disclosed = ZERO
+    if not international:
+        return sum((row.exposure_pct for row in table.rows if row.asset_type == AssetType.EQUITY_INTERNATIONAL), ZERO)
+    # Retain disclosed foreign weights in mixed households too. One fund can stand in several rows: one per person and plan.
+    held = {}
+    for r in holdings:
+        if r.scheme_id not in international and r.current_value is not None:
+            held[r.scheme_id] = held.get(r.scheme_id, ZERO) + Decimal(r.current_value)
+    for row in table.rows:
+        if row.asset_type == AssetType.EQUITY_INTERNATIONAL:
+            for contribution in row.contributing_funds:
+                disclosed += held.get(str(contribution.scheme_id), ZERO) * contribution.stock_weight_pct / 100
+    return (classified + disclosed) / total * 100 if total else ZERO
 
 
 def _fund(ctx, subject, scope, holdings, since=None, as_of=None):

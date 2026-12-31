@@ -72,6 +72,8 @@ def test_decisions_add_up_to_the_difference(replay):
     result=calculate(replay)
     assert len(result.decisions)==3 and result.decisions[-1].kind=='others'
     assert result.difference==D('-200')
+    assert [d.amount for d in result.decisions]==[D('-250'),D('-150'),D('200')]
+    assert (result.you,result.other,result.cash)==(D('10300'),D('10500'),D('4000'))
     balance(result)
 
 
