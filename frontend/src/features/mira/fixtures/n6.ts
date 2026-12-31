@@ -36,7 +36,7 @@ export const n6: GalleryCase = {
           rows: [
             { label: "Orbit Flexi Cap, Direct", cells: ["412.306", "₹84,120"] },
             { label: "Nova Flexi Cap, Regular", cells: ["1,020.550", "₹1,12,400"] },
-            { label: "Sigma Index Fund, Direct", cells: ["88_.140", "₹52,900"], warn: true },
+            { label: "Sigma Index Fund, Direct", cells: ["88_.140", "₹52,900"], warn: true, open_cells: [{ cell: 0, field: "row_1_units" }] },
           ],
         },
         {

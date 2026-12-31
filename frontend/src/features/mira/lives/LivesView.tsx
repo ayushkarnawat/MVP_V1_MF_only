@@ -247,7 +247,7 @@ export function LivesView({ memberName, memberId, hidden = false, language = "en
       // Read the list again: PUT replaces it, and another window may have changed it.
       const before = await getGoals();
       const filled = { kind: draft.kind, name: draft.name, amount_today: draft.amount_today, target_date: draft.target_date };
-      const existing = before.find(
+      const existing = own.goalId ? undefined : before.find(
         g => g.kind === filled.kind && g.name === filled.name && g.amount_today === filled.amount_today && g.target_date === filled.target_date,
       );
       const draftId = own.draftId ?? `new-${Date.now()}`;

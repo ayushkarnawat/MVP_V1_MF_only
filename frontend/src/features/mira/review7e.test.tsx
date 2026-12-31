@@ -309,17 +309,17 @@ describe("Run 7e review corrections", () => {
 
     await waitFor(() => expect(miraApi.getMiraStatus).toHaveBeenCalled());
     fireEvent.click(screen.getByText("ask1"));
-    await screen.findByText("A1");
+    expect((await screen.findAllByText("A1")).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByText("ask2"));
-    await screen.findByText("A2");
+    expect((await screen.findAllByText("A2")).length).toBeGreaterThan(0);
     expect(askSpy).toHaveBeenLastCalledWith(expect.objectContaining({ text: "Q2", thread_id: undefined }), expect.any(Object));
   });
 
-  it("6: clears mira-share cache on session expiry and drops mismatched account files", async () => {
+  it("6: clears mira-share cache on session expiry", async () => {
     const cacheStorage = makeCacheStorage({
       "mira-share": new Map([
-        ["/__mira-share/0", new Response(new Blob(["pdf"], { type: "application/pdf" }), { headers: { "X-Mira-Filename": "a.pdf", "X-Mira-Account": "user-A" } })],
+        ["/__mira-share/0", new Response("pdf", { headers: { "X-Mira-Filename": "a.pdf", "X-Mira-Account": "user-A" } })],
       ]),
     });
     vi.stubGlobal("caches", cacheStorage);
@@ -334,6 +334,37 @@ describe("Run 7e review corrections", () => {
     );
 
     await waitFor(() => expect(cacheStorage.delete).toHaveBeenCalledWith("mira-share"));
+  });
+
+  it.each([["of another account", { "X-Mira-Account": "user-A" }], ["without an account", {}]])("6b: shared files %s are dropped and never sent", async (_what, mark) => {
+    const cacheStorage = makeCacheStorage({
+      "mira-share": new Map([["/__mira-share/0", new Response("pdf", { headers: { "X-Mira-Filename": "a.pdf", ...(mark as Record<string, string>) } })]]),
+    });
+    vi.stubGlobal("caches", cacheStorage);
+    vi.spyOn(authSession, "getToken").mockReturnValue("tok");
+    vi.spyOn(authApi, "getMe").mockResolvedValue({ user_id: "user-B" } as Awaited<ReturnType<typeof authApi.getMe>>);
+    vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(STATUS_ON);
+    vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
+    vi.spyOn(jobsApi, "listJobs").mockResolvedValue([]);
+    const createSpy = vi.spyOn(jobsApi, "createJob");
+
+    function Harness() {
+      const { openMira } = useMira();
+      return <button type="button" onClick={() => openMira()}>open</button>;
+    }
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <ScopeContext.Provider value={SCOPE}>
+            <MiraProvider><Harness /></MiraProvider>
+          </ScopeContext.Provider>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(cacheStorage.stores.has("mira-share-meta")).toBe(true));
+    fireEvent.click(screen.getByText("open"));
+    await waitFor(() => expect(cacheStorage.delete).toHaveBeenCalledWith("mira-share"));
+    expect(createSpy).not.toHaveBeenCalled();
   });
 
   it("7: links manifest.webmanifest only when Mira is enabled and consented", async () => {
@@ -592,7 +623,7 @@ describe("Run 7e review corrections", () => {
     fireEvent.change(input, { target: { value: "Home 50L 2030" } });
     fireEvent.submit(input.closest("form")!);
 
-    const yesBtn = await screen.findByRole("button", { name: MIRA_COPY.en.yesSave });
+    const yesBtn = await screen.findByRole("button", { name: MIRA_COPY.en.livesYesShowMe });
     fireEvent.click(yesBtn);
     await waitFor(() => expect(livesApi.getGoals).toHaveBeenCalled());
     expect(saveSpy).not.toHaveBeenCalled();

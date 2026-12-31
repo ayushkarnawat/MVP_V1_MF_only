@@ -26,7 +26,7 @@ export { PageState } from "./layout/PageState";
 export type { PageStateProps } from "./layout/PageState";
 export { default as PlaceholderPage } from "./layout/PlaceholderPage";
 export { default as NotFoundPage } from "./layout/NotFoundPage";
-export { MiraProvider, useMira, BriefingCard } from "../features/mira";
+export { MiraProvider, useMira, BriefingCard, MiraErrorBoundary } from "../features/mira";
 export const LivesView = lazy(() => import("../features/mira/lives/LivesView").then(m => ({ default: m.LivesView })));
 
 const LazyCircleLayer = lazy(() =>

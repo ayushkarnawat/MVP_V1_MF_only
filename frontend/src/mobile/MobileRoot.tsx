@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
-import { LivesView, useMira, useScope } from "@/shell";
+import { LivesView, MiraErrorBoundary, useMira, useScope } from "@/shell";
 import { paths } from "@/shell/nav/paths";
 import { useAuth } from "../features/auth/AuthContext";
 import { MobileAppShell } from "./shell/MobileAppShell";
@@ -86,16 +86,18 @@ export function MobileRoot() {
       hideHeader={isDetailOpen}
     >
       {activeTab === "dashboard" && showLives && (
-        <Suspense fallback={null}>
-          <LivesView
-            phone
-            key={scopeKey}
-            memberName={selectedMember?.name ?? miraStatus?.name ?? ""}
-            memberId={viewMode === "member" ? memberId : null}
-            language={miraStatus?.language}
-            onClose={() => closeSheet?.()}
-          />
-        </Suspense>
+        <MiraErrorBoundary fallback={() => null} onError={() => closeSheet?.()}>
+          <Suspense fallback={null}>
+            <LivesView
+              phone
+              key={scopeKey}
+              memberName={selectedMember?.name ?? miraStatus?.name ?? ""}
+              memberId={viewMode === "member" ? memberId : null}
+              language={miraStatus?.language}
+              onClose={() => closeSheet?.()}
+            />
+          </Suspense>
+        </MiraErrorBoundary>
       )}
       {activeTab === "dashboard" && !showLives && (
         <MobileDashboardView

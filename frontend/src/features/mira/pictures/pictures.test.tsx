@@ -80,14 +80,14 @@ describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("yes is off while a cell is unclear", () => {
+  it("yes is off while a cell is unclear", async () => {
     const onConfirmAll = vi.fn();
     render(
       <CheckTable
         head={["Fund", "Units", "Value"]}
         rows={[
           { label: "Orbit Flexi Cap, Direct", cells: ["412.306", "₹84,120"] },
-          { label: "Sigma Index Fund, Direct", cells: ["88_.140", "₹52,900"], warn: true },
+          { label: "Sigma Index Fund, Direct", cells: ["88_.140", "₹52,900"], warn: true, open_cells: [{ cell: 0, field: "row_1_units" }] },
         ]}
         onConfirmAll={onConfirmAll}
       />,
@@ -101,7 +101,7 @@ describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
     fireEvent.change(input, { target: { value: "881.140" } });
     fireEvent.submit(input.closest("form")!);
 
-    expect(yesBtn).not.toBeDisabled();
+    await waitFor(() => expect(yesBtn).not.toBeDisabled());
     fireEvent.click(yesBtn);
     expect(onConfirmAll).toHaveBeenCalledTimes(1);
   });
@@ -138,7 +138,7 @@ describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Alpha Flexi Cap" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fund: Alpha Flexi Cap" }));
     const input = screen.getByLabelText("Fund");
     fireEvent.change(input, { target: { value: "Crest Mid Cap" } });
     fireEvent.submit(input.closest("form")!);
@@ -206,20 +206,20 @@ describe("Packet F8: Pictures, CheckTable, OrderCheck, MonthView", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Alpha Flexi Cap" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fund: Alpha Flexi Cap" }));
     const input = screen.getByLabelText("Fund");
     fireEvent.keyDown(input, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Fund")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Alpha Flexi Cap" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fund: Alpha Flexi Cap" }));
     const input2 = screen.getByLabelText("Fund");
     fireEvent.change(input2, { target: { value: "Bad Fund" } });
     fireEvent.submit(input2.closest("form")!);
 
     expect(await screen.findByText("Could not check order right now.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Alpha Flexi Cap" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Bad Fund" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Fund: Alpha Flexi Cap" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Fund: Bad Fund" })).toBeNull();
   });
 
   it("numbers glued to a word, American Express and grouped account numbers are masked too", () => {

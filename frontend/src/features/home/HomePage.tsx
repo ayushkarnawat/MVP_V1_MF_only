@@ -6,7 +6,7 @@ import { rowsInScope } from "@/lib/freshness/format";
 import { useFreshness } from "@/lib/freshness/useFreshness";
 import { paths } from "@/shell/nav/paths";
 import { useAppNavigate } from "@/shell/nav/useAppNavigate";
-import { BriefingCard, LivesView, useMira } from "@/shell";
+import { BriefingCard, LivesView, MiraErrorBoundary, useMira } from "@/shell";
 import { useImport, useScope } from "../../shell/scope/ScopeContext";
 import {
   getAllocation,
@@ -159,16 +159,18 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
 
       <div data-testid="home-wealth" data-mira-card="home-wealth">
         {activeSheet === "lives" ? (
-          <Suspense fallback={null}>
-            <LivesView
-              key={scopeKey}
-              memberName={selectedMember?.name ?? miraStatus?.name ?? ""}
-              memberId={viewMode === "member" ? memberId : null}
-              language={miraStatus?.language}
-              hidden={hidden}
-              onClose={() => closeSheet?.()}
-            />
-          </Suspense>
+          <MiraErrorBoundary fallback={() => null} onError={() => closeSheet?.()}>
+            <Suspense fallback={null}>
+              <LivesView
+                key={scopeKey}
+                memberName={selectedMember?.name ?? miraStatus?.name ?? ""}
+                memberId={viewMode === "member" ? memberId : null}
+                language={miraStatus?.language}
+                hidden={hidden}
+                onClose={() => closeSheet?.()}
+              />
+            </Suspense>
+          </MiraErrorBoundary>
         ) : (
           <WealthCard
             status={wealth.status}
@@ -194,7 +196,7 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
         )}
       </div>
 
-      <BriefingCard hidden={hidden} />
+      <MiraErrorBoundary fallback={() => null}><BriefingCard hidden={hidden} /></MiraErrorBoundary>
 
       {(allocation.status === "data" || contractWealth) && (
         <ShareOfWealth data={allocation.data} contractWealth={contractWealth} />

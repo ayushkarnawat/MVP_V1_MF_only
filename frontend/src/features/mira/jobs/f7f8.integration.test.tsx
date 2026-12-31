@@ -94,6 +94,8 @@ beforeEach(() => {
   vi.spyOn(miraApi, "getMiraStatus").mockResolvedValue(ENABLED_STATUS);
   vi.spyOn(miraApi, "getBriefing").mockResolvedValue(null);
   vi.spyOn(jobsApi, "listJobs").mockResolvedValue([]);
+  // One picture is first tried as an order screen; here it never is one.
+  vi.spyOn(miraApi, "orderCheck").mockRejectedValue(new ApiError(404, { code: "not_found", message: "" }));
 });
 
 afterEach(() => {
@@ -248,7 +250,7 @@ describe("3f2 integration: MiraProvider jobs and pictures", () => {
   it("the shared file stays in the cache after an error", async () => {
     const deleteSpy = vi.fn().mockResolvedValue(true);
     const fakeReq = "https://app.unifolio.in/share/1";
-    const fakeRes = { blob: async () => new Blob(["pdf"], { type: "application/pdf" }), headers: new Headers({ "X-Mira-Filename": "shared.pdf" }) };
+    const fakeRes = { blob: async () => new Blob(["pdf"], { type: "application/pdf" }), headers: new Headers({ "X-Mira-Filename": "shared.pdf", "X-Mira-Account": "u-1" }) };
     const fakeCache = {
       keys: vi.fn().mockResolvedValue([fakeReq]),
       match: vi.fn().mockResolvedValue(fakeRes),

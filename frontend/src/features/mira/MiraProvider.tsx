@@ -498,7 +498,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [pendingPictureAsk, takeFiles]);
 
   useEffect(() => {
-    if (!status?.enabled || consentNeeded || typeof window === "undefined" || !("caches" in window)) return;
+    if (!accountId || !status?.enabled || consentNeeded || typeof window === "undefined" || !("caches" in window)) return;
     const params = new URLSearchParams(window.location.search);
     const hasShareParam = params.get("mira-share") === "1";
     if (!hasShareParam && !isOpen) return;
@@ -519,7 +519,8 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         const res = await cache.match(req);
         if (res) {
           const fileAccount = res.headers.get("X-Mira-Account");
-          if (fileAccount && fileAccount !== accountId) {
+          // No mark: it was shared while nobody was signed in, so nobody knows whose it is.
+          if (fileAccount !== accountId) {
             accountMismatch = true;
             break;
           }
