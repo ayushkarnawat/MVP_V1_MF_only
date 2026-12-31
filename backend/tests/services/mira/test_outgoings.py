@@ -187,3 +187,87 @@ def test_annual_property_payment_keeps_its_exact_amount(family):
             frequency='annual', from_date=date(2026, 1, 15))])
     ctx.db.flush()
     assert month(ctx.db, ctx.user, '2027-01', None).total == Decimal('10000')
+
+
+def test_national_and_saturday_bank_holidays(family):
+    from app.services.mira.outgoings import OutgoingIn, add, month
+    ctx, _ = family
+    for on, label in (
+        (date(2027, 1, 26), 'Republic Day'),
+        (date(2027, 8, 15), 'Independence Day'),
+        (date(2027, 10, 2), 'Gandhi Jayanti'),
+        (date(2027, 1, 9), 'Second Saturday'),
+        (date(2027, 1, 23), 'Fourth Saturday'),
+        (date(2027, 1, 2), 'First Saturday'),
+    ):
+        add(ctx.db, ctx.user, OutgoingIn(label=label, amount='100', frequency='once',
+            next_date=on, member_id=ctx.member_ids[0], confirmed=True))
+    jan = {i.label: i.note for i in month(ctx.db, ctx.user, '2027-01', None).items}
+    assert jan['Republic Day'] and 'bank holiday' in jan['Republic Day']
+    assert jan['Second Saturday'] and 'bank holiday' in jan['Second Saturday']
+    assert jan['Fourth Saturday'] and 'bank holiday' in jan['Fourth Saturday']
+    assert jan['First Saturday'] is None
+    aug = {i.label: i.note for i in month(ctx.db, ctx.user, '2027-08', None).items}
+    assert aug['Independence Day'] and 'bank holiday' in aug['Independence Day']
+    oct_ = {i.label: i.note for i in month(ctx.db, ctx.user, '2027-10', None).items}
+    assert oct_['Gandhi Jayanti'] and 'bank holiday' in oct_['Gandhi Jayanti']
+
+
+def test_typed_payment_has_id_and_delete_action_and_dedups_within_minute(family, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select
+    from app.models.mira import MiraOutgoing
+    from app.services.mira import outgoings
+    ctx, _ = family
+    t0 = datetime(2027, 1, 5, 10, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(outgoings, '_now', lambda: t0)
+    body = outgoings.OutgoingIn(label='Club fee', amount='750', frequency='monthly',
+        next_date=date(2027, 1, 10), member_id=ctx.member_ids[0], confirmed=True)
+    first = outgoings.add(ctx.db, ctx.user, body)
+    monkeypatch.setattr(outgoings, '_now', lambda: t0 + timedelta(seconds=30))
+    second = outgoings.add(ctx.db, ctx.user, body)
+    assert second.id == first.id
+    assert len(list(ctx.db.scalars(select(MiraOutgoing).where(MiraOutgoing.user_id == ctx.user.id)))) == 1
+    sheet = outgoings.month_sheet(ctx.db, ctx.user, month='2027-01')
+    row = sheet.left[0].rows[0]
+    assert row.field == str(first.id)
+    assert row.actions and row.actions[0].do.id == str(first.id)
+    monkeypatch.setattr(outgoings, '_now', lambda: t0 + timedelta(seconds=61))
+    third = outgoings.add(ctx.db, ctx.user, body)
+    assert third.id != first.id
+
+
+def test_deleting_typed_payment_removes_it_from_current_month(family, monkeypatch):
+    from app.services.mira.outgoings import OutgoingIn, add, month, remove
+    ctx, _ = family
+    monkeypatch.setattr('app.services.mira.dates.today_ist', lambda: date(2027, 1, 15))
+    row = add(ctx.db, ctx.user, OutgoingIn(label='Earlier payment', amount='900', frequency='monthly',
+        next_date=date(2027, 1, 5), member_id=ctx.member_ids[0], confirmed=True))
+    assert month(ctx.db, ctx.user, '2027-01', None).total == Decimal('900')
+    remove(ctx.db, ctx.user, row.id)
+    assert month(ctx.db, ctx.user, '2027-01', None).total == Decimal('0')
+
+
+def test_property_cost_ending_after_due_day_counts_and_zero_or_closed_loan_has_no_instalment(family):
+    from app.services.mira.outgoings import month
+    from app.models.assets import Asset, AssetLiability, AssetOwner, LiabilityBalance, PropertyRecurringItem
+    ctx, _ = family
+    asset = Asset(user_id=ctx.user.id, name='Invented Flat', asset_class='real_estate', subtype='flat',
+        status='active', acquired_on_precision='day', cost_basis_kind='purchase', entry_precision='exact', source='manual')
+    ctx.db.add(asset)
+    ctx.db.flush()
+    zero_loan = AssetLiability(asset_id=asset.id, kind='home_loan', start_date=date(2026, 1, 5), emi=Decimal('15000'), tenure_months=120)
+    closed_loan = AssetLiability(asset_id=asset.id, kind='top_up', start_date=date(2026, 1, 5), emi=Decimal('5000'), tenure_months=60, closed_on=date(2027, 1, 5))
+    ctx.db.add_all([
+        AssetOwner(asset_id=asset.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+        zero_loan,
+        closed_loan,
+        PropertyRecurringItem(asset_id=asset.id, kind='maintenance', amount=Decimal('1200'),
+            frequency='monthly', from_date=date(2026, 1, 5), to_date=date(2027, 1, 20)),
+        PropertyRecurringItem(asset_id=asset.id, kind='repairs', amount=Decimal('500'),
+            frequency='monthly', from_date=date(2026, 1, 5), to_date=date(2027, 1, 3)),
+    ])
+    ctx.db.flush()
+    ctx.db.add(LiabilityBalance(liability_id=zero_loan.id, as_on=date(2027, 1, 1), outstanding=Decimal('0'), source='manual'))
+    ctx.db.flush()
+    assert month(ctx.db, ctx.user, '2027-01', None).total == Decimal('1200')

@@ -171,3 +171,58 @@ def test_training_command_accepts_the_documented_set_and_seed(tmp_path, monkeypa
     monkeypatch.setattr(tool, 'train', lambda rows, model, out, seed: seen.append((model, out, seed)))
     tool.main(['--set', str(dataset), '--seed', '1'])
     assert seen == [(local, tmp_path / 'checker', 1)]
+
+
+def test_exam_writes_model_fingerprint_and_report_refuses_mismatch(tmp_path):
+    import hashlib
+    import pytest
+    exam = module('exam')
+    report = module('report')
+    model = tmp_path / 'model.onnx'
+    model.write_bytes(b'fake model bytes')
+    other = tmp_path / 'other.onnx'
+    other.write_bytes(b'different model bytes')
+    questions = write(tmp_path / 'exam.jsonl', [{'text': 'Explain NAV', 'skill': 'explain.term', 'language': 'en', 'source': 'tester'}])
+    scores_path = tmp_path / 'scores.json'
+    exam.main(['--exam', str(questions), '--address', 'http://invalid.test', '--model', str(model), '--out', str(scores_path)],
+              predict=lambda row: {'skill': row['skill'], 'asked': False})
+    scores = json.loads(scores_path.read_text())
+    assert scores['file_sha256'] == hashlib.sha256(model.read_bytes()).hexdigest()
+    scores['gates'] = {key: True for key in report.GATES}
+    scores_path.write_text(json.dumps(scores))
+    out = tmp_path / 'report.md'
+    report.main(['--scores', str(scores_path), '--model', str(model), '--out', str(out)])
+    assert 'PASS' in out.read_text()
+    with pytest.raises(ValueError):
+        report.main(['--scores', str(scores_path), '--model', str(other), '--out', str(out)])
+
+
+def test_make_set_refuses_exam_as_input_and_drops_near_copies(tmp_path, capsys):
+    import pytest
+    tool = module('make_set')
+    source = tmp_path / 'sources'
+    source.mkdir()
+    exam = write(source / 'exam.jsonl', [{'text': 'Secret exam question about SIP', 'skill': 'explain.term', 'language': 'en', 'source': 'tester'}])
+    book = tmp_path / 'rules.json'
+    book.write_text(json.dumps([{'key': 'explain.term', 'covers': 'terms', 'examples': [['en', 'Explain units']]}]))
+    out = tmp_path / 'set.jsonl'
+    with pytest.raises(ValueError):
+        tool.main(['--in', str(source), '--rulebook', str(book), '--out', str(out), '--exam', str(exam)])
+    exam_outside = write(tmp_path / 'exam.jsonl', [{'text': 'Secret exam question about SIP', 'skill': 'explain.term', 'language': 'en', 'source': 'tester'}])
+    write(source / 'exam.jsonl', [
+        {'text': 'Secret exam question about SIPS', 'skill': 'explain.term', 'language': 'en', 'source': 'public'},
+        {'text': 'Unrelated practice question', 'skill': 'explain.term', 'language': 'en', 'source': 'public'},
+    ])
+    tool.main(['--in', str(source), '--rulebook', str(book), '--out', str(out), '--exam', str(exam_outside)])
+    captured = capsys.readouterr()
+    assert captured.out.strip().isdigit()
+    assert 'Secret exam question' not in captured.out + captured.err
+    texts = [json.loads(line)['text'] for line in out.read_text().splitlines()]
+    assert texts == ['Unrelated practice question', 'Explain units']
+
+
+def test_near_copies_keeps_hindi_vowel_signs():
+    tool = module('near_copies')
+    assert tool.normalized('किताब') == 'किताब'
+    assert tool.normalized('किताब') != tool.normalized('कताब')
+    assert ' ' not in tool.normalized('किताब')

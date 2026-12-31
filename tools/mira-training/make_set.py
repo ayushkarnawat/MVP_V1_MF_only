@@ -3,6 +3,8 @@ import argparse
 import json
 from pathlib import Path
 
+from near_copies import close, normalized
+
 SOURCES = {'public', 'tester', 'open_model', 'pattern', 'claude'}
 
 
@@ -25,11 +27,21 @@ def main(argv=None):
     parser.add_argument('--in', dest='folder', required=True, type=Path)
     parser.add_argument('--rulebook', required=True, type=Path)
     parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--exam', type=Path, default=None)
     parser.add_argument('--exclude-claude', action='store_true')
     args = parser.parse_args(argv)
+    input_files = sorted(args.folder.glob('*.jsonl'))
+    exam_texts = []
+    if args.exam is not None:
+        exam_path = args.exam.resolve()
+        if exam_path == args.out.resolve() or exam_path == args.rulebook.resolve() or any(
+            file.resolve() == exam_path for file in input_files
+        ):
+            raise ValueError('Exam file cannot be used as input')
+        exam_texts = [normalized(row['text']) for row in read_rows(args.exam)]
     book = json.loads(args.rulebook.read_text(encoding='utf-8'))
     keys = {entry['key'] for entry in book}
-    rows = [row for file in sorted(args.folder.glob('*.jsonl')) for row in read_rows(file)]
+    rows = [row for file in input_files for row in read_rows(file)]
     rows.extend({'text': text, 'skill': entry['key'], 'language': lang, 'source': 'pattern'}
                 for entry in book for lang, text in entry['examples'])
     selected, seen = [], set()
@@ -43,6 +55,8 @@ def main(argv=None):
         if identity not in seen:
             selected.append(clean)
             seen.add(identity)
+    if exam_texts:
+        selected = [row for row in selected if not any(close(normalized(row['text']), text) for text in exam_texts)]
     write_rows(args.out, selected)
     print(len(selected))
 

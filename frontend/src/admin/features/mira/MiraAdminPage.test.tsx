@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ownerMe from "../../fixtures/wire/admin_me.json";
@@ -49,6 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("MiraAdminPage", () => {
@@ -106,5 +107,110 @@ describe("MiraAdminPage", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Suggestions" }));
     expect(await screen.findByText("2026-12")).toBeInTheDocument();
+  });
+
+  it("tester search accepts digits only and asks 300 ms after the last key", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ...OVERVIEW, testers: [{ id: "acc-9", label: "Asha ••34", on: false }] })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter>
+        <MiraAdminPage me={ADMIN_ME} initialData={OVERVIEW} />
+      </MemoryRouter>,
+    );
+
+    const input = screen.getByLabelText("Last digits of the phone");
+    fireEvent.change(input, { target: { value: "12ab34cd" } });
+    expect(input).toHaveValue("1234");
+
+    await act(() => vi.advanceTimersByTimeAsync(299));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/admin/api/mira?q=1234");
+    expect(window.location.search).toBe("");
+    expect(screen.getByLabelText("Asha ••34")).toBeInTheDocument();
+  });
+
+  it("fewer than four digits shows the normal list without querying", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter>
+        <MiraAdminPage me={ADMIN_ME} initialData={OVERVIEW} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Last digits of the phone"), { target: { value: "123" } });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Tester One")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tester Two")).toBeInTheDocument();
+  });
+
+  it("drops a late answer for an older phone entry and shows empty message when nothing matches", async () => {
+    vi.useFakeTimers();
+    let resolveFirst!: (res: Response) => void;
+    let resolveSecond!: (res: Response) => void;
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Promise<Response>(r => { resolveFirst = r; }))
+      .mockImplementationOnce(() => new Promise<Response>(r => { resolveSecond = r; }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter>
+        <MiraAdminPage me={ADMIN_ME} initialData={OVERVIEW} />
+      </MemoryRouter>,
+    );
+
+    const input = screen.getByLabelText("Last digits of the phone");
+    fireEvent.change(input, { target: { value: "1111" } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+
+    fireEvent.change(input, { target: { value: "2222" } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+
+    await act(async () => {
+      resolveSecond(new Response(JSON.stringify({ ...OVERVIEW, testers: [] })));
+    });
+    expect(screen.getByText("No account with these digits.")).toBeInTheDocument();
+
+    await act(async () => {
+      resolveFirst(new Response(JSON.stringify({ ...OVERVIEW, testers: [{ id: "acc-old", label: "Late ••11", on: false }] })));
+    });
+    expect(screen.queryByLabelText("Late ••11")).toBeNull();
+    expect(screen.getByText("No account with these digits.")).toBeInTheDocument();
+  });
+
+  it("a tester switched on stays visible after the phone field is emptied", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      ...OVERVIEW,
+      testers: [{ id: "acc-3", label: "Asha ••76", on: false }],
+    })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter>
+        <MiraAdminPage me={ADMIN_ME} initialData={OVERVIEW} />
+      </MemoryRouter>,
+    );
+
+    const input = screen.getByLabelText("Last digits of the phone");
+    fireEvent.change(input, { target: { value: "9876" } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+
+    const found = screen.getByLabelText("Asha ••76");
+    fireEvent.click(found);
+    expect(found).toBeChecked();
+
+    fireEvent.change(input, { target: { value: "" } });
+    expect(screen.getByLabelText("Tester One")).toBeInTheDocument();
+    expect(screen.getByLabelText("Asha ••76")).toBeChecked();
   });
 });

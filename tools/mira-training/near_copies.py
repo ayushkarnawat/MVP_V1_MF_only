@@ -8,7 +8,10 @@ from make_set import read_rows, write_rows
 
 
 def normalized(text):
-    return ' '.join(''.join(c if c.isalnum() else ' ' for c in unicodedata.normalize('NFKC', text).casefold()).split())
+    return ' '.join(''.join(
+        c if (c.isalnum() or unicodedata.category(c).startswith('M')) else ' '
+        for c in unicodedata.normalize('NFKC', text).casefold()
+    ).split())
 
 
 def close(a, b):
