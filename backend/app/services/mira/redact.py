@@ -5,8 +5,8 @@ _DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 _PAN = r'(?<!\w)' + r'[\s_-]*'.join([*[r'[a-z]'] * 5, *[r'\d'] * 4, r'[a-z]']) + r'(?!\w)'
 _IDENTIFIERS = re.compile(
     _PAN + r'|\b[\w.+-]+@[\w.-]+\b'
-    r'|(?:folio|फ़ोलियो|a/c|account\s+number|demat|aadhaar|आधार)'
-    r'(?:\s*(?:is|num|no\.?|number|नंबर))*\s*[:#-]?\s*(?:[a-z]+[-_ ]*)?\d(?:[\d\s/.()_-]*\d)?'
+    r'|(?:folio|फ़ोलियो|फोलियो|a/c|account\s+number|demat|aadhaar|आधार)'
+    r'(?:\s*(?:is|number|num|no\.?|नंबर|है))*\s*[:#-]?\s*(?:[a-z]+[-_ ]*)?\d(?:[\d\s/.()_-]*\d)?'
     r'|(?<!\w)(?:\d[ .()_-]*){8,}\d(?!\w)'
     r'|(?<!\w)(?:(?:\+?91|0)[ ()_-]*)?[6-9](?:[ ()_-]*\d){9}(?!\d)'
     r'|(?<!\w)\d{9,}(?!\w)', re.I)

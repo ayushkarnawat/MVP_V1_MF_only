@@ -79,22 +79,24 @@ def read_amounts(text: str) -> list[Amount]:
     text = ' '.join(text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789')).split())
     for word, value in [('sadhe teen', '3.5'), ('साढ़े तीन', '3.5'), ('dhai', '2.5'), ('ढाई', '2.5'),
                         ('sava', '1.25'), ('सवा', '1.25'), ('dedh', '1.5'), ('डेढ़', '1.5'),
-                        ('pachas', '50'), ('पचास', '50')]:
-        text = re.sub(r'(?<!\w)' + word + r'(?!\w)', value, text)
+                        ('pachas', '50'), ('पचास', '50'), ('two', '2'), ('do', '2'), ('दो', '2')]:
+        text = re.sub(r'(?<!\w)' + word + r'(?=\s+(?:lakh|लाख|crore|करोड़|hazaar|हजार|thousand))' if word in ('two', 'do', 'दो')
+                      else r'(?<!\w)' + word + r'(?!\w)', value, text)
     amounts: list[Amount] = []
     last_end = -1
     last_unit = Decimal('0')
     for match in _AMOUNT.finditer(text):
         if not (match['currency'] or match['unit'] or match['suffix']):
             continue
-        # A separated unknown suffix must not be accepted as a smaller rupee amount.
+        # Reject a cut-off scale, while allowing ordinary words after a rupee amount.
         tail = text[match.end():].lstrip()
         next_word = re.match(r'[a-z\u0900-\u097f]+', tail)
         if match['currency'] and not match['unit'] and not match['suffix'] and next_word:
-            context = {'and', 'or', 'if', 'on', 'in', 'for', 'from', 'to', 'of', 'today', 'now', 'tax',
-                       'profit', 'loss', 'invested', 'sold', 'withdrawn', 'redeemed', 'gain', 'gains',
-                       'aur', 'ya', 'ka', 'ki', 'ke', 'par', 'toh', 'aaj', 'और', 'या', 'का', 'की', 'के', 'पर', 'तो'}
-            if next_word[0] not in context:
+            word = next_word[0]
+            scales = ('lakh', 'lac', 'crore', 'thousand', 'hazaar', 'hazar', 'million', 'billion', 'inr',
+                      'लाख', 'करोड़', 'हजार', 'हज़ार')
+            if (len(word) == 1 and word not in ('a', 'i')) or any(
+                    word.startswith(scale) or (len(word) >= 2 and scale.startswith(word)) for scale in scales):
                 continue
         whole = match['number'].split('.')[0]
         if ',' in whole and not re.fullmatch(r'(?:\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)', whole):
@@ -117,7 +119,7 @@ def unread_amount_number(text: str) -> str | None:
     text = re.sub(r'\b(?:in|during|year)\s+\d{4}\b', '', text)
     spans = []
     for match in _AMOUNT.finditer(text):
-        tail = re.match(r'\s*[^\W\d_]+', text[match.end():])
+        tail = re.match(r'\s*(?:[^\W\d_]|[\u0900-\u097f])+', text[match.end():])
         sample = match[0] + (tail[0] if tail else '')
         if read_amounts(sample):
             spans.append(match.span())
@@ -129,6 +131,9 @@ def unread_amount_number(text: str) -> str | None:
 
 def read_periods(text: str, today: date) -> list[Period]:
     text = ' '.join(text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789')).split())
+    if re.search(r'(?<!\w)(?:yesterday|बीता हुआ कल)(?!\w)|(?<!\w)kal(?!\w).{0,40}(?:gira|hua|tha)', text):
+        yesterday = today - timedelta(days=1)
+        return [Period(yesterday, yesterday, yesterday.isoformat())]
     if text.strip() in ('1d', '1w', '1m', '1y'):
         code = text.strip()
         if code in ('1d', '1w'):
@@ -161,20 +166,24 @@ def read_periods(text: str, today: date) -> list[Period]:
             return [Period(date(ending - 1, 4, 1), date(ending, 3, 31), f'FY {ending - 1}-{str(ending)[2:]}')]
     months = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
               'september', 'october', 'november', 'december')
+    for hindi, english in zip(('जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त',
+                              'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'), months):
+        text = re.sub(r'(?<!\w)' + hindi + r'(?!\w)', english, text)
     for number, month in enumerate(months, 1):
         named = re.search(r'\b' + month + r'\s+(\d{4})\b', text)
         if named and 1 <= int(named[1]) <= 9999:
             year = int(named[1])
-            return [Period(date(year, number, 1), date(year, number, monthrange(year, number)[1]), f'{year}-{number:02}')]
-    calendar = re.search(r'\bin (\d{4})\b', text)
-    if calendar and 1 <= int(calendar[1]) <= 9999:
-        year = int(calendar[1])
+            end = today if re.search(r'(?<!\w)(?:since|से)(?!\w)', text) else date(year, number, monthrange(year, number)[1])
+            return [Period(date(year, number, 1), end, f'{year}-{number:02}')]
+    calendar = re.search(r'\bin (\d{4})\b|(?<!\w)(\d{4})\s+(?:mein|में)(?!\w)', text)
+    if calendar and 1 <= int(calendar[1] or calendar[2]) <= 9999:
+        year = int(calendar[1] or calendar[2])
         return [Period(date(year, 1, 1), date(year, 12, 31), str(year))]
     if re.search(r'this month|is mahine|इस महीने', text):
         return [Period(today.replace(day=1), today, today.strftime('%Y-%m'))]
-    rolling = re.search(r'last (\d+) months|पिछले (\d+) महीने', text)
+    rolling = re.search(r'last (\d+) months|पिछले (\d+) महीने|pichh?le (\d+) mahine', text)
     if rolling:
-        count = int(rolling[1] or rolling[2])
+        count = int(rolling[1] or rolling[2] or rolling[3])
         absolute = today.year * 12 + today.month - 1 - count
         year, month = divmod(absolute, 12)
         if 1 <= year <= 9999 and count > 0:
@@ -234,7 +243,8 @@ _NOT_NAMES.update(('अपलोड अवधि आंकड़े आयात
                    'लाभ लॉट शब्द शेयर श्रेणी संख्या समूह सी सीएजीआर स्कीम स्क्रीन स्टेटमेंट हाल हुई').split())
 _NOT_NAMES.update(('sabhi wale sa do har saare se anusar between dono doosre journal सिप कर').split())
 _NON_PEOPLE = re.compile(r'\b(?:hdfc(?: mutual fund)?|sbi(?: mutual fund)?|icici prudential|'
-                         r'aditya birla sun life|nippon india|tata motors|larsen\s*&\s*toubro)\b', re.I)
+                         r'aditya birla sun life|nippon india|parag parikh|motilal oswal|tata motors|larsen\s*&\s*toubro|'
+                         r'dawn|axis|kotak|uti|dsp|tata|reliance)\b', re.I)
 _SKILL_WORDS = (r'portfolio|holdings|returns|sips?|gold|property|funds?|tax|vault|journal|allocation|'
                 r'debt|costs|transactions|wealth|folio|पोर्टफोलियो|रिटर्न|सोना|हिसाब|टैक्स|कर|वॉल्ट|डायरी|सिप')
 
@@ -244,7 +254,8 @@ def _mentioned(text: str, name: str) -> bool:
 
 
 def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping[str, UUID]) -> list[Person]:
-    text = ' '.join(text.casefold().split())
+    original = _NON_PEOPLE.sub(' fund ', ' '.join(text.split()))
+    text = original.casefold()
     found: dict[UUID, Person] = {}
     full_names = [member for member in members if _mentioned(text, member.name)]
     for member in members:
@@ -267,13 +278,20 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
             if member is None:
                 raise MiraError('not_found')
             found[member.id] = Person(member.id, member.name)
-    text = _NON_PEOPLE.sub(' fund ', text)
-    candidates = re.findall(r"(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)['’]s\b", text)
-    candidates += re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:ka|ke|ki|का|के|की)(?!\w)', text)
-    candidates += re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:' + _SKILL_WORDS + r')(?!\w)', text)
+    self_word = r'(?:my|mine|mera|meri|mere|मेरा|मेरी|मेरे)'
+    conjunction = r'(?:and|aur|और|&)'
+    if found and re.search(r'(?<![\w\u0900-\u097f])(?:' + self_word + r'\s+' + conjunction +
+                           r'|' + conjunction + r'\s+' + self_word + r')(?![\w\u0900-\u097f])', text):
+        own = next((m for m in members if getattr(m.relationship, 'value', m.relationship) == 'self'), None)
+        if own:
+            found[own.id] = Person(own.id, own.name)
+    candidates = re.findall(r"(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)['’]s\b", original)
+    possible = re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:ka|ke|ki|का|के|की|' + _SKILL_WORDS + r')(?![\w\u0900-\u097f])', original, re.I)
+    candidates += [word for word in possible if word[0].isupper() or re.search(r'[\u0900-\u097f]', word)]
     known = {part.casefold() for m in members for part in m.name.split()} | {alias.casefold() for alias in memories}
     relations = {a for aliases in _RELATIVES.values() for a in aliases}
     for name in candidates:
+        name = name.casefold()
         if name not in _NOT_NAMES | known | relations and not re.fullmatch(r'fy\d{2,4}', name):
             raise MiraError('not_found')
     return list(found.values())
@@ -293,6 +311,13 @@ _QUERY_WORDS.update(('please did perform worth give details manages purani kamai
                      'portfolio family everyone mine own mera meri mere parivar sabka '
                      'list holdings entire all household '
                      'दिखाओ कितना कितनी है हैं पुराना कौन चलाता बारे में बताओ मुझे जोखिम परिवार मेरा मेरी मेरे').split())
+_QUERY_WORDS.update(('managers managed runs is this that can you help hi namaste zara bataiye janna ye '
+                     'monthly active yearly total investment investments sips sip gold '
+                     'यह कौन चलाता प्रबंधक मैनेजर नमस्ते कृपया जानना बताइए').split())
+_NOT_NAMES.update(('हमारा हमारी हमारे कोई सोना मासिक रकम होल्डिंग्स एसेट एलोकेशन खरीद '
+                   'yearly ordinary suggested xirr fifo kal abhi hisaab hisab check explain जमा निकाला एलोकेशन '
+                   'मेरे हमारी मेरा').split())
+_NOT_NAMES.update(_QUERY_WORDS)
 
 
 def _query_tokens(text: str) -> list[str]:

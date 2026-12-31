@@ -167,7 +167,7 @@ def test_no_named_fund_keeps_context_without_spurious_search(monkeypatch, text, 
     t = turn(text)
     t.page.scheme_id = 'page'
     u = understand(c, t, Slots(skill_key=skill, fund_id='prior'))
-    assert u.skill_key == skill and u.slots.fund_id == 'prior' and not u.ask
+    assert u.skill_key == skill and u.slots.fund_id == (None if skill == 'assets.gold' else 'prior') and not u.ask
 
 
 @pytest.mark.parametrize('text,skill', [('What is the meaning of XIRR?', 'explain.term'),

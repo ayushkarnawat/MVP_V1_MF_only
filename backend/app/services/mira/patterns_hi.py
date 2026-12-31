@@ -177,3 +177,20 @@ _ANCHORS = {
 }
 for _key, _anchors in _ANCHORS.items():
     PATTERNS[_key] += '|' + _anchors
+
+_SHORT = {
+    'portfolio.total_value': r'(?:मेरा पैसा|पोर्टफोलियो)\s+(?:कितना|कितने|दिखाओ)|हमारा पोर्टफोलियो|(?:mera paisa|portfolio)\s+(?:kitna|kitne|dikhao)|dikhao\s+portfolio|दिखाओ\s+पोर्टफोलियो',
+    'portfolio.holdings': r'होल्डिंग्स.{0,15}दिखाओ|holdings.{0,15}dikhao',
+    'portfolio.returns': r'पोर्टफोलियो.{0,15}रिटर्न|portfolio.{0,15}return',
+    'portfolio.allocation': r'एसेट एलोकेशन',
+    'portfolio.money_in_out': r'जमा और निकाला पैसा|jama aur nikala paisa',
+    'sips.list': r'(?:मेरी|मासिक).{0,10}(?:SIP|सिप)|meri sip|monthly sip',
+    'sips.missed': r'(?:SIP|सिप).{0,12}छूट|sip.{0,12}miss',
+    'assets.gold': r'सोना.{0,15}(?:दिखाओ|कितन)|sona.{0,15}(?:dikhao|kitn)|दिखाओ\s+(?:मेरा\s+)?सोना|dikhao\s+(?:mera\s+)?sona',
+    'assets.property': r'संपत्ति.{0,15}दिखाओ|property.{0,15}dikhao',
+    'tax.lots': r'खरीद के लॉट|purchase lots',
+    'tax.sale_what_if': r'(?:बेचने|bechne).{0,25}(?:टैक्स|tax)|कितना टैक्स लगेगा',
+    'fund.manager': r'manager kaun|कौन चलाता|फंड.{0,12}मैनेजर',
+}
+for _key, _short in _SHORT.items():
+    PATTERNS[_key] += '|' + _short

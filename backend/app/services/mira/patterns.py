@@ -26,3 +26,8 @@ def matching_keys(text: str) -> list[str]:
 def match_pattern(text: str) -> str | None:
     keys = matching_keys(text)
     return keys[0] if len(keys) == 1 else None
+
+
+# Register the skill modules at import, rather than during the first question.
+from app.services.mira.registry import all_skills
+all_skills()

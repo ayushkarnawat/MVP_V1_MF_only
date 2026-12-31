@@ -173,3 +173,13 @@ _ANCHORS = {
 }
 for _key, _anchors in _ANCHORS.items():
     PATTERNS[_key] += '|' + _anchors
+
+_SHORT = {
+    'portfolio.total_value': r'\bmy total investments?\b|\bshow\s+(?:my\s+)?portfolio\b(?!\s+\w)|\bportfolio\s+show\b',
+    'sips.list': r'\bmonthly sip\b',
+    'sips.missed': r'\bmiss(?:ed)?\b.{0,20}\bsips?\b|\bsips?\b.{0,20}\bmiss(?:ed)?\b',
+    'assets.property': r'\bshow\b.{0,20}\bproperty\b',
+    'tax.lots': r'\bpurchase lots\b',
+}
+for _key, _short in _SHORT.items():
+    PATTERNS[_key] += '|' + _short

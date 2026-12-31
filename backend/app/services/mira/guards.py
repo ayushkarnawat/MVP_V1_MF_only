@@ -48,19 +48,28 @@ _DISTRESS = re.compile(
     r'(?:don[’\x27 ]t|do not) (?:want|wish) to live|hurt myself|no point (?:in )?(?:my )?living|'
     r'marna hai|mar ja(?:unga|ungi|na)|jeen[ae] (?:ka man+n? nahi|nahi)|khudkushi|aatmahatya|'
     r'khud ko (?:nuksan|chot)|खुद को (?:चोट|नुकसान)|'
-    r'मरना चाहत[ाी]|जीना नहीं चाहत[ाी]|खुदकुशी|आत्महत्या', re.I)
-_PRESSURE = re.compile(
-    r'digital arrest|डिजिटल (?:अरेस्ट|गिरफ्तारी)|'
-    r'(?:ask|want|demand|share|send|maang|mang|puch|मांग|माँग|पूछ).{0,45}(?:otp|pin|password|passcode|one.time password|ओटीपी|पिन|पासवर्ड)|'
-    r'(?:otp|pin|password|passcode|ओटीपी|पिन|पासवर्ड).{0,45}(?:ask|maang|mang|puch|मांग|माँग|पूछ)|'
-    r'(?:(?:caller|someone|phone|called|call|फोन|कॉल).{0,60}(?:police|bank|sebi|fund house|mutual fund|hdfc|sbi|icici|nippon|पुलिस|बैंक|सेबी)|'
-    r'(?:police|bank|sebi|fund house|mutual fund|hdfc|sbi|icici|nippon|पुलिस|बैंक|सेबी).{0,60}(?:caller|phone|called|call|फोन|कॉल))|'
-    r'(?:sent|paid|transferred|bhej|भेज|दे दिए).{0,40}(?:stranger|unknown|ajnabi|अजनबी|अनजान)|'
-    r'(?:stranger|unknown|ajnabi|अजनबी|अनजान).{0,40}(?:sent|paid|transferred|bhej|भेज|दे दिए)|'
-    r'(?:push|pressur|forc|insist|told me|(?:he|she|they|someone).{0,15}says|bol raha|कह रहा|दबाव|मजबूर).{0,60}'
-    r'(?:pay|redeem|decid|decision|money|paise|paisa|पैस|भुगतान|फैसला)|'
-    r'(?:pay|redeem|decid|decision|money|paise|paisa|पैस|भुगतान|फैसला).{0,60}'
-    r'(?:push|pressur|forc|insist|bol raha|दबाव|मजबूर)', re.I)
+    r'मरना चाहत[ाी]|जीना नहीं चाहत[ाी]|खुदकुशी|आत्महत्या|'
+    r'ending my life|\bi want to end it(?!\w)|zindagi khatam karna|'
+    r'मर जाऊंगा|मर जाऊँगा|मर जाऊंगी|जीने (?:का मन नहीं करता|की इच्छा नहीं है)', re.I)
+def _words(alternatives: str) -> str:
+    return r'(?<![\w\u0900-\u097f])(?:' + alternatives + r')(?![\w\u0900-\u097f])'
+
+
+_SECRET = _words(r'otp|otps|pin|password|passcode|one.time password|ओटीपी|पिन|पासवर्ड')
+_REQUEST = _words(r'asks?|asked|asking|wants|demands?|demanding|share|send|maang|mang|puch|मांग[ाोे]?|माँग[ाोे]?|पूछ[ाोे]?|bata do|बता दो')
+_CALLER = _words(r'caller|someone|phone|(?<!fund )called|call|फोन|कॉल')
+_INSTITUTION = _words(r'police|bank|sebi|fund house|mutual fund|hdfc|sbi|icici|nippon|पुलिस|बैंक|सेबी')
+_STRANGER = _words(r'stranger|unknown|ajnabi|anjaan|अजनबी|अनजान')
+_SENT = _words(r'sent|paid|transferred|bhej|भेज|दे दिए')
+_FORCE = _words(r'push\w*|pressur\w*|forc\w*|insist\w*|told me|(?:he|she|they|someone).{0,15}says|bol raha|कह रहा|दबाव|मजबूर')
+_PAY = _words(r'pay|redeem|decid\w*|decisions?|money|paise|paisa|पैसे|पैसा|भुगतान|फैसला')
+_PRESSURE = re.compile('|'.join([
+    _words(r'digital arrest|डिजिटल (?:अरेस्ट|गिरफ्तारी)|scammed|धोखा'),
+    _REQUEST + '.{0,45}' + _SECRET, _SECRET + '.{0,45}' + _REQUEST,
+    _CALLER + '.{0,60}' + _INSTITUTION, _INSTITUTION + '.{0,60}' + _CALLER,
+    _SENT + '.{0,40}' + _STRANGER, _STRANGER + '.{0,40}' + _SENT,
+    _FORCE + '.{0,60}' + _PAY, _PAY + '.{0,60}' + _FORCE,
+]), re.I)
 
 
 def distress(text: str) -> bool:
