@@ -131,6 +131,8 @@ class Settings(BaseSettings):
 
     # Mira voice container (C10). Internal-only LeapSwitch service; 20s timeout, no retry.
     mira_voice_url: str = "http://mira-voice:8010"
+    mira_checker_url: str = "http://mira-checker:8011"
+    mira_model_url: str = "http://mira-llm:8080"
 
 
 settings = Settings()

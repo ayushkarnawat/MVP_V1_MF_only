@@ -1,0 +1,381 @@
+"""Question orchestration. Each worker owns its sessions; no model owns a connection."""
+import asyncio
+import calendar
+import re
+import threading
+from dataclasses import asdict, replace
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from types import SimpleNamespace
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from sqlalchemy import or_, select
+
+from app.db.session import SessionLocal
+from app.models.assets import Asset
+from app.models.enums import ImportStatus
+from app.models.folio import Folio
+from app.models.imports import Import
+from app.models.mira import MiraFeedback, MiraThread, MiraTurn
+from app.models.reference import Scheme
+from app.models.user import HouseholdMember, User
+from app.services.admin.degraded import record_degraded
+from app.services.dashboard.member_details import require_member
+from app.services.import_.crypto import encrypt_bytes
+from app.services.mira import guards, memory, threads, where
+from app.services.mira.compose import compose
+from app.services.mira.errors import MiraError
+from app.services.mira.jobs import engine as jobs
+from app.services.mira.jobs.recipe import Source
+from app.services.mira.jobs.say import read_request
+from app.services.mira.limits import check_length, end_turn, take_turn
+from app.services.mira.patterns import match_pattern
+from app.services.mira.receipts import save_receipt
+from app.services.mira.registry import all_skills
+from app.services.mira.resolve import Period, Slots, read_periods
+from app.services.mira.run import run_plan
+from app.services.mira.schemas import (ActionBlock, Ask, FigureBlock, Next, NextBlock, Open,
+                                      ReceiptAction, SentenceBlock, Turn, TurnIn)
+from app.services.mira.skills.base import SkillContext
+from app.services.mira.skill_prompt import classify
+from app.services.mira.status import load_status
+from app.services.mira.templates import say
+from app.services.mira.understand import understand
+from app.services.mira.verify import verify
+
+
+def _sentence(key, language):
+    text = say(key, language)
+    return SentenceBlock(type='sentence', text=text, plain=text.replace('**', ''))
+
+
+def _buttons(items):
+    return NextBlock(type='next', style='pills', plain=' '.join(i.label for i in items), items=items)
+
+
+def _examples(page, language):
+    record_degraded('mira', 'fallback', 'turns', 'unrecognised')
+    root = page.route.strip('/').split('/')[0]
+    pack = {'fund': 'fund', 'explore': 'explore', 'tax': 'tax', 'journal': 'journal', 'vault': 'vault'}.get(root, 'portfolio')
+    entries = sorted(all_skills(), key=lambda s: (s.card != page.card if page.card else s.pack != pack, s.key))
+    examples = []
+    for entry in entries:
+        text = next((text for lang, text in entry.examples if lang == language), None)
+        if text is None and language == 'hi':
+            text = next((text for lang, text in entry.examples if lang == 'hi-en'), None)
+        if text and text not in examples:
+            examples.append(text)
+        if len(examples) == 3:
+            break
+    return [_sentence('talk.fallback', language), _buttons([Next(label=t, do=Ask(kind='ask', text=t)) for t in examples])]
+
+
+def _owned_thread(db, user, body):
+    if body.thread_id is None:
+        return threads.create_thread(db, user, member_scope=body.page.member_id,
+                                     page_context=body.page.model_dump())
+    try:
+        key = UUID(body.thread_id)
+    except ValueError:
+        raise MiraError('not_found', body.language) from None
+    thread = db.scalar(select(MiraThread).where(MiraThread.id == key, MiraThread.user_id == user.id,
+        or_(MiraThread.expires_at.is_(None), MiraThread.expires_at > datetime.now(timezone.utc))))
+    if thread is None:
+        raise MiraError('not_found', body.language)
+    return thread
+
+
+def _slots(raw):
+    raw = dict(raw or {})
+    if raw.get('member_id'):
+        raw['member_id'] = UUID(raw['member_id'])
+    if raw.get('amount'):
+        raw['amount'] = Decimal(raw['amount'])
+    if raw.get('period'):
+        from datetime import date
+        p = raw['period']
+        raw['period'] = Period(date.fromisoformat(p['start']), date.fromisoformat(p['end']), p['label'])
+    return Slots(**raw)
+
+
+def _stored_slots(slots):
+    raw = asdict(slots)
+    for key in ('member_id', 'amount'):
+        if raw[key] is not None:
+            raw[key] = str(raw[key])
+    if raw['period']:
+        raw['period']['start'] = raw['period']['start'].isoformat()
+        raw['period']['end'] = raw['period']['end'].isoformat()
+    return raw
+
+
+def _context(db, user, language):
+    members = list(db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user.id)))
+    label = members[0].name if len(members) == 1 else ('your family' if language == 'en' else 'आपका परिवार')
+    ctx = SimpleNamespace(db=db, user=user, member_ids=[m.id for m in members], members=members,
+                          member_label=label, language=language, today=datetime.now(timezone.utc).date())
+    try:
+        from app.services.mira.memory import person_aliases
+    except ImportError:
+        ctx.memories = {}
+        record_degraded('mira', 'memory_aliases_missing', 'turns', 'missing')
+    else:
+        ctx.memories = person_aliases(db, user)
+    return ctx
+
+
+def _validate_page(ctx, body):
+    try:
+        ids = [body.page.member_id, *(c.key for c in body.chips or [] if c.kind == 'person')]
+        for value in filter(None, ids):
+            require_member(ctx.db, ctx.user.id, UUID(value))
+        funds = [body.page.scheme_id, *(c.key for c in body.chips or [] if c.kind == 'fund')]
+        for value in filter(None, funds):
+            if ctx.db.get(Scheme, UUID(value)) is None:
+                raise MiraError('not_found', body.language)
+    except (ValueError, HTTPException):
+        raise MiraError('not_found', body.language) from None
+
+
+def _params(entry, slots, sliders):
+    values = {'member_id': slots.member_id, 'scheme_id': slots.fund_id, 'fund_id': slots.fund_id, 'fund': slots.fund_id,
+              'amount': slots.amount}
+    if slots.period:
+        period = slots.period.label.removeprefix('FY ') if entry.pack == 'tax' else slots.period.label
+        values.update(period=period, start=slots.period.start, end=slots.period.end)
+    # Sliders change calculator inputs, never the person, fund or period already chosen.
+    selected = {'member_id', 'scheme_id', 'fund_id', 'fund', 'period', 'start', 'end'}
+    values.update({key: value for key, value in (sliders or {}).items() if key not in selected})
+    return {k: v for k, v in values.items() if k in entry.inputs.model_fields and v is not None}
+
+
+def _choices(understood, body):
+    key = understood.skill_key or understood.slots.skill_key or match_pattern(body.text)
+    if not key:
+        return understood
+    slots = replace(understood.slots, skill_key=key)
+    chosen = {chip.kind: chip.key for chip in body.chips or []}
+    if body.source != 'button' or not chosen:
+        return replace(understood, slots=slots)
+    if chosen.get('person'):
+        slots = replace(slots, member_id=UUID(chosen['person']))
+    if chosen.get('fund'):
+        slots = replace(slots, fund_id=chosen['fund'])
+    if chosen.get('period'):
+        value = chosen['period']
+        if re.fullmatch(r'\d{4}-\d{2}', value):
+            try:
+                start = date.fromisoformat(value + '-01')
+            except ValueError:
+                raise MiraError('not_found', body.language) from None
+            periods = [Period(start, start.replace(day=calendar.monthrange(start.year, start.month)[1]), value)]
+        else:
+            periods = read_periods(value, datetime.now(timezone.utc).date())
+        if len(periods) == 1:
+            slots = replace(slots, period=periods[0])
+        else:
+            chosen.pop('period')
+    matching = {'person': 'ask.which_person', 'fund': 'ask.which_fund', 'period': 'ask.year'}
+    resolved = understood.ask and any(kind in chosen and understood.ask.text == say(ask_key, understood.language)
+                                      for kind, ask_key in matching.items())
+    if resolved:
+        return replace(understood, route='button', skill_key=key, slots=slots, ask=None, options=())
+    return replace(understood, slots=slots)
+
+
+def _checked(ctx, understood, results):
+    blocks = compose(ctx, understood, results)
+    problems = verify(blocks, results, ask=understood.ask)
+    bad = {p.block for p in problems}
+    for problem in problems:
+        record_degraded('mira', 'figure_check', 'turns', problem.code)
+    blocks = [block for i, block in enumerate(blocks) if i not in bad]
+    if problems:
+        blocks.append(_sentence('error.figure_check', understood.language))
+    if not guards.guard_blocks(blocks):
+        record_degraded('mira', 'guard', 'turns', 'guard')
+        blocks = [block for block in blocks if guards.guard_blocks([block])]
+    return blocks
+
+
+def save_turn(db, user, body, turn, skill_results=(), slots=None, *, offer_memory=True):
+    row = db.get(MiraTurn, UUID(turn.id))
+    if row is None:
+        row = MiraTurn(id=UUID(turn.id), user_id=user.id, thread_id=UUID(turn.thread_id))
+        db.add(row)
+    row.question_encrypted = encrypt_bytes(body.text.encode())
+    row.language, row.route_step = turn.language, turn.route
+    row.skill_keys = [key for key, _ in skill_results]
+    db.flush()
+    # A receipt belongs to exactly one execution, including a result with no figures.
+    for key, result in skill_results:
+        receipt_id = save_receipt(db, row, key, result)
+        from app.services.mira.money_text import show
+        for block in turn.blocks:
+            if isinstance(block, FigureBlock) and block.receipt_id is None and any(
+                    block.value == show(f.value, f.unit, turn.language) and
+                    (block.caption or '').split('\n')[-1] == f.owner + (' · ' + f.period if f.period else '')
+                    for f in result.figures):
+                block.receipt_id = receipt_id
+        label = say('button.working', turn.language)
+        turn.blocks.append(_buttons([Next(label=label, do=ReceiptAction(kind='receipt', id=receipt_id))]))
+    pref = load_status(db, user)
+    if offer_memory and pref.remember_facts:
+        offer = memory.offer_memory(body.text, turn.language, db=db, user=user, turn_id=row.id, remember_facts=True)
+        if offer:
+            turn.blocks.append(_buttons([offer]))
+    row.blocks = [block.model_dump(mode='json') for block in turn.blocks]
+    thread = db.get(MiraThread, row.thread_id)
+    thread.last_turn_at = datetime.now(timezone.utc)
+    if slots is not None:
+        thread.slots = _stored_slots(slots)
+    db.flush()
+
+
+def _claim(user_id, body):
+    with SessionLocal() as db:
+        user = db.get(User, user_id)
+        if user is None:
+            raise MiraError('not_found', body.language)
+        status = load_status(db, user)
+        if not status.enabled:
+            raise MiraError('not_enabled', body.language)
+        if not status.consent['mira']:
+            raise MiraError('consent_needed', body.language)
+        check_length(body.text, body.language, db)
+        until = take_turn(db, user, datetime.now(timezone.utc), body.language)
+        thread_id = str(_owned_thread(db, user, body).id)
+        db.commit()
+        return until, thread_id
+
+
+def _release(user_id, until):
+    with SessionLocal() as db:
+        end_turn(db, SimpleNamespace(id=user_id), until)
+        db.commit()
+
+
+def _finish(db, user, until, cancelled, finished):
+    if not cancelled.is_set():
+        end_turn(db, user, until)
+        db.commit()
+        finished.set()
+
+
+def _answer(user_id, body, on_step, cancelled, until, finished):
+    with SessionLocal() as db:
+        user = db.get(User, user_id)
+        thread = _owned_thread(db, user, body)
+        turn = Turn(id=str(uuid4()), thread_id=str(thread.id), language=body.language, question=body.text,
+                    route='pattern', chips=body.chips or [], blocks=[], highlight=None, test_version=False)
+        safe = 'guard.distress' if guards.distress(body.text) else 'guard.pressure' if guards.pressure(body.text) else None
+        if safe:
+            turn.route, turn.blocks = 'advice_rule', [_sentence(safe, body.language)]
+            # A safety answer has no memory offer derived from portfolio-related text.
+            save_turn(db, user, body, turn, offer_memory=False)
+            _finish(db, user, until, cancelled, finished)
+            return turn
+        ctx = _context(db, user, body.language)
+        _validate_page(ctx, body)
+        found = where.where(ctx, body.text, body.page, thread_id=thread.id)
+        if found:
+            save_turn(db, user, body, found)
+            _finish(db, user, until, cancelled, finished)
+            return found
+        draft = read_request(body.text, ctx)
+        if draft:
+            if draft['kind'] == 'open':
+                label = say(draft['sentence_key'], body.language)
+                turn.blocks = [SentenceBlock(type='sentence', text=label, plain=label),
+                               _buttons([Next(label=label, do=Open(kind='open', href=draft['href']))])]
+            else:
+                job = jobs.start(db, user, Source(kind=draft['kind'], text=body.text))
+                turn.blocks = [ActionBlock(type='action', plain=job.title, job=job)]
+            save_turn(db, user, body, turn)
+            _finish(db, user, until, cancelled, finished)
+            return turn
+        # The claim already saved the thread. These are reads, safe to roll back
+        # when understand closes its connection at the classifier boundary.
+        slots = _slots(thread.slots)
+        user_id, member_ids, member_label = user.id, ctx.member_ids, ctx.member_label
+        understood = _choices(understand(ctx, body, slots), body)
+        names = tuple(m.name for m in ctx.members)
+        db.close()
+        if understood.ask and not understood.options and understood.ask.text == say('ask.which', understood.language):
+            understood = classify(user_id, body.text, body.page.route, slots=understood.slots,
+                                  language=understood.language, names=names)
+        if cancelled.is_set():
+            return turn
+        turn.language, turn.route = understood.language, 'button' if body.source == 'button' else understood.route
+    # A fresh session belongs only to this thread, never the async request or classifier.
+    with SessionLocal() as db:
+        user = db.get(User, user_id)
+        ctx = SkillContext(db, user, member_ids, member_label, datetime.now(timezone.utc).date(), turn.language)
+        results, executions = [], []
+        has_data = True if understood.out_of_domain or understood.wants_advice else bool(
+            db.scalar(select(Folio.id).where(Folio.household_member_id.in_(member_ids)).limit(1)) or
+            db.scalar(select(Asset.id).where(Asset.user_id == user_id, Asset.status == 'active').limit(1)))
+        if not has_data:
+            turn.blocks = [_sentence('state.empty', turn.language), _buttons([Next(
+                label=say('button.add_statement', turn.language), do=Open(kind='open', href='/import'))])]
+        elif understood.ask:
+            turn.blocks = _checked(ctx, understood, [])
+            if understood.options:
+                turn.blocks.append(_buttons([Next(label=o.label, do=Ask(kind='ask', text=o.label)) for o in understood.options]))
+            elif understood.ask.text == say('ask.which', turn.language):
+                turn.blocks = _examples(body.page, turn.language)
+        elif understood.out_of_domain or understood.wants_advice:
+            turn.blocks = _checked(ctx, understood, [])
+        elif understood.skill_key:
+            scoped = [understood.slots.member_id] if understood.slots.member_id else member_ids
+            entry = next((s for s in all_skills() if s.key == understood.skill_key), None)
+            if entry:
+                step = 'sips' if entry.pack == 'sips' else 'tax' if entry.pack == 'tax' else 'fund' if entry.pack == 'fund' else 'notes' if entry.pack == 'journal' else 'vault' if entry.pack == 'vault' else 'portfolio'
+                on_step(say('step.reading_' + step, turn.language))
+                results = run_plan(ctx, [(entry.key, _params(entry, understood.slots, body.sliders))])
+                executions = [(entry.key, r) for r in results]
+                on_step(say('step.checking', turn.language))
+                turn.blocks = _checked(ctx, understood, results)
+                turn.highlight = next((r.card for r in results if r.card), None)
+            if not results or not any(r.figures or r.rows or r.missing for r in results):
+                turn.blocks = _examples(body.page, turn.language)
+            importing = db.scalar(select(Import.id).where(Import.household_member_id.in_(scoped),
+                Import.status.in_([ImportStatus.PROCESSING, ImportStatus.PENDING, ImportStatus.PREVIEWING,
+                                   ImportStatus.REQUESTING_CAS, ImportStatus.UPLOAD_STARTED])).limit(1))
+            if importing:
+                turn.blocks.insert(0, _sentence('state.importing', turn.language))
+        else:
+            turn.blocks = _examples(body.page, turn.language)
+        if not cancelled.is_set():
+            save_turn(db, user, body, turn, executions, understood.slots)
+            _finish(db, user, until, cancelled, finished)
+        return turn
+
+
+async def answer(user_id: UUID, turn_in: TurnIn, on_step) -> Turn:
+    cancelled = threading.Event()
+    finished = threading.Event()
+    # Shield the claim so cancellation cannot strand a committed lease before we receive it.
+    claim = asyncio.create_task(asyncio.to_thread(_claim, user_id, turn_in))
+    try:
+        until, thread_id = await asyncio.shield(claim)
+    except asyncio.CancelledError:
+        until, _ = await claim
+        await asyncio.shield(asyncio.to_thread(_release, user_id, until))
+        raise
+    try:
+        body = turn_in.model_copy(update={'thread_id': thread_id})
+        return await asyncio.to_thread(_answer, user_id, body, on_step, cancelled, until, finished)
+    finally:
+        cancelled.set()
+        if not finished.is_set():
+            await asyncio.shield(asyncio.to_thread(_release, user_id, until))
+
+
+def feedback(db, user, turn_id, helpful, reason=None):
+    turn = db.scalar(select(MiraTurn).where(MiraTurn.id == turn_id, MiraTurn.user_id == user.id))
+    if turn is None:
+        raise MiraError('not_found', load_status(db, user).language)
+    db.add(MiraFeedback(turn_id=turn.id, helpful=helpful, reason_code=reason))
+    db.commit()

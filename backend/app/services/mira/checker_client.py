@@ -1,0 +1,100 @@
+"""Bounded internal HTTP calls. A circuit breaker stores failures, never answers."""
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+
+import httpx
+
+from app.config import settings
+from app.services.admin.degraded import record_degraded
+from app.services.mira.skill_prompt import request
+
+_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='mira-http')
+_slots = threading.BoundedSemaphore(2)
+_breakers = {}
+_lock = threading.Lock()
+
+
+class InternalClient:
+    kind = 'checker'
+
+    def __init__(self, *, enabled=True, http=None, base_url=None, page='', names=(), clock=time.monotonic,
+                 deadline=None, fingerprint=''):
+        self.enabled, self.http = enabled, http
+        self.base_url = (base_url or settings.mira_checker_url).rstrip('/')
+        self.page, self.names, self.clock, self.deadline = page, names, clock, deadline
+        # Stand-in transports are isolated; real workers share the breaker per endpoint and release.
+        self.breaker_key = (self.kind, self.base_url, fingerprint, http)
+
+    def degraded(self, code):
+        record_degraded('mira', self.kind + '_' + code, self.kind, code)
+
+    def failed(self, code):
+        with _lock:
+            failures = _breakers.get(self.breaker_key, (0, 0))[0] + 1
+            _breakers[self.breaker_key] = (failures, self.clock() + 60 if failures >= 3 else 0)
+        self.degraded(code)
+
+    def succeeded(self):
+        with _lock:
+            _breakers[self.breaker_key] = (0, 0)
+
+    def post(self, path, payload):
+        if not self.enabled:
+            return None
+        started = self.clock()
+        budget = min(6, self.deadline - started) if self.deadline is not None else 6
+        with _lock:
+            failures, until = _breakers.get(self.breaker_key, (0, 0))
+        if started < until:
+            self.degraded('breaker')
+            return None
+        if budget <= 0 or not _slots.acquire(blocking=False):
+            self.degraded('timeout')
+            return None
+        def send():
+            if self.http is not None:
+                response = self.http.post(self.base_url + path, json=payload, timeout=budget)
+            else:
+                with httpx.Client(timeout=budget, trust_env=False) as http:
+                    response = http.post(self.base_url + path, json=payload)
+            response.raise_for_status()
+            return response.json()
+        task = _pool.submit(send)
+        task.add_done_callback(lambda done: _slots.release())
+        try:
+            data = task.result(timeout=budget)
+            if self.clock() - started > budget:
+                raise FutureTimeout()
+            return data
+        except (FutureTimeout, httpx.TimeoutException):
+            code = 'timeout'
+        except Exception:
+            code = 'failed'
+        self.failed(code)
+        return None
+
+
+class CheckerClient(InternalClient):
+    def top3(self, text):
+        if not self.enabled:
+            return None
+        data = self.post('/top3', request(text, self.page, names=self.names))
+        try:
+            rows = data['top3'] if data is not None else None
+            if rows is None:
+                return None
+            from app.services.mira.registry import all_skills
+            known = {entry.key for entry in all_skills()}
+            if not isinstance(rows, list) or len(rows) > 3:
+                raise ValueError()
+            choices = []
+            for key, score in rows:
+                if key not in known or isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 1:
+                    raise ValueError()
+                choices.append((key, score))
+            self.succeeded()
+            return choices
+        except (KeyError, TypeError, ValueError):
+            self.failed('invalid')
+            return None
