@@ -769,7 +769,11 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         .then(() => { onUndone?.(); showToast(copy.undone); })
         .catch(err => showToast(failedWords(err)));
     };
-    if (d.target === "memory") showToast(d.value === "forget" || d.value === "no" ? copy.memoryForgottenToast : copy.memoryConfirmedToast, undo);
+    // A forgotten memory is deleted for good on the server, so there is nothing to undo.
+    if (d.target === "memory") {
+      if (d.value === "forget" || d.value === "no") showToast(copy.memoryForgottenToast);
+      else showToast(copy.memoryConfirmedToast, undo);
+    }
     else if (d.target === "suggestion") showToast(copy.suggestionNotedToast);
     else if (d.value === "not_useful") showToast(copy.notUsefulToast);
     return true;

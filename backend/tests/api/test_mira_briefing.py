@@ -46,3 +46,20 @@ def test_reaction_other_household_or_missing_is_404(api):
 
 def test_unknown_reaction_is_422(api):
     assert api.post('/mira/reactions', json=dict(target='briefing', id=str(uuid4()), value='invented')).status_code == 422
+
+
+@pytest.mark.parametrize('value',['change','forget','no'])
+def test_memory_screen_actions_are_204(api,db_session,value):
+    from app.models.mira import MiraMemory
+    from sqlalchemy import select
+    user=db_session.scalar(select(User))
+    row=MiraMemory(user_id=user.id,kind='style',text_encrypted='invented')
+    db_session.add(row);db_session.flush()
+    assert api.post('/mira/reactions',json=dict(target='memory',id=str(row.id),value=value)).status_code==204
+    assert (db_session.get(MiraMemory,row.id) is not None)==(value=='change')
+
+
+@pytest.mark.parametrize('target,value',[('memory','right'),('memory','yes'),('suggestion','makes_sense'),
+    ('suggestion','does_not'),('briefing','not_useful'),('turn','both_right')])
+def test_screen_reactions_are_validated_before_missing_target(api,target,value):
+    assert api.post('/mira/reactions',json=dict(target=target,id=str(uuid4()),value=value)).status_code==404

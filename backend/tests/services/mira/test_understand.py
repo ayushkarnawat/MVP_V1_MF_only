@@ -9,6 +9,33 @@ def context():
     return SimpleNamespace(today=date(2026, 12, 29), language='en', members=[], memories={})
 
 
+def test_new_skill_forgets_old_period_but_followup_keeps_it():
+    from app.services.mira.understand import understand
+    from app.services.mira.resolve import Slots, Period
+    period = Period(date(2026, 11, 1), date(2026, 11, 30), '2026-11')
+    slots = Slots(skill_key='portfolio.returns', period=period)
+    assert understand(context(), turn('Show my SIPs'), slots).slots.period is None
+    assert understand(context(), turn('and for everyone?'), slots).slots.period == period
+
+
+def test_new_nonpattern_question_forgets_old_period():
+    from app.services.mira.understand import understand
+    from app.services.mira.resolve import Slots, Period
+    slots = Slots(skill_key='portfolio.change_explained', period=Period(date(2026, 11, 1), date(2026, 11, 30), '2026-11'))
+    assert understand(context(), turn('Explain the investment position'), slots).slots.period is None
+
+
+def test_direct_classifier_also_confirms_uncertain_pick():
+    from app.services.mira.understand import understand
+    from app.services.mira.resolve import Slots
+    class Classifier:
+        def top3(self, text): return [('portfolio.total_value', .4), ('sips.list', .3)]
+        def pick(self, text, keys): return 'sips.list'
+    result = understand(context(), turn('Explain the investment position'), Slots(), classifier=Classifier())
+    assert result.route == 'asked' and result.ask.text == 'Did you mean this?'
+    assert result.options[0].key == 'sips.list'
+
+
 def turn(text, language='en'):
     from app.services.mira.schemas import TurnIn, PageContext
     return TurnIn(text=text, language=language, source='typed', page=PageContext(route='/', member_id=None))

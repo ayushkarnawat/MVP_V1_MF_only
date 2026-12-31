@@ -100,3 +100,70 @@ def test_stream_sends_ten_second_comment(route, monkeypatch):
         assert await anext(stream) == ': keepalive\n\n'
         await stream.aclose()
     asyncio.run(read())
+
+
+@pytest.fixture
+def real_turn_route(route, db_session, monkeypatch):
+    from types import SimpleNamespace
+    from sqlalchemy.orm import sessionmaker
+    from app.models.enums import Relationship
+    from app.models.mira import MiraPreference
+    from app.models.user import HouseholdMember
+    from app.services.mira import turns
+    client, api, user_id = route
+    member = HouseholdMember(user_id=user_id, name='Invented Asha', relationship=Relationship.SELF,
+                             created_at=datetime.now(timezone.utc))
+    db_session.add_all([member, MiraPreference(user_id=user_id, remember_facts=False, saved_chats_days=30)])
+    db_session.commit()
+    monkeypatch.setattr(api, 'answer', turns.answer)
+    monkeypatch.setattr(turns, 'SessionLocal', sessionmaker(bind=db_session.get_bind(), expire_on_commit=False))
+    monkeypatch.setattr(turns, 'load_status', lambda *args: SimpleNamespace(
+        enabled=True, consent={'mira': '2026-12-29'}, remember_facts=False))
+    return client, user_id, member.id
+
+
+def test_family_payload_ignores_stale_member_page_with_real_answer(real_turn_route):
+    client, _, _ = real_turn_route
+    response = client.post('/mira/turns', json={**BODY, 'text': 'Show my total value',
+        'chips': [{'kind': 'person', 'key': 'family', 'label': 'Family'}],
+        'page': {'route': '/home', 'member_id': str(uuid4())}})
+    assert response.status_code == 200 and response.json()['language'] == 'en'
+
+
+@pytest.mark.parametrize('stream', [False, True])
+def test_real_hindi_safety_reply_bypasses_busy_and_limit(real_turn_route, db_session, stream):
+    from datetime import timedelta
+    from app.models.mira import MiraPreference, MiraUsageDaily
+    from app.services.mira.dates import today_ist
+    from app.services.mira.templates import say
+    client, user_id, _ = real_turn_route
+    db_session.get(MiraPreference, user_id).busy_until = datetime.now(timezone.utc) + timedelta(minutes=2)
+    db_session.add(MiraUsageDaily(user_id=user_id, day=today_ist(), questions=60))
+    db_session.commit()
+    response = client.post('/mira/turns', json={**BODY, 'text': 'मैं जीना नहीं चाहता'},
+                           headers={'Accept': 'text/event-stream'} if stream else {})
+    assert response.status_code == 200
+    if stream:
+        import json
+        body = json.loads(next(line[6:] for line in response.text.splitlines() if line.startswith('data: ')))
+    else:
+        body = response.json()
+    assert body['language'] == 'hi' and body['blocks'][0]['text'] == say('guard.distress', 'hi')
+    db_session.expire_all()
+    assert db_session.query(MiraUsageDaily).one().questions == 60
+
+
+def test_typed_label_resolves_persisted_ask_with_real_answer(real_turn_route, db_session):
+    from app.models.mira import MiraThread
+    client, user_id, member_id = real_turn_route
+    thread = MiraThread(user_id=user_id, slots={'skill_key': 'portfolio.allocation',
+        'ask': {'key': 'ask.which_person', 'options': [
+            {'key': str(member_id), 'label': 'Invented Asha', 'kind': 'person'}]}})
+    db_session.add(thread)
+    db_session.commit()
+    thread_id = thread.id
+    response = client.post('/mira/turns', json={**BODY, 'text': 'Invented Asha', 'thread_id': str(thread_id)})
+    assert response.status_code == 200 and response.json()['route'] == 'button'
+    thread = db_session.get(MiraThread, thread_id, populate_existing=True)
+    assert thread.slots['skill_key'] == 'portfolio.allocation' and thread.slots['member_id'] == str(member_id)
+    assert 'ask' not in thread.slots

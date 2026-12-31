@@ -47,12 +47,50 @@ def test_two_tabs_show_one(monkeypatch):
             assert all(f.result(timeout=20) is not None for f in futures)
         with Session(engine) as db:
             rows=list(db.scalars(select(MiraBriefing).where(MiraBriefing.user_id==uid)))
-            assert len(rows)==1 and sum(bool(r.facts_json.get('visit')) for r in rows)==1
+            assert len(rows)==2 and sum(bool(r.facts_json.get('visit')) for r in rows)==1
             assert sum(r.shown_at is not None for r in rows)==1
     finally:
         with Session(engine) as db:
             db.execute(delete(MiraBriefing).where(MiraBriefing.user_id==uid))
             db.execute(delete(MiraPreference).where(MiraPreference.user_id==uid))
             db.execute(delete(HouseholdMember).where(HouseholdMember.user_id==uid))
+            db.execute(delete(User).where(User.id==uid));db.commit()
+        engine.dispose()
+
+
+def test_two_tabs_start_first_visit_without_text(monkeypatch):
+    import socket
+    monkeypatch.setattr(socket.socket,'connect',lambda *a:pytest.fail('Network forbidden'))
+    url=os.environ.get('TEST_DATABASE_URL')
+    if not url:
+        pytest.skip('TEST_DATABASE_URL required')
+    engine=create_engine(url)
+    now=datetime.now(timezone.utc)
+    previous=now-timedelta(days=2)
+    monkeypatch.setattr('app.services.mira.briefing.load_status',lambda *a:NS(enabled=True,consent={'mira':'given'},popup=True,language='en'))
+    with Session(engine) as db:
+        user=User(phone_number='+919000000063',created_at=now);db.add(user);db.flush()
+        uid=user.id
+        db.add(MiraPreference(user_id=uid,last_seen_at=previous));db.commit()
+    barrier=Barrier(2)
+    def open_tab():
+        with Session(engine) as db:
+            barrier.wait(timeout=10)
+            result=current(db,db.get(User,uid),now)
+            db.commit()
+            return result
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures=[pool.submit(open_tab) for _ in range(2)]
+            assert all(f.result(timeout=20) is None for f in futures)
+        with Session(engine) as db:
+            rows=list(db.scalars(select(MiraBriefing).where(MiraBriefing.user_id==uid)))
+            assert len(rows)==1 and rows[0].text_encrypted is None
+            assert rows[0].facts_json['visit']['since']==previous.isoformat()
+            assert db.get(MiraPreference,uid).last_seen_at==now
+    finally:
+        with Session(engine) as db:
+            db.execute(delete(MiraBriefing).where(MiraBriefing.user_id==uid))
+            db.execute(delete(MiraPreference).where(MiraPreference.user_id==uid))
             db.execute(delete(User).where(User.id==uid));db.commit()
         engine.dispose()

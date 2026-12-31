@@ -1,7 +1,9 @@
 """Bounded internal HTTP calls. A circuit breaker stores failures, never answers."""
 import threading
 import time
+from contextlib import ExitStack
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from queue import Empty, Queue
 
 import httpx
 
@@ -74,12 +76,72 @@ class InternalClient:
         self.failed(code)
         return None
 
+    def stream_lines(self, path, payload):
+        if not self.enabled:
+            return
+        started = self.clock()
+        budget = min(6, self.deadline - started) if self.deadline is not None else 6
+        with _lock:
+            _, until = _breakers.get(self.breaker_key, (0, 0))
+        if started < until:
+            self.degraded('breaker')
+            return
+        if budget <= 0 or not _slots.acquire(blocking=False):
+            self.degraded('timeout')
+            return
+        queue = Queue()
+        stopped = threading.Event()
+        def send():
+            try:
+                with ExitStack() as stack:
+                    http = self.http or stack.enter_context(httpx.Client(timeout=budget, trust_env=False))
+                    response = stack.enter_context(http.stream('POST', self.base_url + path, json=payload, timeout=budget))
+                    response.raise_for_status()
+                    for line in response.iter_lines():
+                        if stopped.is_set():
+                            break
+                        queue.put(('line', line, self.clock()))
+                    queue.put(('done', None, self.clock()))
+            except httpx.TimeoutException:
+                queue.put(('timeout', None, self.clock()))
+            except Exception:
+                queue.put(('failed', None, self.clock()))
+            finally:
+                _slots.release()
+        _pool.submit(send)
+        try:
+            while True:
+                try:
+                    kind, value, received = queue.get(timeout=max(0, started + budget - self.clock()))
+                except Empty:
+                    self.failed('timeout')
+                    return
+                if received >= started + budget:
+                    self.failed('timeout')
+                    return
+                if kind == 'done':
+                    self.succeeded()
+                    return
+                if kind != 'line':
+                    self.failed(kind)
+                    return
+                yield value
+                if self.clock() >= started + budget:
+                    self.failed('timeout')
+                    return
+        finally:
+            stopped.set()
+
 
 class CheckerClient(InternalClient):
     def top3(self, text):
         if not self.enabled:
             return None
-        data = self.post('/top3', request(text, self.page, names=self.names))
+        payload = request(text, self.page, names=self.names)
+        if len(payload['text'].split()) < 2:
+            self.degraded('empty')
+            return None
+        data = self.post('/top3', payload)
         try:
             rows = data['top3'] if data is not None else None
             if rows is None:

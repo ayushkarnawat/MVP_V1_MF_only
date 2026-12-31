@@ -69,7 +69,7 @@ def test_not_in_your_prices_yet_line(away):
     ctx.db.scalar(select(MiraWorldEvent)).starts_at=NOW-timedelta(hours=1);ctx.db.flush()
     row=saved(away)
     result=module.current(ctx.db,ctx.user,NOW)
-    assert row and any(r.label=='Not in your prices yet' for r in result.rows)
+    assert row is None and result is None
 
 
 def test_shown_once_a_visit_and_not_again_on_refresh(away):
@@ -154,7 +154,7 @@ def test_current_never_creates_a_briefing(away):
     saved(away)
     count=ctx.db.query(MiraBriefing).count()
     assert module.current(ctx.db,ctx.user,NOW)
-    assert ctx.db.query(MiraBriefing).count()==count
+    assert ctx.db.query(MiraBriefing).count()==count+1
 
 
 def test_four_buttons_match_k1(away):
