@@ -3,6 +3,7 @@ import { AnswerBlocks } from "../AnswerBlocks";
 import { Rows } from "../blocks/Rows";
 import { MIRA_COPY } from "../copy";
 import type { Do, Job, Lang } from "../types";
+import { openCellsForRow } from "../pictures/CheckTable";
 import { FieldsCard } from "./FieldsCard";
 import { SafePassword } from "./SafePassword";
 import { useJobActions } from "./useJobActions";
@@ -51,7 +52,9 @@ export function JobCard({
       (b, bIdx) =>
         b.type === "rows" &&
         b.style === "table" &&
-        b.rows.some((r, rIdx) => r.warn && confirmedCells[`${bIdx}:${rIdx}`] === undefined),
+        b.rows.some((r, rIdx) =>
+          r.warn && openCellsForRow(r).some(c => confirmedCells[`${bIdx}:${rIdx}:${c.cell}`] === undefined),
+        ),
     );
   const canConfirmNow = canConfirm && !hasUnclearCell;
 
@@ -80,12 +83,16 @@ export function JobCard({
             language={language}
             onConfirmTableCell={
               job.kind === "holdings"
-                ? (bIdx, rIdx, newValue) => {
+                ? (bIdx, rIdx, cIdx, newValue) => {
                     const block = job.blocks[bIdx];
-                    const fieldKey = block?.type === "rows" ? block.rows[rIdx]?.field : undefined;
-                    const mark = () => setConfirmedCells(prev => ({ ...prev, [`${bIdx}:${rIdx}`]: newValue }));
-                    if (!fieldKey) mark();
-                    else void handleFieldChange(fieldKey, newValue).then(kept => { if (kept) mark(); });
+                    const row = block?.type === "rows" ? block.rows[rIdx] : undefined;
+                    const fieldKey = row ? openCellsForRow(row).find(c => c.cell === cIdx)?.field : undefined;
+                    const mark = () => setConfirmedCells(prev => ({ ...prev, [`${bIdx}:${rIdx}:${cIdx}`]: newValue }));
+                    if (!fieldKey) { mark(); return true; }
+                    return handleFieldChange(fieldKey, newValue).then(kept => {
+                      if (kept) mark();
+                      return kept;
+                    });
                   }
                 : undefined
             }

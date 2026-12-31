@@ -139,3 +139,25 @@ it("vault_import_opens_member_chooser", async () => {
   fireEvent.click(await screen.findByTestId("mf-vault-cas-import"));
   await waitFor(() => expect(state.openImport).toHaveBeenCalledWith("m"));
 });
+
+it("17: hides Create again with today's data for mira_receipt documents", async () => {
+  const receiptDoc = {
+    id: "rec-1",
+    kind: "report",
+    title: "Mira working",
+    member_id: "m",
+    folio_masked: null,
+    issuer: "Unifolio",
+    period_label: null,
+    report_kind: "mira_receipt",
+    how_it_came: "created",
+    added_on: "2026-12-30T00:00:00Z",
+    status: "filed",
+  };
+  vi.mocked(api.listVaultDocuments).mockResolvedValue([receiptDoc]);
+  render(<VaultScreen />);
+  await screen.findByTestId("mf-vault-doc-row");
+  fireEvent.click(screen.getByTestId("mf-rp-row-menu"));
+  expect(screen.getByRole("menuitem", { name: "Download" })).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", { name: "Create again with today's data" })).toBeNull();
+});

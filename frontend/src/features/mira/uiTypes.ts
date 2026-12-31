@@ -165,4 +165,6 @@ export interface UseMiraValue {
   retryStatus?: () => void;
   /** Data & Privacy hands over what the server answered. */
   takeStatus?: (next: MiraStatus) => void;
+  /** Clear active talk when a deleted thread covers it. */
+  onThreadDeleted?: (threadId: string | "all") => void;
 }

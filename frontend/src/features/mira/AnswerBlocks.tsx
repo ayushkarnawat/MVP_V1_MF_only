@@ -25,7 +25,7 @@ export interface AnswerBlocksProps {
   onJobUpdate?: (job: Job) => void;
   onJobDone?: (job: Job) => void;
   onJobUndone?: (job: Job) => void;
-  onConfirmTableCell?: (blockIndex: number, rowIndex: number, newValue: string) => void;
+  onConfirmTableCell?: (blockIndex: number, rowIndex: number, cellIndex: number, newValue: string) => boolean | void | Promise<boolean | void>;
   isActionDisabled?: (d: Do) => boolean;
 }
 
@@ -93,7 +93,7 @@ export function AnswerBlocks({
               head={block.head}
               rows={block.rows}
               language={language}
-              onConfirmCell={(rowIndex, newValue) => onConfirmTableCell(index, rowIndex, newValue)}
+              onConfirmCell={(rowIndex, cellIndex, newValue) => onConfirmTableCell(index, rowIndex, cellIndex, newValue)}
             />
           );
         }
@@ -150,7 +150,7 @@ export function AnswerBlocks({
         const liveJob = jobs?.[block.job.id] ?? block.job;
         return (
           <JobCard
-            key={index}
+            key={liveJob.id}
             job={liveJob}
             language={language}
             staticMode={staticMode}

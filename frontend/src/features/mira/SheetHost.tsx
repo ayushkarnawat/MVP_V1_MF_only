@@ -20,6 +20,7 @@ export interface SheetHostProps {
   sheet: Sheet;
   id?: string;
   job?: Job;
+  orderSheet?: WideSheet | null;
   readOnDevice?: boolean;
   memberId: string | null;
   language?: Lang;
@@ -35,7 +36,7 @@ export interface SheetHostProps {
 
 /** A sheet that loads itself is chosen here by its name. All the others share one request below. */
 export function SheetHost(props: SheetHostProps) {
-  const { sheet, id, job, readOnDevice = false, memberId, language = "en", onJobUpdate, onJobDone, onJobUndone, onSelectJob, onDo, onClose, onPromiseSaved } = props;
+  const { sheet, id, job, orderSheet, readOnDevice = false, memberId, language = "en", onJobUpdate, onJobDone, onJobUndone, onSelectJob, onDo, onClose, onPromiseSaved } = props;
   const copy = MIRA_COPY[language];
   const [receiptState, setReceiptState] = useState<{
     id: string;
@@ -111,6 +112,14 @@ export function SheetHost(props: SheetHostProps) {
     return (
       <Suspense fallback={null}>
         <LazyPitchCheck id={id} memberId={memberId} language={language} onDo={handleSheetDo} onClose={onClose} onPromiseSaved={onPromiseSaved} />
+        {receiptOverlay}
+      </Suspense>
+    );
+  }
+  if (sheet === "order" && orderSheet) {
+    return (
+      <Suspense fallback={null}>
+        <LazyOrderCheck sheet={orderSheet} language={language} liveVariant onDo={handleSheetDo} onClose={onClose} />
         {receiptOverlay}
       </Suspense>
     );

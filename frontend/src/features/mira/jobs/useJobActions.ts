@@ -27,7 +27,7 @@ export function useJobActions({
   const connectionLostRef = useRef(false);
 
   const hasMissing =
-    Boolean(job.needs) || job.fields.some(f => f.unsure || f.value === null);
+    Boolean(job.needs) || job.fields.some(f => f.unsure);
   const canConfirm = job.status === "ready" && !hasMissing && !busy;
 
   const errMsg = (err: unknown) =>

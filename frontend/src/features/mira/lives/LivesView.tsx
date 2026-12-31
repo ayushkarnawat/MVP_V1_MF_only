@@ -24,7 +24,7 @@ export interface LivesViewProps {
 }
 
 type Values = Record<string, string>;
-interface Own { step: "ask" | "card"; draft: GoalDraft | null; goalId?: string }
+interface Own { step: "ask" | "card"; draft: GoalDraft | null; goalId?: string; draftId?: string }
 
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
@@ -222,7 +222,15 @@ export function LivesView({ memberName, memberId, hidden = false, language = "en
       return readGoal(text, draft, controller.signal);
     };
     run()
-      .then(draft => { setOwn({ step: draft.ask ? "ask" : "card", draft, goalId }); setOwnBusy(false); })
+      .then(draft => {
+        setOwn(prev => ({
+          step: draft.ask ? "ask" : "card",
+          draft,
+          goalId,
+          draftId: prev.draftId ?? `new-${Date.now()}`,
+        }));
+        setOwnBusy(false);
+      })
       .catch(err => {
         if (controller.signal.aborted) return;
         setNotice(words(err));
@@ -239,11 +247,17 @@ export function LivesView({ memberName, memberId, hidden = false, language = "en
       // Read the list again: PUT replaces it, and another window may have changed it.
       const before = await getGoals();
       const filled = { kind: draft.kind, name: draft.name, amount_today: draft.amount_today, target_date: draft.target_date };
+      const existing = own.goalId ? undefined : before.find(
+        g => g.kind === filled.kind && g.name === filled.name && g.amount_today === filled.amount_today && g.target_date === filled.target_date,
+      );
+      const draftId = own.draftId ?? `new-${Date.now()}`;
       const next = own.goalId && before.some(g => g.id === own.goalId)
         ? before.map(g => (g.id === own.goalId ? { ...g, ...filled } : g))
-        : [...before, { id: `new-${Date.now()}`, ...filled, movable: true, on: true }];
-      const saved = await saveGoals(next);
-      const id = own.goalId ?? saved.find(g => !before.some(b => b.id === g.id))?.id;
+        : existing
+          ? before
+          : [...before, { id: draftId, ...filled, movable: true, on: true }];
+      const saved = existing ? before : await saveGoals(next);
+      const id = own.goalId ?? existing?.id ?? saved.find(g => !before.some(b => b.id === g.id))?.id;
       const found = await getLivesSetup(memberId);
       open(found, found.goals.find(g => g.goal_id === id)?.goal_id ?? found.goals[0]?.goal_id ?? NEW);
       setNotice(copy.livesOwnAddedToast);

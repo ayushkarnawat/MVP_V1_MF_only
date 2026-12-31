@@ -8,6 +8,7 @@ export const MIRA_COPY: Record<Lang, {
   closeAriaLabel: string;
   voiceAriaLabel: string;
   newChatAriaLabel: string;
+  newChat: string; // new words
   lookingAt: string;
   forWord: string;
   greeting: string;
@@ -268,6 +269,7 @@ export const MIRA_COPY: Record<Lang, {
     closeAriaLabel: "Close Mira",
     voiceAriaLabel: "Voice chat",
     newChatAriaLabel: "New conversation",
+    newChat: "New chat", // new words
     lookingAt: "Looking at",
     forWord: " for ",
     greeting: "What would you like to understand, {name}?",
@@ -538,6 +540,7 @@ export const MIRA_COPY: Record<Lang, {
     closeAriaLabel: "Mira बंद कीजिए",
     voiceAriaLabel: "बोलकर बात कीजिए",
     newChatAriaLabel: "नई बातचीत",
+    newChat: "नई बातचीत", // new words
     lookingAt: "अभी खुला है:",
     forWord: ", ",
     greeting: "{name}, आप क्या समझना चाहेंगे?",

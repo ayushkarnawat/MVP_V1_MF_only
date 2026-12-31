@@ -2,14 +2,14 @@ import type { Point } from "../../types";
 
 export function Line({ points, plain }: { points: Point[]; plain: string }) {
   if (points.length === 0) return null;
-  const nums = points.flatMap(p => [Number(p.y) || 0, p.y2 !== undefined ? Number(p.y2) || 0 : 0]);
+  const nums = points.flatMap(p => [Number(p.y) || 0, p.y2 != null ? Number(p.y2) || 0 : 0]);
   const min = Math.min(...nums);
   const max = Math.max(...nums, min + 1);
   const toX = (i: number) => Math.round(4 + (i / Math.max(points.length - 1, 1)) * 385);
   const toY = (v: number) => Math.round(206 - ((v - min) / (max - min)) * 185);
 
   const d1 = points.map((p, i) => `${i === 0 ? "M" : "L"}${toX(i)} ${toY(Number(p.y) || 0)}`).join("");
-  const hasY2 = points.some(p => p.y2 !== undefined);
+  const hasY2 = points.some(p => p.y2 != null);
   const d2 = hasY2
     ? points.map((p, i) => `${i === 0 ? "M" : "L"}${toX(i)} ${toY(Number(p.y2 ?? p.y) || 0)}`).join("")
     : null;

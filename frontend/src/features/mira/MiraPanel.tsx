@@ -537,8 +537,12 @@ export function MiraPanel({
               pendingQuestion={pendingQuestion}
               streamError={streamError}
               voiceError={micDenied ? copy.micDeniedText : voiceError}
+              pendingPictureAsk={pendingPictureAsk}
+              onConfirmSendPictures={onConfirmSendPictures}
+              onCancelSendPictures={onCancelSendPictures}
               jobs={answerJobs}
-              onAction={d => handleAction(d)}
+              onAgain={(turn, chosen) => onAsk(turn.question, { ...chosen, replace: turn.id })}
+              onAction={(d, index, label) => handleAction(d, index, label)}
               onRetry={onRetry}
               onEnd={endVoice}
               onAsk={text => ask(text)}
@@ -600,14 +604,14 @@ export function MiraPanel({
                     <div key={index} className="mira-turn">
                       {folded.includes(turn.id) ? (
                         <>
-                          <div className="mira-qq">{turn.question}</div>
+                          {turn.question && <div className="mira-qq">{turn.question}</div>}
                           <p className="mira-sm">{copy.bothRightNoted}</p>
                         </>
                       ) : turn.route === "model" ? (
                         <Talk turns={[turn]} busy={busy} onAgain={again} onAction={act} jobs={answerJobs} />
                       ) : (
                         <>
-                          <div className="mira-qq">{turn.question}</div>
+                          {turn.question && <div className="mira-qq">{turn.question}</div>}
                           <AnswerBlocks
                             blocks={turn.blocks}
                             language={language}
@@ -703,6 +707,7 @@ export function MiraPanel({
                 {activeJob && !turns.some(t => t.blocks.some(b => b.type === "action" && b.job.id === activeJob.id)) && (
                   <div className="mira-turn">
                     <JobCard
+                      key={activeJob.id}
                       job={activeJob}
                       language={language}
                       readOnDevice={Boolean(readOnDeviceJobs?.[activeJob.id])}

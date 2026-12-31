@@ -14,17 +14,20 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../lib/apiClient";
 import { useScope } from "../../shell/scope/ScopeContext";
+import { useOptionalAuth } from "../auth/AuthContext";
 import { BriefingPopup } from "./BriefingPopup";
 import { pickBiggestMove } from "./circle/pick";
 import { MIRA_COPY } from "./copy";
 import type { SendReact } from "./KnowsAboutYou";
-import { askMira, getBriefing, getMiraStatus, postPoints, sendReaction, changeMemory, setPreferences, type PointsIn } from "./miraApi";
+import { askMira, getBriefing, getMiraStatus, orderCheck, postPoints, sendReaction, changeMemory, setPreferences, type PointsIn } from "./miraApi";
 import { cancelJob, confirmJob, createJob, getJob, listJobs, undoJob } from "./jobsApi";
+import { MiraErrorBoundary } from "./MiraErrorBoundary";
+import { PanelHeader } from "./PanelHeader";
 import type { OcrLine } from "./pictures/readWorker";
 import { DropAnywhere, MAX_MIRA_FILE_BYTES, MAX_MIRA_FILES } from "./jobs/DropAnywhere";
 import { Toast } from "./Toast";
 import type { AskAgain } from "./MiraPanel";
-import type { Briefing, Chip, ConsentKey, Do, Job, Lang, MiraStatus, PageContext, Sheet, Turn } from "./types";
+import type { Briefing, Chip, ConsentKey, Do, Job, Lang, MiraStatus, PageContext, Sheet, Turn, WideSheet } from "./types";
 import type { CircleChartRegistration, ToastItem, UseMiraValue } from "./uiTypes";
 
 const LazyMiraPanel = lazy(() =>
@@ -93,6 +96,8 @@ function suggestionsFor(route: string, copy: (typeof MIRA_COPY)["en"]): readonly
 /** `phone`: the phone app has no addresses. It says itself, with `showHome`, when its first page is on screen. */
 export function MiraProvider({ children, phone = false }: { children: ReactNode; phone?: boolean }) {
   const { viewMode, memberId, scopeKey, selectedMember } = useScope();
+  const auth = useOptionalAuth();
+  const accountId = auth?.me?.user_id ?? null;
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -115,6 +120,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const [activeHighlight, setActiveHighlight] = useState<string | null>(null);
   const [activeSheet, setActiveSheet] = useState<Sheet | null>(null);
   const [sheetId, setSheetId] = useState<string | undefined>(undefined);
+  const [orderSheet, setOrderSheet] = useState<WideSheet | null>(null);
   const [lastCircle, setLastCircle] = useState<{ body: PointsIn; dates: string[]; turnId: string } | null>(null);
   const [circleRange, setCircleRange] = useState<{ chart: string; series: string; fromIndex: number; toIndex: number } | null>(null);
   const [jobs, setJobs] = useState<Record<string, Job>>({});
@@ -276,11 +282,38 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [scopeKey, whoLabel, turns.length, streaming, pendingQuestion, copy]);
 
   useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (!status?.enabled || consentNeeded) {
+      document.head.querySelector('link[rel="manifest"][data-mira-manifest]')?.remove();
+      return;
+    }
+    let link = document.head.querySelector<HTMLLinkElement>('link[rel="manifest"][href="/manifest.webmanifest"]');
+    let created = false;
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = "/manifest.webmanifest";
+      link.dataset.miraManifest = "1";
+      document.head.appendChild(link);
+      created = true;
+    }
+    return () => {
+      if (created) link?.remove();
+    };
+  }, [status?.enabled, consentNeeded]);
+
+  useEffect(() => {
     if (!status?.enabled || consentNeeded) return;
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/mira-share-sw.js").catch(() => {});
     }
-  }, [status?.enabled, consentNeeded]);
+    if (accountId && typeof window !== "undefined" && "caches" in window) {
+      void window.caches
+        .open("mira-share-meta")
+        .then(cache => cache.put("/__mira-account", new Response(accountId)))
+        .catch(() => {});
+    }
+  }, [status?.enabled, consentNeeded, accountId]);
 
   useEffect(() => {
     if (!isOpen || !status?.enabled || consentNeeded) return;
@@ -369,10 +402,12 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const takeFiles = useCallback(async (files: File[], finished?: () => void, picturesOn = Boolean(status?.pictures)) => {
     if (files.length === 0 || takingRef.current) return;
     if (files.length > MAX_MIRA_FILES) {
+      finished?.();
       showToast(copy.maxFilesError);
       return;
     }
     if (files.some(f => f.size > MAX_MIRA_FILE_BYTES)) {
+      finished?.();
       showToast(copy.maxFileSizeError);
       return;
     }
@@ -381,7 +416,14 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     if (pictures.length > 0 && !picturesOn) {
       setIsOpen(true);
       if (status?.offer?.includes("mira_pictures")) {
-        setConsentAsk({ key: "mira_pictures", then: () => void takeFilesRef.current(files, finished, true), dropped: finished });
+        setConsentAsk({
+          key: "mira_pictures",
+          then: () => void takeFilesRef.current(files, finished, true),
+          dropped: () => {
+            if (others.length > 0) void takeFilesRef.current(others, finished);
+            else finished?.();
+          },
+        });
       } else {
         setPendingPictureAsk({ files, busy: false, onSuccess: finished });
       }
@@ -403,6 +445,20 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           setPendingPictureAsk({ files, busy: false, onSuccess: finished });
           setIsOpen(true);
           return;
+        }
+      }
+      if (pictures.length === 1 && others.length === 0 && rows !== undefined) {
+        try {
+          const sheet = await orderCheck({ lines: rows.map(r => r.text) });
+          setOrderSheet(sheet);
+          setActiveSheet("order");
+          setSheetId(sheet.id);
+          setIsOpen(true);
+          finished?.();
+          return;
+        } catch (err) {
+          const code = err instanceof ApiError ? (err.payload as { code?: string } | null)?.code : undefined;
+          if (code !== "not_found") throw err;
         }
       }
       const job = await createJob({ ...(others.length > 0 ? { files: others } : {}), ...(rows ? { rows } : {}) });
@@ -442,7 +498,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [pendingPictureAsk, takeFiles]);
 
   useEffect(() => {
-    if (!status?.enabled || consentNeeded || typeof window === "undefined" || !("caches" in window)) return;
+    if (!accountId || !status?.enabled || consentNeeded || typeof window === "undefined" || !("caches" in window)) return;
     const params = new URLSearchParams(window.location.search);
     const hasShareParam = params.get("mira-share") === "1";
     if (!hasShareParam && !isOpen) return;
@@ -458,13 +514,24 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       const keys = await cache.keys();
       if (cancelled || keys.length === 0) return;
       const files: File[] = [];
+      let accountMismatch = false;
       for (const req of keys) {
         const res = await cache.match(req);
         if (res) {
+          const fileAccount = res.headers.get("X-Mira-Account");
+          // No mark: it was shared while nobody was signed in, so nobody knows whose it is.
+          if (fileAccount !== accountId) {
+            accountMismatch = true;
+            break;
+          }
           const blob = await res.blob();
           const rawName = res.headers.get("X-Mira-Filename") ?? `shared-${files.length}`;
           files.push(new File([blob], decodeURIComponent(rawName), { type: blob.type }));
         }
+      }
+      if (accountMismatch) {
+        await window.caches.delete("mira-share");
+        return;
       }
       if (cancelled || files.length === 0) return;
       await takeFilesRef.current(files, () => {
@@ -475,7 +542,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     const locks = navigator.locks as LockManager | undefined;
     void (locks ? locks.request("mira-share", { ifAvailable: true }, lock => (lock ? take() : undefined)) : take()).catch(() => {});
     return () => { cancelled = true; };
-  }, [status?.enabled, consentNeeded, isOpen]);
+  }, [status?.enabled, consentNeeded, isOpen, accountId]);
 
   // Poll reading jobs every 2s while shown, Mira is open, page is visible, and < 5 minutes elapsed.
   const [pageHidden, setPageHidden] = useState(
@@ -560,8 +627,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   }, [overridePage, location.pathname, viewMode, memberId, whoLabel, copy]);
 
   const runAsk = useCallback(
-    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain) => {
+    (text: string, pagePatch?: Partial<PageContext>, again?: AskAgain, retryWithoutThread = false) => {
       const isReplace = Boolean(again?.replace);
+      const sentThreadId = retryWithoutThread ? undefined : threadId;
       lastAskRef.current = { kind: "ask", args: [text, pagePatch, again] };
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -587,7 +655,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       askMira(
         {
           text,
-          thread_id: threadId,
+          thread_id: sentThreadId,
           chips: again?.chips ?? currentChips,
           page,
           language: again?.language ?? status?.language ?? "en",
@@ -613,6 +681,12 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         })
         .catch(err => {
           if (controller.signal.aborted) return;
+          const said = err instanceof ApiError ? (err.payload as { code?: string; message?: string } | null) : null;
+          if (said?.code === "not_found" && sentThreadId && !retryWithoutThread) {
+            setThreadId(undefined);
+            runAsk(text, pagePatch, again, true);
+            return;
+          }
           setStreaming(false);
           if (err instanceof ApiError && err.status === 403) {
             setConsentNeeded(true);
@@ -621,7 +695,6 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
           }
           setPendingQuestion(text);
           // The server's own sentence is ready to show. Asking again cannot help with a daily limit or a long question.
-          const said = err instanceof ApiError ? (err.payload as { code?: string; message?: string } | null) : null;
           setStreamError(said?.code && said.message
             ? { text: said.message, retry: said.code !== "limit_reached" && said.code !== "too_long" }
             : { text: copy.streamFailedText, retry: true });
@@ -631,11 +704,12 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   );
 
   const runPoints = useCallback(
-    (body: PointsIn, dates?: string[], replaceTurnId?: string) => {
+    (body: PointsIn, dates?: string[], replaceTurnId?: string, retryWithoutThread = false) => {
+      const sentThreadId = retryWithoutThread ? undefined : threadId;
       const resolvedBody: PointsIn = {
         ...body,
         member_id: body.member_id ?? (viewMode === "member" ? memberId : null),
-        ...(threadId ? { thread_id: threadId } : {}),
+        ...(sentThreadId ? { thread_id: sentThreadId } : {}),
       };
       lastAskRef.current = { kind: "points", body: resolvedBody, dates, replaceTurnId };
       abortRef.current?.abort();
@@ -664,6 +738,12 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         })
         .catch(err => {
           if (controller.signal.aborted) return;
+          const said = err instanceof ApiError ? (err.payload as { code?: string; message?: string } | null) : null;
+          if (said?.code === "not_found" && sentThreadId && !retryWithoutThread) {
+            setThreadId(undefined);
+            runPoints(body, dates, replaceTurnId, true);
+            return;
+          }
           setStreaming(false);
           if (err instanceof ApiError && err.status === 403) {
             setConsentNeeded(true);
@@ -671,7 +751,6 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             return;
           }
           setPendingQuestion(copy.circleAsked);
-          const said = err instanceof ApiError ? (err.payload as { code?: string; message?: string } | null) : null;
           setStreamError(said?.code && said.message
             ? { text: said.message, retry: said.code !== "limit_reached" && said.code !== "too_long" }
             : { text: copy.streamFailedText, retry: true });
@@ -715,6 +794,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
   const closeSheet = useCallback(() => {
     if (activeSheet === "lives") setIsOpen(false);
     setActiveSheet(null);
+    setOrderSheet(null);
   }, [activeSheet]);
 
   const close = useCallback(() => {
@@ -722,6 +802,7 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
     abortRef.current?.abort();
     setIsOpen(false);
     setActiveSheet(null);
+    setOrderSheet(null);
     setStreaming(false);
     setPendingQuestion(null);
     setActiveHighlight(null);
@@ -880,7 +961,9 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
         const updated = await setPreferences({ language: nextLang });
         setStatus(updated);
         const done = lastDoneRef.current;
-        if (lastAskRef.current === askAtStart && done && turnsRef.current.some(t => t.id === done.turnId)) {
+        const doneTurn = done ? turnsRef.current.find(t => t.id === done.turnId) : undefined;
+        const hasTaskCard = Boolean(doneTurn?.blocks.some(b => b.type === "action"));
+        if (lastAskRef.current === askAtStart && done && doneTurn && !hasTaskCard) {
           if (done.kind === "points") runPoints(done.body, done.dates, done.turnId);
           else runAsk(done.text, done.page, { ...done.again, replace: done.turnId, language: nextLang });
         }
@@ -912,8 +995,26 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       setJobs({});
       setConsentAsk(null);
       setPendingPictureAsk(null);
+      if (typeof window !== "undefined" && "caches" in window) {
+        void window.caches.delete("mira-share").catch(() => {});
+        void window.caches.delete("mira-share-meta").catch(() => {});
+      }
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        void navigator.serviceWorker.getRegistrations?.().then(regs => {
+          for (const r of regs) {
+            if (r.active?.scriptURL.includes("mira-share-sw.js") || r.installing?.scriptURL.includes("mira-share-sw.js") || r.waiting?.scriptURL.includes("mira-share-sw.js")) {
+              void r.unregister();
+            }
+          }
+        }).catch(() => {});
+      }
     }
   }, [handleNewChat]);
+  const onThreadDeleted = useCallback((deletedId: string | "all") => {
+    if (deletedId === "all" || deletedId === threadId) {
+      handleNewChat();
+    }
+  }, [threadId, handleNewChat]);
   const retryStatus = useCallback(() => { setStatusFailed(false); void loadStatus(); }, [loadStatus]);
 
   const value = useMemo<UseMiraValue>(
@@ -937,23 +1038,26 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       statusFailed,
       retryStatus,
       takeStatus,
+      onThreadDeleted,
     }),
-    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage, notEnabled, promisesVersion, statusFailed, retryStatus, takeStatus],
+    [status, briefing, openMira, close, isOpen, activeSheet, closeSheet, fromBriefing, circleRange, registerCircleChart, handleChangeLanguage, notEnabled, promisesVersion, statusFailed, retryStatus, takeStatus, onThreadDeleted],
   );
 
   const popupPortal =
     popupOpen && briefing && !isOpen
       ? createPortal(
-          <div className="mira-shot mira-app">
-            <div className="mira-stage">
-              <BriefingPopup
-                briefing={briefing}
-                language={status?.language ?? "en"}
-                onAction={fromBriefing}
-                onClose={() => setPopupOpen(false)}
-              />
+          <MiraErrorBoundary fallback={() => null} onError={() => setPopupOpen(false)}>
+            <div className="mira-shot mira-app">
+              <div className="mira-stage">
+                <BriefingPopup
+                  briefing={briefing}
+                  language={status?.language ?? "en"}
+                  onAction={fromBriefing}
+                  onClose={() => setPopupOpen(false)}
+                />
+              </div>
             </div>
-          </div>,
+          </MiraErrorBoundary>,
           document.body,
         )
       : null;
@@ -981,8 +1085,39 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
       {popupPortal}
       {toastPortal}
       {isOpen && activeSheet !== "lives" && (
-        <Suspense fallback={null}>
-          <LazyMiraPanel
+        <MiraErrorBoundary
+          fallback={reset => {
+            const fallbackNode = (
+              <div className="mira-shot mira-app">
+                <div className="mira-stage">
+                  <aside className="mira-mp mira-nw" aria-label={copy.panelAriaLabel}>
+                    <PanelHeader
+                      language={status?.language ?? "en"}
+                      voiceEnabled={false}
+                      onNewChat={() => { handleNewChat(); reset(); }}
+                      onClose={() => { reset(); close(); }}
+                    />
+                    <div className="mira-body">
+                      <div className="mira-miss">{copy.streamFailedText}</div>
+                      <div className="mira-lgb">
+                        <button
+                          type="button"
+                          className="mira-pl mira-s"
+                          onClick={() => { handleNewChat(); reset(); }}
+                        >
+                          {copy.newChat}
+                        </button>
+                      </div>
+                    </div>
+                  </aside>
+                </div>
+              </div>
+            );
+            return typeof document !== "undefined" ? createPortal(fallbackNode, document.body) : fallbackNode;
+          }}
+        >
+          <Suspense fallback={null}>
+            <LazyMiraPanel
             status={status}
             language={status?.language ?? "en"}
             chips={currentChips}
@@ -1057,58 +1192,62 @@ export function MiraProvider({ children, phone = false }: { children: ReactNode;
             pathname={location.pathname}
             scopeKey={scopeKey}
           />
-        </Suspense>
+          </Suspense>
+        </MiraErrorBoundary>
       )}
-      {isOpen && activeSheet && activeSheet !== "lives" && (
-        <Suspense fallback={null}>
-          <LazySheetHost
-            sheet={activeSheet}
-            id={sheetId}
-            job={activeJob ?? undefined}
-            readOnDevice={Boolean(activeJob && readOnDeviceJobs[activeJob.id])}
-            memberId={viewMode === "member" ? memberId : null}
-            language={status?.language ?? "en"}
-            onJobUpdate={updateJob}
-            onJobDone={handleJobDone}
-            onJobUndone={handleJobUndone}
-            onSelectJob={j => setActiveJobId(j.id)}
-            onClose={closeSheet}
-            onShowToast={text => showToast(text)}
-            onPromiseSaved={() => setPromisesVersion(v => v + 1)}
-            onDo={d => {
-              switch (d.kind) {
-                case "react":
-                  void handleReact(d);
-                  return;
-                case "sheet":
-                  openSheet(d.sheet, d.id);
-                  return;
-                case "job":
-                  handleJobAction(d.id, d.act);
-                  return;
-                case "focus":
-                  closeSheet();
-                  setFocusSignal(s => s + 1);
-                  return;
-                case "ask":
-                  closeSheet();
-                  runAsk(d.text);
-                  return;
-                case "open":
-                  closeSheet();
-                  goTo(d.href, d.card);
-                  return;
-                case "receipt":
-                case "draft":
-                  return;   // the sheet itself shows both
-                default: {
-                  const _exhaustive: never = d;
-                  return _exhaustive;
+      {isOpen && !consentNeeded && activeSheet && activeSheet !== "lives" && (
+        <MiraErrorBoundary key={`${activeSheet}:${sheetId ?? ""}`} fallback={() => null} onError={closeSheet}>
+          <Suspense fallback={null}>
+            <LazySheetHost
+              sheet={activeSheet}
+              id={sheetId}
+              job={activeJob ?? undefined}
+              orderSheet={orderSheet}
+              readOnDevice={Boolean(activeJob && readOnDeviceJobs[activeJob.id])}
+              memberId={viewMode === "member" ? memberId : null}
+              language={status?.language ?? "en"}
+              onJobUpdate={updateJob}
+              onJobDone={handleJobDone}
+              onJobUndone={handleJobUndone}
+              onSelectJob={j => setActiveJobId(j.id)}
+              onClose={closeSheet}
+              onShowToast={text => showToast(text)}
+              onPromiseSaved={() => setPromisesVersion(v => v + 1)}
+              onDo={d => {
+                switch (d.kind) {
+                  case "react":
+                    void handleReact(d);
+                    return;
+                  case "sheet":
+                    openSheet(d.sheet, d.id);
+                    return;
+                  case "job":
+                    handleJobAction(d.id, d.act);
+                    return;
+                  case "focus":
+                    closeSheet();
+                    setFocusSignal(s => s + 1);
+                    return;
+                  case "ask":
+                    closeSheet();
+                    runAsk(d.text);
+                    return;
+                  case "open":
+                    closeSheet();
+                    goTo(d.href, d.card);
+                    return;
+                  case "receipt":
+                  case "draft":
+                    return;   // the sheet itself shows both
+                  default: {
+                    const _exhaustive: never = d;
+                    return _exhaustive;
+                  }
                 }
-              }
-            }}
-          />
-        </Suspense>
+              }}
+            />
+          </Suspense>
+        </MiraErrorBoundary>
       )}
     </MiraContext.Provider>
   );

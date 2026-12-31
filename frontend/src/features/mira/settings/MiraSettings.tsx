@@ -7,6 +7,7 @@ import { useMira } from "../MiraProvider";
 import {
   deleteAllThreads,
   deleteMemory,
+  getMiraKept,
   listMemories,
   putConsent,
   setPreferences,
@@ -21,9 +22,10 @@ type Prefs = Parameters<typeof setPreferences>[0];
 
 /** Everything shown here comes from the server's status, so a switch is on only when the server says so. */
 export function MiraSettings() {
-  const { status, takeStatus } = useMira();
+  const { status, takeStatus, onThreadDeleted } = useMira();
   const scope = useContext(ScopeContext);
   const [memories, setMemories] = useState<Memory[]>([]);
+  const [kept, setKept] = useState<{ consent: boolean; data: boolean } | null>(null);
   const [chatsVersion, setChatsVersion] = useState(0);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -35,6 +37,18 @@ export function MiraSettings() {
   const copy = MIRA_COPY[language];
   const miraOn = Boolean(status?.consent.mira);
   const { texts } = useConsentTexts(language, Boolean(status?.enabled));
+
+  useEffect(() => {
+    if (status?.enabled) {
+      setKept(null);
+      return;
+    }
+    const controller = new AbortController();
+    getMiraKept(controller.signal)
+      .then(res => { if (!controller.signal.aborted) setKept(res); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [status?.enabled]);
 
   useEffect(() => {
     if (!miraOn) {
@@ -57,7 +71,93 @@ export function MiraSettings() {
     setError(msg);
   }, []);
 
-  if (!status?.enabled) return null;
+  if (!status?.enabled) {
+    if (!kept || (!kept.consent && !kept.data)) return null;
+    const offConfirmWords = confirmAction && {
+      stop: { title: copy.stopConfirmTitle, body: copy.stopConfirmBody, yes: copy.stopConfirmButton },
+      delete_all: { title: copy.deleteAllConfirmTitle, body: copy.deleteAllConfirmBody, yes: copy.yesDelete },
+      chats_off: { title: copy.savedChatsTitle, body: copy.savedChatsOffNote, yes: copy.yesDelete },
+    }[confirmAction];
+    const runOff = async (key: string, work: () => Promise<void>) => {
+      if (busyKey) return;
+      setBusyKey(key);
+      setError(null);
+      setMessage(null);
+      try {
+        await work();
+        setConfirmAction(null);
+        setMessage(copy.saved);
+      } catch (err) {
+        setError(saidOr(err, copy.streamFailedText));
+      } finally {
+        setBusyKey(null);
+      }
+    };
+    const confirmOff = () => {
+      if (confirmAction === "stop") {
+        return runOff("stop", async () => {
+          await putConsent("mira", false);
+          if (typeof window !== "undefined" && "caches" in window) {
+            void window.caches.delete("mira-share").catch(() => {});
+            void window.caches.delete("mira-share-meta").catch(() => {});
+          }
+          if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+            void navigator.serviceWorker.getRegistrations?.().then(regs => {
+              for (const r of regs) {
+                if (r.active?.scriptURL.includes("mira-share-sw.js") || r.installing?.scriptURL.includes("mira-share-sw.js") || r.waiting?.scriptURL.includes("mira-share-sw.js")) {
+                  void r.unregister();
+                }
+              }
+            }).catch(() => {});
+          }
+          setKept({ consent: false, data: false });
+        });
+      }
+      return runOff("delete_all", async () => {
+        await deleteAllThreads();
+        for (const memory of await listMemories()) await deleteMemory(memory.id);
+        onThreadDeleted?.("all");
+        setKept(prev => (prev ? { ...prev, data: false } : null));
+      });
+    };
+    return (
+      <div className="mira-shot mira-app">
+        <div className="mira-stage">
+          <div className="mira-acard mira-nw" style={{ position: "static", width: "100%" }}>
+            <h4>{copy.name}</h4>
+            {message && <p className="mira-sm" role="status" style={{ marginTop: 8 }}>{message}</p>}
+            {error && <div className="mira-miss" role="alert" style={{ marginTop: 8 }}>{error}</div>}
+            {offConfirmWords && (
+              <div className="mira-miss" role="dialog" aria-label={offConfirmWords.title} style={{ marginTop: 12 }}>
+                <b>{offConfirmWords.title}</b>
+                <p style={{ margin: "4px 0 10px" }}>{offConfirmWords.body}</p>
+                <div className="mira-foot" style={{ marginTop: 0 }}>
+                  <button type="button" className="mira-pl mira-s" disabled={busyKey !== null} onClick={() => void confirmOff()}>
+                    {offConfirmWords.yes}
+                  </button>
+                  <button type="button" className="mira-pl" disabled={busyKey !== null} onClick={() => setConfirmAction(null)}>
+                    {copy.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="mira-foot" style={{ marginTop: 12 }}>
+              {kept.data && (
+                <button className="mira-pl" type="button" disabled={busyKey !== null} onClick={() => setConfirmAction("delete_all")}>
+                  {copy.deleteEverything}
+                </button>
+              )}
+              {kept.consent && (
+                <button className="mira-pl" type="button" disabled={busyKey !== null} onClick={() => setConfirmAction("stop")}>
+                  {copy.stopUsingMira}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const run = async (key: string, work: () => Promise<MiraStatus | void>) => {
     if (busyKey) return;
@@ -94,6 +194,7 @@ export function MiraSettings() {
       // Read again: the list on the screen may be old, or may never have loaded.
       for (const memory of await listMemories()) await deleteMemory(memory.id);
       setMemories([]);
+      onThreadDeleted?.("all");
     });
   };
 

@@ -79,15 +79,45 @@ export function OrderCheck({
     }
   };
 
+  const markBadge = (mark?: "ok" | "x" | "q" | "nn" | "ask" | "skip", markText?: string) => {
+    const cls =
+      mark === "ok"
+        ? "mira-ck mira-ok"
+        : mark === "q" || mark === "ask" || mark === "x"
+          ? "mira-ck mira-q"
+          : "mira-ck mira-nn";
+    const text = markText ?? (mark === "ok" ? "✓" : mark === "x" ? "✕" : mark === "ask" || mark === "q" ? "?" : "–");
+    const style = mark === "x" ? { color: "var(--mira-ng)" } : undefined;
+    return { cls, text, style };
+  };
+
+  const displayValue = (f: Field) =>
+    f.options?.find(opt => opt.key === f.value)?.label ?? f.value ?? "";
+
   const renderTicket = () => (
     <div className="mira-frm mira-tk">
       <h6>{orderHeading}</h6>
       {displayFields.map(f => {
         const isEditing = !staticMode && !isPayment && editingKey === f.key;
+        const shownVal = displayValue(f);
+        const isChoice = (f.kind === "choice" || f.kind === "person") && Boolean(f.options?.length);
         return (
-          <div key={f.key}>
+          <div key={f.key} className={f.unsure ? "mira-w" : undefined}>
             <small>{f.label}</small>
-            {isEditing ? (
+            {isEditing && isChoice ? (
+              <div className="mira-bt">
+                {f.options!.map(opt => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={f.value === opt.key}
+                    onClick={() => void handleFieldSave(f.key, opt.key)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            ) : isEditing ? (
               <form
                 onSubmit={e => {
                   e.preventDefault();
@@ -111,17 +141,18 @@ export function OrderCheck({
                 </button>
               </form>
             ) : staticMode || isPayment ? (
-              <i>{f.value ?? ""}</i>
+              <i>{shownVal}</i>
             ) : (
               <i>
                 <button
                   type="button"
+                  aria-label={shownVal ? `${f.label}: ${shownVal}` : f.label}
                   onClick={() => {
                     setEditingKey(f.key);
                     setDraft(f.value ?? "");
                   }}
                 >
-                  {f.value ?? ""}
+                  {shownVal || "—"}
                 </button>
               </i>
             )}
@@ -177,26 +208,28 @@ export function OrderCheck({
         {liveVariant ? (
           <div className="mira-res" id="mira-ors" aria-live="polite">
             {rightFigure && rightFigure.type === "figure" && (
-              <div className="mira-big mira-sm2">{rightFigure.value}</div>
+              <>
+                {rightFigure.caption && (
+                  <p className="mira-sm" style={{ margin: 0 }}>
+                    {rightFigure.caption}
+                  </p>
+                )}
+                <div className="mira-big mira-sm2">{rightFigure.value}</div>
+              </>
             )}
             {rightRows && rightRows.type === "rows" && (
               <ul className="mira-pts">
-                {rightRows.rows.map((r, i) => (
-                  <li key={i}>
-                    <span
-                      className={
-                        r.mark === "ok"
-                          ? "mira-ck mira-ok"
-                          : r.mark === "q"
-                            ? "mira-ck mira-q"
-                            : "mira-ck mira-nn"
-                      }
-                    >
-                      {r.mark_text ?? (r.mark === "ok" ? "✓" : "–")}
-                    </span>
-                    <span>{r.label}</span>
-                  </li>
-                ))}
+                {rightRows.rows.map((r, i) => {
+                  const badge = markBadge(r.mark, r.mark_text);
+                  return (
+                    <li key={i}>
+                      <span className={badge.cls} style={badge.style}>
+                        {badge.text}
+                      </span>
+                      <span>{r.label}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {rightSentences[0] && rightSentences[0].type === "sentence" && (
@@ -217,25 +250,20 @@ export function OrderCheck({
             )}
             {rightRows && rightRows.type === "rows" && (
               <>
-                {rightRows.rows.map((r, i) => (
-                  <div key={i} className="mira-cl">
-                    <span
-                      className={
-                        r.mark === "ok"
-                          ? "mira-ck mira-ok"
-                          : r.mark === "q"
-                            ? "mira-ck mira-q"
-                            : "mira-ck mira-nn"
-                      }
-                    >
-                      {r.mark_text ?? (r.mark === "ok" ? "✓" : "–")}
-                    </span>
-                    <div>
-                      <b>{r.label}</b>
-                      {r.sub && <p>{r.sub}</p>}
+                {rightRows.rows.map((r, i) => {
+                  const badge = markBadge(r.mark, r.mark_text);
+                  return (
+                    <div key={i} className="mira-cl">
+                      <span className={badge.cls} style={badge.style}>
+                        {badge.text}
+                      </span>
+                      <div>
+                        <b>{r.label}</b>
+                        {r.sub && <p>{r.sub}</p>}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </>
             )}
             {rightNext && rightNext.type === "next" && (
