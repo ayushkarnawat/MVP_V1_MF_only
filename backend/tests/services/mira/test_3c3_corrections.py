@@ -496,3 +496,36 @@ def test_everything_bought_after_the_newest_price_is_said_not_a_crash(replay):
     from app.services.mira.second_you import second_you
     result=second_you(ctx,None)
     assert result.you is None and result.missing
+
+
+@pytest.mark.parametrize('days,stops',[((5,5),False),((5,20),False),((5,5),True)])
+def test_two_equal_sips_are_two_sips(replay,days,stops):
+    ctx,funds,folios=replay
+    folio,imported=folios[0]
+    price_days=set()
+    for month in (1,2,3,4):
+        for n,day in enumerate(days):
+            if stops and n and month>1:
+                continue                      # the second one was paid only once
+            on=date(2026,month,day);price_days.add(on)
+            ctx.db.add(Transaction(folio_id=folio.id,import_id=imported.id,type=T.PURCHASE_SIP,date=on,amount=D('1000'),units=D('10'),nav=D('100'),occurrence=n+1 if days[0]==days[1] else 1))
+    ctx.db.flush()
+    for on in sorted(price_days): price(replay,on,'100')
+    price(replay,date(2026,4,30),'110')
+    result=calculate((replace(ctx,today=date(2026,4,30)),funds,folios))
+    if stops:
+        assert (result.you, result.cash, result.other) == (D('8500'), D('3000'), D('8800'))      # 50 units and 3,000 kept, against 80 units
+    else:
+        assert (result.you,result.other,result.paid_in,result.other_paid_in)==(D('8800'),D('8800'),D('8000'),D('8000'))
+
+
+def test_a_new_clash_does_not_bury_one_that_waits(away,monkeypatch):
+    ctx,funds,_,module=away
+    _clash(away)
+    first=saved(away)
+    from app.services.mira import family_clash
+    found=family_clash.find_clashes(ctx.db,ctx.user,TODAY)[0]
+    other=replace(found,facts={**found.facts,'sale_id':'another sale'})
+    monkeypatch.setattr(family_clash,'find_clashes',lambda *a:[other,found])
+    assert module.make_briefing(ctx.db,ctx.user,SINCE,NOW+timedelta(hours=8)) is None
+    assert module.current(ctx.db,ctx.user,NOW+timedelta(hours=9)).id==str(first.id)

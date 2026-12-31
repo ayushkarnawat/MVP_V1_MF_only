@@ -199,14 +199,18 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
                     old.paid.extend(stream.paid)
                 else:
                     streams.append((stream, []))
+            unclaimed = [t for t in txns if t.type == T.PURCHASE_SIP]
+            def claim(day, amount):               # two equal SIPs can be paid on one day: each payment belongs to one of them
+                tx = next(t for t in unclaimed if (t.date, t.amount) == (day, amount))
+                unclaimed.remove(tx)
+                return tx
             for stream, restarts in streams:
                 if stream.frequent:
                     return _missing(ctx, scope, 'second_you_sip_end_unknown')
                 stopped = is_stopped(stream, _process_folio_lots(txns)[0], reference)
                 first, first_net = stream.paid[0]
-                first_tx = next(t for t in txns if t.type == T.PURCHASE_SIP and (t.date,t.amount) == stream.paid[0])
-                amount = paid_amount(first_tx)
-                actual = [t for t in txns if t.type == T.PURCHASE_SIP and (t.date,t.amount) in stream.paid]
+                actual = [claim(*paid) for paid in stream.paid]
+                amount = paid_amount(actual[0])
                 by_slot, extra = _by_slot(actual, first, stream.every)
                 scheduled = []
                 n = 0

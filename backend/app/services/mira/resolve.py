@@ -58,6 +58,7 @@ class Slots:
     period: Period | None = None
     amount: Decimal | None = None
     whose: bool = False      # the person was named or picked while the whole family was on screen
+    asked: str = ''          # the turn whose question was answered after "which family member?"
 
 
 @dataclass(frozen=True)

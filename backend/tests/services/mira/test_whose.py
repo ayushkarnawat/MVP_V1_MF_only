@@ -143,3 +143,68 @@ def test_the_name_takes_the_place_of_my(text, name, expected):
 @pytest.mark.parametrize('text,yes', [('my SIPs', True), ('what needs my attention', False), ('the economy', False), ('my family total', False), ('अपनी SIP', True)])
 def test_what_counts_as_my(text, yes):
     assert whose.says_my(text) is yes
+
+
+@pytest.mark.parametrize('text,who', [
+    ("and the family's total value?", None), ('and the total value for the whole family?', None), ('aur poore parivar ki SIP?', None),
+    ('and for everyone last year?', None), ('and for me last year?', 'member'), ('and tell me last year?', 'other'), ('and last year?', 'other')])
+def test_a_follow_up_about_the_family_or_me_leaves_the_person(lane, monkeypatch, text, who):
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    first = asked(lane, 'Show my returns')
+    asked(lane, 'Bela', thread_id=first.thread_id)
+    asked(lane, text, thread_id=first.thread_id)
+    assert len(lane.calls) == 2 and lane.calls[1][1].get('member_id') == (getattr(lane, who).id if who else None)
+
+
+@pytest.mark.parametrize('reply', ['for Bela', 'Bela please', 'Bela ke liye', 'Bela wala', 'बेला के लिए', 'wife', 'my wife', 'only Bela'])
+def test_a_reply_in_a_few_words_is_about_the_question_that_was_asked(lane, reply):
+    with lane.factory() as db:
+        member = db.get(HouseholdMember, lane.other.id)
+        member.relationship = Relationship.SPOUSE
+        if 'बेला' in reply:
+            member.name = 'बेला'
+        db.commit()
+    first = asked(lane, 'Show the total value')
+    asked(lane, 'Show my SIPs', thread_id=first.thread_id)
+    asked(lane, reply, thread_id=first.thread_id)
+    assert [c[0] for c in lane.calls] == ['portfolio.total_value', 'sips.list'] and lane.calls[1][1]['member_id'] == lane.other.id
+
+
+@pytest.mark.parametrize('reply', ['all of it please now', 'hmm', 'not family'])
+def test_an_unclear_reply_never_answers_the_question_before(lane, reply):
+    first = asked(lane, 'Show the total value')
+    asked(lane, 'Show my SIPs', thread_id=first.thread_id)
+    asked(lane, reply, thread_id=first.thread_id)
+    assert len(lane.calls) == 1
+
+
+@pytest.mark.parametrize('text,key', [('family total value', 'portfolio.total_value'), ('family returns', 'portfolio.')])
+def test_a_new_question_with_the_word_family_is_no_reply(lane, text, key):
+    first = asked(lane, 'Show my SIPs')
+    asked(lane, text, thread_id=first.thread_id)
+    assert not any(c[0] == 'sips.list' for c in lane.calls)
+
+
+@pytest.mark.parametrize('reply', ['the whole family', 'whole family please', 'poora parivar', 'पूरा परिवार', 'all of us'])
+def test_the_family_in_other_words(lane, reply):
+    first = asked(lane, 'Show my SIPs')
+    asked(lane, reply, thread_id=first.thread_id)
+    assert lane.calls[0][0] == 'sips.list' and lane.calls[0][1].get('member_id') is None
+
+
+@pytest.mark.parametrize('name', ['Sona', 'May', 'June Rao', 'Invented Asha Kumar', 'Gold'])
+@pytest.mark.parametrize('text', ['Show my SIPs', 'meri SIP dikhao', 'मेरी SIP दिखाइए'])
+def test_the_question_can_be_asked_again_whatever_the_name_is(lane, name, text):
+    with lane.factory() as db:
+        db.get(HouseholdMember, lane.other.id).name = name
+        db.commit()
+    first = asked(lane, text)
+    turn = asked(lane, pills(first)[1], thread_id=first.thread_id, source='button')
+    for _ in range(2):                       # once for each change of the language
+        turn = asked(lane, turn.question, thread_id=first.thread_id)
+    assert [(c[0], c[1]['member_id']) for c in lane.calls] == [('sips.list', lane.other.id)] * 3
+
+
+@pytest.mark.parametrize('text', ['मेरे हिसाब से कुल रकम बताइए', 'Show the total value in my view', 'apne aap SIP kaise rukti hai', 'in my opinion', 'mere khayal se'])
+def test_idioms_with_my_are_not_about_a_person(text):
+    assert not whose.says_my(text)

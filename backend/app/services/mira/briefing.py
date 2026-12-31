@@ -180,6 +180,8 @@ def make_briefing(db, user, since, until, *, include_clashes=True) -> BriefingFa
         require_member(db, user.id, mid)
     from app.services.mira.family_clash import find_clashes
     clashes = find_clashes(db, user, until.astimezone(IST).date()) if include_clashes else []
+    if any(clash_waits(db, user, clash.facts) for clash in clashes):      # nobody has seen it yet: nothing may take its place
+        return None
     for clash in clashes:
         if _clash_seen(db, user, clash.facts):
             continue
@@ -194,8 +196,6 @@ def make_briefing(db, user, since, until, *, include_clashes=True) -> BriefingFa
             'scheme_ids': [str(sid)], 'nav_as_of': stamp.isoformat(),
             'price_dates': {str(sid): stamp.isoformat()}, 'news_as_of': until.isoformat()}
         if not _can_save(db, user, facts):
-            if clash_waits(db, user, facts):      # nobody has seen it yet: nothing may take its place
-                return None
             continue
         blocks = {lang: [b.model_dump(mode='json') for b in clash.blocks(lang)] for lang in ('en', 'hi')}
         for lang, values in blocks.items():

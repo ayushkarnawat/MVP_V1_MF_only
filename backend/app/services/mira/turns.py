@@ -534,6 +534,8 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         user_id, member_ids, member_label = user.id, ctx.member_ids, ctx.member_label
         pending = (thread.slots or {}).get('ask')
         said_whose = whose.picked(ctx, body.text, thread.id, pending)
+        if not said_whose and not pending and any(c.kind == 'person' and c.key == 'family' for c in body.chips or []):
+            said_whose = whose.again(ctx, body.text, thread.id, slots)
         if said_whose:                        # the first question again, now for one person or for everybody
             body = body.model_copy(update={'text': said_whose.question})
             turn.question = said_whose.said_as
@@ -547,8 +549,8 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             understood = replace(understood, slots=replace(understood.slots, member_id=None))
         if not replied:
             goes_on = re.match(r'\s*(?:and|aur|और)(?![\w\u0900-\u097f])', body.text, re.I)
-            person = said_whose.member_id if said_whose else slots.member_id if (
-                family and slots.whose and goes_on and not whose.says_my(body.text)) else None
+            person = said_whose.member_id if said_whose else whose.follows(ctx, body.text, slots.member_id) if (
+                family and slots.whose and goes_on) else None
             if family:
                 slots = replace(slots, member_id=None, whose=False)
             if pending and not re.match(r'\s*(?:and|aur|और)\b', body.text, re.I):
@@ -556,7 +558,8 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             understood = _choices(understand(ctx, body, slots), body)
             if person and not understood.slots.member_id:
                 understood = replace(understood, slots=replace(understood.slots, member_id=person))
-            understood = replace(understood, slots=replace(understood.slots, whose=bool(family and understood.slots.member_id)))
+            understood = replace(understood, slots=replace(understood.slots, whose=bool(family and understood.slots.member_id),
+                                                             asked=said_whose.turn if said_whose else ''))
         asks_advice = understood.wants_advice or understood.skill_key in advice_answers.KEYS
         # Explore's own order is a fact, so "best large cap funds" gets the list and no pick.
         listed = (understood.inputs['sort'] if understood.skill_key == advice_answers.SORT else
@@ -587,7 +590,7 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             turn.route = 'asked'
             turn.blocks = [_sentence(whose.ASK, turn.language),
                            _buttons([Next(label=o['label'], do=Ask(kind='ask', text=o['label'])) for o in ask_whose])]
-            save_turn(db, user, body, turn, slots=slots, pending={'key': whose.ASK, 'options': ask_whose, 'turn': turn.id})
+            save_turn(db, user, body, turn, slots=replace(slots, skill_key=None, asked=''), pending={'key': whose.ASK, 'options': ask_whose, 'turn': turn.id})
             _finish(db, user, until, cancelled, finished)
             return turn
         advice = None
