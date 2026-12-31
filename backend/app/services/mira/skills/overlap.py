@@ -18,6 +18,8 @@ from app.services.mira.skills.portfolio import PackIn, examples, figure, pack_sc
 from app.services.mira.skills.shared import line, stored_disclosure, stored_analytics
 from app.services.mira.templates.overlap import TEXTS
 from app.services.mira.templates.common import TEXTS as COMMON
+from app.services.news.config import SECTOR_LABELS
+from app.services.news.normalise import sector_key
 
 
 class OverlapIn(PackIn):
@@ -121,14 +123,16 @@ def sector(ctx, q):
     sectors = {row.isin: row.sector for row in ctx.db.query(StockMaster).filter(StockMaster.isin.in_(isins)).all()}
     for row in page.rows:
         sector_name = sectors.get(row.isin) or row.sector_raw or 'Unclassified'
-        if row.asset_type in (AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL) and (q.sector is None or sector_name.casefold() == q.sector.casefold()):
+        if row.asset_type in (AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL) and (q.sector is None or sector_name.casefold() == q.sector.casefold() or sector_key(sector_name) == q.sector):
+            if q.sector in SECTOR_LABELS:        # everyday "IT" covers every official name of that sector
+                sector_name = SECTOR_LABELS[q.sector]
             totals[sector_name][0] += row.exposure_value
             totals[sector_name][1] += row.exposure_pct
     if page.hide_headlines:
         return _missing(ctx, scope, 'overlap.sector', page.coverage.covered_value_pct)
     if not totals:
         if q.sector and not totals:
-            return _reason(ctx, scope, 'overlap.sector', 'not_found', name=q.sector)
+            return _reason(ctx, scope, 'overlap.sector', 'not_found', name=SECTOR_LABELS.get(q.sector, q.sector))
         return _missing(ctx, scope, 'overlap.sector', page.coverage.covered_value_pct)
     rows = tuple({'name': figure(scope, 'name', name, 'text'), 'amount': figure(scope, 'sector_amount', amount),
                   'share': figure(scope, 'sector_share', pct, 'pct')} for name, (amount, pct) in sorted(totals.items(), key=lambda item: -item[1][0]))

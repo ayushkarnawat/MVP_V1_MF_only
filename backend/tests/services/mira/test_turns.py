@@ -740,3 +740,61 @@ def test_the_checkers_other_answers_get_their_sentence(lane, monkeypatch, name, 
                         skill_prompt.route([('portfolio.total_value', .01)], None, slots=slots, language=language, outcome=(name, .97)))
     turn = ask(lane, text='zzgx blorf quibble')
     assert turn.blocks[0].text == say(key, 'en') and not lane.calls
+
+
+# --- Words a skill needs, read from the question ---
+
+def _checker_says(lane, monkeypatch, key):
+    from app.services.mira import skill_prompt
+    monkeypatch.setattr(lane.mod, 'classify', lambda user_id, text, page, *, slots, language, names=():
+                        skill_prompt.route([(key, .97)], None, slots=slots, language=language))
+
+
+def test_the_checkers_choice_gets_its_word(lane, monkeypatch):
+    _checker_says(lane, monkeypatch, 'explain.term')
+    ask(lane, text='What is NAV?')
+    assert lane.calls[0] == ('explain.term', {'topic': 'nav'})
+
+
+def test_a_missing_word_is_asked_and_a_short_reply_completes_it(lane, monkeypatch):
+    _checker_says(lane, monkeypatch, 'explain.term')
+    turn = ask(lane, text='Explain the gobbledygook')
+    assert turn.blocks[0].text == say('ask.which_term', 'en') and not lane.calls
+    ask(lane, thread_id=turn.thread_id, text='expense ratio')
+    assert lane.calls[0] == ('explain.term', {'topic': 'expense_ratio'})
+
+
+def test_a_new_question_after_an_open_one_is_a_new_question(lane, monkeypatch):
+    _checker_says(lane, monkeypatch, 'explain.term')
+    turn = ask(lane, text='Explain the gobbledygook')
+    ask(lane, thread_id=turn.thread_id, text='Show my SIPs')
+    assert lane.calls[0][0] == 'sips.list'
+
+
+def test_a_pressed_company_is_used_as_it_stands(lane, monkeypatch):
+    from app.services.mira.asked_inputs import Asked
+    _checker_says(lane, monkeypatch, 'explore.holds_stock')
+    monkeypatch.setattr(lane.mod, 'read_inputs', lambda *a: Asked(ask='ask.which_company', options=(
+        ({'isin': 'INE000000012'}, 'Wombat Industries Ltd'), ({'isin': 'INE000000013'}, 'Wombat Power Ltd'))))
+    turn = ask(lane, text='Which schemes own Wombat?')
+    assert [item.label for item in turn.blocks[1].items] == ['Wombat Industries Ltd', 'Wombat Power Ltd']
+    ask(lane, thread_id=turn.thread_id, text='Wombat Power Ltd', source='button')
+    assert lane.calls[0] == ('explore.holds_stock', {'isin': 'INE000000013'})
+
+
+@pytest.mark.parametrize('sure', [True, False])
+def test_a_named_fund_goes_to_the_checker_and_keeps_its_facts_when_unsure(lane, monkeypatch, sure):
+    from app.services.mira.resolve import Slots
+    from app.services.mira.understand import Understood
+    from app.services.mira import skill_prompt
+    with lane.factory() as db:
+        scheme = Scheme(name='Zebra Technology Fund', amc_name='Zebra', sebi_category='Equity')
+        db.add(scheme)
+        db.commit()
+        fund = str(scheme.id)
+    monkeypatch.setattr(lane.mod, 'understand', lambda ctx, body, slots: Understood(
+        'pattern', 'fund.facts', Slots(skill_key='fund.facts', fund_id=fund), guessed=True))
+    monkeypatch.setattr(lane.mod, 'classify', lambda user_id, text, page, *, slots, language, names=():
+                        skill_prompt.route([('explain.why_moved', .97 if sure else .4)], None, slots=slots, language=language))
+    ask(lane, text='Why did Zebra Technology fall?')
+    assert lane.calls[0][0] == ('explain.why_moved' if sure else 'fund.facts')
