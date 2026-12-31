@@ -32,3 +32,4 @@ Written on 31 December 2026. To change one, send its number and your wording. Wo
 | 26 | Buttons under a suggestion | What could go wrong? · Makes sense · Does not | क्या गड़बड़ हो सकती है? · ठीक लगता है · ठीक नहीं लगता |
 | 27 | Last line of a suggestion | Picked by fixed rules on {date}. Past returns may not repeat. | {date} को तय नियमों से चुना गया। पुराना रिटर्न दोबारा मिले, यह ज़रूरी नहीं। |
 | 28 | Last line when stopping | You place the change yourself. Mira cannot. | यह बदलाव आप ख़ुद करते हैं। मीरा नहीं कर सकती। |
+| 29 | The whole family is on screen and you say “my”. Buttons: each adult's name, then “The whole family” | Which family member do you mean by “my”? | आप परिवार के किस सदस्य की बात कर रहे हैं? |

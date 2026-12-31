@@ -358,4 +358,7 @@ Built test-first, review gates run, all additive for old clients (a response wit
 - `skill_prompt.py`: the checker sees the person's own words without names, ids and digits; its other answers (advice, distress, other person and so on) lead to approved sentences.
 - `talk/converse.py::own_words`: words of the language model after the figures. Needs `mira_model` and exactly one approved file, waits at most 6 seconds, holds no database connection, and any failure leaves the approved answer. The fact sheet is kept in memory (`talk/facts.py::sheet_for`, 50 people) and made after `GET /mira/status`.
 - `advise.py`: picks, stop and "what should I look at" behind `mira_suggestions`; Explore's own order ("cheapest index funds") for everyone. `Suggestion.row_id` is the saved row the reactions point to.
+- `whose.py`: with the whole family on screen, "my" leads to `ask.whose` with a button per adult and "The whole family"; the original question is read back from the encrypted turn and answered for the picked person. `Slots.whose` keeps that person for follow-ups. `understand.py` treats "Bela's SIPs" like "my SIPs" when no pattern knows the wording.
+- `second_you.py`: instalments are matched in order (`_by_slot`), and money one side did not pay in counts as its cash in hand. `briefing.py`: an unseen family clash keeps its place, and the market move behind it is told afterwards.
+- `nightly.py`: last part `suggestions_later` (`check_later`), once a month per suggestion, 200 a night.
 - No migration, no new route.
