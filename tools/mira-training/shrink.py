@@ -1,5 +1,7 @@
 """Export and dynamically quantize a local checker. Imports are lazy; nothing is downloaded."""
 import argparse
+import shutil
+import sys
 from pathlib import Path
 
 
@@ -20,9 +22,12 @@ def shrink(model_dir, out, *, transformers_module=None, torch_module=None, onnx_
         input_names=['input_ids', 'attention_mask'], output_names=['logits'], opset_version=17, dynamo=False,
         dynamic_axes={'input_ids': {0: 'batch', 1: 'sequence'}, 'attention_mask': {0: 'batch', 1: 'sequence'}, 'logits': {0: 'batch'}})
     onnx_module.checker.check_model(str(original))
-    quantization_module.quantize_dynamic(str(original), str(out), weight_type=quantization_module.QuantType.QInt8)
+    quantization_module.quantize_dynamic(str(original), str(out), weight_type=quantization_module.QuantType.QInt8,
+        per_channel=True)
     onnx_module.checker.check_model(str(out))
+    # The folder is what the server mounts: model.onnx, tokenizer.json and config.json (the names of the answers).
     tokenizer.save_pretrained(str(Path(out).parent))
+    shutil.copyfile(Path(model_dir) / 'config.json', Path(out).parent / 'config.json')
     # Keep the full-size export for the before/after gate; shrinking itself never claims a pass.
 
 
@@ -39,5 +44,6 @@ def main(argv=None):
 if __name__ == '__main__':
     try:
         main()
-    except Exception:
+    except Exception as error:
+        print(type(error).__name__, file=sys.stderr)
         raise SystemExit('Checker export failed') from None

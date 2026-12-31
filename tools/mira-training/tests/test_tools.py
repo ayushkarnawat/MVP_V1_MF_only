@@ -105,10 +105,12 @@ def test_training_uses_local_model_and_fixed_recipe(tmp_path):
     standin = SimpleNamespace(AutoTokenizer=Tokenizer, AutoModelForSequenceClassification=Model,
         TrainingArguments=lambda **kw: kw, Trainer=Trainer, set_seed=lambda seed: seen.update(seed=seed),
         DataCollatorWithPadding=lambda tokenizer: tokenizer)
-    tool.train(rows, tmp_path, tmp_path / 'out', 1, transformers_module=standin)
+    tool.train(rows, tmp_path, tmp_path / 'out', 1, transformers_module=standin, optimizer=lambda model: 'made up',
+               graphics_card=True)
     assert seen['args']['num_train_epochs'] == 6
     assert seen['args']['learning_rate'] == 0.00003
     assert seen['args']['per_device_train_batch_size'] == 32
+    assert seen['args']['bf16'] and not seen['args']['use_cpu'] and seen['optimizers'] == ('made up', None)
     assert seen['trained'] and seen['model_saved'] and seen['tokenizer_saved']
 
 
@@ -131,6 +133,9 @@ def test_shrink_exports_and_quantizes_without_model_downloads(tmp_path):
     tool = module('shrink')
     from types import SimpleNamespace
     seen = []
+    model_dir = tmp_path / 'trained'
+    model_dir.mkdir()
+    (model_dir / 'config.json').write_text('{"id2label": {"0": "fund.risk"}}')
     class Tokenizer:
         @classmethod
         def from_pretrained(cls, path, **kwargs):
@@ -153,13 +158,14 @@ def test_shrink_exports_and_quantizes_without_model_downloads(tmp_path):
     def quantize(src, dst, **kwargs):
         seen.append(('quantize', kwargs['weight_type']))
         Path(dst).write_bytes(b'fake int8 onnx')
-    tool.shrink(tmp_path, tmp_path / 'small.onnx',
+    tool.shrink(model_dir, tmp_path / 'small.onnx',
         transformers_module=SimpleNamespace(AutoTokenizer=Tokenizer, AutoModelForSequenceClassification=Model),
         torch_module=SimpleNamespace(onnx=SimpleNamespace(export=export)),
         onnx_module=SimpleNamespace(checker=SimpleNamespace(check_model=lambda path: None)),
         quantization_module=SimpleNamespace(quantize_dynamic=quantize, QuantType=SimpleNamespace(QInt8='int8')))
     assert seen == [('export', ('ids', 'mask')), ('quantize', 'int8')]
     assert (tmp_path / 'small.onnx').read_bytes() == b'fake int8 onnx'
+    assert 'fund.risk' in (tmp_path / 'config.json').read_text()
 
 
 def test_training_command_accepts_the_documented_set_and_seed(tmp_path, monkeypatch):
@@ -232,7 +238,43 @@ def test_every_tool_starts():
     """The tools import each other; a circle between them stopped all of them once."""
     import subprocess
     import sys
-    for name in ('make_set', 'near_copies', 'exam', 'report', 'train_checker', 'shrink'):
+    for name in ('make_set', 'near_copies', 'exam', 'report', 'train_checker', 'shrink', 'tune'):
         run = subprocess.run([sys.executable, '-X', 'utf8', str(Path(__file__).parents[1] / f'{name}.py'), '--help'],
                              capture_output=True, text=True, timeout=30)
         assert run.returncode == 0, name + run.stderr[-300:]
+
+
+def test_the_locked_exams_own_columns_and_two_right_answers(tmp_path):
+    from rows import read_exam
+    exam = module('exam')
+    path = write(tmp_path / 'exam.jsonl', [
+        {'question': 'Made up one', 'expected': 'fund.risk', 'language': 'English', 'batch': 'first', 'source': 'claude', 'group': 'outside', 'also_right': ['tax.lots']},
+        {'question': 'Made up two', 'expected': 'sips.list', 'language': 'Hinglish', 'batch': 'public', 'source': 'public: x', 'group': 'outside', 'also_right': []}])
+    result = exam.score(read_exam(path), [{'skill': 'tax.lots', 'asked': False}, {'skill': 'tax.lots', 'asked': False}])
+    assert result['overall']['correct'] == 1 and set(result['source']) == {'first', 'public'}
+    assert result['language']['hi-en']['correct'] == 0 and result['group']['outside']['total'] == 2
+
+
+def test_tuning_answers_as_much_as_it_can_while_still_right_often_enough():
+    import math
+    tool = module('tune')
+    def reply(right, share):
+        return right, [math.log(share), math.log(1 - share)]
+    # Two clear right answers, and one wrong one that must stay a question back.
+    replies = [reply(True, 0.93), reply(True, 0.92), reply(False, 0.60)]
+    assert tool.counts(replies, 1) == (0, 0)                 # unscaled it would always ask
+    temperature, answered, right = tool.choose(replies)
+    assert (answered, right) == (2, 2) and temperature < 1
+    assert tool.choose([reply(False, 0.99)]) is None         # nothing is right often enough: no number is invented
+
+
+def test_tuning_writes_the_scale_the_server_reads(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+    tool = module('tune')
+    (tmp_path / 'config.json').write_text('{"id2label": {"0": "fund.risk", "1": "tax.lots"}}', encoding='utf-8')
+    dataset = write(tmp_path / 'tuning.jsonl', [{'text': 'Secret words', 'skill': 'fund.risk', 'language': 'en', 'source': 'public'}])
+    monkeypatch.setattr(tool.trained, 'load', lambda folder: SimpleNamespace(scores=lambda text: {'fund.risk': 0.8, 'tax.lots': 0.2}))
+    result = tool.main(['--checker', str(tmp_path), '--set', str(dataset)])
+    config = json.loads((tmp_path / 'config.json').read_text(encoding='utf-8'))
+    assert config['mira_temperature'] == result['temperature'] < 1 and result['answered'] == 1
+    assert 'Secret words' not in capsys.readouterr().out

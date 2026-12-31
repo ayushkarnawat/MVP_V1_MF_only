@@ -3,8 +3,8 @@ import argparse
 import json
 from pathlib import Path
 
-from near_copies import close, normalized
-from rows import read_rows, write_rows
+from near_copies import near, normalized
+from rows import read_exam, read_rows, write_rows
 
 SOURCES = {'public', 'tester', 'open_model', 'pattern', 'claude'}
 
@@ -25,7 +25,7 @@ def main(argv=None):
             file.resolve() == exam_path for file in input_files
         ):
             raise ValueError('Exam file cannot be used as input')
-        exam_texts = [normalized(row['text']) for row in read_rows(args.exam)]
+        exam_texts = [normalized(row['text']) for row in read_exam(args.exam)]
     book = json.loads(args.rulebook.read_text(encoding='utf-8'))
     keys = {entry['key'] for entry in book}
     rows = [row for file in input_files for row in read_rows(file)]
@@ -44,10 +44,8 @@ def main(argv=None):
             seen.add(identity)
     dropped = []
     if exam_texts:
-        dropped = [number for number, row in enumerate(selected, 1)
-                   if any(close(normalized(row['text']), text) for text in exam_texts)]
-        gone = set(dropped)
-        selected = [row for number, row in enumerate(selected, 1) if number not in gone]
+        dropped = sorted(near(selected, exam_texts))
+        selected = [row for number, row in enumerate(selected, 1) if number not in dropped]
     write_rows(args.out, selected)
     print(len(selected))
     if dropped:

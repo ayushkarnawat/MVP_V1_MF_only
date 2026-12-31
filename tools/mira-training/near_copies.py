@@ -4,7 +4,7 @@ import unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from rows import read_rows, write_rows
+from rows import read_exam, read_rows, write_rows
 
 
 def normalized(text):
@@ -16,8 +16,18 @@ def normalized(text):
 
 def close(a, b):
     size = len(a) + len(b)
-    matched = sum(block.size for block in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
+    matcher = SequenceMatcher(None, a, b, autojunk=False)
+    # Two cheap upper limits first: most pairs are nowhere near, and there are millions of them.
+    if size and (matcher.real_quick_ratio() < 0.849 or matcher.quick_ratio() < 0.849):
+        return False
+    matched = sum(block.size for block in matcher.get_matching_blocks())
     return size == 0 or matched * 200 >= size * 85
+
+
+def near(rows, texts):
+    """The numbers (from 1) of the rows that are too close to one of `texts`, which are already normalized."""
+    own = [normalized(row['text']) for row in rows]
+    return {number for number, text in enumerate(own, 1) if any(close(text, other) for other in texts)}
 
 
 def main(argv=None):
@@ -28,9 +38,8 @@ def main(argv=None):
     if args.practice.resolve() == args.exam.resolve():
         raise ValueError('Practice and exam must differ')
     rows = read_rows(args.practice)
-    exam = [normalized(row['text']) for row in read_rows(args.exam)]
-    dropped = {number for number, row in enumerate(rows, 1)
-               if any(close(normalized(row['text']), text) for text in exam)}
+    exam = [normalized(row['text']) for row in read_exam(args.exam)]
+    dropped = near(rows, exam)
     write_rows(args.practice, [row for number, row in enumerate(rows, 1) if number not in dropped])
     print(len(dropped))
     if dropped:

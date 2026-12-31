@@ -1,13 +1,27 @@
 """Train the checker using a pre-downloaded local Hing-RoBERTa directory."""
 import argparse
+import sys
 from pathlib import Path
 
 from rows import read_rows
 
 
-def train(rows, model_dir, out, seed, *, transformers_module=None):
+def _optimizer(model):
+    """The new last layer learns ten times faster than the model it sits on (accuracy test, 29 December 2026)."""
+    import torch
+    groups = {}
+    for name, weights in model.named_parameters():
+        groups.setdefault('classifier' in name, []).append(weights)
+    return torch.optim.AdamW([{'params': weights, 'lr': 0.0003 if last else 0.00003} for last, weights in groups.items()],
+                             weight_decay=0.01)
+
+
+def train(rows, model_dir, out, seed, *, transformers_module=None, optimizer=_optimizer, graphics_card=None):
     if transformers_module is None:
         import transformers as transformers_module
+    if graphics_card is None:
+        import torch
+        graphics_card = torch.cuda.is_available()
     tf = transformers_module
     tf.set_seed(seed)
     labels = sorted({row['skill'] for row in rows})
@@ -18,9 +32,12 @@ def train(rows, model_dir, out, seed, *, transformers_module=None):
         num_labels=len(labels), id2label=dict(enumerate(labels)), label2id={label: i for i, label in enumerate(labels)})
     data = [{**tokenizer(row['text'], truncation=True, max_length=128), 'labels': labels.index(row['skill'])} for row in rows]
     args = tf.TrainingArguments(output_dir=str(out), seed=seed, data_seed=seed, num_train_epochs=6,
-        learning_rate=0.00003, per_device_train_batch_size=32, per_device_eval_batch_size=32,
-        report_to=[], save_strategy='no', logging_strategy='no', use_cpu=True)
-    trainer = tf.Trainer(model=model, args=args, train_dataset=data, data_collator=tf.DataCollatorWithPadding(tokenizer))
+        learning_rate=0.00003, warmup_ratio=0.1, label_smoothing_factor=0.05,
+        per_device_train_batch_size=32, per_device_eval_batch_size=32,
+        report_to=[], save_strategy='no', logging_strategy='epoch', disable_tqdm=True,
+        use_cpu=not graphics_card, bf16=graphics_card)
+    trainer = tf.Trainer(model=model, args=args, train_dataset=data, data_collator=tf.DataCollatorWithPadding(tokenizer),
+                         optimizers=(optimizer(model), None))
     trainer.train()
     model.save_pretrained(str(out))
     tokenizer.save_pretrained(str(out))
@@ -43,5 +60,7 @@ def main(argv=None):
 if __name__ == '__main__':
     try:
         main()
-    except Exception:
+    except Exception as error:
+        # The kind of error only: its text could hold a question.
+        print(type(error).__name__, file=sys.stderr)
         raise SystemExit('Checker training failed') from None

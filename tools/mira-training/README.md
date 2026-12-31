@@ -17,11 +17,17 @@ From this directory:
 ```powershell
 python make_set.py --in D:/mira-work/sources --rulebook D:/mira-work/rules.json --out D:/mira-work/practice.jsonl --exclude-claude
 python near_copies.py --practice D:/mira-work/practice.jsonl --exam D:/mira-work/exam.jsonl
-python train_checker.py --set D:/mira-work/practice.jsonl --seed 1 --model D:/mira-work/hing-roberta --out D:/mira-work/checker
-python shrink.py --model D:/mira-work/checker --out D:/mira-work/checker-int8/model.onnx
-python exam.py --exam D:/mira-work/exam.jsonl --address http://localhost:9001/classify --out D:/mira-work/exam-scores.json
-python report.py --scores D:/mira-work/release-scores.json --out D:/mira-work/report.md
+python train_checker.py --set D:/mira-work/practice.jsonl --seed 1 --model D:/mira-work/hing-roberta --out D:/mira-work/trained-1
+python shrink.py --model D:/mira-work/trained-1 --out D:/mira-work/checker/model.onnx
+python tune.py --checker D:/mira-work/checker --set D:/mira-work/tuning.jsonl
+python exam.py --exam D:/mira-work/exam.jsonl --checker D:/mira-work/checker --out D:/mira-work/exam-scores.json
+python report.py --scores D:/mira-work/release-scores.json --model D:/mira-work/checker/model.onnx --out D:/mira-work/report.md
 ```
+
+Train with seeds 1, 2 and 3 and keep the best on the **tuning** questions. The exam is opened once, for the one that was kept.
+
+`tune.py` moves the checker's own scale (`mira_temperature` in `config.json`), because the app always answers alone from
+0.95. `tune.py` and `exam.py --checker` run the server's own code (`deploy/leapswitch/mira/checker_server.py`).
 
 Create output directories before training/exporting. Each input JSONL row has `text`,
 `skill`, `language` (`en`, `hi`, `hi-en`) and `source` (`public`, `tester`, `open_model`,
@@ -30,19 +36,22 @@ become `pattern` rows. Near-copy removal normalizes case, punctuation and Unicod
 then removes practice rows at or above 85% character similarity. Only a count is printed.
 The exam file is never modified. Use made-up files when checking these tools.
 
-The exam address receives `POST {text, language}` and returns `{skill, asked}`.
+The locked exam keeps its own column names; the tools read them as they are. A row may have a second right answer.
+
+`exam.py --address` is for a running evaluator. That address receives `POST {text, language}` and returns `{skill, asked}`.
 Use an explicit local or staging evaluator adapter; this is not an authenticated
 customer route. No real endpoint is called in tests. No question text, response text
 or per-question result is printed or saved by the exam tool. Failures stop the run
 with a generic error; they are not silently counted as correct answers. Scores
 separate asked, answered and correct, grouped by language, skill and source.
 
-Training runs on CPU: seed 1, six epochs, learning rate 0.00003, batch 32.
+Training: six epochs, learning rate 0.00003 (0.0003 for the new last layer), warm-up 10%, label smoothing 0.05,
+batch 32. It uses the graphics card when PyTorch finds one (6 GB is enough, about 4 minutes) and the processor otherwise (very slow).
 The short training command with just `--set` and `--seed` reads `hing-roberta/`
 beside the practice file and writes `checker/` beside it; the longer form overrides those paths.
 Export retains FP32 and INT8 copies for comparison. Quantization alone never passes a gate.
-The quantized model's label mapping remains in the trained model's `config.json`;
-deploy that configuration beside the ONNX artifact and tokenizer.
+The server needs three files of the output folder: `model.onnx`, `tokenizer.json` and `config.json` (names of the answers
+and the temperature). They go to `/srv/data/mira-models/checker/`. The FP32 copy stays behind.
 
 `release-scores.json` must name the exact deployed artifact's SHA-256 in
 `file_sha256` and have six boolean entries in `gates`: `shrink`, `tune`, `exam`,
