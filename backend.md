@@ -343,3 +343,10 @@ Built test-first, review gates run, all additive for old clients (a response wit
 - `resolve.py`: a held fund is found by its full name inside any sentence; "over 3 years", "3 year return" and "3 साल का" are periods.
 - `outgoings.py`: the sheet of a month has "Add a payment", "See <month>" and a reminder two days before the heavy day.
 - `deploy/leapswitch/mira/checker_server.py` reads the trained ONNX file. No migration, no new route.
+## 2026-12-31: Mira, runs 6a to 6d (dormant while Mira is off)
+
+- `skills/base.py::scope_for` leaves a child out for every skill and refuses a question about one (`reason='guard.child'`); lives, outgoings, compare, watches, chart points and free conversation follow the same rule. In SQL always `relationship.is_distinct_from(CHILD)`: `!=` also drops people without a relationship.
+- `picture_rows.py` hides mobile numbers in every usual form; a line of private details never joins a fund name.
+- `order_check.py` asks direct or regular when a buy or SIP screen does not say; the plan in the fund's name answers it.
+- `suggest_buy.py`: every suggestion names a risk (three new sentences, word list 15).
+- `backend/tests/mira_checks/`: eight check scripts (T6 step 2), not collected by a normal test run. No migration, no new route.
