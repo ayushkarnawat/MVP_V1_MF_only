@@ -64,7 +64,8 @@ def _row_problem(row, results: list[SkillResult], figures: tuple[Figure, ...]) -
 
 
 _VISIBLE = {'text', 'plain', 'caption', 'label', 'sub', 'title', 'small', 'mark_text', 'head', 'cells',
-            'check', 'value', 'shown', 'x', 'y', 'y2', 'amount', 'subtitle', 'toast'}
+            'check', 'value', 'shown', 'x', 'y', 'y2', 'amount', 'subtitle', 'toast', 'note', 'name',
+            'person', 'body', 'min', 'max', 'step'}
 
 
 def _visible(value, field: str = ''):
@@ -88,21 +89,24 @@ def verify(blocks: list[Block], results: list[SkillResult], *, ask: Ask | None =
     figures = tuple(f for result in results for f in all_figures(result))
     allowed = {text for row in COMMON.values() for versions in row.values() for text in versions if '{' not in text}
     allowed.update(say('talk.fallback', lang) for lang in ('en', 'hi'))
+    number_exempt = {say('talk.fallback', lang) for lang in ('en', 'hi')}
     allowed.update(text for result in results for text in result.missing)
     if ask:
         allowed.add(ask.text)
+        number_exempt.add(ask.text)
     for result in results:
         for lang in ('en', 'hi'):
             for version in ['', *(str(n) for n in range(30))]:
                 allowed.update(result_sentences(result, lang, version))
     allowed |= {text.replace('**', '') for text in tuple(allowed)}
+    number_exempt |= {text.replace('**', '') for text in tuple(number_exempt)}
     shown = {show(f.value, f.unit, lang) for f in figures for lang in ('en', 'hi')}
     known_numbers = set().union(*(_numbers(text) for text in shown),
                                 *(_numbers((f.period or '') + ' ' + f.owner) for f in figures))
     problems = []
     for index, block in enumerate(blocks):
         # Scan every visible field, including accessibility text and quoted document values.
-        if any(text not in allowed and not _numbers(text) <= known_numbers
+        if any(text not in number_exempt and not _numbers(text) <= known_numbers
                for text in _visible(block.model_dump())):
             problems.append(Problem('value', index))
         code = None

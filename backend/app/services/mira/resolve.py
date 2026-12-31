@@ -110,6 +110,23 @@ def read_amounts(text: str) -> list[Amount]:
     return amounts
 
 
+def unread_amount_number(text: str) -> str | None:
+    """Every number in an amount request must have an understood unit."""
+    text = text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789'))
+    text = re.sub(r'\b(?:fy\s*\d{2,4}|\d{4}-\d{2,4}|80c)\b', '', text)
+    text = re.sub(r'\b(?:in|during|year)\s+\d{4}\b', '', text)
+    spans = []
+    for match in _AMOUNT.finditer(text):
+        tail = re.match(r'\s*[^\W\d_]+', text[match.end():])
+        sample = match[0] + (tail[0] if tail else '')
+        if read_amounts(sample):
+            spans.append(match.span())
+    for number in re.finditer(r'\d+(?:,\d+)*(?:\.\d+)?', text):
+        if not any(start <= number.start() and number.end() <= end for start, end in spans):
+            return number[0]
+    return None
+
+
 def read_periods(text: str, today: date) -> list[Period]:
     text = ' '.join(text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789')).split())
     if text.strip() in ('1d', '1w', '1m', '1y'):
@@ -197,7 +214,29 @@ _NOT_NAMES = set(('what today it that children fund portfolio family everyone my
                   'posted paid received deducted failed completed pin otp s bima jeevan hdfc sbi icici axis kotak nippon uti dsp tata motilal oswal birla sun life aditya '
                   'dawn reliance infosys tcs wipro hcl itc bajaj mahindra microsoft apple google amazon').split())
 _NOT_NAMES.update(('ओटीपी', 'पिन', 'पासवर्ड', 'बैंक', 'का', 'के', 'की', 'मुझे', 'परिवार', 'मेरा', 'मेरी', 'मेरे', 'सबका', 'इस', 'उस', 'फंड', 'कुल', 'सोने', 'रिटर्न', 'आज'))
-_SKILL_WORDS = r'portfolio|holdings|returns|sip|gold|property|funds|पोर्टफोलियो|रिटर्न|सोना|हिसाब'
+_NOT_NAMES.update(('कल', 'महीने', 'साल', 'वर्ष'))
+_NOT_NAMES.update(('active running missed monthly combined overall latest previous new these those each every '
+                   'some any in on for from by of at to held listed estimate estimated hypothetical calculate '
+                   'capital term long short investment investments recurring cancelled stopped unpaid '
+                   'funds details find read open retrieve get annualised total net unit units cash flow').split())
+_NOT_NAMES.update(('सभी', 'हर', 'मासिक', 'सालाना', 'पुराना', 'पुरानी', 'चालू', 'बंद', 'पूरे', 'सारे', 'कितना', 'यह', 'कौन'))
+# Grammar, time words and financial nouns are not evidence of a person's name.
+_NOT_NAMES.update(('aaj aankde aayat are asafal avadhi bahar batch bazaar bechne bhari bhugtan cagr '
+                   'compare day din dividend dragged entire faislon folio ghar girne haal household hui '
+                   'imported jama jodi kar keemat khaton kis kiston kitne labh lot makanon many much naam '
+                   'nifty nikasi nivesh out paas paise past plot poonji poore prabandhan rahi rakam '
+                   'redemption rupaye saal samooh sankhya screen shabd share shreni si skipped sone '
+                   'statement tarah through toh two udyog varsh whole year yesterday yojana').split())
+_NOT_NAMES.update(('अपलोड अवधि आंकड़े आयात उद्योग और कम कितनी कितने किस्तों कीमत कैप कैसे खातों '
+                   'गिरने घर जमा जर्नल जोड़ी टैक्स डाउनलोड डिविडेंड तरह तलाश तो दिन नाम निकासी निफ्टी '
+                   'निवेश पर पास पूंजी पैसे पोर्टफोलियो प्रबंधन प्लान प्लॉट फैसलों फोलियो बाजार बाहर '
+                   'बीते बेचने बैच भरी भुगतान मकानों मिलाजुला योजना योजनाओं रकम रिडेम्पशन रुपये रेगुलर '
+                   'लाभ लॉट शब्द शेयर श्रेणी संख्या समूह सी सीएजीआर स्कीम स्क्रीन स्टेटमेंट हाल हुई').split())
+_NOT_NAMES.update(('sabhi wale sa do har saare se anusar between dono doosre journal सिप कर').split())
+_NON_PEOPLE = re.compile(r'\b(?:hdfc(?: mutual fund)?|sbi(?: mutual fund)?|icici prudential|'
+                         r'aditya birla sun life|nippon india|tata motors|larsen\s*&\s*toubro)\b', re.I)
+_SKILL_WORDS = (r'portfolio|holdings|returns|sips?|gold|property|funds?|tax|vault|journal|allocation|'
+                r'debt|costs|transactions|wealth|folio|पोर्टफोलियो|रिटर्न|सोना|हिसाब|टैक्स|कर|वॉल्ट|डायरी|सिप')
 
 
 def _mentioned(text: str, name: str) -> bool:
@@ -207,8 +246,10 @@ def _mentioned(text: str, name: str) -> bool:
 def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping[str, UUID]) -> list[Person]:
     text = ' '.join(text.casefold().split())
     found: dict[UUID, Person] = {}
+    full_names = [member for member in members if _mentioned(text, member.name)]
     for member in members:
-        if _mentioned(text, member.name) or _mentioned(text, member.name.split()[0]):
+        if member in full_names or (_mentioned(text, member.name.split()[0]) and not any(
+                other.name.split()[0].casefold() == member.name.split()[0].casefold() for other in full_names)):
             found[member.id] = Person(member.id, member.name)
     for relationship, aliases in _RELATIVES.items():
         if any(_mentioned(text, alias) for alias in aliases):
@@ -226,13 +267,14 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
             if member is None:
                 raise MiraError('not_found')
             found[member.id] = Person(member.id, member.name)
+    text = _NON_PEOPLE.sub(' fund ', text)
     candidates = re.findall(r"(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)['’]s\b", text)
     candidates += re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:ka|ke|ki|का|के|की)(?!\w)', text)
     candidates += re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:' + _SKILL_WORDS + r')(?!\w)', text)
-    known = {part.casefold() for m in members for part in m.name.split()} | set(memories)
+    known = {part.casefold() for m in members for part in m.name.split()} | {alias.casefold() for alias in memories}
     relations = {a for aliases in _RELATIVES.values() for a in aliases}
     for name in candidates:
-        if name not in _NOT_NAMES | known | relations:
+        if name not in _NOT_NAMES | known | relations and not re.fullmatch(r'fy\d{2,4}', name):
             raise MiraError('not_found')
     return list(found.values())
 
@@ -242,26 +284,32 @@ def _held_funds(db: Session, user: User) -> list[Scheme]:
 
 
 _GENERIC_FUND = set('fund funds direct regular growth plan cap large mid small flexi index scheme equity'.split())
-_QUERY_WORDS = set(('show tell about for of the this my me and aur ka ki ke mein return returns historical '
+_QUERY_WORDS = set(('show tell about for of the this my me and aur ka ki ke mein return returns historical are '
                     'facts basic annual costs manager risk holds how who what which is does expense ratio '
                     'january february march april may june july august september october november december '
                     'इस महीने पिछले वित्त वर्ष साल महिने आज '
                     'jankari kharcha in on at last this year month months financial fy kitna kitni hai hain kaun kya keemat samjhao batao dikhao saal mahine pichle pichhle is fund फंड की का के जानकारी रिटर्न खर्च योजना').split())
+_QUERY_WORDS.update(('please did perform worth give details manages purani kamai bare mujhe jokhim '
+                     'portfolio family everyone mine own mera meri mere parivar sabka '
+                     'list holdings entire all household '
+                     'दिखाओ कितना कितनी है हैं पुराना कौन चलाता बारे में बताओ मुझे जोखिम परिवार मेरा मेरी मेरे').split())
 
 
 def _query_tokens(text: str) -> list[str]:
+    text = re.sub(r"['’]s\b", '', text)
     return [w for w in re.findall(r'[a-zA-Z0-9]+|[\u0900-\u097f]+', text)
             if w.casefold() not in _QUERY_WORDS and not w.isdigit() and not re.fullmatch(r'fy\d{2,4}', w, re.I)]
 
 
 def _ranked(text: str, candidates: list[FundOption]) -> list[FundOption]:
     raw = ' '.join(text.casefold().split())
-    meaningful = {w.casefold() for w in _query_tokens(raw)} - _GENERIC_FUND
+    tokens = {w.casefold() for w in _query_tokens(raw)}
+    meaningful = tokens - _GENERIC_FUND
     if not meaningful:
         return []
     plan = next((p for p in ('regular', 'direct') if _mentioned(raw, p)), None)
     candidates = [c for c in candidates if (not plan or _mentioned(c.label.casefold(), plan))
-                  and all(_mentioned(c.label, word) for word in meaningful)]
+                  and all(_mentioned(c.label, word) for word in tokens - {'fund', 'funds', 'scheme', 'plan'})]
     exact = [c for c in candidates if c.label.casefold() in raw]
     if exact:
         return exact
