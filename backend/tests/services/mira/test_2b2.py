@@ -410,7 +410,7 @@ def test_point11_plain_cannot_disagree_with_sentence():
     assert verify([b], [])
 
 
-@pytest.mark.parametrize('text', ['₹10 inrzz', '₹10 bananas'])
+@pytest.mark.parametrize('text', ['₹10 inrzz', '₹10 crorezz'])
 def test_point9_unknown_separate_suffix_is_asked(text):
     assert read_amounts(text) == []
 

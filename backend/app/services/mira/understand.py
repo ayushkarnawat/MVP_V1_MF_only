@@ -110,10 +110,12 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
         return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.which_person'][language][0]),
                       options=tuple(Option(key=str(p.member_id), label=p.name) for p in people))
     if not facts.periods and re.search(
-            r'\b(?:last|this|next)\b.{0,30}\b(?:months?|years?|weeks?|days?|quarter)\b|'
-            r'\bsince\b|\d{4}-\d{2}|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b|'
+            r'\b(?:last|this|next)\b(?! priced day).{0,30}\b(?:months?|years?|weeks?|days?|quarter)\b|'
+            r'\bsince\b(?! the previous price)|\d{4}-\d{2}|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b|'
             r'\bfy\w*|\bin \d|pichh?le?.{0,30}(?:saal|mahine)|पिछले.{0,30}(?:महीने|साल|वर्ष)|'
             r'\brecent\b.{0,30}\b(?:months?|years?|weeks?)\b|\bduring\b|'
+            r'(?<!\w)(?:yesterday|kal|कल)(?!\w)|\d{4}\s*(?:mein|में)|'
+            r'(?:जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)\s*\d|'
             r'\b(?:is|agli?|pichhli?)\s+(?:timahi|saal|mahine)\b|'
             r'(?:अगले|अगली|पिछली|इस)\s*(?:साल|वर्ष|महीने|तिमाही)', text, re.I):
         slots = replace(slots, period=None)
@@ -134,22 +136,29 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
     followup = bool(slots.fund_id and not key and not people and not facts.periods and not facts.amounts
                     and re.match(r'\s*(?:and|aur)\b', text, re.I))
     query = re.search(r'\b(?:for|about|of)\s+(.+?)[?.]*$', text, re.I)
-    fund_scope = (key or slots.skill_key or '').startswith(('fund.', 'portfolio.', 'tax.', 'costs.', 'overlap.', 'explore.'))
-    if hasattr(ctx, 'user') and ((fund_skill and (key or not people)) or followup or (query and fund_scope)):
-        query_text = query[1] if query else re.sub(r'^\s*(?:and|aur)\s+', '', text, flags=re.I).rstrip(' ?')
-        for person in people:
-            for part in person.name.split():
-                query_text = re.sub(r'(?<!\w)' + re.escape(part) + r'(?!\w)', '', query_text, flags=re.I)
-        from app.services.mira.resolve import _GENERIC_FUND, _query_tokens
-        named = bool({w.casefold() for w in _query_tokens(query_text)} - _GENERIC_FUND)
+    query_text = query[1] if query else re.sub(r'^\s*(?:and|aur)\s+', '', text, flags=re.I).rstrip(' ?')
+    for person in people:
+        for part in person.name.split():
+            query_text = re.sub(r'(?<!\w)' + re.escape(part) + r'(?!\w)', '', query_text, flags=re.I)
+    from app.services.mira.resolve import _GENERIC_FUND, _NON_PEOPLE, _NOT_NAMES, _query_tokens
+    tokens = _query_tokens(query_text)
+    named = bool({w.casefold() for w in tokens} - _GENERIC_FUND)
+    explicit_name = named and (bool(_NON_PEOPLE.search(query_text)) or any(
+        w[0].isupper() and w.casefold() not in _NOT_NAMES | _GENERIC_FUND for w in tokens))
+    if hasattr(ctx, 'user') and ((fund_skill and (key or not people)) or followup or explicit_name):
         fund = find_funds(ctx.db, ctx.user, query_text) if named else None
         if fund and fund.kind == 'one':
             slots = carry_over(slots, Facts(fund=fund))
             followup_fund = True
+            if not key and not followup:
+                key = 'fund.returns' if re.search(r'(?<!\w)(?:returns?|रिटर्न)(?!\w)', text, re.I) else 'fund.facts'
+                fund_skill = True
         elif named or (fund_skill and not slots.fund_id and not turn_in.page.scheme_id):
             return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.which_fund'][language][0]),
                           options=tuple(Option(key=o.key, label=o.label) for o in fund.options) if fund else ())
-    if turn_in.page.scheme_id and not slots.fund_id:
+    if key and not fund_skill and not followup_fund and not fund_chips:
+        slots = replace(slots, fund_id=None)
+    if turn_in.page.scheme_id and not slots.fund_id and (fund_skill or not key):
         slots = replace(slots, fund_id=turn_in.page.scheme_id)
     if key:
         return result('pattern', key)
