@@ -10,7 +10,7 @@ from app.db.session import SessionLocal
 from app.models.mira import MiraPreference
 from app.models.user import User
 from app.services.admin.degraded import record_degraded
-from app.services.mira.briefing import briefing_since, families_for_refresh, make_briefing, save_briefing
+from app.services.mira.briefing import briefing_since, clash_waits, families_for_refresh, make_briefing, save_briefing
 from app.services.mira.detective.recipes import score_yesterday
 from app.services.mira.dates import IST
 from app.services.mira import briefing
@@ -37,7 +37,7 @@ def main(*, scheme_ids=None, now=None):
                 since = briefing_since(db, user, now)
                 value = make_briefing(db, user, since, now)
                 stored = save_briefing(db, user, value)
-                if stored is None and value is not None and value.facts.get('clash'):
+                if stored is None and value is not None and value.facts.get('clash') and not clash_waits(db, user, value.facts):
                     save_briefing(db, user, make_briefing(db, user, since, now, include_clashes=False))
                 db.commit()
         except Exception as error:

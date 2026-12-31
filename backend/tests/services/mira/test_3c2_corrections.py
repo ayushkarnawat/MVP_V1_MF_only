@@ -158,7 +158,7 @@ def test_stopped_sip_continues_but_internal_gap_does_not(replay):
         price(replay,date(2026,month,5),'100')
     price(replay,TODAY,'110')
     result=calculate(replay)
-    assert result.you == D('3300') and result.other_paid_in == D('11000')
+    assert result.you == D('11300') and result.other_paid_in == D('11000')
     assert any(d.kind == 'stopped' for d in result.decisions)
     balance(result)
 
@@ -295,7 +295,7 @@ def test_six_year_history_matches_portfolio_holdings_and_balances(replay,monkeyp
     ctx.db.flush()
     result=calculate(replay)
     assert result.you is not None and result.as_of==end, failures
-    assert result.you==D('168425') and result.cash==D('3039.89')
+    assert result.you==D('174425') and result.cash==D('9039.89')      # 6,000 less paid in than the other you: still in hand
     assert result.paid_in==D('138000') and result.other_paid_in==D('144000')
     page=total_value(replace(ctx,today=end),TotalValueIn(member_id=ctx.member_ids[0]))
     assert (result.you-result.cash).quantize(D('1'))==page.figures[0].value.quantize(D('1'))

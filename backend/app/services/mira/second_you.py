@@ -86,6 +86,8 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
         end = min(latest)
         start = ctx.db.scalar(select(func.min(Transaction.date)).where(
             Transaction.folio_id.in_([f.id for f in folios]), Transaction.date <= end))
+        if start is None:                      # everything was bought after the newest price we have
+            return _missing(ctx, scope, 'second_you_prices_missing')
         dates = _sample([start + timedelta(days=n) for n in range((end-start).days+1)])
         people = [second_you(replace(ctx, today=end), mid, _daily=True, _until=end, _dates=dates)
                   for mid in scope.member_ids if mid in members]
@@ -187,7 +189,7 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
                 # Only a stopped, non-overlapping stream can resume as this SIP.
                 prior = [(old, gaps) for old, gaps in streams if not old.frequent and not stream.frequent
                     and (old.last_date.year, old.last_date.month) < (stream.first_date.year, stream.first_date.month)
-                    and (is_stopped(old, Decimal('1'), stream.first_date)
+                    and (is_stopped(old, Decimal('1'), stream.first_date) or len(stream.paid) > 1
                          or len(old.paid) == 1 and (stream.first_date.year-old.last_date.year)*12
                             + stream.first_date.month-old.last_date.month == 1)]
                 if prior:
@@ -205,20 +207,21 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
                 first_tx = next(t for t in txns if t.type == T.PURCHASE_SIP and (t.date,t.amount) == stream.paid[0])
                 amount = paid_amount(first_tx)
                 actual = [t for t in txns if t.type == T.PURCHASE_SIP and (t.date,t.amount) in stream.paid]
+                by_slot, extra = _by_slot(actual, first, stream.every)
                 scheduled = []
                 n = 0
                 while True:
                     index = first.year * 12 + first.month - 1 + n * stream.every
                     year, month = divmod(index, 12); month += 1
                     on = date(year, month, min(first.day, calendar.monthrange(year, month)[1]))
-                    paid_tx = next((t for t in actual if (t.date.year, t.date.month) == (on.year, on.month)), None)
+                    slot, paid_tx = on, by_slot.get(n * stream.every)
                     # The month's debit can precede the registration day.
                     on = paid_tx.date if paid_tx is not None else on
                     if on > end:
                         break
                     n += 1
                     # A gap inside the same stream is a bank miss in both histories.
-                    resumed_gap = any((a.year, a.month) <= (on.year, on.month) < (b.year, b.month) for a, b in restarts)
+                    resumed_gap = any((a.year, a.month) <= (slot.year, slot.month) < (b.year, b.month) for a, b in restarts)
                     if on <= stream.last_date and paid_tx is None and not resumed_gap:
                         continue
                     if on > stream.last_date and not stopped:
@@ -229,6 +232,8 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
                     price_day = next(d for d, p in prices[sid] if d >= on)
                     units = paid_tx.units if paid_tx is not None and paid_amount(paid_tx) == amount else (first_net / nav).quantize(Decimal('.001'),rounding=ROUND_HALF_UP)
                     scheduled.append((price_day, sid, units, amount))
+                for t in extra:                 # a payment beside the monthly ones was made in both histories
+                    scheduled.append((t.date, sid, t.units, paid_amount(t)))
                 baseline.extend(scheduled)
                 if stopped or restarts or any(paid_amount(t) != amount for t in actual):
                     paid = list(stream.paid)
@@ -276,9 +281,10 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
             other_paid = sum((amount for d, _, _, amount in baseline if d <= on), ZERO)
             other_value = sum((units * (_at(prices[sid], on) or ZERO) for d, sid, units, _ in baseline if d <= on), ZERO)
             dividends = sum((amount for d, amount in payouts if d <= on), ZERO)
-            you, other = actual + received, other_value + funding - other_paid + dividends
-            offset = max(ZERO, -you, -other)
-            computed[on] = (you + offset, other + offset, funding, other_paid, received + offset)
+            # Whoever paid in less still has that money: it is cash in hand, so neither side falls below zero.
+            you_kept, other_kept = max(ZERO, other_paid - funding), max(ZERO, funding - other_paid)
+            cash = received + you_kept
+            computed[on] = (actual + cash, other_value + dividends + other_kept, funding, other_paid, cash)
             return computed[on]
         you, other, paid_in, other_paid, received = values(end)
         if not _daily:
@@ -296,6 +302,24 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
         return SecondYou(you, other, difference, tuple(decisions) if _daily else _decisions(decisions, difference), points, paid_in, received,
             other_paid, paid_in+received-other_paid, missing_lines(ctx, scope),
             'second_you.gain' if difference > 0 else 'second_you.cost' if difference < 0 else 'second_you.none', end)
+
+
+def _by_slot(payments, first, every):
+    """Which instalment each payment is, counted in months from the first, and the payments that are none.
+
+    A debit on the 30th can slip to the 2nd: then two fall in one month and none in the month before."""
+    slots, extra = {}, []
+    ordered = sorted(payments, key=lambda t: t.date)
+    for i, t in enumerate(ordered):
+        month = (t.date.year - first.year) * 12 + t.date.month - first.month
+        later_twin = any((o.date.year, o.date.month) == (t.date.year, t.date.month) for o in ordered[i + 1:])
+        choices = [month] if t.date.day > 10 else [month - 1, month] if later_twin else [month, month - 1]
+        slot = next((c for c in choices if c >= 0 and c % every == 0 and c not in slots), None)
+        if slot is None:
+            extra.append(t)
+        else:
+            slots[slot] = t
+    return slots, extra
 
 
 def _sample(rows):

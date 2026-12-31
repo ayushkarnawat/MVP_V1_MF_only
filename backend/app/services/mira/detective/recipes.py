@@ -71,13 +71,15 @@ def _foreign_share(ctx, scope, holdings):
     disclosed = ZERO
     if not international:
         return sum((row.exposure_pct for row in table.rows if row.asset_type == AssetType.EQUITY_INTERNATIONAL), ZERO)
-    # Retain disclosed foreign weights in mixed households too.
+    # Retain disclosed foreign weights in mixed households too. One fund can stand in several rows: one per person and plan.
+    held = {}
+    for r in holdings:
+        if r.scheme_id not in international and r.current_value is not None:
+            held[r.scheme_id] = held.get(r.scheme_id, ZERO) + Decimal(r.current_value)
     for row in table.rows:
         if row.asset_type == AssetType.EQUITY_INTERNATIONAL:
             for contribution in row.contributing_funds:
-                holding = next((r for r in holdings if r.scheme_id == str(contribution.scheme_id)), None)
-                if holding and holding.scheme_id not in international and holding.current_value is not None:
-                    disclosed += Decimal(holding.current_value) * contribution.stock_weight_pct / 100
+                disclosed += held.get(str(contribution.scheme_id), ZERO) * contribution.stock_weight_pct / 100
     return (classified + disclosed) / total * 100 if total else ZERO
 
 

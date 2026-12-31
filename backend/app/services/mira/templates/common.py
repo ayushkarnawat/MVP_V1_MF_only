@@ -58,6 +58,7 @@ TEXTS = {
     "ask.which_company": {"en": ("Which company do you mean?",), "hi": ("आप किस कंपनी की बात कर रहे हैं?",)},
     "ask.which_category": {"en": ("Which kind of fund do you mean, for example large cap or liquid?",), "hi": ("आप किस तरह के फंड की बात कर रहे हैं, जैसे लार्ज कैप या लिक्विड?",)},
     "ask.which_term": {"en": ("Which word should I explain?",), "hi": ("कौन सा शब्द समझाऊँ?",)},
+    "ask.whose": {"en": ("Which family member do you mean by “my”?",), "hi": ("आप परिवार के किस सदस्य की बात कर रहे हैं?",)},
     "ask.which_paper": {"en": ("Which paper do you mean?",), "hi": ("आप किस कागज़ की बात कर रहे हैं?",)},
     "ask.how_much": {"en": ("How much money do you mean?",), "hi": ("आप कितने पैसे की बात कर रहे हैं?",)},
     "ask.did_you_mean": {"en": ("Did you mean this?",), "hi": ("क्या आपका मतलब यह था?",)},

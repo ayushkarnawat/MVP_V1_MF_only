@@ -57,6 +57,7 @@ class Slots:
     fund_id: str | None = None
     period: Period | None = None
     amount: Decimal | None = None
+    whose: bool = False      # the person was named or picked while the whole family was on screen
 
 
 @dataclass(frozen=True)

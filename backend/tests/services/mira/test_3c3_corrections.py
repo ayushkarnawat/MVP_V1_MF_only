@@ -115,21 +115,48 @@ def test_clash_uses_its_own_fund_date(opposite, monkeypatch):
     assert result.facts['scheme_ids'] == [str(opposite[1][0].id)]
 
 
-def test_unsavable_clash_falls_through_to_market(away):
-    ctx, funds, folios, module = away
+def _clash(away):
+    ctx, funds, folios, _ = away
     funds[1].family_key = funds[0].family_key
     ctx.db.add(Transaction(folio_id=folios[0][0].id,import_id=folios[0][1].id,type=T.REDEMPTION,
         date=TODAY-timedelta(days=1),amount=D('5000'),units=D('50'),nav=D('100')))
     ctx.db.flush()
+
+
+@pytest.mark.parametrize('new_price', [False, True])
+def test_nothing_takes_the_place_of_a_clash_nobody_has_seen(away, new_price):
+    ctx, funds, _, module = away
+    _clash(away)
     clash = saved(away)
-    # An unshown clash with this fund's price cannot be saved again. A newer
-    # price on the other fund still permits a normal market briefing.
-    ctx.db.add(NavHistory(scheme_id=funds[1].id,date=TODAY+timedelta(days=1),nav=D('99')))
+    if new_price:
+        ctx.db.add(NavHistory(scheme_id=funds[1].id,date=TODAY+timedelta(days=1),nav=D('99')))
+        ctx.db.flush()
+    assert module.make_briefing(ctx.db,ctx.user,SINCE,NOW+timedelta(hours=8)) is None
+    assert module.current(ctx.db,ctx.user,NOW+timedelta(hours=9)).id == str(clash.id)
+
+
+def test_the_move_behind_a_clash_is_told_after_it(away):
+    ctx, _, _, module = away
+    _clash(away)
+    clash = saved(away)
+    assert module.current(ctx.db,ctx.user,NOW)
+    later = NOW+timedelta(hours=8)
+    since = module.briefing_since(ctx.db,ctx.user,later)
+    result = module.make_briefing(ctx.db,ctx.user,since,later)
+    assert result is not None and not result.facts.get('clash')
+    assert D(result.facts['figures']['change']) < -20000 and module.save_briefing(ctx.db,ctx.user,result) is not None
+
+
+def test_the_next_instalment_of_the_buyer_is_not_a_new_clash(away):
+    ctx, funds, folios, module = away
+    _clash(away)
+    saved(away)
+    assert module.current(ctx.db,ctx.user,NOW)
+    row = ctx.db.scalars(select(MiraBriefing).where(MiraBriefing.text_encrypted.is_not(None))).one()
+    row.facts_json = {**row.facts_json, 'buy_id': 'an earlier instalment, by now out of the 60 days'}
     ctx.db.flush()
     result = module.make_briefing(ctx.db,ctx.user,SINCE,NOW+timedelta(days=1))
-    assert result is not None and not result.facts.get('clash')
-    assert module.save_briefing(ctx.db,ctx.user,result) is not None
-    assert clash.shown_at is None
+    assert result is None or not result.facts.get('clash')
 
 
 def test_pending_event_has_exposure_without_a_price_move_claim(away):
@@ -180,7 +207,7 @@ def test_restarted_sip_is_only_one_continued_schedule(replay):
         price(replay,date(2026,month,5),'100')
     price(replay,TODAY,'200')
     result = calculate(replay)
-    assert (result.you,result.other,result.difference) == (D('16000'),D('20000'),D('-4000'))
+    assert (result.you,result.other,result.difference) == (D('20000'),D('24000'),D('-4000'))      # 4,000 kept in hand
     assert result.other_paid_in == D('12000')
     assert [(d.kind,d.amount) for d in result.decisions] == [('stopped',D('-4000'))]
 
@@ -212,14 +239,14 @@ def test_bounced_sip_is_removed_on_both_sides(replay):
     assert result.paid_in == result.other_paid_in == D('11000')
 
 
-def test_stopped_sip_in_fall_shifts_both_lines_above_zero(replay):
+def test_stopped_sip_in_a_fall_keeps_both_lines_above_zero(replay):
     for month in (1,2,3):
         tx(replay,T.PURCHASE_SIP,date(2026,month,5),'1000','10')
     for month in range(1,13):
         price(replay,date(2026,month,5),'100')
     price(replay,TODAY,'20')
     result = calculate(replay)
-    assert (result.you,result.other,result.difference) == (D('7200'),D('0'),D('7200'))
+    assert (result.you,result.other,result.difference) == (D('9600'),D('2400'),D('7200'))      # 600 in the fund, 9,000 never paid in
     assert result.decisions[0].amount == D('7200')
     assert all(D(p.y) >= 0 and D(p.y2) >= 0 for p in result.points)
 
@@ -335,7 +362,7 @@ def test_pending_event_must_be_recent_and_touch_owned_sector(away,hours,sector,e
     assert bool(result and result.facts.get('pending')) is expected
 
 
-def test_job_falls_through_when_clash_save_loses_a_race(away,monkeypatch):
+def test_the_clash_of_a_competing_job_stays_on_screen(away,monkeypatch):
     from contextlib import contextmanager
     from app.scripts import mira_briefings as job
     ctx,funds,folios,module=away
@@ -360,7 +387,8 @@ def test_job_falls_through_when_clash_save_loses_a_race(away,monkeypatch):
     result=module.current(ctx.db,ctx.user,NOW)
     assert result is not None
     shown=next(r for r in ctx.db.scalars(select(MiraBriefing)) if str(r.id)==result.id)
-    assert not shown.facts_json.get('clash') and shown.facts_json['figures']['change']=='-27150.00'
+    assert shown.facts_json.get('clash')
+    assert len([r for r in ctx.db.scalars(select(MiraBriefing)) if r.text_encrypted])==1
 
 
 def test_unmatched_reversal_is_not_silently_discarded(replay):
@@ -407,3 +435,64 @@ def test_shown_cutoff_also_clamps_the_ten_day_window(away):
     # Since is advanced to 28 December by the shown row. A 10 December
     # event must not re-enter through the caller's older start date.
     assert module.make_briefing(ctx.db,ctx.user,NOW-timedelta(days=30),NOW) is None
+
+
+def test_a_debit_that_slips_into_the_next_month_is_still_its_own_instalment(replay):
+    days=[date(2026,1,30),date(2026,3,2),*(date(2026,m,30) for m in range(3,12))]
+    for n,on in enumerate(days):
+        tx(replay,T.PURCHASE_SIP,on,'1000','10'); price(replay,on,'100')
+    price(replay,TODAY,'200')
+    result=calculate(replay)
+    assert (result.you,result.other,result.difference)==(D('22000'),D('22000'),D('0'))
+
+
+def test_a_slipped_debit_and_a_raised_amount(replay):
+    for on in [date(2026,1,30),date(2026,3,2),*(date(2026,m,30) for m in range(3,12))]:
+        raised=on>=date(2026,7,1)
+        tx(replay,T.PURCHASE_SIP,on,'2000' if raised else '1000','20' if raised else '10'); price(replay,on,'100')
+    price(replay,TODAY,'200')
+    result=calculate(replay)                  # 5 instalments of 1,000 more, doubled in value
+    assert result.other_paid_in==D('11000') and result.paid_in==D('16000')
+    assert (result.you,result.other,result.difference)==(D('32000'),D('27000'),D('5000'))
+
+
+def test_a_two_month_pause_with_a_new_day_is_one_sip(replay):
+    for month in (1,2,3,5,6,7,8,9,10,11,12):
+        on=date(2026,month,5 if month<4 else 20)
+        tx(replay,T.PURCHASE_SIP,on,'1000','10'); price(replay,on,'100')
+    price(replay,TODAY,'200')
+    result=calculate(replay)
+    assert result.paid_in==result.other_paid_in==D('11000') and result.difference==0
+
+
+@pytest.mark.parametrize('days,every,expected,extra',[
+    ([(1,30),(3,2),(3,30)],1,[0,1,2],0), ([(1,22),(2,5),(3,5)],1,[0,1,2],0), ([(1,5),(1,28),(2,28)],1,[0,1],1),
+    ([(1,30),(5,2),(7,30)],3,[0,3,6],0), ([(1,5),(3,5)],1,[0,2],0)])
+def test_which_instalment_a_payment_is(days,every,expected,extra):
+    from app.services.mira.second_you import _by_slot
+    payments=[NS(date=date(2026,m,d)) for m,d in days]
+    slots,rest=_by_slot(payments,payments[0].date,every)
+    assert sorted(slots)==expected and len(rest)==extra
+
+
+def test_foreign_share_counts_a_fund_two_people_hold(monkeypatch):
+    from app.models.enums import AssetType
+    from app.services.mira.detective import recipes
+    async def scope(*a,**k): return None
+    monkeypatch.setattr(recipes,'compute_disclosure_scope',scope)
+    monkeypatch.setattr(recipes,'build_lookthrough_table',lambda _:NS(rows=[NS(asset_type=AssetType.EQUITY_INTERNATIONAL,exposure_pct=D('60'),
+        contributing_funds=[NS(scheme_id='a',stock_weight_pct=D('60'))])]))
+    monkeypatch.setattr(recipes,'group_for',lambda category,name:'international' if category=='fof' else 'equity')
+    def row(sid,value,category='flexi'): return NS(scheme_id=sid,current_value=value,sebi_category=category,scheme_name=sid)
+    share=recipes._foreign_share(NS(db=None),NS(member_ids=()),[row('a','500000'),row('a','500000'),row('b','100','fof')])
+    assert D('59.9')<share<D('60.1')
+
+
+def test_everything_bought_after_the_newest_price_is_said_not_a_crash(replay):
+    ctx,funds,folios=replay[:3]
+    for index in (0,1):
+        tx(replay,T.PURCHASE,TODAY,'1000','10',index)
+        price(replay,TODAY-timedelta(days=1),'100',index)
+    from app.services.mira.second_you import second_you
+    result=second_you(ctx,None)
+    assert result.you is None and result.missing

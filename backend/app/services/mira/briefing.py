@@ -84,9 +84,26 @@ def _known_prices(db, ids, on):
             NavHistory.date >= on-timedelta(days=10)).group_by(NavHistory.scheme_id))}
 
 
+def _same_clash(one, two):
+    """One sale between two people is told once, also when the buyer's next instalment comes."""
+    return one.get('sale_id') == two.get('sale_id') and one.get('clash', {}).get('members') == two.get('clash', {}).get('members')
+
+
+def clash_waits(db, user, facts):
+    newest = db.scalar(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
+        MiraBriefing.text_encrypted.is_not(None)).order_by(MiraBriefing.until.desc(), MiraBriefing.id.desc()).limit(1))
+    return newest is not None and newest.shown_at is None and bool(newest.facts_json.get('clash')) and _same_clash(newest.facts_json, facts)
+
+
+def _last_shown(db, user):
+    """The last pop-up about prices. A clash tells nothing about them, so the move behind it is still to be told."""
+    return next((row for row in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
+        MiraBriefing.text_encrypted.is_not(None), MiraBriefing.shown_at.is_not(None))
+        .order_by(MiraBriefing.until.desc())) if not row.facts_json.get('clash')), None)
+
+
 def _clash_seen(db, user, facts):
-    return any(row.facts_json.get('sale_id') == facts.get('sale_id')
-        and row.facts_json.get('buy_id') == facts.get('buy_id')
+    return any(row.facts_json.get('clash') and _same_clash(row.facts_json, facts)
         for row in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
             MiraBriefing.text_encrypted.is_not(None), MiraBriefing.shown_at.is_not(None))))
 
@@ -97,8 +114,9 @@ def _can_save(db, user, facts):
     if facts.get('pending'):
         return not any(row.facts_json.get('event_id') == facts['event_id'] for row in db.scalars(
             select(MiraBriefing).where(MiraBriefing.user_id == user.id, MiraBriefing.text_encrypted.is_not(None))))
-    newest = db.scalar(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
-        MiraBriefing.text_encrypted.is_not(None)).order_by(MiraBriefing.until.desc(), MiraBriefing.id.desc()).limit(1))
+    newest = next((row for row in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
+        MiraBriefing.text_encrypted.is_not(None)).order_by(MiraBriefing.until.desc(), MiraBriefing.id.desc()))
+        if facts.get('clash') or not row.facts_json.get('clash')), None)
     if newest:
         old, new = newest.facts_json.get('price_dates'), facts.get('price_dates')
         if old and new:
@@ -176,6 +194,8 @@ def make_briefing(db, user, since, until, *, include_clashes=True) -> BriefingFa
             'scheme_ids': [str(sid)], 'nav_as_of': stamp.isoformat(),
             'price_dates': {str(sid): stamp.isoformat()}, 'news_as_of': until.isoformat()}
         if not _can_save(db, user, facts):
+            if clash_waits(db, user, facts):      # nobody has seen it yet: nothing may take its place
+                return None
             continue
         blocks = {lang: [b.model_dump(mode='json') for b in clash.blocks(lang)] for lang in ('en', 'hi')}
         for lang, values in blocks.items():
@@ -200,9 +220,7 @@ def make_briefing(db, user, since, until, *, include_clashes=True) -> BriefingFa
         start = datetime.fromisoformat(snapshot).date()
     elif known and all(d is not None for d in known):
         start = min(known)
-    shown = db.scalar(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
-        MiraBriefing.text_encrypted.is_not(None), MiraBriefing.shown_at.is_not(None))
-        .order_by(MiraBriefing.until.desc()).limit(1))
+    shown = _last_shown(db, user)
     if shown:
         since = max(since, utc(shown.until))
         start = max(start, datetime.fromisoformat(shown.facts_json['nav_as_of']).date())
@@ -298,10 +316,8 @@ def briefing_since(db, user, now):
         .order_by(MiraBriefing.until.desc())) if r.facts_json.get('visit')), None)
     pref = db.get(MiraPreference, user.id)
     previous = datetime.fromisoformat(marker.facts_json['visit']['since']) if marker else pref.last_seen_at if pref and pref.last_seen_at else now-timedelta(days=30)
-    shown = db.scalar(select(MiraBriefing.until).where(MiraBriefing.user_id == user.id,
-        MiraBriefing.text_encrypted.is_not(None), MiraBriefing.shown_at.is_not(None))
-        .order_by(MiraBriefing.until.desc()).limit(1))
-    return max(utc(previous), utc(shown) if shown else utc(previous), utc(now)-timedelta(days=30))
+    shown = _last_shown(db, user)
+    return max(utc(previous), utc(shown.until) if shown else utc(previous), utc(now)-timedelta(days=30))
 
 
 def _readable(db, user, row):
