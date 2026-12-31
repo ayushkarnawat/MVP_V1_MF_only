@@ -111,7 +111,7 @@ describe("MiraAdminPage", () => {
 
   it("tester search accepts digits only and asks 300 ms after the last key", async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ...OVERVIEW, testers: [{ id: "acc-9", label: "Asha ••34", on: false }] })));
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify({ ...OVERVIEW, testers: [{ id: "acc-9", label: "Asha ••34", on: false }] })));
     vi.stubGlobal("fetch", fetchMock);
 
     render(
