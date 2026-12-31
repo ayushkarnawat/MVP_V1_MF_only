@@ -27,6 +27,7 @@ from app.services.analytics.scheme_universe import canonical_category
 from app.services.analytics.scorer_v2.visibility import score_visible
 from app.services.explore.benchmarks import CATEGORY_BENCHMARK
 from app.services.explore.fit import FitResult, Unavailable as FitUnavailable, portfolio_fit
+from app.services.explore.peer_rule import peer_flag, peer_minimum
 from app.services.fund_classification import look_through_mixes
 from app.services.fund_page.schemas import plain
 from app.services.mira.about_me import about
@@ -130,7 +131,7 @@ def _batch_scores(
     candidates: list[tuple[ExploreFundMetrics, Scheme]],
     today: date,
 ) -> tuple[dict[UUID, tuple[Decimal, date]], set[UUID]]:
-    """Return ({scheme_id: (score, score_as_of)}, held_scheme_ids) in one score query."""
+    """Return ({scheme_id: (score, score_as_of)}, held_scheme_ids) with one query for the sizes of the groups and one for the scores."""
     if not candidates:
         return {}, set()
     by_id: dict[UUID, tuple[ExploreFundMetrics, Scheme]] = {}
@@ -138,6 +139,15 @@ def _batch_scores(
         cat = canonical_category(scheme.sebi_category)
         if cat in CATEGORY_BENCHMARK and not row.is_index_fund and scheme.plan_type is not None:
             by_id[row.scheme_id] = (row, scheme)
+    if by_id:
+        # The fund page hides the score of a fund whose group is too small to compare (score_card.py), so no pick may use it.
+        minimum = peer_minimum(db, today)
+        size = {(category, plan): count for category, plan, count in db.execute(
+            select(ExploreFundMetrics.category_key, ExploreFundMetrics.plan_type, func.count())
+            .where(ExploreFundMetrics.is_live.is_(True), ExploreFundMetrics.eligibility == 'ok')
+            .group_by(ExploreFundMetrics.category_key, ExploreFundMetrics.plan_type)).all()}
+        by_id = {sid: (row, scheme) for sid, (row, scheme) in by_id.items() if peer_flag(
+            size.get((canonical_category(scheme.sebi_category), scheme.plan_type.value), 0), minimum=minimum) != 'not_ranked'}
     if not by_id:
         return {}, set()
 

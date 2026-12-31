@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import select
 
 from app.config import settings
@@ -14,6 +15,7 @@ from app.models.reference import ExploreFundMetrics, FundScoreV2, NavHistory, Sc
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.import_.crypto import encrypt_bytes
+from app.services.analytics.scheme_universe import canonical_category
 from app.services.mira.skills.base import SkillContext
 from app.services.mira.suggest_buy import pick_three, pick_three_with_counts
 from app.services.settings import clear_settings_cache
@@ -56,13 +58,19 @@ def _make_family(db, phone='+919000000201'):
     return user, self_m
 
 
+@pytest.fixture(autouse=True)
+def small_groups_count(request, monkeypatch):
+    """Most tests need only one or two funds; the real smallest group (6) has a test of its own."""
+    if request.function is not test_a_score_the_fund_page_hides_is_not_used:
+        monkeypatch.setattr('app.services.mira.suggest_buy.peer_minimum', lambda db, on=None: 1)
+
+
 def _add_fund(
     db,
     *,
     code: str,
     name: str,
     category: str = 'Equity Scheme - Flexi Cap Fund',
-    cat_key: str = 'flexi_cap',
     cat_raw: str = 'Flexi Cap Fund',
     plan: SchemePlanType = SchemePlanType.DIRECT,
     is_active: bool = True,
@@ -90,7 +98,7 @@ def _add_fund(
         scheme_id=scheme.id,
         name=name,
         amc_name='Test AMC',
-        category_key=cat_key,
+        category_key=canonical_category(category),
         category_raw=cat_raw,
         plan_type=plan.value,
         option_kind='growth',
@@ -180,7 +188,7 @@ def test_no_share_fund_for_a_goal_next_year(db_session):
     equity = _add_fund(db_session, code='200004', name='Equity Growth - Direct - Growth', score=Decimal('92.0'))
     debt = _add_fund(
         db_session, code='200005', name='Steady Short Term Debt - Direct - Growth',
-        category='Debt Scheme - Short Duration Fund', cat_key='short_duration', cat_raw='Short Duration Fund',
+        category='Debt Scheme - Short Duration Fund', cat_raw='Short Duration Fund',
         score=None, ter=Decimal('0.35'),
     )
     ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
@@ -210,12 +218,12 @@ def test_unscored_kind_says_simple_rules(db_session):
     user, self_m = _make_family(db_session, '+919000000206')
     d_cheap = _add_fund(
         db_session, code='200007', name='Cheap Index - Direct - Growth',
-        category='Other Schemes - Index Funds', cat_key='index_funds', cat_raw='Index Funds',
+        category='Other Schemes - Index Funds', cat_raw='Index Funds',
         is_index=True, score=None, ter=Decimal('0.20'), aum=Decimal('90000'), volatility=Decimal('12.0'),
     )
     d_costly = _add_fund(
         db_session, code='200008', name='Costly Index - Direct - Growth',
-        category='Other Schemes - Index Funds', cat_key='index_funds', cat_raw='Index Funds',
+        category='Other Schemes - Index Funds', cat_raw='Index Funds',
         is_index=True, score=None, ter=Decimal('0.60'), aum=Decimal('95000'), volatility=Decimal('11.0'),
     )
     ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
@@ -286,7 +294,7 @@ def test_account_goal_without_member_blocks_share_fund_for_single_adult(db_sessi
     equity = _add_fund(db_session, code='200015', name='Equity Flexi - Direct - Growth', score=Decimal('91.0'))
     debt = _add_fund(
         db_session, code='200016', name='Short Term Debt - Direct - Growth',
-        category='Debt Scheme - Short Duration Fund', cat_key='short_duration', cat_raw='Short Duration Fund',
+        category='Debt Scheme - Short Duration Fund', cat_raw='Short Duration Fund',
         score=None, ter=Decimal('0.30'),
     )
     ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
@@ -537,7 +545,7 @@ def test_simple_rules_not_in_top_blocks_when_mixed_with_scored_picks(db_session)
     _add_fund(db_session, code='200030', name='Scored Two - Direct - Growth', score=Decimal('84.0'))
     _add_fund(
         db_session, code='200031', name='Index Three - Direct - Growth',
-        category='Other Schemes - Index Funds', cat_key='index_funds', cat_raw='Index Funds',
+        category='Other Schemes - Index Funds', cat_raw='Index Funds',
         is_index=True, score=None, ter=Decimal('0.20'),
     )
     ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
@@ -633,3 +641,21 @@ def test_scores_switched_off_uses_the_simple_rules_and_says_so(db_session, monke
     res = pick_three(ctx, Decimal('10000'))
     assert [p.name for p in res.picks] == ['Any Flexi - Direct - Growth'] and res.picks[0].score is None
     assert any('no score for this kind of fund' in b.plain.lower() for b in res.blocks if hasattr(b, 'plain'))
+
+
+def test_a_score_the_fund_page_hides_is_not_used(db_session):
+    from app.services.explore.score_card import score_card
+
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000231')
+    funds = [_add_fund(db_session, code=f'2300{i:02d}', name=f'Fund {i} - Direct - Growth') for i in range(5)]
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    now = datetime(TODAY.year, TODAY.month, TODAY.day, 6, tzinfo=timezone.utc)
+    assert score_card(db_session, funds[0].id, now=now).state == 'not_scored'
+    res, counts = pick_three_with_counts(ctx, Decimal('10000'))
+    assert [p.kind for p in res.picks] == ['none'] and counts['no_score'] == 5
+
+    funds.append(_add_fund(db_session, code='230099', name='Fund Six - Direct - Growth'))
+    assert score_card(db_session, funds[0].id, now=now).state != 'not_scored'
+    res, counts = pick_three_with_counts(ctx, Decimal('10000'))
+    assert len(res.picks) == 3 and counts['no_score'] == 0
