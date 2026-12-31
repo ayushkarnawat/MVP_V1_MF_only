@@ -8,13 +8,14 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from app.models.enums import TransactionType
+from app.models.enums import AssetType, TransactionType
 from app.models.folio import Folio
 from app.models.reference import Scheme
 from app.models.transaction import Transaction
 from app.services.admin.degraded import record_degraded
 from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES
 from app.services.analytics.scheme_universe import load_pool
+from app.services.analytics.lookthrough import build_lookthrough_table, compute_disclosure_scope
 from app.services.mira.skills.portfolio import _switches_on_the_way
 from app.services.home.context import load_home_inputs
 from app.services.home.movers import _bars_for_view, load_sector_weights
@@ -27,6 +28,7 @@ from app.services.mira.detective.confidence import confidence
 from app.services.mira.detective.models import Guess, Investigation, Subject
 from app.services.mira.detective.prices import broad_move, dated_move, dated_moves, foreign_sector_weights, index_moves, price_dates, sector_move, similar_move
 from app.services.mira.errors import MiraError
+from app.services.mira.dates import IST
 from app.services.mira.skills.base import scope_for
 from app.services.mira.skills.shared import stored_holdings
 from app.services.mira.world.events import events_since
@@ -58,6 +60,11 @@ def _empty(subject, scope):
                          subject, scope.member_ids)
 
 
+def _foreign_share(ctx, scope, holdings):
+    table = build_lookthrough_table(asyncio.run(compute_disclosure_scope(ctx.db, list(scope.member_ids), holdings=holdings)))
+    return sum((row.exposure_pct for row in table.rows if row.asset_type == AssetType.EQUITY_INTERNATIONAL), ZERO)
+
+
 def _fund(ctx, subject, scope, holdings, since=None, as_of=None):
     fund = ctx.db.get(Scheme, subject.scheme_id)
     if fund is None or not any(r.scheme_id == str(fund.id) for r in holdings):
@@ -87,12 +94,13 @@ def _fund(ctx, subject, scope, holdings, since=None, as_of=None):
     weights = load_sector_weights(ctx.db, {fund.id}, end).get(fund.id, {})
     foreign = foreign_sector_weights(ctx.db, scope.member_ids, [r for r in holdings if r.scheme_id == str(fund.id)])
     return _market_and_sectors(ctx, subject, scope, facts, guesses, open_points, weights, start, end, foreign,
-        index_moves(ctx.db, start, end, funds=indexes, moves=moves))
+        index_moves(ctx.db, start, end, funds=indexes, moves=moves), foreign_share=_foreign_share(ctx,scope,
+            [r for r in holdings if r.scheme_id == str(fund.id)]))
 
 
-def _market_and_sectors(ctx, subject, scope, facts, guesses, open_points, weights, start, end, foreign_weights, index_data=None):
+def _market_and_sectors(ctx, subject, scope, facts, guesses, open_points, weights, start, end, foreign_weights, index_data=None, *, foreign_share=ZERO):
     moves = index_moves(ctx.db, start, end) if index_data is None else index_data
-    market = broad_move(moves)
+    market = None if max(foreign_share, sum(foreign_weights.values(), ZERO)) > 50 else broad_move(moves)
     guesses.append(Guess('guess.market', market_verdict(facts['moved'], market),
                          {'market': market} if market is not None else {}))
     if market is None:
@@ -118,7 +126,7 @@ def _market_and_sectors(ctx, subject, scope, facts, guesses, open_points, weight
                           and m.on == end and m.change_pct * facts['moved'] > 0 for m in e.moves)]
         verdict = sector_verdict(facts['moved'], moved, Decimal('100') if subject.kind == 'sector' else weight)
         before |= bool(causes) and verdict == 'ok'
-        news_dates.extend(e.starts_at.date() for e in causes)
+        news_dates.extend((e.starts_at.replace(tzinfo=timezone.utc) if e.starts_at.tzinfo is None else e.starts_at).astimezone(IST).date() for e in causes)
         reports = len({url for e in causes for url in e.source_urls})
         evidence = dict(sector=key, weight=weight, reports=reports)
         if foreign:
@@ -179,7 +187,8 @@ def _total_or_sector(ctx, subject, scope, since=None, as_of=None):
     facts = dict(fund=subject.sector if subject.kind == 'sector' else scope.member_name or '',
                  moved=moved, since=wealth.start_effective, new_money=money)
     foreign = foreign_sector_weights(ctx.db, scope.member_ids, inputs.holdings)
-    return _market_and_sectors(ctx, subject, scope, facts, [], [], weights, wealth.start_effective, wealth.end, foreign)
+    return _market_and_sectors(ctx, subject, scope, facts, [], [], weights, wealth.start_effective, wealth.end, foreign,
+        foreign_share=_foreign_share(ctx,scope,inputs.holdings))
 
 
 def _sip(ctx, subject, scope, holdings):

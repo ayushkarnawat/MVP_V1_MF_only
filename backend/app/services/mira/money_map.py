@@ -154,11 +154,13 @@ def _amounts(db, holdings, table, allocation, today):
     for key, (amount, funds) in sectors.items():
         add('sector', key, SECTOR_LABELS.get(key, key), amount, None if table.hide_headlines else _pct(amount, total),
             sorted(funds), foreign_sectors.get(key, ZERO))
-    positions = _positions(valued, table, weights, stock_sectors, result)
+    class_values = {(('asset_class','gold_silver') if row.key == 'gold' else ('rates_macro','rates'), str(f.scheme_id)): f.value
+                    for row in allocation.classes if row.key in {'gold', 'debt'} for f in row.funds}
+    positions = _positions(valued, table, weights, stock_sectors, result, class_values)
     return {key: (*entry, tuple(p for p in positions if key in p.tags)) for key, entry in result.items()}
 
 
-def _positions(valued, table, weights, stock_sectors, amounts):
+def _positions(valued, table, weights, stock_sectors, amounts, class_values=None):
     """Partition each fund into disjoint stock, sector remainder and undisclosed rupees."""
     positions = []
     funds = {}
@@ -166,7 +168,7 @@ def _positions(valued, table, weights, stock_sectors, amounts):
         old = funds.get(row.scheme_id, (row.scheme_name, ZERO))
         funds[row.scheme_id] = (row.scheme_name, old[1] + value)
     for sid, (name, value) in funds.items():
-        common = {key for key, entry in amounts.items() if key[0] not in {'stock', 'sector'} and name in entry[3]}
+        common = {key for key, entry in amounts.items() if key[0] not in {'stock', 'sector', 'asset_class', 'rates_macro'} and name in entry[3]}
         remaining = value
         sectors = {}
         for i, row in enumerate(table.rows):
@@ -191,6 +193,14 @@ def _positions(valued, table, weights, stock_sectors, amounts):
                 amount = min(remaining, max(ZERO, value * weight / 100 - sectors.get(key, ZERO)))
                 remaining -= amount
                 positions.append(Position(sid, f'sector:{key}', amount, False, frozenset(common | {('sector', key)})))
+        for key, entry in amounts.items():
+            if key[0] not in {'asset_class', 'rates_macro'} or name not in entry[3]:
+                continue
+            denominator = sum((v for n, v in funds.values() if n in entry[3]), ZERO)
+            wanted = class_values.get((key, sid), ZERO) if class_values is not None else entry[1] * value / denominator if denominator else ZERO
+            amount = min(remaining, max(ZERO, wanted))
+            remaining -= amount
+            positions.append(Position(sid, f'class:{key[0]}:{key[1]}', amount, False, frozenset(common | {key})))
         positions.append(Position(sid, 'rest', remaining, False, frozenset(common)))
     for key, entry in amounts.items():
         matched = sum((p.amount for p in positions if key in p.tags), ZERO)
