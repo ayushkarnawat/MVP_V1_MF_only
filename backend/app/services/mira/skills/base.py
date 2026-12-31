@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.models.enums import Relationship
 from app.models.user import HouseholdMember, User
 from app.services.dashboard.member_details import require_member
 from app.services.home.context import ScopeContext
@@ -64,7 +65,14 @@ class MemberIn(Strict):
     member_id: UUID | None = None
 
 
+def _child_error(ctx):
+    error = MiraError('not_found', ctx.language)
+    error.reason = 'guard.child'
+    return error
+
+
 def scope_for(ctx: SkillContext, q: MemberIn) -> ScopeContext:
+    """The adults a question is about. A child's money is never part of an answer, whichever pack asks."""
     try:
         for member_id in ctx.member_ids:
             require_member(ctx.db, ctx.user.id, member_id)
@@ -74,8 +82,11 @@ def scope_for(ctx: SkillContext, q: MemberIn) -> ScopeContext:
                 raise MiraError('not_found', ctx.language)
     except HTTPException:
         raise MiraError('not_found', ctx.language) from None
-    ids = (q.member_id,) if q.member_id else tuple(ctx.member_ids)
-    member_id = ids[0] if len(ids) == 1 else None
+    asked = (q.member_id,) if q.member_id else tuple(ctx.member_ids)
+    people = [person for person in (ctx.db.get(HouseholdMember, mid) for mid in asked) if person.relationship != Relationship.CHILD]
+    if asked and not people:
+        raise _child_error(ctx)
+    ids = tuple(dict.fromkeys(person.id for person in people))
     # One person's figures never carry the family's name. A figure's owner is always scope.member_name.
-    owner = ctx.db.get(HouseholdMember, q.member_id).name if q.member_id and len(ctx.member_ids) > 1 else ctx.member_label
-    return ScopeContext('member' if member_id else 'aggregate', member_id, ids, (), owner)
+    owner = people[0].name if len(people) == 1 and len(ctx.member_ids) > 1 else ctx.member_label
+    return ScopeContext('member' if len(ids) == 1 else 'aggregate', ids[0] if len(ids) == 1 else None, ids, (), owner)

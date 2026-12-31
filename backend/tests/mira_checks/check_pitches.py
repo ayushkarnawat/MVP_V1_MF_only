@@ -239,6 +239,8 @@ def test_pitches(db_session):
                     if r.sub:
                         texts_to_check.append(r.sub)
         for txt in texts_to_check:
+            if txt.strip('"“”') and txt.strip('"“”') in text:
+                continue        # the seller's own words, quoted
             if has_verdict_word(txt) or _EXTRA_VERDICT_RE.search(txt):
                 errs.append(f'verdict word in {txt!r}')
                 break

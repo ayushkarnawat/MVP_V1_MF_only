@@ -355,7 +355,7 @@ def _skill_context(db: Session, user: User, member_id: UUID | None, now: datetim
     else:
         members = db.scalars(
             select(HouseholdMember)
-            .where(HouseholdMember.user_id == user.id, HouseholdMember.relationship != Relationship.CHILD)
+            .where(HouseholdMember.user_id == user.id, HouseholdMember.relationship.is_distinct_from(Relationship.CHILD))
             .order_by(HouseholdMember.created_at, HouseholdMember.id)
         ).all()
         member_ids = [m.id for m in members]

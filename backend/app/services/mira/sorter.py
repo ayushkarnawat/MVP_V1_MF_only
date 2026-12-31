@@ -39,6 +39,8 @@ _KIND_PATTERNS: tuple[tuple[str, PaperPlace, re.Pattern[str]], ...] = tuple(
     )
     for kind, place, keywords in _KIND_RULES
 )
+_LOAN_PAPER_RE = re.compile(r'\b(?:loan account|loan statement|repayment schedule|principal outstanding|sanction letter)\b', re.IGNORECASE)
+_POLICY_PAPER_RE = re.compile(r'\b(?:policy (?:number|no|schedule)|(?:life|health|motor|insurance) policy|certificate of insurance|premium receipt|sum assured|policy ?holder|endowment|term plan)\b', re.IGNORECASE)
 _DEMAT_RE = re.compile(r'\b(?:demat|nsdl|cdsl|boid|dp id)\b', re.IGNORECASE)
 
 
@@ -117,6 +119,8 @@ def sort_paper(reading: Reading | None, lines: Sequence[str | Mapping]) -> Sorte
 
     for kind, place, pattern in _KIND_PATTERNS:
         if pattern.search(joined):
+            if kind == 'policy' and _LOAN_PAPER_RE.search(joined) and not _POLICY_PAPER_RE.search(joined):
+                continue        # a loan statement also lists the insurance premium
             person = reading.investor_name if reading else None
             return Sorted(kind, place, person, True, '', amount, amount_unsure)
 

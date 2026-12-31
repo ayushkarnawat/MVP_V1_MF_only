@@ -1,7 +1,6 @@
 """Run 6c: verify every numeric Mira skill against its page service and 12 hand-computed figures."""
 import asyncio
 from collections import defaultdict
-from dataclasses import replace
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
@@ -12,9 +11,9 @@ from sqlalchemy import select
 from app.api import gold as gold_api
 from app.api import home as home_api
 from app.api import real_estate as re_api
-from app.models.enums import PlanType, TransactionType
+from app.models.enums import AssetType, PlanType, TransactionType
 from app.models.folio import Folio
-from app.models.reference import Scheme, StockMaster
+from app.models.reference import StockMaster
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember
 from app.services.analytics.investment_withdrawal import compute_investment_withdrawal
@@ -40,7 +39,6 @@ from app.services.home.allocation import build_allocation, load_allocation
 from app.services.home.benchmarks import load_cap_mix, recommend_benchmark
 from app.services.home.context import ScopeContext, load_home_inputs
 from app.services.home.wealth import build_wealth_series
-from app.services.lot_rules import paid_amount
 from app.services.mira.registry import all_skills
 from app.services.mira.skills.shared import stored_analytics, stored_disclosure
 from app.services.tax.classes import TaxClass
@@ -158,10 +156,12 @@ def test_agreement(db_session):
     pack_stats: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])  # [skills, figures, different]
     seen_skills: set[str] = set()
     not_run: list[str] = []
+    compared: set[str] = set()
 
-    def check(pack: str, case_label: str, expected: Decimal, actual: Decimal, tol: Decimal = CENT):
+    def check(pack: str, case_label: str, expected: Decimal, actual: Decimal):
         pack_stats[pack][1] += 1
-        if abs(_q2(expected) - _q2(actual)) > tol:
+        compared.add(case_label.removeprefix('hand:').split(':')[0])
+        if _q2(expected) != _q2(actual):
             pack_stats[pack][2] += 1
             mismatches.append(f'#{len(mismatches) + 1} [{case_label}] expected={expected}, actual={actual}')
 
@@ -366,18 +366,17 @@ def test_agreement(db_session):
                 exp_missed = sum(stream.missed(statement_date(f, refs, TODAY))
                                  for f in folios if _process_folio_lots(by_folio.get(f.id, []))[0] > 0
                                  for stream in sip_streams(by_folio.get(f.id, []), statement_date(f, refs, TODAY)))
-                if period is None:
-                    check('sips', f'sips.missed:{sname}:all', Decimal(exp_missed), fmap['missed_count'])
+                check('sips', f'sips.missed:{sname}:{period}', Decimal(exp_missed), fmap['missed_count'])
 
         mark_skill('sips', 'sips.history')
         for period in (None, '2026-11'):
             res = _run_skill(skills_by_key, ctx, 'sips.history', member_id=mid, period=period)
             fmap = _fig_map(res)
-            if fmap and period is None:
+            if fmap:
                 all_paid = [amt for f in folios for s in sip_streams(by_folio.get(f.id, []), statement_date(f, refs, TODAY))
-                            for _, amt in s.paid]
-                check('sips', f'sips.history:{sname}:count', Decimal(len(all_paid)), fmap['installments'])
-                check('sips', f'sips.history:{sname}:total', sum(all_paid, Decimal('0')), fmap['sip_invested'])
+                            for paid_on, amt in s.paid if period is None or f'{paid_on:%Y-%m}' == period]
+                check('sips', f'sips.history:{sname}:{period}:count', Decimal(len(all_paid)), fmap['installments'])
+                check('sips', f'sips.history:{sname}:{period}:total', sum(all_paid, Decimal('0')), fmap['sip_invested'])
 
         mark_skill('sips', 'sips.find_transaction')
         for period in (None, '2026-12'):
@@ -430,6 +429,8 @@ def test_agreement(db_session):
         sec_master = {r.isin: r.sector for r in db.query(StockMaster).filter(StockMaster.isin.in_(isins)).all()}
         sec_totals = defaultdict(lambda: [Decimal('0'), Decimal('0')])
         for r in lt.rows:
+            if r.asset_type not in (AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL):
+                continue        # a government bond has no sector; the skill counts shares only
             sname_sec = sec_master.get(r.isin) or r.sector_raw or 'Unclassified'
             sec_totals[sname_sec][0] += r.exposure_value
             sec_totals[sname_sec][1] += r.exposure_pct
@@ -442,6 +443,8 @@ def test_agreement(db_session):
         res = _run_skill(skills_by_key, ctx, 'overlap.stock', member_id=mid)
         stk_rows = {r['name'].value: r for r in res.rows['stocks']}
         for r in lt.rows:
+            if r.asset_type not in (AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL):
+                continue
             check('overlap', f'overlap.stock:{sname}:{r.instrument_name}:amt', r.exposure_value, stk_rows[r.instrument_name]['amount'].value)
             check('overlap', f'overlap.stock:{sname}:{r.instrument_name}:pct', r.exposure_pct, stk_rows[r.instrument_name]['share'].value)
 
@@ -468,8 +471,8 @@ def test_agreement(db_session):
 
     mark_skill('costs', 'costs.exit_load_today')
     res = _run_skill(skills_by_key, ctx, 'costs.exit_load_today', member_id=fx.adults[0].id,
-                     fund=elss_scheme.id, amount=Decimal('5000'))
-    lots_sel = select_lots(db, member_id=fx.adults[0].id, sell=SellInput(elss_scheme.id, None, 'amount', Decimal('5000')), sale_date=TODAY)
+                     fund=fx.schemes['sip_active'].id, amount=Decimal('5000'))
+    lots_sel = select_lots(db, member_id=fx.adults[0].id, sell=SellInput(fx.schemes['sip_active'].id, None, 'amount', Decimal('5000')), sale_date=TODAY)
     check('costs', 'costs.exit_load_today:Asha', sum((l.load for l in lots_sel.lots), Decimal('0')), _fig_map(res)['exit_load'])
 
     # 6. TAX
@@ -508,7 +511,7 @@ def test_agreement(db_session):
             check('tax', f'tax.turning_long_term:{sname}:count', Decimal(len(exp_turn)), fmap['lot_count'])
 
     mark_skill('tax', 'tax.sale_what_if')
-    for adult, skey in ((fx.adults[0], 'elss'), (fx.adults[1], 'direct_plan'), (fx.adults[2], 'dividend_fund')):
+    for adult, skey in ((fx.adults[0], 'regular_plan'), (fx.adults[1], 'direct_plan'), (fx.adults[2], 'dividend_fund')):
         scheme = fx.schemes[skey]
         res = _run_skill(skills_by_key, ctx, 'tax.sale_what_if', member_id=adult.id, fund=scheme.id, amount=Decimal('5000'))
         wi = run_whatif(db, WhatIfRequest(member_id=adult.id, sale_date=TODAY, sells=[SellIn(scheme_id=scheme.id, by='amount', value=Decimal('5000'))]))
@@ -561,7 +564,7 @@ def test_agreement(db_session):
         res = _run_skill(skills_by_key, ctx, 'assets.gold', member_id=mid)
         g_dash = gold_api.build_dashboard(db, fx.user.id, g_scope, TODAY)
         fmap = _fig_map(res)
-        if g_dash.tiles.total_value is not None:
+        if g_dash.tiles.total_value:        # nothing owned: the page says ₹0, Mira says there is no gold
             check('assets', f'assets.gold:{sname}', g_dash.tiles.total_value, fmap['total'])
 
         mark_skill('assets', 'assets.property')
@@ -594,7 +597,7 @@ def test_agreement(db_session):
         mark_skill('assets', 'assets.missing')
         res = _run_skill(skills_by_key, ctx, 'assets.missing', member_id=mid)
         exp_missing = g_dash.excluded_count + sum(1 for p in re_dash.properties if p.current_value is None)
-        check('assets', f'assets.missing:{sname}:count', Decimal(exp_missing), _fig_map(res)['count'])
+        check('assets', f'assets.missing:{sname}:count', Decimal(exp_missing), _fig_map(res).get('count', Decimal('0')))
 
     # 9. RECORDS
     for sname, mid, mids in scopes:
@@ -615,6 +618,9 @@ def test_agreement(db_session):
             print(f'{key}: no numeric figure (text/date only)')
         elif key not in seen_skills:
             not_run.append(f'{key}: not covered by agreement checks')
+            print(f'{key}: not run')
+        elif key not in compared:
+            not_run.append(f'{key}: called, but no figure was ever compared')
             print(f'{key}: not run')
 
     total_figures = sum(v[1] for v in pack_stats.values())

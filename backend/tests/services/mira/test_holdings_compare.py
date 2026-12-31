@@ -379,3 +379,79 @@ def test_direct_and_regular_of_one_fund_stay_apart_only_when_the_other_app_names
             SimpleNamespace(scheme_name='Alpha Fund Regular Growth', scheme_id='2', plan_type=None)]
     assert _several_plans(held, [Line('Alpha Fund Direct', Decimal('1'))]) == ({'alpha'}, set())
     assert _several_plans(held, [Line('Alpha Fund', Decimal('1'))]) == (set(), {'alpha'})
+
+
+def _line(text, x, y, w=140):
+    return {'text': text, 'x': x, 'y': y, 'w': w, 'h': 16, 'sure': True}
+
+
+@pytest.mark.parametrize('text, hidden', [
+    ('Phone 9876543210', '9876543210'), ('+91 98765 43210', '98765'), ('Mobile: 09876543210', '9876543210'),
+    ('मोबाइल ९८७६५४३२१०', '9876543210'), ('Call 98765-43210 now', '43210'),
+])
+def test_a_phone_number_is_masked(text, hidden):
+    from app.services.mira.picture_rows import mask_sensitive_digits
+    out = mask_sensitive_digits(text)
+    assert hidden not in out and '•' in out
+
+
+@pytest.mark.parametrize('text', ['Folio 9876543210', 'फ़ोलियो 9876543210', '₹98,76,543.21', '9876543210.50', 'Units 987.654', '₹9876543210'])
+def test_a_folio_or_an_amount_is_no_phone_number(text):
+    from app.services.mira.picture_rows import mask_sensitive_digits
+    assert '•' not in mask_sensitive_digits(text)
+
+
+def test_private_lines_and_titles_never_join_a_fund_name():
+    from app.services.mira.picture_rows import rows_to_table
+    lines = [_line('PAN ABCDE1234K', 10, 2), _line('My portfolio', 10, 22), _line('Fund', 10, 50), _line('Current Value', 240, 50),
+             _line('Nova Flexi Cap', 10, 85), _line('₹1,20,000', 240, 85)]
+    text = str(rows_to_table(lines))
+    assert 'Nova Flexi Cap' in text and 'My portfolio' not in text and 'PAN' not in text and 'ABCDE' not in text
+
+
+def test_two_funds_without_a_value_column_stay_two_rows():
+    from app.services.mira.picture_rows import _picture_rows
+    lines = [_line('Fund', 10, 30), _line('Invested', 200, 30, 80), _line('Profit', 320, 30, 80),
+             _line('Nova Flexi Cap', 10, 65), _line('₹1,00,000', 200, 65, 80), _line('₹5,000', 320, 65, 80),
+             _line('Dawn Mid Cap', 10, 100), _line('₹2,00,000', 200, 100, 80), _line('₹9,000', 320, 100, 80)]
+    rows = _picture_rows(lines)
+    assert [r['fund'] for r in rows] == ['Nova Flexi Cap', 'Dawn Mid Cap']
+    assert all(r['value'] is None and r['unsure'] for r in rows)
+
+
+@pytest.mark.parametrize('text', [
+    'Mob.9876543210', 'Ph.9876543210', 'No.9876543210', 'Mobile,9876543210', 'Mobile 987-654-3210', 'Ph: 9876 543210', '98765 43210',
+    'Folio 12 Mobile 9876543210', 'मोबाइल ९८७६५४३२१०', '+91 98765 43210',
+])
+def test_every_way_to_write_a_mobile_number_is_hidden(text):
+    from app.services.mira.picture_rows import mask_sensitive_digits
+    import re
+    assert not re.search(r'\d{4}', mask_sensitive_digits(text)), mask_sensitive_digits(text)
+
+
+@pytest.mark.parametrize('text', ['Units 70000 80000', 'Folio 9876543210', '₹9876543210', '9,87,65,432.10', 'Value 98765 NAV 43210'])
+def test_amounts_and_folios_stay(text):
+    from app.services.mira.picture_rows import mask_sensitive_digits
+    assert mask_sensitive_digits(text) == text
+
+
+@pytest.mark.parametrize('private', ['पैन ABCDE1234F', 'मोबाइल 9876543210', 'खाता संख्या 123456789012', 'PAN: ABCDE1234F'])
+def test_a_private_line_never_joins_the_fund_above_it(private):
+    table = rows_to_table([_line('Fund', 10, 10), _line('Value', 300, 10), _line('Alpha Flexi Cap Fund', 10, 50), _line('₹10,000', 300, 50),
+                           _line(private, 10, 75)])
+    assert [r['fund'] for r in table.rows] == ['Alpha Flexi Cap Fund']
+
+
+def test_a_bullet_after_the_name_keeps_the_fund():
+    table = rows_to_table([_line('Fund', 10, 10), _line('Value', 300, 10), _line('Alpha Flexi Cap Fund •', 10, 50), _line('₹10,000', 300, 50)])
+    assert table.rows[0]['fund'].startswith('Alpha Flexi Cap Fund')
+
+
+def test_comparing_for_a_child_is_refused(portfolio_world):
+    db, user, _, _ = portfolio_world
+    child = HouseholdMember(user_id=user.id, name='Invented Child', relationship=Relationship.CHILD, created_at=datetime.now(timezone.utc))
+    db.add(child)
+    db.flush()
+    ctx = SkillContext(db=db, user=user, member_ids=[child.id], member_label='', today=date(2026, 12, 29), language='en')
+    with pytest.raises(MiraError):
+        explain_gap(ctx, [Line('Alpha Flexi Cap Fund', Decimal('10000'), Decimal('100'))])

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -18,6 +19,15 @@ _LONG_DIGITS_RE = re.compile(r'(?<!\d)\d{13,19}(?!\d)')
 _ACCOUNT_KEYWORD_RE = re.compile(r'(?:account|acct|a/c|खाता)', re.IGNORECASE)
 _OTHER_LABEL_RE = re.compile(r'folio|phone|mobile|फ़ोलियो|फोलियो|फ़ोन|फोन|मोबाइल', re.IGNORECASE)
 _ACCOUNT_NUM_RE = re.compile(r'(?<!\d)(?:\d{9,18}|\d{3,6}(?:[ -]\d{3,6}){2,4})(?!\d)')
+# An Indian mobile number, unless the word folio stands before it: ten-digit folio numbers look the same.
+_MOBILE_RE = re.compile(r'(?<![\d₹])(?<!\d[.,])(?<!₹ )(?:(?:\+?91[ -]?|0)?[6-9]\d{9}|\+91[ -]?[6-9](?:[ -]?\d){9})(?!\d|[.,]\d)')
+# Written in groups it could also be two amounts, so it needs a word for a phone before it, or the line to itself.
+_MOBILE_GROUPS_RE = re.compile(r'(?<![\d₹])(?<!\d[.,])0?[6-9](?:[ -]?\d){9}(?!\d|[.,]\d)')
+_PHONE_WORD_RE = re.compile(r'(?<![a-z])(?:phone|mobile|mob|ph|tel|call|contact|whatsapp)(?![a-z])|फ़ोन|फोन|मोबाइल', re.IGNORECASE)
+_FOLIO_WORD_RE = re.compile(r'folio|फ़ोलियो|फोलियो', re.IGNORECASE)
+_PRIVATE_LABEL_WORDS = frozenset(unicodedata.normalize('NFC', word) for word in (
+    'pan phone mobile mob ph tel call contact whatsapp account acct a c ac bank card credit debit customer client id no number my '
+    'registered linked pin with पैन फ़ोन फोन मोबाइल खाता खाते बैंक कार्ड संख्या नंबर नं मेरा का की').split())
 _MONEY_RE = re.compile(r'^[₹rs.\s]*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(lakh|lac|cr|crore|l|k|लाख|करोड़)?$', re.IGNORECASE)
 _NUMBER_RE = re.compile(r'^([0-9][0-9,]*(?:\.[0-9]+)?)\s*(lakh|lac|cr|crore|l|k|लाख|करोड़)?$', re.IGNORECASE)
 _VALID_WESTERN_COMMA_RE = re.compile(r'^\d{1,3}(?:,\d{3})+$')
@@ -94,11 +104,34 @@ def _mask_single_line(line: str, prev_line: str | None = None) -> str:
             return '••••••••••'
         return match.group(0)
 
-    return _ACCOUNT_NUM_RE.sub(_replace_acct, out)
+    out = _ACCOUNT_NUM_RE.sub(_replace_acct, out)
+    folio_line = bool(prev_line and _FOLIO_WORD_RE.search(prev_line) and not _OTHER_LABEL_RE.search(out))
+
+    def _replace_mobile(match: re.Match[str]) -> str:
+        before = match.string[:match.start()]
+        # The word that stands last decides: "Folio 12 Mobile 98..." is a phone number.
+        words = [*_FOLIO_WORD_RE.finditer(before), *_PHONE_WORD_RE.finditer(before)]
+        folio = _FOLIO_WORD_RE.fullmatch(max(words, key=lambda w: w.start()).group(0)) if words else folio_line
+        return match.group(0) if folio else '••••••••••'
+
+    out = _MOBILE_RE.sub(_replace_mobile, out)
+    if _PHONE_WORD_RE.search(out) or _MOBILE_GROUPS_RE.fullmatch(out.strip()):
+        first = _PHONE_WORD_RE.search(out)
+        start = first.end() if first else 0
+        out = out[:start] + _MOBILE_GROUPS_RE.sub('••••••••••', out[start:])
+    return out
+
+
+def _is_private_line(text: str) -> bool:
+    """"PAN ••••••••••" is nobody's fund: hidden digits with nothing but labels around them."""
+    if '••••' not in text:
+        return False
+    words = re.findall(r'[^\W\d_][^\s•\d.:/,()+-]*', unicodedata.normalize('NFC', text.casefold()))
+    return all(word in _PRIVATE_LABEL_WORDS for word in words)
 
 
 def mask_sensitive_digits(text: str, prev_line: str | None = None) -> str:
-    """Mask PAN, payment card numbers, and bank account numbers on the server."""
+    """Mask PAN, payment card, bank account and mobile numbers on the server."""
     normalized = normalize_indian_digits(text)
     if '\n' not in normalized:
         return _mask_single_line(normalized, normalize_indian_digits(prev_line) if prev_line else None)
@@ -225,6 +258,9 @@ def _picture_rows(pic_lines: Sequence[Mapping]) -> list[dict]:
                     found.append((col, _x_center(cell)))
             # One heading alone may be a label on a card; only a row of them says what the columns are.
             if found and len(row_cells) >= 2:
+                # Whatever stood above the first headings without a figure was a title, not a fund.
+                while not numeric_headers and table_rows and not table_rows[-1]['has_figures']:
+                    table_rows.pop()
                 numeric_headers = found
             continue
 
@@ -232,6 +268,8 @@ def _picture_rows(pic_lines: Sequence[Mapping]) -> list[dict]:
         numeric_cells: list[tuple[OcrBoxLine, Decimal, bool, bool]] = []
 
         for cell in row_cells:
+            if _is_private_line(cell.text):
+                continue
             num, is_money, comma_unsure = _parse_amount(cell.text)
             if num is not None:
                 numeric_cells.append((cell, num, is_money, comma_unsure))
@@ -253,11 +291,11 @@ def _picture_rows(pic_lines: Sequence[Mapping]) -> list[dict]:
 
         fund_name = ' '.join(c.text for c in text_cells).strip()
         unsure_fund = any(not c.sure for c in text_cells)
-        if not fund_name and table_rows and table_rows[-1]['fund'] and not table_rows[-1].get('is_total') and table_rows[-1]['units'] is None and table_rows[-1]['value'] is None:
+        if not fund_name and table_rows and table_rows[-1]['fund'] and not table_rows[-1].get('is_total') and not table_rows[-1]['has_figures']:
             prev = table_rows.pop()
             fund_name = prev['fund']
             unsure_fund = unsure_fund or bool(prev.get('unsure_fund'))
-        elif text_cells and numeric_cells and table_rows and table_rows[-1]['fund'] and not table_rows[-1].get('is_total') and table_rows[-1]['units'] is None and table_rows[-1]['value'] is None:
+        elif text_cells and numeric_cells and table_rows and table_rows[-1]['fund'] and not table_rows[-1].get('is_total') and not table_rows[-1]['has_figures']:
             prev = table_rows.pop()
             fund_name = f"{prev['fund']} {fund_name}".strip()
             unsure_fund = unsure_fund or bool(prev.get('unsure_fund'))
@@ -320,6 +358,8 @@ def _picture_rows(pic_lines: Sequence[Mapping]) -> list[dict]:
             'unsure_units': unsure_units,
             'unsure_value': unsure_value,
             'is_total': is_total,
+            # A figure we do not use, such as the money invested, still closes the row: the next name is another fund.
+            'has_figures': bool(numeric_cells),
         })
 
     # Verify total row if present.
@@ -333,6 +373,8 @@ def _picture_rows(pic_lines: Sequence[Mapping]) -> list[dict]:
                     r['unsure'] = True
                     r['unsure_value'] = True
 
+    for r in table_rows:
+        del r['has_figures']
     return table_rows
 
 

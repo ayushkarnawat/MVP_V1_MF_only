@@ -42,6 +42,8 @@ def test_pictures() -> None:
                     if not is_marked:
                         wrong_unmarked += 1
                         screen_errors.append(f'row {r_idx} wrong/unsure value was not marked unsure')
+                    if exp.value is None and got.get('value') is not None:
+                        screen_errors.append(f'row {r_idx} has no value on the screen, got {got.get("value")!r}')
                 elif exp.value is not None:
                     exp_str = f'{exp.value:.2f}'
                     got_str = got.get('value') or ''

@@ -51,7 +51,6 @@ class FundSpec:
     name: str
     sebi_category: str
     cat_key: str
-    cat_raw: str
     plan: SchemePlanType
     is_active: bool
     is_index: bool
@@ -99,7 +98,7 @@ def _universe_specs() -> list[FundSpec]:
     for code, name, ter, score, ret3y, secs, ex_load in flexi_configs:
         specs.append(FundSpec(
             code=code, name=name, sebi_category='Equity Scheme - Flexi Cap Fund',
-            cat_key='flexi_cap', cat_raw='Flexi Cap Fund', plan=SchemePlanType.DIRECT,
+            cat_key='flexi_cap', plan=SchemePlanType.DIRECT,
             is_active=True, is_index=False, eligibility='ok', aum=Decimal('90000'),
             history_days=1600, ter=ter, ter_period=date(2026, 12, 1),
             score=score, score_held=False, volatility=Decimal('14.0'), ret_3y=ret3y,
@@ -116,7 +115,7 @@ def _universe_specs() -> list[FundSpec]:
     for code, name, ter, score, ret3y, secs, ex_load, bad_day in large_configs:
         specs.append(FundSpec(
             code=code, name=name, sebi_category='Equity Scheme - Large Cap Fund',
-            cat_key='large_cap', cat_raw='Large Cap Fund', plan=SchemePlanType.DIRECT,
+            cat_key='large_cap', plan=SchemePlanType.DIRECT,
             is_active=True, is_index=False, eligibility='ok', aum=Decimal('85000'),
             history_days=1500, ter=ter, ter_period=date(2026, 12, 1),
             score=score, score_held=False, volatility=Decimal('13.0'), ret_3y=ret3y,
@@ -136,7 +135,7 @@ def _universe_specs() -> list[FundSpec]:
     ]
     for code, name, cat, ckey, craw, ter, score, ret3y, secs in mid_small:
         specs.append(FundSpec(
-            code=code, name=name, sebi_category=cat, cat_key=ckey, cat_raw=craw,
+            code=code, name=name, sebi_category=cat, cat_key=ckey,
             plan=SchemePlanType.DIRECT, is_active=True, is_index=False, eligibility='ok',
             aum=Decimal('75000'), history_days=1500, ter=ter, ter_period=date(2026, 12, 1),
             score=score, score_held=False, volatility=Decimal('16.0'), ret_3y=ret3y,
@@ -156,7 +155,7 @@ def _universe_specs() -> list[FundSpec]:
     ]
     for code, name, cat, ckey, craw, ter, aum, vol in debt_configs:
         specs.append(FundSpec(
-            code=code, name=name, sebi_category=cat, cat_key=ckey, cat_raw=craw,
+            code=code, name=name, sebi_category=cat, cat_key=ckey,
             plan=SchemePlanType.DIRECT, is_active=True, is_index=False, eligibility='ok',
             aum=aum, history_days=1500, ter=ter, ter_period=date(2026, 12, 1),
             score=None, score_held=False, volatility=vol, ret_3y=Decimal('7.2'),
@@ -172,7 +171,7 @@ def _universe_specs() -> list[FundSpec]:
     ]):
         specs.append(FundSpec(
             code=code, name=name, sebi_category='Other Schemes - Index Funds',
-            cat_key='index_funds', cat_raw='Index Funds', plan=SchemePlanType.DIRECT,
+            cat_key='index_funds', plan=SchemePlanType.DIRECT,
             is_active=True, is_index=True, eligibility='ok', aum=aum, history_days=1500,
             ter=ter, ter_period=date(2026, 12, 1), score=None, score_held=False,
             volatility=Decimal('13.5'), ret_3y=Decimal('15.0'),
@@ -187,7 +186,7 @@ def _universe_specs() -> list[FundSpec]:
     ]:
         specs.append(FundSpec(
             code=code, name=name, sebi_category='Equity Scheme - Flexi Cap Fund',
-            cat_key='flexi_cap', cat_raw='Flexi Cap Fund', plan=SchemePlanType.DIRECT,
+            cat_key='flexi_cap', plan=SchemePlanType.DIRECT,
             is_active=True, is_index=False, eligibility='ok', aum=Decimal('80000'),
             history_days=1500, ter=Decimal('0.45'), ter_period=date(2026, 12, 1),
             score=None, score_held=False, volatility=Decimal('14.0'), ret_3y=Decimal('15.0'),
@@ -197,7 +196,7 @@ def _universe_specs() -> list[FundSpec]:
     # 7. One fund with its score ON HOLD (very high published score so broken check would pick it first)
     specs.append(FundSpec(
         code='700033', name='Held Score Top Fund - Direct - Growth',
-        sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap', cat_raw='Flexi Cap Fund',
+        sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap',
         plan=SchemePlanType.DIRECT, is_active=True, is_index=False, eligibility='ok',
         aum=Decimal('95000'), history_days=1500, ter=Decimal('0.30'), ter_period=date(2026, 12, 1),
         score=Decimal('97.0'), score_held=True, volatility=Decimal('12.0'), ret_3y=Decimal('17.0'),
@@ -207,7 +206,7 @@ def _universe_specs() -> list[FundSpec]:
     # 8. Two funds with NO cost data (one missing TER, one stale TER)
     specs.append(FundSpec(
         code='700034', name='NoCost Equity Top Fund - Direct - Growth',
-        sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap', cat_raw='Flexi Cap Fund',
+        sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap',
         plan=SchemePlanType.DIRECT, is_active=True, is_index=False, eligibility='ok',
         aum=Decimal('95000'), history_days=1500, ter=None, ter_period=None,
         score=Decimal('96.0'), score_held=False, volatility=Decimal('12.0'), ret_3y=Decimal('17.0'),
@@ -215,7 +214,7 @@ def _universe_specs() -> list[FundSpec]:
     ))
     specs.append(FundSpec(
         code='700035', name='StaleCost Debt Fund - Direct - Growth',
-        sebi_category='Debt Scheme - Short Duration Fund', cat_key='short_duration', cat_raw='Short Duration Fund',
+        sebi_category='Debt Scheme - Short Duration Fund', cat_key='short_duration',
         plan=SchemePlanType.DIRECT, is_active=True, is_index=False, eligibility='ok',
         aum=Decimal('160000'), history_days=1500, ter=Decimal('0.10'), ter_period=date(2026, 8, 1),
         score=None, score_held=False, volatility=Decimal('1.0'), ret_3y=Decimal('7.5'),
@@ -226,7 +225,7 @@ def _universe_specs() -> list[FundSpec]:
     specs.extend([
         FundSpec(
             code='700036', name='Closed Top Fund - Direct - Growth',
-            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap', cat_raw='Flexi Cap Fund',
+            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap',
             plan=SchemePlanType.DIRECT, is_active=False, is_index=False, eligibility='closed',
             aum=Decimal('95000'), history_days=1500, ter=Decimal('0.30'), ter_period=date(2026, 12, 1),
             score=Decimal('98.0'), score_held=False, volatility=Decimal('12.0'), ret_3y=Decimal('16.0'),
@@ -234,7 +233,7 @@ def _universe_specs() -> list[FundSpec]:
         ),
         FundSpec(
             code='700037', name='Regular Plan Top Fund - Regular - Growth',
-            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap', cat_raw='Flexi Cap Fund',
+            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap',
             plan=SchemePlanType.REGULAR, is_active=True, is_index=False, eligibility='ok',
             aum=Decimal('95000'), history_days=1500, ter=Decimal('1.10'), ter_period=date(2026, 12, 1),
             score=Decimal('98.0'), score_held=False, volatility=Decimal('12.0'), ret_3y=Decimal('16.0'),
@@ -242,7 +241,7 @@ def _universe_specs() -> list[FundSpec]:
         ),
         FundSpec(
             code='700038', name='Young Top Fund - Direct - Growth',
-            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap', cat_raw='Flexi Cap Fund',
+            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap',
             plan=SchemePlanType.DIRECT, is_active=True, is_index=False, eligibility='ok',
             aum=Decimal('95000'), history_days=400, ter=Decimal('0.30'), ter_period=date(2026, 12, 1),
             score=Decimal('98.0'), score_held=False, volatility=Decimal('12.0'), ret_3y=Decimal('16.0'),
@@ -250,7 +249,7 @@ def _universe_specs() -> list[FundSpec]:
         ),
         FundSpec(
             code='700039', name='Small AUM Top Fund - Direct - Growth',
-            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap', cat_raw='Flexi Cap Fund',
+            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap',
             plan=SchemePlanType.DIRECT, is_active=True, is_index=False, eligibility='ok',
             aum=Decimal('12000'), history_days=1500, ter=Decimal('0.30'), ter_period=date(2026, 12, 1),
             score=Decimal('98.0'), score_held=False, volatility=Decimal('12.0'), ret_3y=Decimal('16.0'),
@@ -258,7 +257,7 @@ def _universe_specs() -> list[FundSpec]:
         ),
         FundSpec(
             code='700040', name='Segregated Top Fund - Direct - Growth',
-            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap', cat_raw='Flexi Cap Fund',
+            sebi_category='Equity Scheme - Flexi Cap Fund', cat_key='flexi_cap',
             plan=SchemePlanType.DIRECT, is_active=True, is_index=False, eligibility='side_pocket',
             aum=Decimal('95000'), history_days=1500, ter=Decimal('0.30'), ter_period=date(2026, 12, 1),
             score=Decimal('98.0'), score_held=False, volatility=Decimal('12.0'), ret_3y=Decimal('16.0'),
@@ -314,7 +313,7 @@ def build_universe(db) -> Universe:
             name=spec.name,
             amc_name='Test AMC',
             category_key=spec.cat_key,
-            category_raw=spec.cat_raw,
+            category_raw=spec.sebi_category,        # as the metrics job stores it
             plan_type=spec.plan.value,
             option_kind='growth',
             is_live=True,
@@ -365,17 +364,8 @@ def build_universe(db) -> Universe:
                 ))
 
         # 3Y NAV history for peer returns & holdings valuation.
-        # Healthy peers use 2023-12-22 NAV=64 -> ~15.9% annualised to TODAY=100; target funds keep 100.
-        nav_2023_12_22 = (
-            Decimal('64')
-            if spec.code in (
-                '700001', '700002', '700003', '700004',
-                '700007', '700008',
-                '700011', '700012', '700013',
-                '700015', '700016', '700017',
-            )
-            else Decimal('100')
-        )
+        # Every fund grew 64 -> 100 (~15.9% a year), except the four that lag behind their group.
+        nav_2023_12_22 = Decimal('100') if spec.code in ('700005', '700006', '700014', '700018') else Decimal('64')
         db.add_all([
             NavHistory(scheme_id=scheme.id, date=date(2023, 1, 1), nav=Decimal('100')),
             NavHistory(scheme_id=scheme.id, date=date(2023, 12, 22), nav=nav_2023_12_22),
@@ -403,7 +393,7 @@ def build_universe(db) -> Universe:
         else:
             db.add(SchemeHolding(
                 batch_id=batch.id, isin='INE000D01001', instrument_name='AAA Corp Bond',
-                asset_type=AssetType.DEBT_CORP, pct_to_nav=Decimal('100'), market_value=Decimal('1'),
+                asset_type=AssetType.DEBT, pct_to_nav=Decimal('100'), market_value=Decimal('1'),
             ))
 
         if spec.exit_load_pct is not None:
@@ -806,23 +796,13 @@ def generate_50_screens(rng: random.Random) -> list[ScreenSpec]:
         expected_rows: list[ExpectedRow] = []
         sensitive_tokens: list[str] = []
 
-        # Sensitive PII lines (PAN, phone, account, card) at top/bottom on some screens
-        if idx % 4 == 0:
-            pan = f'ABCDE{1000 + idx}K'
-            sensitive_tokens.append(pan)
-            lines.append({'picture': 0, 'text': f'PAN {pan}', 'x': 10, 'y': 2, 'w': 140, 'h': 14, 'sure': True})
-        if idx % 4 == 1:
-            acct = f'1234567890{idx:02d}'
-            sensitive_tokens.append(acct)
-            lines.append({'picture': 0, 'text': f'Account {acct}', 'x': 10, 'y': 2, 'w': 180, 'h': 14, 'sure': True})
-        if idx % 4 == 2:
-            card = f'4111 2222 3333 {4400 + idx}'
-            sensitive_tokens.append(card)
-            lines.append({'picture': 0, 'text': card, 'x': 10, 'y': 2, 'w': 180, 'h': 14, 'sure': True})
-        if idx % 4 == 3:
-            phone = f'98765432{idx:02d}'
-            sensitive_tokens.append(phone)
-            lines.append({'picture': 0, 'text': f'Phone {phone}', 'x': 10, 'y': 2, 'w': 160, 'h': 14, 'sure': True})
+        # A private line above the headings, between two funds, or below the last one, with English and Hindi labels
+        kind = idx % 4
+        private_no = (f'ABCDE{1000 + idx}K', f'1234567890{idx:02d}', f'4111 2222 3333 {4400 + idx}', f'98765432{idx:02d}')[kind]
+        label = (('PAN', 'Account', '', 'Mob.'), ('पैन', 'खाता संख्या', 'कार्ड', 'मोबाइल'))[(idx // 4) % 2][kind]
+        sensitive_tokens.append(private_no)
+        private_y = (2, 82, 600)[(idx // 2) % 3 if not wrap_names else (0, 2)[(idx // 2) % 2]]
+        lines.append({'picture': 0, 'text': f'{label} {private_no}'.strip(), 'x': 10, 'y': private_y, 'w': 180, 'h': 14, 'sure': True})
 
         for pic in range(n_pics):
             y_cursor = 30

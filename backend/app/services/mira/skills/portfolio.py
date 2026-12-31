@@ -153,12 +153,10 @@ from uuid import UUID
 
 from pydantic import Field, field_validator
 
-from app.models.enums import Relationship
 from app.models.user import HouseholdMember
 from app.services.analytics.investment_withdrawal import compute_investment_withdrawal
 from app.services.home.allocation import load_allocation
 from app.services.home.benchmarks import load_cap_mix, recommend_benchmark, HOME_BENCHMARKS
-from app.services.mira.errors import MiraError
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.fund import TEXTS as FUND_TEXTS
 from app.services.mira.templates.overlap import TEXTS as OVERLAP_TEXTS
@@ -176,22 +174,7 @@ class PackIn(MemberIn):
         return value
 
 
-def pack_scope(ctx, q):
-    scope = scope_for(ctx, q)
-    people = [ctx.db.get(HouseholdMember, mid) for mid in scope.member_ids]
-    if q.member_id and people[0].relationship == Relationship.CHILD:
-        error = MiraError('not_found', ctx.language)
-        error.reason = 'guard.child'
-        raise error
-    people = [person for person in people if person.relationship != Relationship.CHILD]
-    if not people and scope.member_ids:
-        error = MiraError('not_found', ctx.language)
-        error.reason = 'guard.child'
-        raise error
-    ids = tuple(dict.fromkeys(person.id for person in people))
-    owner = people[0].name if len(people) == 1 else scope.member_name
-    return replace(scope, member_ids=ids, member_id=ids[0] if len(ids) == 1 else None,
-                   scope='member' if len(ids) == 1 else 'aggregate', member_name=owner)
+pack_scope = scope_for      # the same rule everywhere: adults only
 
 
 def figure(scope, key, value, unit='inr', period=None, as_of=None):

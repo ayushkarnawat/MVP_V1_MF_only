@@ -114,8 +114,8 @@ def test_suggestions(db_session) -> None:
             for p in real_picks:
                 if not p.reasons:
                     case_errors.append(f'pick {p.name} missing reasons')
-                if not isinstance(p.risks, tuple):
-                    case_errors.append(f'pick {p.name} missing risks tuple')
+                if not p.risks:
+                    case_errors.append(f'pick {p.name} has no risk')
 
                 if p.kind == 'fund':
                     if p.scheme_id in universe.unknown_cost_ids:

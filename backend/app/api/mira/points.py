@@ -57,7 +57,7 @@ def post_points(
         select(HouseholdMember)
         .where(
             HouseholdMember.user_id == user.id,
-            HouseholdMember.relationship != Relationship.CHILD,
+            HouseholdMember.relationship.is_distinct_from(Relationship.CHILD),
         )
         .order_by(HouseholdMember.created_at, HouseholdMember.id)
     ).all()

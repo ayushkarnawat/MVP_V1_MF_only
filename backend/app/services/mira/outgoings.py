@@ -11,6 +11,7 @@ from pydantic import Field, field_validator
 from sqlalchemy import select
 
 from app.models.assets import Asset, AssetLiability, LiabilityBalance, PropertyRecurringItem
+from app.models.enums import Relationship
 from app.models.mira import MiraOutgoing
 from app.models.user import HouseholdMember
 from app.services.admin import degraded
@@ -90,8 +91,12 @@ class Month:
 def _members(db, user, member_id, language):
     try:
         if member_id is not None:
-            return [require_member(db, user.id, UUID(str(member_id)))]
-        members = list(db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user.id)
+            member = require_member(db, user.id, UUID(str(member_id)))
+            if member.relationship == Relationship.CHILD:      # a child's money is not shown yet, here as in every answer
+                raise ValueError('child')
+            return [member]
+        members = list(db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user.id,
+                                                                HouseholdMember.relationship.is_distinct_from(Relationship.CHILD))
                                   .order_by(HouseholdMember.created_at, HouseholdMember.id)))
         return [require_member(db, user.id, member.id) for member in members]
     except (HTTPException, ValueError):

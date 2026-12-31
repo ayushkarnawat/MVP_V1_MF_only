@@ -259,7 +259,7 @@ def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...]) ->
                     scheme_id=None,
                     name=asset.name,
                     reasons=(Reason('suggest.reason.loan_rate', {'rate': percent(loan.rate_pct)}),),
-                    risks=(),
+                    risks=(Reason('suggest.risk.loan_money', {}),),
                     tax=None,
                     exit_load=None,
                     score=None,
@@ -268,6 +268,13 @@ def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...]) ->
                 loan.id,
             ))
     return picks
+
+
+def _fall_risk(row: ExploreFundMetrics) -> Reason:
+    """Every fund that is suggested says how far it has fallen before."""
+    if row.max_drawdown_3y is None:
+        return Reason('suggest.risk.fall_unknown', {})
+    return Reason('suggest.risk.fall', {'fall': percent(abs(row.max_drawdown_3y))})
 
 
 def pick_three_with_counts(
@@ -505,7 +512,7 @@ def pick_three_with_counts(
     scored_candidates: list[tuple[Decimal, bool, Decimal, ExploreFundMetrics, Pick]] = []
     for base_score, ter_val, row, _scheme, score_as_of in first_scored:
         overlap_pct = overlap_by_id.get(row.scheme_id)
-        risks: list[Reason] = []
+        risks: list[Reason] = [_fall_risk(row)]
         if overlap_pct is not None and overlap_pct > Decimal('30'):
             risks.append(Reason('suggest.risk.overlap', {'share': percent(overlap_pct)}))
         adj_score = base_score - _penalty(overlap_pct)       # only for the order: the person sees the fund's real score
@@ -528,7 +535,7 @@ def pick_three_with_counts(
     unscored_candidates: list[tuple[Decimal, Decimal, Decimal, ExploreFundMetrics, Pick]] = []
     for ter_val, neg_aum, vol, row, _scheme in first_unscored:
         overlap_pct = overlap_by_id.get(row.scheme_id)
-        risks = []
+        risks = [_fall_risk(row)]
         if overlap_pct is not None and overlap_pct > Decimal('30'):
             risks.append(Reason('suggest.risk.overlap', {'share': percent(overlap_pct)}))
         aum = -neg_aum

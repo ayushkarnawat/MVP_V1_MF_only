@@ -82,10 +82,17 @@ def _sibling_regular_nav(db, scheme_id: UUID, target_date: date) -> Decimal | No
 
 
 def _member_ids_for(ctx) -> list[UUID]:
-    if hasattr(ctx, 'member_ids') and ctx.member_ids:
-        return list(ctx.member_ids)
-    return list(ctx.db.scalars(select(HouseholdMember.id).where(
-        HouseholdMember.user_id == ctx.user.id, HouseholdMember.relationship != Relationship.CHILD)))
+    adults = list(ctx.db.scalars(select(HouseholdMember.id).where(
+        HouseholdMember.user_id == ctx.user.id, HouseholdMember.relationship.is_distinct_from(Relationship.CHILD))))
+    asked = getattr(ctx, 'member_ids', None)
+    if not asked:
+        return adults
+    chosen = [mid for mid in adults if mid in set(asked)]
+    if not chosen:
+        error = MiraError('not_found', ctx.language)
+        error.reason = 'guard.child'
+        raise error
+    return chosen
 
 
 def _plan_and_option(name: str, plan_type) -> str:

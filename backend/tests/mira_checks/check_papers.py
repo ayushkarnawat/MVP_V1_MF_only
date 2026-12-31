@@ -1,6 +1,8 @@
 """Check script for 150 made-up papers: kind, person, amounts, and secret masking."""
 from __future__ import annotations
 
+from decimal import Decimal
+
 from app.services.mira.jobs.papers import _masked_lines
 from app.services.mira.picture_rows import mask_sensitive_digits
 from app.services.mira.sorter import sort_paper
@@ -41,20 +43,17 @@ def test_papers(db_session):
                 )
                 continue
 
-            is_kind_question = res.place == 'question'
-            is_person_question = case.two_people_fit and matched_member_id is None
-
-            if is_kind_question or is_person_question:
-                asked_count += 1
-                continue
-
-            sorted_count += 1
-
             if res.kind != case.expected_kind:
                 failures.append(
                     f'case {case.index}: expected kind {case.expected_kind!r}, got {res.kind!r} (place={res.place})'
                 )
                 continue
+
+            if case.two_people_fit and matched_member_id is None:
+                asked_count += 1
+                continue
+
+            sorted_count += 1
 
             if case.two_people_fit and matched_member_id is not None:
                 failures.append(
@@ -71,7 +70,7 @@ def test_papers(db_session):
                     continue
 
             if case.expected_amount is not None:
-                if res.amount != case.expected_amount or res.amount_unsure != case.expected_amount_unsure:
+                if res.amount is None or Decimal(res.amount) != Decimal(case.expected_amount) or res.amount_unsure != case.expected_amount_unsure:
                     failures.append(
                         f'case {case.index} ({case.expected_kind}): expected amount ({case.expected_amount!r}, '
                         f'unsure={case.expected_amount_unsure}), got ({res.amount!r}, unsure={res.amount_unsure})'

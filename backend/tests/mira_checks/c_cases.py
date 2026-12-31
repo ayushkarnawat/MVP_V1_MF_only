@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
+from app.config import settings
+from app.models.app_settings import FeatureFlag
 from app.models.assets import (
     Asset,
     AssetCashFlow,
@@ -46,6 +48,7 @@ from app.models.tax import MemberTaxProfile, TaxRuleRow, TaxRuleStatus
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.mira.skills.base import SkillContext
+from app.services.settings import clear_settings_cache
 
 TODAY = date(2026, 12, 29)
 NOW = datetime(2026, 12, 29, 9, 0, tzinfo=timezone.utc)
@@ -80,6 +83,11 @@ def build_family(db) -> FamilyFixture:
     db.add_all([asha, vikram, meera, kabir])
     db.flush()
 
+    for key in ('gold', 'real_estate'):
+        db.add(FeatureFlag(key=key, environment=settings.environment, on=True, allow_list=[], approved_by='tester'))
+    db.flush()
+    clear_settings_cache()
+
     adults = (asha, vikram, meera)
     for member in adults:
         db.add(MemberTaxProfile(
@@ -99,14 +107,14 @@ def build_family(db) -> FamilyFixture:
             tax_class='equity_oriented', tax_year=tax_year, version_no=1, version_label='v1',
             effective_from=eff_from, effective_to=eff_to, long_term_after_months=12,
             stcg_rate=Decimal('0.20'), ltcg_rate=Decimal('0.125'), exemption_amount=Decimal('125000'),
-            cess=Decimal('0.04'), stt_rate=Decimal('0.00001'), stamp_duty_rate=Decimal('0.00005'),
+            surcharge_cap=Decimal('0.15'), cess=Decimal('0.04'), stt_rate=Decimal('0.00001'), stamp_duty_rate=Decimal('0.00005'),
             elss_lock_in_years=3, status=TaxRuleStatus.ACTIVE,
         ))
         db.add(TaxRuleRow(
             tax_class='specified', tax_year=tax_year, version_no=1, version_label='v1',
             effective_from=eff_from, effective_to=eff_to, long_term_after_months=None,
             stcg_rate=None, ltcg_rate=None, exemption_amount=None,
-            cess=Decimal('0.04'), stt_rate=Decimal('0'), stamp_duty_rate=Decimal('0.00005'),
+            surcharge_cap=Decimal('0.15'), cess=Decimal('0.04'), stt_rate=Decimal('0'), stamp_duty_rate=Decimal('0.00005'),
             status=TaxRuleStatus.ACTIVE,
         ))
         db.add(TaxRuleRow(
@@ -213,7 +221,7 @@ def build_family(db) -> FamilyFixture:
             db.add(BenchmarkIndexHistory(
                 index_name=bench.value,
                 date=on,
-                return_type=BenchmarkReturnType.PRICE,
+                return_type=BenchmarkReturnType.TRI,
                 value=base_b + Decimal(idx_d) * Decimal('120'),
             ))
 
@@ -325,6 +333,7 @@ def build_family(db) -> FamilyFixture:
     # Asha's folios:
     # 1. ELSS: purchased 2024-06-10 (long-term) + 2026-01-05 (turning long-term within 30 days of 2026-12-29!)
     f_asha_elss = add_folio(asha, 'elss', 'SYN601-ASHA', PlanType.DIRECT)
+    f_asha_elss.units_check, f_asha_elss.units_check_diff = 'differs', Decimal('1.500')    # one real gap for the folio health answer
     db.add_all([
         Transaction(folio_id=f_asha_elss.id, import_id=imports[asha.id].id, type=TransactionType.PURCHASE,
                     date=date(2024, 6, 10), amount=Decimal('10000.00'), units=Decimal('100.000'), nav=Decimal('100.00')),
@@ -468,6 +477,17 @@ def build_family(db) -> FamilyFixture:
         AssetCashFlow(asset_id=prop.id, flow_date=date(2022, 4, 1), kind='purchase',
                       amount=Decimal('4000000.00'), source='manual'),
         AssetValuation(asset_id=prop.id, as_of=TODAY, value=Decimal('5000000.00'), source='self'),
+    ])
+    # A plot whose value nobody has entered: Mira must say it is missing, not count it as zero
+    plot = Asset(
+        user_id=user.id, asset_class='real_estate', subtype='plot', name='Invented Plot',
+        status='active', acquired_on_precision='day', cost_basis_kind='purchase', entry_precision='exact', source='manual',
+    )
+    db.add(plot)
+    db.flush()
+    db.add_all([
+        PropertyDetail(asset_id=plot.id, type='plot', possession_status='ready', value_mode='fixed'),
+        AssetOwner(asset_id=plot.id, household_member_id=asha.id, share_pct=Decimal('100')),
     ])
     loan = AssetLiability(
         asset_id=prop.id, kind='home_loan', borrower_share_pct=Decimal('100'),

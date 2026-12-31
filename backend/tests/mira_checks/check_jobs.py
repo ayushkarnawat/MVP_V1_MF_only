@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 from sqlalchemy import func, select
 
+from app.api import reports as reports_api
 from app.config import settings
 from app.models.assets import Asset, AssetCashFlow, AssetOwner
 from app.models.contacts import Contact
@@ -21,6 +22,8 @@ from app.services.mira.jobs import report as report_mod
 from app.services.mira.jobs.recipe import Source
 from app.services.mira.jobs.say import today_ist
 from tests.mira_checks.a_cases import JobCase, build_family, dump_rows, format_failures, generate_job_cases, table_counts
+
+asked_reports: list[tuple[str, dict]] = []        # what the report page was really asked to make
 
 
 def _verify_created(db, user, family: dict, case: JobCase) -> str | None:
@@ -57,6 +60,8 @@ def _verify_created(db, user, family: dict, case: JobCase) -> str | None:
         if row is None:
             return f'expected member {name}, got None'
         rel = getattr(row.relationship, 'value', row.relationship)
+        if db.scalar(select(func.count()).select_from(HouseholdMember).where(HouseholdMember.user_id == user.id)) != len(family['members']) + 1:
+            return 'expected exactly one new member'
         if rel != case.expected_extra['relationship']:
             return f"expected relationship {case.expected_extra['relationship']}, got {rel}"
         return None
@@ -106,6 +111,14 @@ def _verify_created(db, user, family: dict, case: JobCase) -> str | None:
         return None
 
     if case.kind == 'report':
+        if len(asked_reports) != 1:
+            return f'expected 1 report, got {len(asked_reports)}'
+        kind, params = asked_reports[0]
+        person = params['for'] if kind == 'tax' else params['filter'].get('member_id')
+        if (kind, str(person)) != (case.expected_extra['report_kind'], str(exp_mid)):
+            return f'report mismatch: {kind} for {person}'
+        if 'FY26' in case.text and params['tax_year'] != '2025-26':
+            return f"expected the report of 2025-26, got {params['tax_year']}"
         return None
 
     return f'unknown kind {case.kind}'
@@ -192,9 +205,17 @@ def test_jobs(db_session):
         settings.export_lock_dir = tmp
         settings.export_job_dir = str(Path(tmp) / 'jobs')
         report_mod._dispatch_background = lambda *a, **kw: None
+        make_report = reports_api._create
+
+        def noted(db, user, kind, params):
+            asked_reports.append((kind, params))
+            return make_report(db, user, kind, params)
+
+        reports_api._create = noted
         try:
             for case in cases:
                 try:
+                    asked_reports.clear()
                     before_counts = table_counts(db_session)
                     before_rows = dump_rows(db_session)
                     before_jobs = int(db_session.scalar(select(func.count()).select_from(MiraJob)) or 0)
@@ -258,6 +279,7 @@ def test_jobs(db_session):
                     db_session.rollback()
                     failures.append(f'case {case.index} ({case.kind}/{case.lang}): raised {type(exc).__name__}: {exc}')
         finally:
+            reports_api._create = make_report
             settings.export_lock_dir = orig_lock_dir
             settings.export_job_dir = orig_job_dir
             report_mod._dispatch_background = orig_dispatch

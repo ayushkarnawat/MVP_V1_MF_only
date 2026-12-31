@@ -6,15 +6,15 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
 
 from sqlalchemy import func, select
 
 from app.db.base import Base
-from app.models.enums import Relationship, TaxRuleStatus
+from app.models.enums import Relationship
 from app.models.folio import Folio
+from app.models.journal import JournalNote
 from app.models.reference import Scheme, StockMaster
-from app.models.tax import TaxRuleRow
+from app.models.tax import TaxRuleRow, TaxRuleStatus
 from app.models.user import HouseholdMember, User
 from app.services.import_.crypto import encrypt_pan, hash_pan
 from app.services.vault.reading import Reading
@@ -125,15 +125,21 @@ def build_family(db_session) -> dict[str, Any]:
     }
 
 
+# Mira's own job tables, and the app's note of what to work out again: no data of the person's.
+_NOT_DATA = ('mira_jobs', 'mira_job_steps', 'analytics_recompute_status')
+
+
 def table_counts(db) -> dict[str, int]:
     """Count active rows across every domain table (excluding Mira job tables)."""
     counts: dict[str, int] = {}
     for table in Base.metadata.sorted_tables:
-        if table.name in ('mira_jobs', 'mira_job_steps'):
+        if table.name in _NOT_DATA:
             continue
         query = select(func.count()).select_from(table)
         if 'deleted_at' in table.c:
             query = query.where(table.c.deleted_at.is_(None))
+        if table.name == 'journal_note_links':      # an undone note keeps its links, as the Journal page's delete does
+            query = query.where(table.c.note_id.in_(select(JournalNote.id).where(JournalNote.deleted_at.is_(None))))
         counts[table.name] = int(db.scalar(query) or 0)
     return counts
 
@@ -142,11 +148,13 @@ def dump_rows(db) -> dict[str, list[dict[str, Any]]]:
     """Snapshot active rows field by field across every domain table."""
     snapshot: dict[str, list[dict[str, Any]]] = {}
     for table in Base.metadata.sorted_tables:
-        if table.name in ('mira_jobs', 'mira_job_steps'):
+        if table.name in _NOT_DATA:
             continue
         query = select(table)
         if 'deleted_at' in table.c:
             query = query.where(table.c.deleted_at.is_(None))
+        if table.name == 'journal_note_links':
+            query = query.where(table.c.note_id.in_(select(JournalNote.id).where(JournalNote.deleted_at.is_(None))))
         rows = [dict(row) for row in db.execute(query).mappings()]
         rows.sort(key=lambda r: str(r))
         snapshot[table.name] = rows
@@ -254,7 +262,7 @@ def generate_job_cases(today: date) -> list[JobCase]:
 
             elif kind == 'member':
                 rel_key, en_w, hi_w, hg_w = rng.choice(rel_choices)
-                new_name = f'Kiran{idx}'
+                new_name = 'Kiran ' + chr(65 + i)
                 if lang == 'en':
                     text = f'add family member {en_w}'
                 elif lang == 'hi':

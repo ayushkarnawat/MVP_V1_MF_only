@@ -179,7 +179,7 @@ def test_orders(db_session):
     for idx in range(50):
         case_num = 11 + idx
         lang = rng.choice(('en', 'hi'))
-        user, _, _, _ = families[lang]
+        user, asha, vikram, _ = families[lang]
         scenario = scenarios[idx % len(scenarios)]
         use_hindi_digits = (idx % 4 == 3)
         label_after = (idx % 2 == 1)
@@ -221,7 +221,7 @@ def test_orders(db_session):
             u = rng.choice((10, 20, 25))
             expected_units = Decimal(u)
             action_line = rng.choice(('Redeem', 'Withdraw'))
-            fund_line = large_cap.name
+            fund_line = expected_fund = large_cap.name
             val_lines = [f'{fmt_num(u)} units' if label_after else f'Units to redeem: {fmt_num(u)}']
             folio_line = 'Folio 40002222'
         elif scenario == 'sip_heavy':
@@ -229,7 +229,7 @@ def test_orders(db_session):
             amt = rng.choice((3000, 5000))
             expected_amount = Decimal(amt)
             action_line = rng.choice(('Start SIP', 'SIP', 'एसआईपी'))
-            fund_line = large_cap.name
+            fund_line = expected_fund = large_cap.name
             val_lines = [f'SIP amount ₹{fmt_num(amt)}']
             folio_line = 'Every 5th of month'
             expected_mark = 'q'
@@ -238,7 +238,7 @@ def test_orders(db_session):
             u = rng.choice((10, 15))
             expected_units = Decimal(u)
             action_line = 'Switch Out'
-            fund_line = large_cap.name
+            fund_line = expected_fund = large_cap.name
             val_lines = [f'{fmt_num(u)} यूनिट' if label_after else f'Units: {fmt_num(u)}']
             folio_line = 'Folio 40002222'
         elif scenario == 'regular_warn':
@@ -351,6 +351,14 @@ def test_orders(db_session):
             unit_f = _field(sheet, 'units')
             if not unit_f or Decimal(unit_f.value) != expected_units or unit_f.unsure:
                 errs.append(f'units expected {expected_units}, got {unit_f}')
+        owner = {'sell_amount': ('30001111', vikram.name), 'sell_units': ('40002222', asha.name),
+                 'switch_out': ('40002222', asha.name), 'over_units': ('40002222', asha.name)}.get(scenario)
+        if owner:
+            fol_f, person_f = _field(sheet, 'folio'), _field(sheet, 'person')
+            if not fol_f or fol_f.unsure or not (fol_f.value or '').endswith(owner[0][-4:]):
+                errs.append(f'folio expected to end in {owner[0][-4:]}, got {fol_f}')
+            if not person_f or person_f.unsure or person_f.value != owner[1]:
+                errs.append(f'person expected {owner[1]}, got {person_f}')
         if expected_folio_unsure:
             fol_f = _field(sheet, 'folio')
             if not fol_f or not fol_f.unsure:

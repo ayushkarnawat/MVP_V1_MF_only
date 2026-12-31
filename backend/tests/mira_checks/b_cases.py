@@ -11,6 +11,7 @@ from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.transaction_import import TransactionImport
 from app.models.user import HouseholdMember, User
+from app.services.explore.normalise import search_key
 from app.services.mira.schemas import Lang
 from app.services.mira.status import set_preferences
 
@@ -63,6 +64,7 @@ def make_scheme(
         sebi_category=sebi_category,
         plan_type=plan_type,
         family_key=family_key,
+        search_key=search_key(name, amc_name),        # as the fund list stores it
     )
     db.add(scheme)
     db.flush()

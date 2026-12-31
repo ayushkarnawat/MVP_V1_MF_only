@@ -714,3 +714,13 @@ def test_the_bank_day_button_is_understood_as_a_reminder():
     from app.services.mira.jobs.say import _clean_reminder_title
     assert _clean_reminder_title('Remind me on 3 January 2027 that ₹65,300 leaves on 5 January 2027') == '₹65,300 leaves on 5 January 2027'
     assert _clean_reminder_title('3 जनवरी 2027 को याद दिलाना कि 5 जनवरी 2027 को ₹65,300 जाएँगे') == '5 जनवरी 2027 को ₹65,300 जाएँगे'
+
+
+@pytest.mark.parametrize('sentence', [
+    'Dawn Equity ko watchlist me daal do', 'Dawn Equity watchlist mein jod do', 'Dawn Equity को वॉचलिस्ट में डाल दो',
+    'Dawn Equity को वॉचलिस्ट में शामिल करें', 'Dawn Equity को वॉचलिस्ट में डालिए', 'Dawn Equity को वॉचलिस्ट में जोड़ दीजिए', 'add Dawn Equity to my watchlist',
+])
+def test_watchlist_sentences_find_the_fund(funds, sentence):
+    db, user, _, _ = funds
+    draft = read_request(sentence, _ctx(db, user, today=date(2026, 12, 30)))
+    assert draft['kind'] == 'watchlist' and db.get(Scheme, UUID(str(draft['scheme_id']))).name.startswith('Dawn Equity')

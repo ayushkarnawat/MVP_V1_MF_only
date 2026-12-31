@@ -10,6 +10,7 @@ from app.models.assets import Asset, AssetLiability, AssetOwner, LiabilityBalanc
 from app.models.enums import Relationship, TransactionType
 from app.models.transaction import Transaction
 from app.services.mira import outgoings
+from app.services.mira.errors import MiraError
 from b_cases import SEED, add_holding, format_failures, make_member, make_scheme, make_user
 
 
@@ -98,10 +99,14 @@ def test_months(db_session, monkeypatch):
         if child is not None:
             child_sip_amt = Decimal('1500.00')
             _build_sip_history(db_session, child, scheme, f'FOL-{idx}-C', child_sip_amt, 10, date(2026, 12, 31))
-            outgoings.add(db_session, user, outgoings.OutgoingIn(
-                label='Child class fee', amount=Decimal('800.00'), frequency='monthly',
-                next_date=date(target.year, target.month, 12), member_id=child.id, confirmed=True,
-            ))
+            try:
+                outgoings.add(db_session, user, outgoings.OutgoingIn(
+                    label='Child class fee', amount=Decimal('800.00'), frequency='monthly',
+                    next_date=date(target.year, target.month, 12), member_id=child.id, confirmed=True,
+                ))
+                failures.append(f'case {idx + 1}: a payment was saved for a child')
+            except MiraError:
+                pass
 
         # 3. Real estate asset with active loan, closed loan, and insurance
         if idx % 3 != 2:
@@ -134,7 +139,7 @@ def test_months(db_session, monkeypatch):
 
             # Zero-balance loan -> must NOT count
             zero_loan = AssetLiability(
-                asset_id=asset.id, kind='other',
+                asset_id=asset.id, kind='lap',
                 start_date=date(2025, 1, 6), emi=Decimal('3200.00'), tenure_months=60,
             )
             db_session.add(zero_loan)
