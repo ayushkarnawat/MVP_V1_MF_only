@@ -13,7 +13,7 @@ from app.services.mira.advice_rules import is_advice
 from app.services.mira.errors import MiraError
 from app.services.mira.followups import carry_over
 from app.services.mira.guards import distress, pressure
-from app.services.mira.patterns import KEYS, matching_keys
+from app.services.mira.patterns import KEYS, matching_keys, match_pattern
 from app.services.mira.redact import redact
 from app.services.mira.resolve import _ALSO_WORDS, Facts, Slots, find_funds, read_amounts, read_people, read_periods, unread_amount_number
 from app.services.mira.schemas import Ask, Lang, Option, TurnIn
@@ -56,6 +56,15 @@ def _language(text: str, fallback: Lang) -> Lang:
 def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | None = None) -> Understood:
     text = redact(turn_in.text)
     language = _language(text, turn_in.language)
+    pattern_text = re.sub(r'(?<!portfolio )\ballocation\b', 'portfolio allocation', text, flags=re.I)
+    pattern_text = re.sub(r'\brisk of\b', 'fund risk of', pattern_text, flags=re.I)
+    current_key = match_pattern(pattern_text)
+    if current_key:
+        slots = replace(slots, skill_key=current_key,
+                        period=slots.period if re.match(r'\s*(?:and|aur|और)\b', text, re.I) else None)
+    family_chip = any(c.kind == 'person' and c.key == 'family' for c in turn_in.chips or [])
+    if family_chip:
+        slots = replace(slots, member_id=None)
     def result(route, key=None, **kwargs):
         return Understood(route, key, replace(slots, skill_key=key or slots.skill_key),
                           language=language, question=text, **kwargs)
@@ -78,16 +87,19 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
     except (HTTPException, MiraError):
         raise MiraError('not_found', language) from None
     facts = Facts(tuple(read_amounts(text)), tuple(read_periods(text, ctx.today)), tuple(people))
+    if not current_key and not re.match(r'\s*(?:and|aur|और)\b', text, re.I) and not (
+            len(text.split()) <= 4 and (facts.periods or facts.people)):
+        slots = replace(slots, period=None)
     fund_chips = [c for c in turn_in.chips or [] if c.kind == 'fund']
     if fund_chips:
         slots = replace(slots, fund_id=fund_chips[0].key)
-    person_chips = [c for c in turn_in.chips or [] if c.kind == 'person']
+    person_chips = [c for c in turn_in.chips or [] if c.kind == 'person' and c.key != 'family']
     reset = re.search(r'\b(?:my|mine|my own|mera|meri|mere|family|everyone|sabka|parivar)\b|परिवार|मेरा|मेरी|सबका', text, re.I)
     family = re.search(r'\b(?:family|everyone|sabka|parivar)\b|परिवार|सबका', text, re.I)
-    if reset and not people:
+    if reset and not people and not family_chip:
         own = next((m for m in members if getattr(m.relationship, 'value', m.relationship) == 'self'), None)
         slots = replace(slots, member_id=None if family else own.id if own else None)
-    requested = None if reset or people else person_chips[0].key if person_chips else turn_in.page.member_id
+    requested = None if family_chip or reset or people else person_chips[0].key if person_chips else turn_in.page.member_id
     if not requested and slots.member_id and not people:
         requested = str(slots.member_id)
     if requested:
@@ -122,7 +134,7 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
         slots = replace(slots, period=None)
         return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.year'][language][0]))
     # A member called Sona is not a question about gold.
-    match_text = text
+    match_text = pattern_text
     for person in people:
         if person.name.split()[0].casefold() in _ALSO_WORDS:
             match_text = re.sub(r'(?<!\w)' + re.escape(person.name.split()[0]) + r"(?:['’]s)?(?!\w)", ' ', match_text, flags=re.I)
@@ -178,12 +190,16 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
         try:
             choices = [(k, p) for k, p in classifier.top3(text)[:3] if k in KEYS and 0 <= p <= 1]
             choices.sort(key=lambda row: -row[1])
-            if choices and choices[0][1] >= .9 and (len(choices) == 1 or choices[0][1] - choices[1][1] >= .2):
+            if choices and choices[0][1] >= .95:
                 return result('checker', choices[0][0])
             keys = [k for k, _ in choices]
             picked = classifier.pick(text, keys)
             if picked in keys:
-                return result('model', picked)
+                if choices[0][0] == picked and choices[0][1] >= .6:
+                    return result('model', picked)
+                from app.services.mira.skill_prompt import _option
+                return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.did_you_mean'][language][0]),
+                    options=(_option(picked, language), Option(key='ask.which', label=TEXTS['ask.which'][language][0])))
             if picked is not None:
                 record_degraded('mira', 'classifier_invalid', 'understand', 'Classifier returned an unsupported choice')
         except Exception:
