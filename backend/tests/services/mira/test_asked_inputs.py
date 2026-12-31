@@ -162,3 +162,29 @@ def test_every_value_is_accepted_by_its_skill(lane):
     for key, text in (('explore.filter', 'low risk flexi cap funds'), ('explore.compare', 'Compare Zebra Flexi Cap and Quokka Bluechip'), ('explain.term', 'What is NAV?'),
                       ('explain.why_moved', 'Why did Zebra Technology fall?'), ('explore.holds_stock', 'Which funds hold Infosys?'), ('explain.app_help', 'Open the Vault')):
         ENTRIES[key].inputs.model_validate(lane.read(key, text).values)
+
+
+def test_a_fund_we_do_not_know_is_not_the_fund_on_the_page(lane):
+    page = lane.ids['Zebra Flexi Cap']
+    assert lane.read('explore.similar', 'funds similar to zeta midway', page_fund=page).ask == 'ask.which_fund'
+    assert lane.read('explore.similar', 'funds similar to this one', page_fund=page).values
+    assert lane.read('explore.similar', 'similar funds', page_fund=page).values
+    assert lane.read('explain.why_moved', 'Did my Zeta SIP go through?', page_fund=page).ask == 'ask.which_fund'
+
+
+def test_whose_money_it_is_stays_out_of_the_name(lane):
+    from sqlalchemy import select
+    from app.models.user import HouseholdMember
+    member = lane.ctx.db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == lane.ctx.user.id)).first()
+    member.name = 'Bela Reliance'
+    lane.ctx.db.flush()
+    assert lane.read('records.vault', "Find Bela's PAN card in vault").values == {'text': 'PAN card'}
+    assert lane.read('overlap.stock', "How much of Bela's money is in Infosys?").values == lane.read('overlap.stock', 'How much money is in Infosys?').values
+    # The family name is a company here.
+    assert 'reliance power' in str(lane.read('overlap.stock', 'How much money is in Reliance Power?').values)
+
+
+@pytest.mark.parametrize('text', ['no', 'leave it', 'rehne do', 'thank you', 'No thanks.', 'नहीं', 'रहने दो'])
+def test_letting_go_is_no_answer(text):
+    from app.services.mira.asked_inputs import completes
+    assert not completes(text) and completes('Nova Flexi Cap')

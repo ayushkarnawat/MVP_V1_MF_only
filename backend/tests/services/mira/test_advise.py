@@ -146,10 +146,16 @@ def test_a_sorted_list_says_by_what_and_its_buttons_come_back(db_session, monkey
     assert [r.label for r in rows] == ['1. Cedar', '2. Orbit'] and '58.0%' in rows[0].sub and rows[1].sub == say('look.sort.held', language)
     pills = next(b for b in answer.blocks if b.type == 'next' and b.style == 'pills').items
     assert [mod.sort_request(ctx, p.do.text) for p in pills] == [(category, 'cost'), (category, 'smaller_falls')]
+    assert [(o['label'], o['key']) for o in answer.options] == [(p.do.text, [category, by]) for p, by in zip(pills, ('cost', 'smaller_falls'))]
+    default = mod.sorted_answer(ctx, category, 'return_5y')
+    assert guard_blocks(default.blocks) and say('look.order.return_5y', language) in texts(default)
 
 
 @pytest.mark.parametrize('text', ['top funds in my portfolio', 'my cheapest large cap fund', 'large cap funds', 'top sectors',
-                                  'Which of our large cap funds has the highest return?', 'What is a large cap fund?'])
+                                  'Which of our large cap funds has the highest return?', 'What is a large cap fund?',
+                                  'What are the 5 year returns of Orbit Large Cap Fund?', 'What are the top holdings of Orbit Large Cap Fund?',
+                                  "What are Bela's 5 year returns in large cap funds?", 'Is the expense ratio low for Orbit Large Cap Fund? How cheap is this fund?',
+                                  'top large cap funds to buy now', 'top sector in large cap funds'])
 def test_questions_about_own_money_are_not_a_sorted_list(db_session, text):
     user, member = _make_family(db_session, '+919000000609')
     _add_fund(db_session, code='600007', name='Cedar Large Cap', category='Equity Scheme - Large Cap Fund', cat_raw='Equity Scheme - Large Cap Fund')
@@ -157,11 +163,20 @@ def test_questions_about_own_money_are_not_a_sorted_list(db_session, text):
 
 
 def test_only_open_questions_look_around():
-    assert all(mod.looks_around(t) for t in ('What needs my attention?', 'Anything worth a look?', 'मुझे किस पर ध्यान देना चाहिए?'))
-    assert not any(mod.looks_around(t) for t in ('Look at Nova fund', 'Show my SIPs', 'Look at ₹5,000'))
+    assert all(mod.looks_around(t) for t in ('What needs my attention?', 'Anything worth a look?', 'What should I look at?', 'kis par dhyan dena chahiye?', 'मुझे किस पर ध्यान देना चाहिए?'))
+    assert not any(mod.looks_around(t) for t in ('Look at Nova fund', 'Show my SIPs', 'Look at ₹5,000', 'Look at my nominees',
+                   'Which stocks stand out in my holdings?', 'When did I last look at this', 'Mera dhyan SIP date par hai, kab hai'))
 
 
 @pytest.mark.parametrize('text,value', [('invest 10000 now', 10000), ('1,50,000 for a fund', 150000), ('from 2027 on', None),
                                         ('for 120 months', None), ('₹5 lakh', 500000), ('12.5% more', None)])
 def test_a_bare_number_is_money_but_a_year_is_not(text, value):
     assert mod._amount(text) == value
+
+
+@pytest.mark.parametrize('text', ['top 3 large cap funds?', 'Show me the cheapest large cap funds', 'which large cap fund has the lowest expense ratio?',
+                                  'सबसे सस्ते लार्ज कैप फंड दिखाओ', 'sabse saste large cap fund kaun se hain'])
+def test_plain_wishes_for_a_list_are_understood(db_session, text):
+    user, member = _make_family(db_session, '+919000000610')
+    _add_fund(db_session, code='600008', name='Cedar Large Cap', category='Equity Scheme - Large Cap Fund', cat_raw='Equity Scheme - Large Cap Fund')
+    assert mod.sort_request(ctx_for(db_session, user, member), text)

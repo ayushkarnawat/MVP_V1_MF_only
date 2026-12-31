@@ -440,6 +440,13 @@ def _sheet_version(db: Session, user: User) -> str:
         select(func.count(MiraWorldEvent.id), func.max(MiraWorldEvent.starts_at))
     ).one()
 
+    people = db.execute(select(HouseholdMember.id, HouseholdMember.name, HouseholdMember.relationship)
+                        .where(HouseholdMember.user_id == user.id).order_by(HouseholdMember.id)).all()
+    amounts = db.execute(select(func.sum(Transaction.amount), func.sum(Transaction.units))
+                         .join(Folio, Folio.id == Transaction.folio_id)
+                         .join(HouseholdMember, HouseholdMember.id == Folio.household_member_id)
+                         .where(HouseholdMember.user_id == user.id)).one()
+
     status = load_status(db, user)
     consent_sig = ','.join(f'{k}:{bool(v)}' for k, v in sorted(status.consent.items()))
     packs_off = ','.join(sorted(str(p) for p in get_setting(db, 'mira.packs_off', [])))
@@ -456,6 +463,8 @@ def _sheet_version(db: Session, user: User) -> str:
         status.enabled,
         consent_sig,
         packs_off,
+        [tuple(row) for row in people],
+        tuple(amounts),
         today.isoformat(),
     )
     raw = '|'.join(str(part or '') for part in parts)
@@ -648,9 +657,9 @@ def answer_sheet(db: Session, user: User, sheet: FactSheet, results: Sequence, m
     funds = list(sheet.funds)
     own = [fact for result in results for fact in
            _facts_from_result(result, language, adults, display_names, sheet.child_names, sheet.surnames, funds)][:MAX_FACTS]
-    owner = display_names.get(member_id)
+    owner = display_names.get(UUID(str(member_id))) if member_id else None      # a child has none: nobody else's lines then
     rest = [fact for fact in sheet.facts if fact.text not in {f.text for f in own} and (
-        owner is None or fact.owner == owner or fact.key in ('goal', 'limit', 'world.event'))]
+        member_id is None or (owner and fact.owner == owner) or fact.key in ('goal', 'limit', 'world.event'))]
     figures = tuple(dict.fromkeys(fig for fact in own for fig, kind in zip(fact.figures, fact.kinds) if kind != 'date'))
     return replace(sheet, facts=tuple([*own, *rest][:MAX_FACTS]), funds=tuple(funds)), figures
 

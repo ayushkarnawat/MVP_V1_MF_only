@@ -26,6 +26,7 @@ from app.services.dashboard.member_details import require_member
 from app.services.import_.crypto import encrypt_bytes
 from app.services.mira import guards, memory, threads, where
 from app.services.mira import advise as advice_answers
+from app.services.mira.advice_rules import is_advice
 from app.services.mira.asked_inputs import completes, read_inputs
 from app.services.mira.compose import compose
 from app.services.mira.errors import MiraError
@@ -301,6 +302,8 @@ def _reply_to_ask(ctx, body, slots, pending):
                 except (ValueError, HTTPException):
                     raise MiraError('not_found', language) from None
                 slots = replace(slots, member_id=UUID(value))
+        elif kind == 'sort':
+            return Understood('button', advice_answers.SORT, slots, language=language, question=text, inputs={'sort': value})
         elif kind == 'said':
             return Understood('button', advice_answers.SAID, slots, language=language, question=text, inputs={'rows': value})
         elif kind == 'input':             # the thread is ours: what the button stands for was written by read_inputs
@@ -328,7 +331,8 @@ def _reply_to_ask(ctx, body, slots, pending):
             return None
         slots = replace(slots, period=periods[0])
     elif pending['key'] in ('ask.which_fund', 'ask.which_funds', 'ask.which_company', 'ask.which_category', 'ask.which_term',
-                            'ask.which_paper') and slots.skill_key and completes(said):
+                            'ask.which_paper') and slots.skill_key and completes(said) and (
+                                slots.skill_key in advice_answers.KEYS or not is_advice(said)):
         slots = replace(slots, fund_id=None)      # read_inputs looks the words up and asks again when it finds nothing
     else:
         return None
@@ -524,7 +528,9 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             understood = _choices(understand(ctx, body, slots), body)
         asks_advice = understood.wants_advice or understood.skill_key in advice_answers.KEYS
         # Explore's own order is a fact, so "best large cap funds" gets the list and no pick.
-        listed = None if replied else advice_answers.sort_request(ctx, body.text)
+        listed = (understood.inputs['sort'] if understood.skill_key == advice_answers.SORT else
+                  None if replied else advice_answers.sort_request(ctx, body.text))
+        whom = None if replied else advice_answers.asked_person(ctx, body.text)
         around = not replied and advice_answers.looks_around(body.text) and not understood.skill_key
         names = tuple(m.name for m in ctx.members)
         db.close()
@@ -551,11 +557,21 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                 advice = advice_answers.Advice(advice_answers.said_rows(understood.inputs['rows']), test_version=True)
             else:
                 scope = next((c.key for c in body.chips or [] if c.kind == 'person' and c.key != 'family'), body.page.member_id)
-                if scope and not any(c.kind == 'person' and c.key == 'family' for c in body.chips or []):
-                    person = next(m for m in db.scalars(select(HouseholdMember).where(HouseholdMember.id == UUID(scope))))
+                if any(c.kind == 'person' and c.key == 'family' for c in body.chips or []):
+                    scope = None
+                scope = understood.slots.member_id if replied else whom or scope      # a name in the question wins
+                if scope and not str(scope).startswith('guard.'):
+                    person = db.get(HouseholdMember, UUID(str(scope)))
                     ctx = replace(ctx, member_ids=[person.id], member_label=person.name)
+                    understood = replace(understood, slots=replace(understood.slots, member_id=person.id))
+                elif not replied:
+                    understood = replace(understood, slots=replace(understood.slots, member_id=None))
                 keep = understood.skill_key if understood.skill_key in advice_answers.KEYS else None
                 advice = advice_answers.advise(ctx, body.text, body.page, understood.slots, keep=keep, inputs=understood.inputs)
+                if advice and whom in ('guard.other_person', 'guard.child'):
+                    db.rollback()             # a pick that nobody sees is not kept
+                    user = db.get(User, user_id)
+                    advice = advice_answers.Advice([_sentence(whom, turn.language)])
             if advice is None and (around or not understood.wants_advice):
                 understood = replace(understood, wants_advice=True, ask=None, skill_key=None)
         if advice:

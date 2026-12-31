@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from app.models.reference import ExploreFundMetrics, Scheme, StockMaster
+from app.models.user import HouseholdMember
 from app.services.explore.lists import key_for
 from app.services.mira.own_limits import _SECTOR_WORDS
 from app.services.mira.patterns import matching_keys
@@ -92,6 +93,21 @@ def _two_funds(ctx, entry, text, page, slots):
 
 # --- One fund -----------------------------------------------------------------------------------------------------
 
+_POINTS = _any(r'this|it|its|that|same|yeh|ye|is fund|isk[aei]|isi|यह|ये|इस|इसक[ाेी]|इसी')
+
+
+def _looks_named(text: str, words: str) -> bool:
+    """"similar to zeta midway" or "my Zeta SIP" name a fund, even one we do not know. "Did my SIP go through" does not."""
+    said = text.strip()
+    for word in words.split():
+        at = r'(?<![\w\u0900-\u097f])' + re.escape(word) + r'(?![\w\u0900-\u097f])'
+        if re.search(r'(?<![\w])(?:to|like|than|of) (?:the )?' + at, said, re.I) or re.search(at + r'(?: \S+){0,2} (?:jais[aei]|जैस[ाेी])', said, re.I):
+            return True
+        if word[0].isupper() and not word.isupper() and any(m.start() > 0 for m in re.finditer(at, said)):
+            return True
+    return False
+
+
 def _one_fund(ctx, name, text, page, slots, extra=()):
     if slots.fund_id:
         return Asked({name: slots.fund_id})
@@ -100,6 +116,8 @@ def _one_fund(ctx, name, text, page, slots, extra=()):
         match = find_funds(ctx.db, ctx.user, words)
         if match.kind == 'one':
             return Asked({name: match.options[0].key})
+        if match.kind == 'none' and not _POINTS.search(text) and _looks_named(text, words):      # not the fund on the page
+            return Asked(ask='ask.which_fund')
         if match.kind == 'choose':
             return Asked(ask='ask.which_fund', options=tuple(({name: o.key}, o.label) for o in match.options[:3]))
     return Asked({name: page.scheme_id}) if page.scheme_id else Asked(ask='ask.which_fund')
@@ -282,9 +300,23 @@ def _with(asked: Asked, **values) -> Asked:
                  tuple(({**option, **values}, label) for option, label in asked.options))
 
 
+def _without_people(ctx, text: str) -> str:
+    """"How much of Bela's money is in Infosys": whose it is stands in the slots, and is no part of the company's name."""
+    names = list(ctx.db.scalars(select(HouseholdMember.name).where(HouseholdMember.user_id == ctx.user.id)))
+    whole = sorted({part for name in names for part in (name, name.split()[0])}, key=len, reverse=True)
+    # A family name may be a company's too ("Bajaj Finance"), so it goes only when it owns something.
+    owning = sorted({part for name in names for part in name.split()}, key=len, reverse=True)
+    if not whole:
+        return text
+    words = '(?:' + '|'.join(map(re.escape, whole)) + ")(?:['’]s)?|(?:" + '|'.join(map(re.escape, owning)) + ")['’]s"
+    return re.sub(r'(?<![\w\u0900-\u097f])(?:' + words + r')(?![\w\u0900-\u097f])', ' ', text, flags=re.I)
+
+
 def read_inputs(ctx, entry, text, page, slots) -> Asked:
     """The values `entry` needs from this question, or what to ask first."""
     key = entry.key
+    if key in ('overlap.stock', 'explore.holds_stock', 'records.journal', 'records.vault'):
+        text = _without_people(ctx, text)
     if key in ('overlap.two_funds', 'explore.compare'):
         return _two_funds(ctx, entry, text, page, slots)
     if key == 'explain.why_moved':
@@ -331,8 +363,12 @@ def read_inputs(ctx, entry, text, page, slots) -> Asked:
     return Asked()
 
 
+_LET_GO = re.compile(r"^\s*(?:no|nope|nah|none|nothing|never ?mind|leave it|forget it|skip|stop|cancel|ok(?:ay)?|thanks?|thank you|nahi|nahin|rehne do|chhodo|chodo|"
+                     r"kuch nahi|shukriya|dhanyavaad|dhanyavad|नहीं|रहने दो|रहने दीजिए|छोड़ो|छोड़िए|कुछ नहीं|शुक्रिया|धन्यवाद)(?![\w\u0900-\u097f])[\s.!।]*(?:it|thanks?|thank you|you|please|so much)?[\s.!।]*$", re.I)
+
+
 def completes(text: str) -> bool:
     """A short reply such as "Infosys" answers what Mira asked; a new question does not."""
-    return (len(text.split()) <= 6 and not text.rstrip().endswith('?') and not matching_keys(text) and not re.match(
+    return (len(text.split()) <= 6 and not _LET_GO.search(text) and not text.rstrip().endswith('?') and not matching_keys(text) and not re.match(
         r'\s*(?:what|how|why|show|which|who|when|where|is|are|do|does|did|can|could|should|tell|explain|find|compare|my|'
         r'kya|kitn[aie]|kaise|kyun|kab|kaun|kahan|mera|meri|mere|क्या|कितन[ाीे]|कैसे|क्यों|कब|कौन|कहाँ|मेरा|मेरी|मेरे)(?![\w\u0900-\u097f])', text, re.I))

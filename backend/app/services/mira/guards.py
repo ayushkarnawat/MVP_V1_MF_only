@@ -39,7 +39,9 @@ def guard(text: str, *, allowed: Suggestion | None) -> bool:
 
 
 def guard_blocks(blocks: list[Block], *, allowed: Suggestion | None = None) -> bool:
-    fixed = {text for row in COMMON.values() for versions in row.values() for text in versions}
+    # Approved sentences without a slot are the owner's own words, such as "past returns give no guarantee" in Hindi.
+    fixed = {text for row in (*COMMON.values(), *sentences().values()) for versions in row.values() for text in versions if '{' not in text}
+    fixed |= {text for row in COMMON.values() for versions in row.values() for text in versions}
     return all(block.text in fixed or guard(block.text, allowed=allowed)
                for block in blocks if block.type in ('sentence', 'missing'))
 

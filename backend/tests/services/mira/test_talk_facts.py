@@ -358,3 +358,28 @@ def test_new_data_refreshes_the_sheet(db_session):
     ))
     db_session.commit()
     assert fresh(db_session, user, sheet3) is False
+
+
+def test_a_changed_person_or_amount_refreshes_the_sheet(db_session):
+    user, member, _ = _seed_family(db_session)
+    sheet = facts_at_login(db_session, user)
+    member.name = 'Invented Renamed'
+    db_session.commit()
+    assert fresh(db_session, user, sheet) is False
+    sheet = facts_at_login(db_session, user)
+    paid = db_session.scalars(select(Transaction).join(Folio).where(Folio.household_member_id == member.id)).first()
+    paid.amount += Decimal('5')
+    db_session.commit()
+    assert fresh(db_session, user, sheet) is False
+
+
+def test_a_question_about_a_child_never_brings_the_adults_lines(db_session):
+    from app.services.mira.talk.facts import answer_sheet
+    user, member, _ = _seed_family(db_session)
+    sheet = facts_at_login(db_session, user)
+    child = db_session.scalars(select(HouseholdMember).where(HouseholdMember.relationship == Relationship.CHILD)).one()
+    about_child, _ = answer_sheet(db_session, user, sheet, [], child.id, 'en')
+    assert {f.key for f in about_child.facts} <= {'goal', 'limit', 'world.event'}
+    for member_id in (member.id, str(member.id)):
+        own, _ = answer_sheet(db_session, user, sheet, [], member_id, 'en')
+        assert any(f.key not in ('goal', 'limit', 'world.event') for f in own.facts)

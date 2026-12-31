@@ -8,23 +8,27 @@ from uuid import UUID
 
 from sqlalchemy import select
 
+from app.models.enums import Relationship
 from app.models.reference import ExploreFundMetrics
 from app.services.mira.advice_rules import is_advice
-from app.services.mira.asked_inputs import _any, _category, _one_fund
+from app.services.mira.asked_inputs import _SPOKEN, _any, _category, _one_fund
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day, show
-from app.services.mira.resolve import Slots, read_amounts
+from app.services.mira.resolve import Person, Slots, read_amounts, read_people
 from app.services.mira.schemas import Ask, Block, Next, NextBlock, React, Row, RowsBlock, SentenceBlock
 from app.services.mira.status import flag_enabled
 from app.services.mira.suggest_buy import pick_three
 from app.services.mira.suggest_stop import should_stop
 from app.services.mira.templates import say
+from app.services.mira.text import fold
 from app.services.mira.worth_a_look import sort_list, worth_a_look
 
-BUY, STOP, SAID = 'suggest.buy', 'suggest.stop', 'suggest.said'
+BUY, STOP, SAID, SORT = 'suggest.buy', 'suggest.stop', 'suggest.said', 'look.sort'
 KEYS = (BUY, STOP, SAID)      # kept in the thread while Mira waits for an amount or a fund; no skills
 
-_LOOK = _any(r'worth (?:a|another) look|look at|look into|pay attention|need(?:s)? (?:my |our )?attention|stand(?:s)? out|dhyan|ध्यान')
+_LOOK = _any(r'what (?:should|do|can|must|else should) (?:i|we) (?:look (?:at|into)|pay attention to|keep an eye on)|what (?:needs?|deserves?) (?:my |our )?attention|'
+             r'(?:anything|something|what is|what\'s) worth (?:a |another )?look(?:ing at)?|(?:anything|does anything|what) (?:needs? (?:my |our )?attention|stands? out)|'
+             r'(?:kis|kahan|kidhar)(?: \w+)? (?:par |pe )?dhyan (?:du|doon|dun|dena|de)|(?:किस|कहाँ|कहां)(?: चीज़| चीज)?(?: पर)? ध्यान (?:दूँ|दूं|देना|दें)')
 _MONEY = _any(r'invest\w*|put|buy|purchase|funds?|sips?|money|top up|increase|lagau?\w*|daal\w*|kharid\w*|nivesh|paisa|paise|'
               r'निवेश|खरीद\w*|ख़रीद\w*|लगा\w*|डाल\w*|फंड|पैसा|पैसे|बढ़ा\w*')
 _OWN = _any(r'my|mine|our|i|we|mera|meri|mere|hamar[aei]|मेरा|मेरी|मेरे|हमारा|हमारे|हमारी')
@@ -87,6 +91,18 @@ def _foot(text: str) -> NextBlock:
     return NextBlock(type='next', style='foot', check=text, plain=text, items=[])
 
 
+# Words that may stand in "show me the top 3 large cap funds with the lowest cost, please". Anything else, such as a fund's
+# own name, a person, "holdings" or "buy", makes it another question.
+_LIST_WORDS = frozenset('''top best highest leading good which what whats are is the a an of in by on with for to has have having show list give tell me find name
+some few all any fund funds scheme schemes plan plans direct category kind type right now today currently please india indian market explore year years yearly
+annual return returns performing performance lowest low least less cheapest cheap cost costs expense expenses ratio ter charge charges fee fees expensive
+safest safe smallest small lower falls fall risk risky volatile volatility stable most ups downs and or their first sorted sort order ordered three five ten
+sabse achha accha achhe acche achhi badhiya sasta saste sasti zyada kam kharch surakshit wale wala wali kaun kaunse kaunsa se sa konse ka ke ki hai hain dikhao batao do mein
+सबसे अच्छा अच्छे अच्छी बढ़िया सस्ता सस्ते सस्ती ज़्यादा ज्यादा कम ख़र्च खर्च सुरक्षित वाला वाले वाली कौन कौनसे से सा का के की है हैं दिखाओ दिखाइए बताओ बताइए में टॉप फंड
+स्कीम साल पाँच पांच रिटर्न गिरावट जोखिम उतार चढ़ाव और'''.split())
+_LIST_FOLDED = frozenset(fold(word).casefold() for word in _LIST_WORDS)
+
+
 def sort_request(ctx, text: str) -> tuple[str, str | None] | None:
     """(category, what to sort by) for "top 3 large cap funds" or "cheapest index funds"; None for anything else."""
     by = next((key for key, words in _BY if words.search(text)), None)
@@ -96,7 +112,36 @@ def sort_request(ctx, text: str) -> tuple[str, str | None] | None:
     if is_advice(text) and not flag_enabled(ctx.db, 'mira_suggestions', account_id=ctx.user.id):
         return None
     category = _category(ctx, text)
-    return (category, by) if category else None
+    if not category:
+        return None
+    said = text.casefold()
+    for pattern, words in _SPOKEN:
+        said = _any(pattern).sub(words, said)
+    raw = ctx.db.scalars(select(ExploreFundMetrics.category_raw).where(ExploreFundMetrics.category_key == category).distinct())
+    of_category = {word for name in [*filter(None, raw), category.replace('_', ' ')] for word in re.findall(r'\w+', name.casefold())}
+    left = {fold(word).casefold() for word in re.findall(r'[\u0900-\u0963\u0966-\u097f]+|[a-z]+', said)} - _LIST_FOLDED - of_category
+    return None if left else (category, by)
+
+
+def asked_person(ctx, text: str) -> UUID | str | None:
+    """Whom a question for advice is about: a member, None for everybody, or the key of the sentence that says why not."""
+    try:
+        people = read_people(text, ctx.members, ctx.memories)
+    except MiraError:
+        return 'guard.other_person'
+    known = {part.casefold() for member in ctx.members for part in member.name.split()}
+    named = re.search(r"\b(?:should|can|could|shall)\s+([A-Z][a-z]+)\b", text)
+    if named and named[1].casefold() not in known | {alias.casefold() for alias in ctx.memories} | _NOBODY:
+        return 'guard.other_person'
+    if named and not people:          # a family name or a second name, if it is only one person's
+        people = [member for member in ctx.members if named[1].casefold() in member.name.casefold().split()]
+        people = [Person(member.id, member.name) for member in people] if len(people) == 1 else []
+    if any(member.relationship == Relationship.CHILD for member in ctx.members for person in people if member.id == person.member_id):
+        return 'guard.child'
+    return people[0].member_id if len(people) == 1 else None
+
+
+_NOBODY = {'we', 'my', 'our', 'the', 'this', 'that', 'it', 'you', 'mira', 'unifolio', 'everyone', 'papa', 'mummy', 'mom', 'dad'}
 
 
 def looks_around(text: str) -> bool:
@@ -127,10 +172,11 @@ def sorted_answer(ctx, category: str, by: str | None) -> Advice:
         rows.append(Row(label=f'{number}. {fund.name}', value=say(f'look.sort.value.{found.by}', language, value=value), sub=sub))
     blocks += [_sentence(say(found.note_key, language)), _rows('lines', rows)]
     others = [key for key in ('return_5y', 'cost', 'smaller_falls') if key != found.by]
-    blocks.append(_pills([Next(label=say(f'look.sort.{key}', language),
-                               do=Ask(kind='ask', text=say(f'look.sort.ask.{key}', language, category=label))) for key in others]))
+    asks = {key: say(f'look.sort.ask.{key}', language, category=label) for key in others}
+    blocks.append(_pills([Next(label=say(f'look.sort.{key}', language), do=Ask(kind='ask', text=text)) for key, text in asks.items()]))
     blocks.append(_foot(say('look.sort.foot', language, date=day(found.as_of, language)) if found.as_of else say('look.sort.foot_no_date', language)))
-    return Advice(blocks)
+    # The buttons carry the category itself: its name in words may fit another one too.
+    return Advice(blocks, options=tuple({'label': text, 'kind': 'sort', 'key': [category, key]} for key, text in asks.items()))
 
 
 def look_answer(ctx) -> Advice:

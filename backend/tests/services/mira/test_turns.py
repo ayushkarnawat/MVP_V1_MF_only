@@ -926,3 +926,41 @@ def test_a_sorted_list_needs_no_checker(lane, monkeypatch):
     monkeypatch.setattr(lane.mod, 'classify', lambda *a, **k: pytest.fail('not needed'))
     turn = ask(lane, text='top 3 large cap funds?')
     assert turn.blocks[0].text == 'large_cap None' and not turn.test_version
+
+
+@pytest.mark.parametrize('text,people', [('Where should Bela invest ₹10000?', 'other'), ('Where should Invented Bela invest ₹10000?', 'other'), ('Where should my son invest ₹10000?', 'guard.other_person'),
+                                         ('Where should Rahul invest ₹10000?', 'guard.other_person'), ('Where should we invest ₹10000?', 'all')])
+def test_advice_is_for_the_person_named(lane, adviser, text, people):
+    turn = ask(lane, text=text)
+    if people.startswith('guard.'):
+        assert turn.blocks[0].text == say(people, 'en')
+    else:
+        assert adviser == [([lane.other.id] if people == 'other' else [lane.member.id, lane.other.id], Decimal('10000'))]
+
+
+def test_the_person_is_kept_while_the_amount_is_asked(lane, adviser):
+    first = ask(lane, text='Which fund should Bela buy?')
+    ask(lane, thread_id=first.thread_id, text='10,000')
+    assert adviser == [([lane.other.id], Decimal('10000'))]
+
+
+def test_the_lists_buttons_carry_their_category(lane, monkeypatch):
+    from app.services.mira import advise
+    seen = []
+    def listed(ctx, category, by):
+        seen.append((category, by))
+        return advise.Advice([advise._sentence('list')], options=({'label': 'ELSS: lowest cost', 'kind': 'sort', 'key': ['elss', 'cost']},))
+    monkeypatch.setattr(advise, 'sort_request', lambda ctx, text: ('elss', None) if text.startswith('top') else None)
+    monkeypatch.setattr(advise, 'sorted_answer', listed)
+    first = ask(lane, text='top tax saving funds')
+    ask(lane, thread_id=first.thread_id, text='ELSS: lowest cost', source='button')
+    assert seen == [('elss', None), ('elss', 'cost')] and not lane.calls
+
+
+def test_advice_as_a_reply_is_still_advice(lane, monkeypatch):
+    _checker_says(lane, monkeypatch, 'explore.similar')
+    first = ask(lane, text='anything alike')
+    assert first.blocks[0].text == say('ask.which_fund', 'en')
+    assert ask(lane, thread_id=first.thread_id, text='sell Nova').blocks[0].text == say('guard.no_advice', 'en')
+    again = ask(lane, text='anything alike')
+    assert ask(lane, thread_id=again.thread_id, text='Show my SIPs') and lane.calls[0][0] == 'sips.list'
