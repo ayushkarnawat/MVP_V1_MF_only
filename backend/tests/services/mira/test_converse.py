@@ -4,14 +4,25 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import importlib
+import time
+import pytest
+from sqlalchemy import select
+
+from app.config import settings
+from app.models.admin import AdminUser
+from app.models.admin_modules import ContentVersion
+from app.models.app_settings import FeatureFlag
 from app.models.enums import ImportStatus, Relationship, TransactionType
 from app.models.folio import Folio
 from app.models.imports import Import
-from app.models.journal import JournalNote
+from app.models.journal import JournalNote, JournalNoteLink
 from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
+from app.services.legal.consent import ConsentEvidence, set_consent
+from app.services.mira.errors import MiraError
 from app.services.mira.schemas import PageContext, TurnIn
+from app.services.mira.skills.base import Figure, SkillResult
 from app.services.mira.talk.converse import converse
 from app.services.mira.talk.facts import Fact, FactSheet
 from app.services.mira.templates import say
@@ -32,22 +43,28 @@ def _sheet() -> FactSheet:
                 period=None,
                 as_of=date(2026, 12, 29),
                 figures=('₹47,55,900', '29 December 2026'),
+                kinds=('value', 'date'),
+                signs=(1, 0),
                 key='portfolio.total_value',
             ),
             Fact(
-                text='your family · IT: ₹8,75,000, 18.4% (29 December 2026)',
+                text='your family · IT (In this sector, Share): ₹8,75,000, 18.4% (29 December 2026)',
                 owner='your family',
                 period=None,
                 as_of=date(2026, 12, 29),
                 figures=('₹8,75,000', '18.4%', '29 December 2026'),
+                kinds=('value', 'share', 'date'),
+                signs=(1, 1, 0),
                 key='overlap.sector',
             ),
             Fact(
-                text='Nalin · Nova Flexi Cap: −₹6,190 (29 December 2026)',
+                text='Nalin · Nova Flexi Cap (Change): −₹6,190 (1D; 29 December 2026)',
                 owner='Nalin',
                 period='1D',
                 as_of=date(2026, 12, 29),
                 figures=('−₹6,190', '29 December 2026'),
+                kinds=('gain', 'date'),
+                signs=(-1, 0),
                 key='portfolio.movers',
             ),
         ),
@@ -55,6 +72,8 @@ def _sheet() -> FactSheet:
         version='v1',
         funds=('Nova Flexi Cap',),
         members=('Nalin',),
+        events=('IT stocks fell on US tariff news',),
+        self_owner='Nalin',
     )
 
 
@@ -126,6 +145,24 @@ def _seed_portfolio(db_session, *, with_journal: bool = False):
             body_text='Panicked in the fall. Waited. Glad I did.',
             note_date=date(2025, 1, 15),
         ))
+    admin = db_session.scalar(select(AdminUser))
+    if admin is None:
+        admin = AdminUser(name='Test Admin', email='admin@example.test', role='owner', status='active')
+        db_session.add(admin)
+        db_session.flush()
+    if db_session.scalar(select(FeatureFlag).where(FeatureFlag.key == 'mira')) is None:
+        db_session.add(FeatureFlag(key='mira', environment=settings.ENVIRONMENT, on=True, allow_list=[]))
+    for ckey in ('mira', 'mira_journal'):
+        if db_session.scalar(select(ContentVersion).where(ContentVersion.kind == 'consent', ContentVersion.key == ckey)) is None:
+            db_session.add(ContentVersion(
+                kind='consent', key=ckey, version=1, body={'text': 'Consent text'},
+                status='published', effective_from=date(2020, 1, 1), created_by=admin.id, approved_by=admin.id,
+            ))
+    db_session.flush()
+    evidence = ConsentEvidence(None, None, None, None)
+    set_consent(db_session, user, 'mira', True, evidence)
+    if with_journal:
+        set_consent(db_session, user, 'mira_journal', True, evidence)
     db_session.commit()
     return SimpleNamespace(
         db=db_session,
@@ -235,3 +272,192 @@ def test_timeout_gives_fallback_within_20_seconds(monkeypatch):
     ctx = SimpleNamespace(language='en', today=date(2026, 12, 29), members=[], memories={})
     blocks = converse(ctx, _turn('What is my total?'), _sheet(), None, writer=_SlowWriter())
     assert blocks[-1].text == say('talk.fallback', 'en')
+
+
+class _FailWriter:
+    def reply(self, messages, facts, max_words):
+        raise AssertionError('Writer must not be called for this route')
+
+
+def test_point1_advice_out_of_domain_and_ask_back_never_call_writer(db_session):
+    ctx = _seed_portfolio(db_session)
+    writer = _FailWriter()
+
+    b_advice = converse(ctx, _turn('Should I sell my mutual funds?'), _sheet(), None, writer=writer)
+    assert b_advice[0].text == say('guard.no_advice', 'en')
+
+    b_ood = converse(ctx, _turn('What is the weather today?'), _sheet(), None, writer=writer)
+    assert b_ood[0].text == say('guard.out_of_domain', 'en')
+
+    b_ask = converse(ctx, _turn('What was my return in 2024 or last year?'), _sheet(), None, writer=writer)
+    assert len(b_ask) == 1 and b_ask[0].type == 'sentence'
+
+
+def test_point1_mira_error_propagates_and_other_error_records_degraded(db_session, monkeypatch):
+    ctx = _seed_portfolio(db_session)
+    writer = _FailWriter()
+
+    def raise_mira(*args, **kwargs):
+        raise MiraError('not_enabled', 'en')
+
+    monkeypatch.setattr(converse_module, 'run_plan', raise_mira)
+    with pytest.raises(MiraError):
+        converse(ctx, _turn('What is my total value?'), _sheet(), None, writer=writer)
+
+    degraded = []
+    monkeypatch.setattr(converse_module, 'record_degraded', lambda *args: degraded.append(args))
+    monkeypatch.setattr(converse_module, 'run_plan', lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError('boom')))
+    blocks = converse(ctx, _turn('What is my total value?'), _sheet(), None, writer=writer)
+    assert blocks[0].text == say('talk.fallback', 'en')
+    assert degraded and degraded[0][1] == 'talk_skill_failed'
+
+
+def test_point2_and_point3_run_plan_with_period_and_missing_shown(db_session, monkeypatch):
+    ctx = _seed_portfolio(db_session)
+    seen_steps = []
+
+    def fake_run_plan(c, steps):
+        seen_steps.extend(steps)
+        return [SkillResult(
+            (Figure('ret_3y', Decimal('15.4'), 'pct', 'Nalin', '3Y', date(2026, 12, 29)),),
+            {},
+            ('3Y benchmark data is missing.',),
+            'fund.returns',
+            {'nav': date(2026, 12, 29)},
+            'fund-returns',
+        )]
+
+    monkeypatch.setattr(converse_module, 'run_plan', fake_run_plan)
+    writer = _FakeWriter(['Nalin saw 15.4%.'])
+    sheet = FactSheet(
+        facts=(
+            Fact(
+                text='Nalin · Nova Flexi Cap (Return a year, 3 years): 15.4% (3Y; 29 December 2026)',
+                owner='Nalin',
+                period='3Y',
+                as_of=date(2026, 12, 29),
+                figures=('15.4%', '29 December 2026'),
+                kinds=('return', 'date'),
+                signs=(1, 0),
+                key='fund.returns',
+            ),
+        ),
+        made_at=datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc),
+        version='v1',
+        funds=('Nova Flexi Cap',),
+        members=('Nalin',),
+    )
+    blocks = converse(ctx, _turn('Nova Flexi Cap return over 3 years'), sheet, None, writer=writer)
+    assert seen_steps[0][0] == 'fund.returns'
+    assert seen_steps[0][1]['period'] == '3Y'
+    types = [b.type for b in blocks]
+    assert 'figure' in types and 'missing' in types
+    assert types.index('figure') < types.index('missing')
+
+
+def test_point4_db_closed_while_writer_runs(db_session):
+    ctx = _seed_portfolio(db_session)
+    assert db_session.in_transaction() is False
+    tx_states = []
+
+    class _TxCheckingWriter:
+        def reply(self, messages, facts, max_words):
+            tx_states.append(db_session.in_transaction())
+            yield 'Your family total is ₹47,55,900.'
+
+    blocks = converse(ctx, _turn('How is my portfolio?'), _sheet(), None, writer=_TxCheckingWriter())
+    assert tx_states == [False]
+    assert any(b.type == 'sentence' and '₹47,55,900' in b.text for b in blocks)
+
+
+def test_point5_hanging_writer_times_out_and_closes_iterator(monkeypatch):
+    monkeypatch.setattr(converse_module, 'MAX_SECONDS', 0.2)
+    monkeypatch.setattr(converse_module, 'record_degraded', lambda *args: None)
+    closed = []
+
+    class _HangingIterator:
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            time.sleep(60)
+            return 'never'
+
+        def close(self):
+            closed.append(True)
+
+    class _HangingWriter:
+        def reply(self, messages, facts, max_words):
+            return _HangingIterator()
+
+    ctx = SimpleNamespace(language='en', today=date(2026, 12, 29), members=[], memories={})
+    start = time.monotonic()
+    blocks = converse(ctx, _turn('How is my portfolio?'), _sheet(), None, writer=_HangingWriter())
+    elapsed = time.monotonic() - start
+    assert elapsed < 1.0
+    assert blocks[-1].text == say('talk.fallback', 'en')
+    assert closed == [True]
+
+
+def test_point18_disagree_only_on_same_kind_and_owner_and_scale_picks_biggest_fall(db_session):
+    ctx = _seed_portfolio(db_session, with_journal=True)
+    # Question about target/goal must NOT trigger disagree
+    writer = _FakeWriter(['Your family total is ₹47,55,900.'])
+    b_goal = converse(ctx, _turn('Can I reach 50 lakh?'), _sheet(), None, writer=writer)
+    assert not any('I see it differently' in b.text for b in b_goal if b.type == 'sentence')
+
+    # Worry with rising fund + two falling funds -> scale picks biggest fall (−₹12,000), never rising fund (+₹5,000)
+    sheet = FactSheet(
+        facts=(
+            Fact(
+                text='your family · IT (In this sector, Share): ₹8,75,000, 18.4% (29 December 2026)',
+                owner='your family',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('₹8,75,000', '18.4%', '29 December 2026'),
+                kinds=('value', 'share', 'date'),
+                signs=(1, 1, 0),
+                key='overlap.sector',
+            ),
+            Fact(
+                text='Nalin · Rising Fund (Change): ₹5,000 (1D; 29 December 2026)',
+                owner='Nalin',
+                period='1D',
+                as_of=date(2026, 12, 29),
+                figures=('₹5,000', '29 December 2026'),
+                kinds=('gain', 'date'),
+                signs=(1, 0),
+                key='portfolio.movers',
+            ),
+            Fact(
+                text='Nalin · Small Fall Fund (Change): −₹2,000 (1D; 29 December 2026)',
+                owner='Nalin',
+                period='1D',
+                as_of=date(2026, 12, 29),
+                figures=('−₹2,000', '29 December 2026'),
+                kinds=('gain', 'date'),
+                signs=(-1, 0),
+                key='portfolio.movers',
+            ),
+            Fact(
+                text='Nalin · Big Fall Fund (Change): −₹12,000 (1D; 29 December 2026)',
+                owner='Nalin',
+                period='1D',
+                as_of=date(2026, 12, 29),
+                figures=('−₹12,000', '29 December 2026'),
+                kinds=('gain', 'date'),
+                signs=(-1, 0),
+                key='portfolio.movers',
+            ),
+        ),
+        made_at=datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc),
+        version='v1',
+        funds=('Rising Fund', 'Small Fall Fund', 'Big Fall Fund'),
+        members=('Nalin',),
+        events=('IT stocks fell on US tariff news',),
+        self_owner='Nalin',
+    )
+    writer2 = _FakeWriter(['Your family IT share is 18.4%.'])
+    b_worry = converse(ctx, _turn("I'm getting nervous"), sheet, None, writer=writer2)
+    texts = [b.text for b in b_worry if b.type == 'sentence']
+    assert any('Big Fall Fund' in t and '−₹12,000' in t for t in texts)

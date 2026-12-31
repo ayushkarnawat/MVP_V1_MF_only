@@ -1,7 +1,12 @@
 """Fact sheet builder and freshness check for Mira free conversation."""
+import hashlib
+import re
+from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -9,8 +14,9 @@ from sqlalchemy.orm import Session
 from app.models.enums import Relationship
 from app.models.folio import Folio
 from app.models.imports import Import
-from app.models.mira import MiraGoalProfile
-from app.models.reference import NavHistory
+from app.models.mira import MiraGoalProfile, MiraMemory, MiraWorldEvent
+from app.models.reference import NavHistory, Scheme
+from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.admin.degraded import record_degraded
 from app.services.mira.compose import all_figures, result_sentences
@@ -23,23 +29,40 @@ from app.services.mira.registry import all_skills
 from app.services.mira.schemas import Lang
 from app.services.mira.skills.base import Figure, SkillContext, SkillResult
 from app.services.mira.status import load_status
+from app.services.mira.templates.working import TEXTS as LABELS
 from app.services.mira.world.events import events_since
 from app.services.settings import get_setting
 
 MAX_FACTS = 40
 MAX_LINE_LENGTH = 160
+MAX_GOALS = 6
+MAX_LIMITS = 4
+MAX_EVENTS = 4
+MAX_SIPS = 5
 
-_SHEET_SKILLS = (
+_SUMMARY_SKILLS = (
     'portfolio.total_value',
-    'portfolio.change_explained',
     'portfolio.returns',
+    'portfolio.change_explained',
     'portfolio.allocation',
-    'portfolio.holdings',
-    'portfolio.movers',
     'overlap.sector',
-    'sips.list',
     'tax.allowance_left',
 )
+_HOLDING_SKILLS = (
+    'portfolio.holdings',
+    'portfolio.movers',
+)
+
+_AMC_GENERIC = frozenset({
+    'mutual', 'fund', 'funds', 'asset', 'management', 'company', 'india',
+    'amc', 'private', 'limited', 'ltd', 'trustee', 'investment', 'managers',
+})
+
+_RELATION_ALIASES: dict[Relationship, tuple[str, ...]] = {
+    Relationship.SPOUSE: ('spouse', 'wife', 'husband', 'patni', 'pati', 'पत्नी', 'पति'),
+    Relationship.PARENT: ('parent', 'mother', 'father', 'mom', 'dad', 'mummy', 'papa', 'maa', 'मम्मी', 'पापा', 'माँ', 'पिता'),
+    Relationship.SIBLING: ('sibling', 'brother', 'sister', 'bhai', 'behen', 'भाई', 'बहन'),
+}
 
 
 @dataclass(frozen=True)
@@ -50,6 +73,8 @@ class Fact:
     as_of: date | None
     figures: tuple[str, ...]
     key: str
+    signs: tuple[int, ...] = ()
+    kinds: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -60,6 +85,11 @@ class FactSheet:
     funds: tuple[str, ...] = ()
     members: tuple[str, ...] = ()
     events: tuple[str, ...] = ()
+    houses: tuple[str, ...] = ()
+    self_owner: str | None = None
+    owner_aliases: tuple[tuple[str, str], ...] = ()
+    child_names: tuple[str, ...] = ()
+    surnames: tuple[str, ...] = ()
 
 
 def _first_name(name: str) -> str:
@@ -71,43 +101,188 @@ def _family_label(language: Lang) -> str:
     return 'आपका परिवार' if language == 'hi' else 'your family'
 
 
-def _anonymise_owner(text: str, adults: list[HouseholdMember]) -> str:
-    result = text
+def _child_label(language: Lang) -> str:
+    return 'बच्चा' if language == 'hi' else 'a child'
+
+
+def _build_adult_display_names(adults: list[HouseholdMember]) -> dict[UUID, str]:
+    firsts = [_first_name(m.name) for m in adults]
+    first_counts = Counter(f.casefold() for f in firsts if f)
+
+    base_labels: list[tuple[HouseholdMember, str]] = []
     for member in adults:
         first = _first_name(member.name)
-        if member.name and first and member.name != first:
-            result = result.replace(member.name, first)
-    return result
+        if first_counts[first.casefold()] > 1:
+            if member.relationship == Relationship.OTHER and member.relationship_other_label:
+                rel = member.relationship_other_label.strip()
+            elif member.relationship is not None:
+                rel = member.relationship.value
+            else:
+                rel = 'member'
+            base = f'{first} ({rel})'
+        else:
+            base = first
+        base_labels.append((member, base))
+
+    base_counts = Counter(lbl.casefold() for _, lbl in base_labels)
+    seen_counts: Counter[str] = Counter()
+    display: dict[UUID, str] = {}
+    for member, base in base_labels:
+        key = base.casefold()
+        if base_counts[key] > 1:
+            seen_counts[key] += 1
+            display[member.id] = f'{base} {seen_counts[key]}'
+        else:
+            display[member.id] = base
+    return display
 
 
-def _clean_line(text: str, adults: list[HouseholdMember]) -> str:
-    cleaned = redact(_anonymise_owner(text.replace('**', ''), adults))
+def _extract_child_and_surnames(
+    all_members: Sequence[HouseholdMember],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    adult_firsts = {_first_name(m.name).casefold() for m in all_members if m.relationship != Relationship.CHILD and m.name}
+    child_names: list[str] = []
+    surnames: list[str] = []
+    for member in all_members:
+        parts = member.name.strip().split()
+        if not parts:
+            continue
+        if member.relationship == Relationship.CHILD:
+            if member.name.strip() not in child_names:
+                child_names.append(member.name.strip())
+            if parts[0].casefold() not in adult_firsts and parts[0] not in child_names:
+                child_names.append(parts[0])
+        for part in parts[1:]:
+            if len(part) >= 2 and part.casefold() not in adult_firsts and part not in surnames:
+                surnames.append(part)
+    child_names.sort(key=len, reverse=True)
+    surnames.sort(key=len, reverse=True)
+    return tuple(child_names), tuple(surnames)
+
+
+def scrub_names(
+    text: str,
+    child_names: Sequence[str],
+    surnames: Sequence[str],
+    language: Lang,
+) -> str:
+    result = text
+    replacement = _child_label(language)
+    for cname in child_names:
+        if cname:
+            result = re.sub(r'(?<![\w\u0900-\u097f])' + re.escape(cname) + r'(?![\w\u0900-\u097f])', replacement, result, flags=re.I)
+    for sname in surnames:
+        if sname:
+            result = re.sub(r'(?<![\w\u0900-\u097f])' + re.escape(sname) + r'(?![\w\u0900-\u097f])', '', result, flags=re.I)
+    return ' '.join(result.split())
+
+
+def _anonymise_owner(
+    text: str,
+    adults: list[HouseholdMember],
+    display_names: dict[UUID, str],
+    child_names: Sequence[str],
+    surnames: Sequence[str],
+    language: Lang,
+) -> str:
+    result = text
+    for member in adults:
+        short = display_names[member.id]
+        if member.name and short and member.name != short:
+            result = result.replace(member.name, short)
+    return scrub_names(result, child_names, surnames, language)
+
+
+def _clean_line(
+    text: str,
+    adults: list[HouseholdMember],
+    display_names: dict[UUID, str],
+    child_names: Sequence[str],
+    surnames: Sequence[str],
+    language: Lang,
+) -> str:
+    cleaned = redact(_anonymise_owner(text.replace('**', ''), adults, display_names, child_names, surnames, language))
     if len(cleaned) <= MAX_LINE_LENGTH:
         return cleaned
     return cleaned[: MAX_LINE_LENGTH - 1].rstrip() + '…'
 
 
-def _owner_first(owner: str, adults: list[HouseholdMember]) -> str:
+def _owner_display(owner: str, adults: list[HouseholdMember], display_names: dict[UUID, str]) -> str:
     for member in adults:
         if owner == member.name:
-            return _first_name(member.name)
+            return display_names[member.id]
     return owner
 
 
-def _figure_strings(figures: tuple[Figure, ...], language: Lang) -> tuple[str, ...]:
-    items: list[str] = []
+def _figure_kind(skill_key: str, fig_key: str, unit: str) -> str:
+    if unit == 'date':
+        return 'date'
+    if fig_key in ('total', 'holding_value', 'allocation_total', 'allocation_value', 'sector_amount', 'stock_amount', 'amount', 'size'):
+        return 'value'
+    if fig_key in ('put_in', 'lot_cost', 'sip_invested'):
+        return 'invested'
+    if fig_key in ('total_change', 'market', 'change_magnitude', 'mover_change', 'realised_lt', 'realised_st', 'gain'):
+        return 'gain'
+    if fig_key in ('lifetime_xirr', 'current_holdings_xirr', 'lifetime_since_purchase', 'current_holdings_since_purchase',
+                   'ret_1y', 'ret_3y', 'ret_5y', 'portfolio_period_pct', 'benchmark_period_pct', 'gap'):
+        return 'return'
+    if fig_key in ('share', 'sector_share', 'stock_share', 'overlap_share', 'overlap_pct', 'portfolio_overlap_pct', 'weight'):
+        return 'share'
+    if fig_key in ('sip_amount', 'sip_monthly', 'sip_count'):
+        return 'sip'
+    if fig_key in ('allowance_left', 'allowance_limit', 'estimated_tax', 'tax'):
+        return 'tax'
+    if skill_key.startswith('tax.'):
+        return 'tax'
+    if skill_key.startswith('sips.'):
+        return 'sip'
+    if 'returns' in skill_key:
+        return 'return'
+    if skill_key.startswith('overlap.') and unit == 'pct':
+        return 'share'
+    if 'movers' in skill_key or 'change' in skill_key:
+        return 'gain'
+    return 'value'
+
+
+def _figure_sign(fig: Figure) -> int:
+    if fig.unit in ('date', 'text', 'count'):
+        return 0
+    if isinstance(fig.value, Decimal):
+        if fig.value > 0:
+            return 1
+        if fig.value < 0:
+            return -1
+    return 0
+
+
+def _collect_meta(
+    figures: Sequence[Figure],
+    text: str,
+    skill_key: str,
+    language: Lang,
+) -> tuple[tuple[str, ...], tuple[int, ...], tuple[str, ...]]:
+    figs: list[str] = []
+    signs: list[int] = []
+    kinds: list[str] = []
     for fig in figures:
-        if fig.unit in ('inr', 'pct', 'units', 'count', 'date'):
-            rendered = show(fig.value, fig.unit, language)
-            if rendered not in items:
-                items.append(rendered)
-    return tuple(items)
+        if fig.unit not in ('inr', 'pct', 'units', 'count', 'date'):
+            continue
+        rendered = show(fig.value, fig.unit, language)
+        if rendered in text and rendered not in figs:
+            figs.append(rendered)
+            signs.append(_figure_sign(fig))
+            kinds.append(_figure_kind(skill_key, fig.key, fig.unit))
+    return tuple(figs), tuple(signs), tuple(kinds)
 
 
 def _facts_from_result(
     result: SkillResult,
     language: Lang,
     adults: list[HouseholdMember],
+    display_names: dict[UUID, str],
+    child_names: Sequence[str],
+    surnames: Sequence[str],
     funds_seen: list[str],
 ) -> list[Fact]:
     facts: list[Fact] = []
@@ -115,15 +290,55 @@ def _facts_from_result(
     dates = sorted(result.data_dates.values())
     default_as_of = dates[-1] if dates else next((f.as_of for f in all_figs if f.as_of is not None), None)
 
-    for sentence in result_sentences(result, language):
-        text = _clean_line(sentence, adults)
-        matched_figs = tuple(
-            s for s in _figure_strings(result.figures, language) if s in text
-        )
-        owner = _owner_first(result.figures[0].owner, adults) if result.figures else _family_label(language)
+    sentences = result_sentences(result, language)
+    for sentence in sentences:
+        owner = _owner_display(result.figures[0].owner, adults, display_names) if result.figures else _family_label(language)
         period = next((f.period for f in result.figures if f.period), None)
         as_of = next((f.as_of for f in result.figures if f.as_of), default_as_of)
-        facts.append(Fact(text=text, owner=owner, period=period, as_of=as_of, figures=matched_figs, key=result.formula))
+        if not owner or as_of is None:
+            continue
+        date_str = show(as_of, 'date', language)
+        raw_line = sentence
+        if date_str not in raw_line:
+            when_part = f'{period}; {date_str}' if period else date_str
+            raw_line = f'{raw_line.rstrip()} ({when_part})'
+        text = _clean_line(raw_line, adults, display_names, child_names, surnames, language)
+        figs, signs, kinds = _collect_meta(result.figures, text, result.formula, language)
+        if date_str in text and date_str not in figs:
+            figs = (*figs, date_str)
+            signs = (*signs, 0)
+            kinds = (*kinds, 'date')
+        facts.append(Fact(
+            text=text, owner=owner, period=period, as_of=as_of,
+            figures=figs, key=result.formula, signs=signs, kinds=kinds,
+        ))
+
+    if not sentences:
+        for fig in result.figures:
+            if fig.unit in ('text', 'date') or fig.key in ('change_magnitude', 'gap_magnitude'):
+                continue
+            label_entry = LABELS.get('figure.' + fig.key)
+            if label_entry is None:
+                continue
+            owner = _owner_display(fig.owner, adults, display_names)
+            as_of = fig.as_of or default_as_of
+            if not owner or as_of is None:
+                continue
+            date_str = show(as_of, 'date', language)
+            when_part = f'{fig.period}; {date_str}' if fig.period else date_str
+            val_str = show(fig.value, fig.unit, language)
+            what_label = label_entry[language][0]
+            raw_line = f'{owner} · {what_label}: {val_str} ({when_part})'
+            text = _clean_line(raw_line, adults, display_names, child_names, surnames, language)
+            figs, signs, kinds = _collect_meta((fig,), text, result.formula, language)
+            if date_str in text and date_str not in figs:
+                figs = (*figs, date_str)
+                signs = (*signs, 0)
+                kinds = (*kinds, 'date')
+            facts.append(Fact(
+                text=text, owner=owner, period=fig.period, as_of=as_of,
+                figures=figs, key=result.formula, signs=signs, kinds=kinds,
+            ))
 
     for group in result.rows.values():
         for row in group:
@@ -133,52 +348,123 @@ def _facts_from_result(
                 if result.formula in ('portfolio.holdings', 'portfolio.movers', 'sips.list'):
                     if name_fig.value not in funds_seen:
                         funds_seen.append(name_fig.value)
-            owner = _owner_first(row_figs[0].owner, adults) if row_figs else _family_label(language)
+            owner = _owner_display(row_figs[0].owner, adults, display_names) if row_figs else ''
             period = next((f.period for f in row_figs if f.period), None)
             as_of = next((f.as_of for f in row_figs if f.as_of), default_as_of)
-            val_strs = [show(f.value, f.unit, language) for f in row_figs if f.unit != 'text']
-            if not val_strs:
+            if not owner or as_of is None:
                 continue
-            label = str(name_fig.value) if name_fig is not None else owner
-            if name_fig is not None:
-                label = _anonymise_owner(label, adults)
-            date_part = f' ({show(as_of, "date", language)})' if as_of else ''
-            period_part = f' {period}' if period else ''
-            suffix = f': {", ".join(val_strs)}{period_part}{date_part}'
+            val_figs = [f for k, f in row.items() if k != 'name' and f.unit != 'text']
+            labeled_figs = [f for f in val_figs if ('figure.' + f.key) in LABELS]
+            if not labeled_figs:
+                continue
+            val_strs = [show(f.value, f.unit, language) for f in labeled_figs]
+            what_labels = list(dict.fromkeys(LABELS['figure.' + f.key][language][0] for f in labeled_figs))
+            date_str = show(as_of, 'date', language)
+            when_part = f'{period}; {date_str}' if period else date_str
+            suffix = f': {", ".join(val_strs)} ({when_part})'
+            what_suffix = f' ({", ".join(what_labels)})' if name_fig is not None else ''
             prefix = f'{owner} · '
-            max_label = MAX_LINE_LENGTH - len(prefix) - len(suffix)
-            if max_label < 8:
+            max_label = MAX_LINE_LENGTH - len(prefix) - len(what_suffix) - len(suffix)
+            if max_label < 6:
                 continue
-            if len(label) > max_label:
-                label = label[: max_label - 1].rstrip() + '…'
-            text = _clean_line(f'{prefix}{label}{suffix}', adults)
-            matched_figs = tuple(s for s in _figure_strings(row_figs, language) if s in text)
-            facts.append(Fact(text=text, owner=owner, period=period, as_of=as_of, figures=matched_figs, key=result.formula))
+            if name_fig is not None:
+                label = _anonymise_owner(str(name_fig.value), adults, display_names, child_names, surnames, language)
+                if len(label) > max_label:
+                    label = label[: max_label - 1].rstrip() + '…'
+                what_part = f'{label}{what_suffix}'
+            else:
+                what_part = ', '.join(what_labels)
+            text = _clean_line(f'{prefix}{what_part}{suffix}', adults, display_names, child_names, surnames, language)
+            figs, signs, kinds = _collect_meta(labeled_figs, text, result.formula, language)
+            if date_str in text and date_str not in figs:
+                figs = (*figs, date_str)
+                signs = (*signs, 0)
+                kinds = (*kinds, 'date')
+            facts.append(Fact(
+                text=text, owner=owner, period=period, as_of=as_of,
+                figures=figs, key=result.formula, signs=signs, kinds=kinds,
+            ))
     return facts
 
 
 def _sheet_version(db: Session, user: User) -> str:
-    nav_max = db.scalar(
-        select(func.max(NavHistory.date))
-        .join(Folio, Folio.scheme_id == NavHistory.scheme_id)
+    today = today_ist()
+    nav_rows = db.execute(
+        select(Folio.scheme_id, func.max(NavHistory.date))
+        .join(NavHistory, NavHistory.scheme_id == Folio.scheme_id)
         .join(HouseholdMember, HouseholdMember.id == Folio.household_member_id)
         .where(HouseholdMember.user_id == user.id, HouseholdMember.relationship != Relationship.CHILD)
-    )
+        .group_by(Folio.scheme_id)
+        .order_by(Folio.scheme_id)
+    ).all()
+    nav_sig = ','.join(f'{sid}:{dt}' for sid, dt in nav_rows)
+
     imp_row = db.execute(
         select(func.max(Import.confirmed_at), func.max(Import.uploaded_at), func.count(Import.id))
         .join(HouseholdMember, HouseholdMember.id == Import.household_member_id)
+        .where(HouseholdMember.user_id == user.id)
+    ).one()
+    txn_row = db.execute(
+        select(func.count(Transaction.id), func.max(Transaction.date))
+        .join(Folio, Folio.id == Transaction.folio_id)
+        .join(HouseholdMember, HouseholdMember.id == Folio.household_member_id)
+        .where(HouseholdMember.user_id == user.id)
+    ).one()
+    folio_row = db.execute(
+        select(func.count(Folio.id), func.max(Folio.last_seen_as_of))
+        .join(HouseholdMember, HouseholdMember.id == Folio.household_member_id)
         .where(HouseholdMember.user_id == user.id)
     ).one()
     goal_row = db.execute(
         select(func.max(MiraGoalProfile.updated_at), func.count(MiraGoalProfile.id))
         .where(MiraGoalProfile.user_id == user.id)
     ).one()
-    return '|'.join(str(part or '') for part in (nav_max, imp_row[0], imp_row[1], imp_row[2], goal_row[0], goal_row[1]))
+    limit_row = db.execute(
+        select(func.count(MiraMemory.id), func.max(MiraMemory.confirmed_at))
+        .where(MiraMemory.user_id == user.id, MiraMemory.kind == 'limit', MiraMemory.confirmed_at.is_not(None))
+    ).one()
+    event_row = db.execute(
+        select(func.count(MiraWorldEvent.id), func.max(MiraWorldEvent.starts_at))
+    ).one()
+
+    status = load_status(db, user)
+    consent_sig = ','.join(f'{k}:{bool(v)}' for k, v in sorted(status.consent.items()))
+    packs_off = ','.join(sorted(str(p) for p in get_setting(db, 'mira.packs_off', [])))
+
+    parts = (
+        nav_sig,
+        imp_row[0], imp_row[1], imp_row[2],
+        txn_row[0], txn_row[1],
+        folio_row[0], folio_row[1],
+        goal_row[0], goal_row[1],
+        limit_row[0], limit_row[1],
+        event_row[0], event_row[1],
+        status.language,
+        status.enabled,
+        consent_sig,
+        packs_off,
+        today.isoformat(),
+    )
+    raw = '|'.join(str(part or '') for part in parts)
+    return hashlib.sha256(raw.encode('utf-8')).hexdigest()
 
 
 def fresh(db: Session, user: User, sheet: FactSheet) -> bool:
-    """Return True when no newer price, import or goal change has arrived since `sheet` was built."""
+    """Return True when no newer price, import, transaction, folio, goal, limit, event, setting or day has arrived."""
     return sheet.version == _sheet_version(db, user)
+
+
+def _load_amc_houses(db: Session) -> tuple[str, ...]:
+    amcs = db.scalars(select(Scheme.amc_name).distinct()).all()
+    words: list[str] = []
+    seen: set[str] = set()
+    for amc in amcs:
+        for tok in re.findall(r'[A-Za-z0-9]+', amc or ''):
+            low = tok.casefold()
+            if len(tok) >= 2 and low not in _AMC_GENERIC and low not in seen:
+                seen.add(low)
+                words.append(tok)
+    return tuple(words)
 
 
 def facts_at_login(db: Session, user: User) -> FactSheet:
@@ -188,84 +474,133 @@ def facts_at_login(db: Session, user: User) -> FactSheet:
     today = today_ist()
     now = datetime.now(timezone.utc)
 
-    adults = [
-        member
-        for member in db.scalars(
-            select(HouseholdMember)
-            .where(HouseholdMember.user_id == user.id)
-            .order_by(HouseholdMember.created_at, HouseholdMember.id)
-        ).all()
-        if member.relationship != Relationship.CHILD
-    ]
+    all_members = list(db.scalars(
+        select(HouseholdMember)
+        .where(HouseholdMember.user_id == user.id)
+        .order_by(HouseholdMember.created_at, HouseholdMember.id)
+    ).all())
+    adults = [m for m in all_members if m.relationship != Relationship.CHILD]
+    display_names = _build_adult_display_names(adults)
+    child_names, surnames = _extract_child_and_surnames(all_members)
+
     adult_ids = [member.id for member in adults]
-    member_names = tuple(dict.fromkeys(_first_name(m.name) for m in adults if m.name))
+    member_names = tuple(dict.fromkeys(display_names[m.id] for m in adults if m.name))
+    self_member = next((m for m in adults if m.relationship == Relationship.SELF), adults[0] if len(adults) == 1 else None)
+    self_owner = display_names[self_member.id] if self_member is not None else None
+
+    owner_aliases: list[tuple[str, str]] = []
+    rel_counts = Counter(m.relationship for m in adults if m.relationship in _RELATION_ALIASES)
+    for member in adults:
+        if member.relationship in _RELATION_ALIASES and rel_counts[member.relationship] == 1:
+            dname = display_names[member.id]
+            for alias in _RELATION_ALIASES[member.relationship]:
+                owner_aliases.append((alias, dname))
 
     skills = {entry.key: entry for entry in all_skills()}
     packs_off = set(get_setting(db, 'mira.packs_off', []))
 
-    scopes: list[tuple[list, str]] = []
+    scopes: list[tuple[list[UUID], str]] = []
     if len(adults) > 1:
         scopes.append((adult_ids, _family_label(language)))
     for member in adults:
-        scopes.append(([member.id], _first_name(member.name)))
+        scopes.append(([member.id], display_names[member.id]))
 
     facts: list[Fact] = []
     funds_seen: list[str] = []
     seen_texts: set[str] = set()
+    family = _family_label(language)
 
-    def add_fact(item: Fact) -> None:
+    def add_fact(item: Fact) -> bool:
         if len(facts) >= MAX_FACTS or not item.text or item.text in seen_texts:
-            return
+            return False
         seen_texts.add(item.text)
         facts.append(item)
+        return True
 
-    if adult_ids:
-        for skill_key in _SHEET_SKILLS:
-            entry = skills.get(skill_key)
-            if entry is None or entry.pack in packs_off:
-                continue
-            for ids, label in scopes:
-                ctx = SkillContext(db=db, user=user, member_ids=ids, member_label=label, today=today, language=language)
-                try:
-                    result = entry.execute(ctx, entry.inputs())
-                except Exception as exc:  # noqa: BLE001
-                    record_degraded('mira', 'facts_skill_failed', skill_key, type(exc).__name__)
-                    continue
-                for item in _facts_from_result(result, language, adults, funds_seen):
-                    add_fact(item)
-
-    family = _family_label(language)
+    # 1. Goals (up to 6)
+    goals_added = 0
     for goal in list_goals(db, user):
-        if not goal.on:
+        if not goal.on or goals_added >= MAX_GOALS:
             continue
         figs: list[str] = []
-        parts: list[str] = [_anonymise_owner(goal.name, adults)]
+        signs: list[int] = []
+        kinds: list[str] = []
+        clean_goal_name = scrub_names(goal.name, child_names, surnames, language)
+        parts: list[str] = [clean_goal_name]
         if goal.amount_today is not None:
             amt = show(Decimal(goal.amount_today), 'inr', language)
             parts.append(amt)
             figs.append(amt)
-        if goal.target_date is not None:
-            dt_str = show(goal.target_date, 'date', language)
-            parts.append(dt_str)
-            figs.append(dt_str)
-        text = _clean_line(f'{family} · Goal: {" · ".join(parts)}', adults)
-        target_dt = date.fromisoformat(goal.target_date) if goal.target_date else None
-        add_fact(Fact(text=text, owner=family, period=None, as_of=target_dt, figures=tuple(figs), key='goal'))
+            signs.append(1 if Decimal(goal.amount_today) > 0 else 0)
+            kinds.append('value')
+        target_dt = date.fromisoformat(goal.target_date) if goal.target_date else today
+        dt_str = show(target_dt, 'date', language)
+        parts.append(dt_str)
+        figs.append(dt_str)
+        signs.append(0)
+        kinds.append('date')
+        text = _clean_line(f'{family} · Goal: {" · ".join(parts)}', adults, display_names, child_names, surnames, language)
+        if add_fact(Fact(text=text, owner=family, period=None, as_of=target_dt,
+                         figures=tuple(figs), key='goal', signs=tuple(signs), kinds=tuple(kinds))):
+            goals_added += 1
 
+    # 2. Confirmed limits (up to 4)
+    limits_added = 0
     for kind, mem_text in confirmed_memory_texts(db, user):
-        if kind != 'limit':
+        if kind != 'limit' or limits_added >= MAX_LIMITS:
             continue
-        text = _clean_line(f'{family} · Limit: {mem_text}', adults)
-        add_fact(Fact(text=text, owner=family, period=None, as_of=today, figures=(), key='limit'))
+        text = _clean_line(f'{family} · Limit ({show(today, "date", language)}): {mem_text}',
+                           adults, display_names, child_names, surnames, language)
+        if add_fact(Fact(text=text, owner=family, period=None, as_of=today,
+                         figures=(show(today, 'date', language),), key='limit', signs=(0,), kinds=('date',))):
+            limits_added += 1
 
+    # 3. World events (up to 4)
     event_titles: list[str] = []
+    events_added = 0
     for event in events_since(db, now - timedelta(days=5)):
+        if events_added >= MAX_EVENTS:
+            break
         event_date = event.starts_at.date()
         if event.title not in event_titles:
             event_titles.append(event.title)
-        text = _clean_line(f'{family} · Event ({show(event_date, "date", language)}): {event.title}', adults)
-        add_fact(Fact(text=text, owner=family, period=None, as_of=event_date,
-                      figures=(show(event_date, 'date', language),), key='world.event'))
+        text = _clean_line(f'{family} · Event ({show(event_date, "date", language)}): {event.title}',
+                           adults, display_names, child_names, surnames, language)
+        if add_fact(Fact(text=text, owner=family, period=None, as_of=event_date,
+                         figures=(show(event_date, 'date', language),), key='world.event', signs=(0,), kinds=('date',))):
+            events_added += 1
+
+    def run_skill_for_scopes(skill_key: str, limit: int | None = None) -> None:
+        entry = skills.get(skill_key)
+        if entry is None or entry.pack in packs_off:
+            return
+        added = 0
+        for ids, label in scopes:
+            if limit is not None and added >= limit:
+                break
+            ctx = SkillContext(db=db, user=user, member_ids=ids, member_label=label, today=today, language=language)
+            try:
+                result = entry.execute(ctx, entry.inputs())
+            except Exception as exc:  # noqa: BLE001
+                record_degraded('mira', 'facts_skill_failed', skill_key, type(exc).__name__)
+                continue
+            for item in _facts_from_result(result, language, adults, display_names, child_names, surnames, funds_seen):
+                if limit is not None and added >= limit:
+                    break
+                if add_fact(item):
+                    added += 1
+
+    if adult_ids:
+        # 4. Totals and returns (and summary skills) for family and each adult
+        for skill_key in _SUMMARY_SKILLS:
+            run_skill_for_scopes(skill_key)
+
+        # 5. SIPs (up to 5)
+        run_skill_for_scopes('sips.list', limit=MAX_SIPS)
+
+        # 6. Holdings & movers by size, filling remaining room up to 40
+        for skill_key in _HOLDING_SKILLS:
+            run_skill_for_scopes(skill_key)
 
     return FactSheet(
         facts=tuple(facts[:MAX_FACTS]),
@@ -274,4 +609,9 @@ def facts_at_login(db: Session, user: User) -> FactSheet:
         funds=tuple(funds_seen),
         members=member_names,
         events=tuple(event_titles),
+        houses=_load_amc_houses(db),
+        self_owner=self_owner,
+        owner_aliases=tuple(owner_aliases),
+        child_names=child_names,
+        surnames=surnames,
     )

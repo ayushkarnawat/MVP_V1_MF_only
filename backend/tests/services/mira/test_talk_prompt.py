@@ -55,3 +55,21 @@ def test_retry_prompt_passes_only_problem_code():
     messages, _ = build_prompt('How much do I have?', _sample_sheet(), 'en', retry_problem='wrong_owner')
     user_msg = messages[1]['content']
     assert '<retry>wrong_owner</retry>' in user_msg
+
+
+def test_prompt_scrubs_child_names_and_surnames_from_question():
+    sheet = FactSheet(
+        facts=_sample_sheet().facts,
+        made_at=_sample_sheet().made_at,
+        version='v1',
+        funds=('HDFC Top 100',),
+        members=('Nalin',),
+        child_names=('Aarav Sharma', 'Aarav'),
+        surnames=('Sharma',),
+    )
+    messages, _ = build_prompt("What is Aarav Sharma's college fund worth for Nalin Sharma?", sheet, 'en')
+    user_msg = messages[1]['content']
+    inner_user = user_msg.split('<user>', 1)[1].split('</user>', 1)[0]
+    assert 'Aarav' not in inner_user
+    assert 'Sharma' not in inner_user
+    assert 'a child' in inner_user

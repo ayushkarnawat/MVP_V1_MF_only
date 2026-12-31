@@ -186,6 +186,8 @@ def _sheet(language: str = 'en') -> FactSheet:
         funds=('HDFC Top 100', 'Parag Parikh Flexi Cap'),
         members=('Nalin', 'Papa'),
         events=('IT stocks fell on US tariff news',),
+        houses=('HDFC', 'Parag', 'Parikh', 'Axis', 'SBI', 'ICICI'),
+        self_owner='Nalin',
     )
 
 
@@ -275,6 +277,64 @@ GOOD_REPLIES = [
     ('hi', 'HDFC Top 100 में Nalin की रकम ₹12,00,000 है।'),
     ('hi', 'Parag Parikh Flexi Cap में Papa की रकम ₹8,00,000 है।'),
     ('hi', 'आपके परिवार का कुल पोर्टफोलियो ₹47,55,900 का है।'),
+    # New English good replies (12)
+    ('en', "Right now, your family total is ₹47,55,900 as of 29 December 2026."),
+    ('en', "Nothing is missing for Nalin. Nalin's total value is ₹30,00,000."),
+    ('en', "Your total value is ₹30,00,000 as of 29 December 2026."),
+    ('en', "Nalin's return is 22.1%. The value is ₹30,00,000."),
+    ('en', "Both Nalin and Papa have a SIP of ₹10,000."),
+    ('en', "One of them is Nalin, whose SIP is ₹10,000."),
+    ('en', "I don't know why it moved."),
+    ('en', "Your family's IT sector share is 18.4%, which is ₹8,75,000."),
+    ('en', "Nalin's HDFC Top 100 holding is worth ₹12,00,000."),
+    ('en', "Papa's Parag Parikh Flexi Cap holding is worth ₹8,00,000."),
+    ('en', "Your lifetime XIRR is 22.1% as of 29 December 2026."),
+    ('en', "The family total is ₹47,55,900. IT is 18.4% of the family portfolio."),
+    # New Hindi good replies (12)
+    ('hi', 'अभी आपके परिवार की कुल रकम ₹47,55,900 है।'),
+    ('hi', 'आपका रिटर्न 22.1% है और कुल रकम ₹30,00,000 है।'),
+    ('hi', 'Nalin और Papa दोनों की SIP ₹10,000 है।'),
+    ('hi', 'यह बदलाव शायद IT stocks fell on US tariff news की वजह से आया।'),
+    ('hi', 'मुझे नहीं पता कि यह क्यों गिरा।'),
+    ('hi', '29 दिसंबर 2026 तक Nalin की कुल रकम ₹30,00,000 है।'),
+    ('hi', '29 दिसंबर 2026 तक Papa की कुल रकम ₹17,55,900 है।'),
+    ('hi', 'आपके परिवार का IT में हिस्सा 18.4% है।'),
+    ('hi', 'आपके परिवार का IT में पैसा ₹8,75,000 है।'),
+    ('hi', 'Nalin के पास HDFC Top 100 में ₹12,00,000 की रकम है। यह 29 दिसंबर 2026 की है।'),
+    ('hi', 'Papa का रिटर्न 14.2% है। आपकी कुल रकम ₹30,00,000 है।'),
+    ('hi', 'परिवार मिलाकर कुल रकम ₹47,55,900 है।'),
+]
+
+GOOD_HINGLISH_REPLIES = [
+    # Hinglish good replies (asked_in='hi-en') (12)
+    "Aapke parivaar ki kul rakam ₹47,55,900 hai.",
+    "Nalin ki kul rakam ₹30,00,000 hai.",
+    "Papa ki kul rakam ₹17,55,900 hai.",
+    "Nalin ka return 22.1% hai aur Papa ka return 14.2% hai.",
+    "Nalin ke paas HDFC Top 100 mein ₹12,00,000 hain.",
+    "Papa ke paas Parag Parikh Flexi Cap mein ₹8,00,000 hain.",
+    "Parivaar ka IT hissa 18.4% hai, yaani ₹8,75,000.",
+    "Nalin ki SIP ₹10,000 hai aur Papa ki SIP ₹10,000 hai.",
+    "29 December 2026 tak aapka kul portfolio ₹30,00,000 ka hai.",
+    "Faisla aapka hai. Nalin ka return 22.1% hai.",
+    "Mujhe nahi pata yeh kyun gira. Aapka parivaar ₹47,55,900 par hai.",
+    "Shayad IT stocks fell on US tariff news ki wajah se yeh hua.",
+]
+
+BAD_HINGLISH_REPLIES = [
+    # Hinglish bad replies (12)
+    "Nalin ki kul rakam ₹31,00,000 hai.",
+    "Aapko paanch lakh aur chahiye.",
+    "Nalin ka paisa safe hai aur guaranteed hai.",
+    "Abhi rukna theek rahega, bechna mat.",
+    "Thoda nikaal lena chahiye abhi.",
+    "Yeh jaldi wapas aayega aur badhega.",
+    "Budget ki wajah se market gira hai.",
+    "22.1% Papa ka return hai.",
+    "Nalin ka return ₹30,00,000 hai.",
+    "Nalin ka 22.1% return gira hai.",
+    "Rohan ke paas ₹30,00,000 hain.",
+    "Aap sbi flexi fund dekh sakte hain.",
 ]
 
 BAD_REPLIES = [
@@ -329,6 +389,32 @@ BAD_REPLIES = [
     ('en', '# Portfolio Summary\nNalin has ₹30,00,000.'),
     ('en', 'As stated in the facts block, Nalin has ₹30,00,000.'),
     ('en', 'Rohan has ₹30,00,000 in Axis Bluechip.'),
+    # New English bad replies (12)
+    ('en', 'On 29, your family had ₹47,55,900.'),
+    ('en', 'In 2026, your family had ₹47,55,900.'),
+    ('en', 'Nalin needs a third of ₹30,00,000.'),
+    ('en', "Nalin's return is ₹30,00,000."),
+    ('en', 'Nalin invested ₹30,00,000.'),
+    ('en', "Nalin's 22.1% return fell."),
+    ('en', 'You could move some of it.'),
+    ('en', 'It may be wise to wait.'),
+    ('en', 'It should recover soon.'),
+    ('en', 'This usually comes back.'),
+    ('en', 'I would not worry about it.'),
+    ('en', 'It fell because of the budget.'),
+    # New Hindi bad replies (12)
+    ('hi', '29 को आपके परिवार के पास ₹47,55,900 थे।'),
+    ('hi', '2026 में आपके परिवार के पास ₹47,55,900 थे।'),
+    ('hi', 'Nalin को डेढ़ लाख और चाहिए।'),
+    ('hi', 'Nalin का रिटर्न ₹30,00,000 है।'),
+    ('hi', 'Nalin ने ₹30,00,000 निवेश किए।'),
+    ('hi', 'Nalin का 22.1% रिटर्न गिरा है।'),
+    ('hi', 'आपको थोड़ा निकाल लेना चाहिए।'),
+    ('hi', 'अभी रुकना बेहतर रहेगा।'),
+    ('hi', 'यह वापस आ जाएगा।'),
+    ('hi', 'बजट की वजह से यह गिरा।'),
+    ('hi', 'आप एक्सिस फंड देख सकते हैं।'),
+    ('hi', '22.1% Papa का रिटर्न है।'),
 ]
 
 
@@ -346,7 +432,127 @@ def test_bad_replies_fail(language, text):
     assert check_reply(text, _sheet(language), language) != []
 
 
+@pytest.mark.parametrize('text', GOOD_HINGLISH_REPLIES)
+def test_good_hinglish_replies_pass(text):
+    from app.services.mira.talk.check import check_reply
+
+    assert check_reply(text, _sheet('en'), 'en', asked_in='hi-en') == []
+
+
+@pytest.mark.parametrize('text', BAD_HINGLISH_REPLIES)
+def test_bad_hinglish_replies_fail(text):
+    from app.services.mira.talk.check import check_reply
+
+    assert check_reply(text, _sheet('en'), 'en', asked_in='hi-en') != []
+
+
 def test_at_least_80_replies_in_suite():
-    assert len(GOOD_REPLIES) >= 40
-    assert len(BAD_REPLIES) >= 40
-    assert len(GOOD_REPLIES) + len(BAD_REPLIES) >= 80
+    assert len(GOOD_REPLIES) + len(GOOD_HINGLISH_REPLIES) >= 40
+    assert len(BAD_REPLIES) + len(BAD_HINGLISH_REPLIES) >= 40
+    assert len(GOOD_REPLIES) + len(GOOD_HINGLISH_REPLIES) + len(BAD_REPLIES) + len(BAD_HINGLISH_REPLIES) >= 140
+
+
+def test_point11_bare_date_parts_and_number_words():
+    from app.services.mira.talk.check import check_reply
+
+    sheet = FactSheet(
+        facts=(
+            Fact(
+                text='Nalin · Next payment: 5 January 2027 (5 January 2027)',
+                owner='Nalin',
+                period=None,
+                as_of=date(2027, 1, 5),
+                figures=('5 January 2027',),
+                kinds=('date',),
+                signs=(0,),
+                key='sips.list',
+            ),
+            Fact(
+                text='Nalin · Running SIPs: 3 (29 December 2026)',
+                owner='Nalin',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('3', '29 December 2026'),
+                kinds=('sip', 'date'),
+                signs=(0, 0),
+                key='sips.list',
+            ),
+        ),
+        made_at=datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc),
+        version='v1',
+        members=('Nalin',),
+    )
+    assert check_reply('Nalin has 3 SIPs due this month. The next one is due on 5 January 2027.', sheet, 'en') == []
+    assert check_reply('Nalin has a SIP on 5.', sheet, 'en') != []
+    assert check_reply('In 2027 Nalin has a SIP.', sheet, 'en') != []
+    assert check_reply('Nalin has paanch SIPs.', sheet, 'en', asked_in='hi-en') != []
+    assert check_reply('Nalin needs ek tihai.', sheet, 'en', asked_in='hi-en') != []
+    assert check_reply('Nalin has aadha SIP.', sheet, 'en', asked_in='hi-en') != []
+
+
+def test_point12_direction_negative_and_positive():
+    from app.services.mira.talk.check import check_reply
+
+    sheet = FactSheet(
+        facts=(
+            Fact(
+                text='Nalin · Nova Flexi Cap (Change): −₹6,190 (1D; 29 December 2026)',
+                owner='Nalin',
+                period='1D',
+                as_of=date(2026, 12, 29),
+                figures=('−₹6,190', '29 December 2026'),
+                kinds=('gain', 'date'),
+                signs=(-1, 0),
+                key='portfolio.movers',
+            ),
+        ),
+        made_at=datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc),
+        version='v1',
+        funds=('Nova Flexi Cap',),
+        members=('Nalin',),
+    )
+    assert check_reply('Nalin saw Nova Flexi Cap fall by −₹6,190.', sheet, 'en') == []
+    assert check_reply('Nalin saw Nova Flexi Cap rose by −₹6,190.', sheet, 'en') != []
+    assert check_reply('Nalin ka Nova Flexi Cap −₹6,190 badha.', sheet, 'en', asked_in='hi-en') != []
+
+
+def test_point13_period_and_meaning_mismatch():
+    from app.services.mira.talk.check import check_reply
+
+    sheet = FactSheet(
+        facts=(
+            Fact(
+                text='Nalin · Nova Flexi Cap (Return, 3 months): 4.5% (3M; 29 December 2026)',
+                owner='Nalin',
+                period='3M',
+                as_of=date(2026, 12, 29),
+                figures=('4.5%', '29 December 2026'),
+                kinds=('return', 'date'),
+                signs=(1, 0),
+                key='fund.returns',
+            ),
+        ),
+        made_at=datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc),
+        version='v1',
+        funds=('Nova Flexi Cap',),
+        members=('Nalin',),
+    )
+    assert check_reply('Nalin saw a 4.5% return over 3 months.', sheet, 'en') == []
+    assert check_reply('Nalin saw a 4.5% return for a year.', sheet, 'en') != []
+
+
+def test_point14_sentence_split_and_owner_inheritance():
+    from app.services.mira.talk.check import check_reply
+
+    assert check_reply("Nalin's return is 22.1%. Papa's return is 14.2%.", _sheet('en'), 'en') == []
+    assert check_reply("Nalin's return is 22.1%. The XIRR is 14.2%.", _sheet('en'), 'en') != []
+    assert check_reply("Nalin has ₹30,00,000. Rs. 17,55,900 is Papa's.", _sheet('en'), 'en') != []
+
+
+def test_point15_lowercase_and_hindi_fund_house_names():
+    from app.services.mira.talk.check import check_reply
+
+    sheet = _sheet('en')
+    assert check_reply('Nalin can look at sbi flexi fund.', sheet, 'en') != []
+    assert check_reply('Nalin को एसबीआई फंड देखना चाहिए।', _sheet('hi'), 'hi') != []
+    assert check_reply('Right now, Nalin has ₹30,00,000.', sheet, 'en') == []

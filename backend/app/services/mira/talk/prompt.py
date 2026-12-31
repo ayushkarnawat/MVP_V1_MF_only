@@ -3,7 +3,7 @@ from pathlib import Path
 
 from app.services.mira.redact import redact
 from app.services.mira.schemas import Lang
-from app.services.mira.talk.facts import FactSheet
+from app.services.mira.talk.facts import FactSheet, scrub_names
 
 _INSTRUCTIONS_PATH = Path(__file__).with_name('instructions.md')
 
@@ -21,7 +21,8 @@ def build_prompt(
 ) -> tuple[list[dict[str, str]], list[str]]:
     """Build the system + single user message and sanitized fact lines for `Writer.reply`."""
     instructions = _INSTRUCTIONS_PATH.read_text(encoding='utf-8')
-    clean_question = _strip_angle_brackets(redact(question))
+    scrubbed_question = scrub_names(redact(question), sheet.child_names, sheet.surnames, language)
+    clean_question = _strip_angle_brackets(scrubbed_question)
     fact_lines = [_strip_angle_brackets(fact.text) for fact in sheet.facts]
 
     blocks = [

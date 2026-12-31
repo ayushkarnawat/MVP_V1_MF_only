@@ -1,5 +1,7 @@
 """Controlled free conversation: guards, facts, figures first, checked model prose."""
+import queue
 import re
+import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -8,23 +10,30 @@ from typing import Protocol
 
 from sqlalchemy import select
 
-from app.models.journal import JournalNote
+from app.models.journal import JournalNote, JournalNoteLink
 from app.services.admin.degraded import record_degraded
 from app.services.mira.compose import compose
 from app.services.mira.errors import MiraError
-from app.services.mira.guards import distress, pressure
 from app.services.mira.money_text import MONTHS
+from app.services.mira.patterns import matching_keys
 from app.services.mira.redact import redact
 from app.services.mira.registry import all_skills
 from app.services.mira.resolve import Slots, read_amounts
+from app.services.mira.run import run_plan
 from app.services.mira.schemas import Block, Lang, QuoteBlock, SentenceBlock, TurnIn
 from app.services.mira.skills.base import SkillResult
 from app.services.mira.status import load_status
-from app.services.mira.talk.check import MAX_WORDS, check_reply
+from app.services.mira.talk.check import (
+    MAX_WORDS,
+    _KIND_PATTERNS,
+    _figure_meta,
+    _owner_mentions,
+    check_reply,
+)
 from app.services.mira.talk.facts import FactSheet
 from app.services.mira.talk.prompt import build_prompt
 from app.services.mira.templates import say
-from app.services.mira.understand import understand
+from app.services.mira.understand import Understood, understand
 
 MAX_SECONDS = 20.0
 
@@ -39,6 +48,18 @@ _FALL_NOTE_RE = re.compile(
     re.I,
 )
 _PCT_RE = re.compile(r'(?<!\w)(\d+(?:\.\d+)?)\s*%')
+_CONFIRM_TAG_RE = re.compile(r'(?:right|isn\'?t\s+it|isnt\s+it|correct|true|na)\s*\?$|है\s*न\s*[?？]?$|सही\s*है\s*न\s*[?？]?$', re.I)
+_TARGET_OR_INTENT_RE = re.compile(
+    r'\b(?:can\s+i|will\s+i|could\s+i|reach|target|goal|aim|save|invest|put\s+in|add|sell|withdraw|if\s+i|want\s+to|plan\s+to)\b|'
+    r'लक्ष्य|अगर|चाहिए|लगाना|पहुँच|हो\s+जाएगा|बनाना',
+    re.I,
+)
+_VALUE_CLAIM_RE = re.compile(r'\b(?:i\s+have|we\s+have|total|worth|value|portfolio|mere\s+paas|kul)\b|मेरे\s+पास|कुल', re.I)
+_HINGLISH_INPUT_RE = re.compile(
+    r'\b(?:mera|mere|meri|kitna|kitni|hai|hain|kya|kaise|kyun|batao|paisa|paise|nikaal|karo|abhi|theek|aur|sab|par|'
+    r'aapka|aapke|aapki|parivaar|parivar|rakam|hissa|dikhao|samjhao|kyunki|wajah|shayad|kuch|nahi)\b',
+    re.I,
+)
 
 
 class Writer(Protocol):
@@ -59,7 +80,13 @@ def _is_worry(text: str) -> bool:
     return bool(_WORRY_RE.search(text))
 
 
-def _load_fall_note(ctx, language: Lang) -> _JournalQuote | None:
+def _is_hinglish_input(text: str) -> bool:
+    if re.search(r'[\u0900-\u097f]', text):
+        return False
+    return len(_HINGLISH_INPUT_RE.findall(text)) >= 2
+
+
+def _load_fall_note(ctx, language: Lang, scope_member_ids: set[str]) -> _JournalQuote | None:
     db = getattr(ctx, 'db', None)
     user = getattr(ctx, 'user', None)
     if db is None or user is None:
@@ -79,34 +106,20 @@ def _load_fall_note(ctx, language: Lang) -> _JournalQuote | None:
     ).all()
     for note in notes:
         combined = f'{note.title} {note.body_text}'
-        if _FALL_NOTE_RE.search(combined) and note.body_text.strip():
-            dt = note.note_date
-            date_label = f'{MONTHS[language][dt.month - 1]} {dt.year}'
-            return _JournalQuote(text=note.body_text.strip(), date_label=date_label)
+        if not (_FALL_NOTE_RE.search(combined) and note.body_text.strip()):
+            continue
+        member_links = db.scalars(
+            select(JournalNoteLink.target_id).where(
+                JournalNoteLink.note_id == note.id,
+                JournalNoteLink.kind == 'member',
+            )
+        ).all()
+        if member_links and not (set(member_links) & scope_member_ids):
+            continue
+        dt = note.note_date
+        date_label = f'{MONTHS[language][dt.month - 1]} {dt.year}'
+        return _JournalQuote(text=note.body_text.strip(), date_label=date_label)
     return None
-
-
-def _scale_slots(sheet: FactSheet) -> dict[str, str] | None:
-    sector_fact = next((f for f in sheet.facts if f.key == 'overlap.sector' and len(f.figures) >= 2), None)
-    mover_fact = next((f for f in sheet.facts if f.key == 'portfolio.movers' and f.figures), None)
-    if sector_fact is None or mover_fact is None:
-        return None
-    sector_share = next((fig for fig in sector_fact.figures if fig.endswith('%')), None)
-    mover_change = next((fig for fig in mover_fact.figures if '₹' in fig or fig.endswith('%')), None)
-    if sector_share is None or mover_change is None:
-        return None
-    # Extract label between "owner · " and ":"
-    sector_body = sector_fact.text.split('·', 1)[-1].split(':', 1)[0].strip()
-    fund_body = mover_fact.text.split('·', 1)[-1].split(':', 1)[0].strip()
-    if not sector_body or not fund_body:
-        return None
-    return {
-        'sector': sector_body,
-        'share': sector_share,
-        'who': sector_fact.owner,
-        'fund': fund_body,
-        'change': mover_change,
-    }
 
 
 def _parse_money(text: str) -> Decimal | None:
@@ -117,70 +130,166 @@ def _parse_money(text: str) -> Decimal | None:
         return None
 
 
+def _scale_slots(sheet: FactSheet, question: str) -> dict[str, str] | None:
+    if not sheet.events:
+        return None
+    all_owners = {f.owner for f in sheet.facts} | set(sheet.members)
+    mentions = _owner_mentions(question, sheet, all_owners)
+    asked_owner = mentions[0][1] if len({o for _, o in mentions}) == 1 else None
+    family_owners = {'your family', 'आपका परिवार'}
+    allowed_sector_owners = {asked_owner} if asked_owner else family_owners
+
+    events_lower = ' '.join(sheet.events).casefold()
+    sector_fact = None
+    for fact in sheet.facts:
+        if fact.key != 'overlap.sector' or len(fact.figures) < 2:
+            continue
+        if fact.owner not in allowed_sector_owners and not (fact.owner in family_owners and asked_owner is None):
+            continue
+        sector_name = fact.text.split('·', 1)[-1].split('(', 1)[0].split(':', 1)[0].strip()
+        if sector_name and re.search(r'(?<!\w)' + re.escape(sector_name.casefold()) + r'(?!\w)', events_lower):
+            sector_fact = fact
+            break
+    if sector_fact is None:
+        return None
+
+    # Find the fund with the biggest fall (never a fund that rose).
+    worst_fact = None
+    worst_fig = None
+    worst_abs = Decimal('-1')
+    for fact in sheet.facts:
+        if fact.key != 'portfolio.movers' or not fact.figures:
+            continue
+        for idx, fig in enumerate(fact.figures):
+            is_neg = (fact.signs[idx] == -1) if idx < len(fact.signs) else fig.startswith(('−', '-'))
+            if not is_neg:
+                continue
+            val = _parse_money(fig.rstrip('%'))
+            if val is not None and abs(val) > worst_abs:
+                worst_abs = abs(val)
+                worst_fact = fact
+                worst_fig = fig
+    if worst_fact is None or worst_fig is None:
+        return None
+
+    sector_share = next((fig for fig in sector_fact.figures if fig.endswith('%')), None)
+    if sector_share is None:
+        return None
+    sector_body = sector_fact.text.split('·', 1)[-1].split('(', 1)[0].split(':', 1)[0].strip()
+    fund_body = worst_fact.text.split('·', 1)[-1].split('(', 1)[0].split(':', 1)[0].strip()
+    if not sector_body or not fund_body:
+        return None
+    return {
+        'sector': sector_body,
+        'share': sector_share,
+        'who': sector_fact.owner,
+        'fund': fund_body,
+        'change': worst_fig,
+    }
+
+
 def _check_user_figure(question: str, sheet: FactSheet) -> str | None:
+    stripped = question.strip()
+    has_confirm = bool(_CONFIRM_TAG_RE.search(stripped))
+    is_question = '?' in stripped or '？' in stripped
+    if not has_confirm and is_question:
+        return None
+    if _TARGET_OR_INTENT_RE.search(stripped):
+        return None
+
     amounts = read_amounts(question)
+    pct_match = _PCT_RE.search(question)
+    if not amounts and not pct_match:
+        return None
+
+    all_owners = {f.owner for f in sheet.facts} | set(sheet.members)
+    mentions = _owner_mentions(question, sheet, all_owners)
+    distinct_owners = {o for _, o in mentions}
+    if len(distinct_owners) == 1:
+        target_owner = next(iter(distinct_owners))
+    elif not distinct_owners and len(all_owners) == 1:
+        target_owner = next(iter(all_owners))
+    else:
+        return None
+
+    kinds_mentioned = {k for k, pat in _KIND_PATTERNS.items() if pat.search(question)}
+    if not kinds_mentioned and amounts and _VALUE_CLAIM_RE.search(question):
+        kinds_mentioned = {'value'}
+    if len(kinds_mentioned) != 1:
+        return None
+    target_kind = next(iter(kinds_mentioned))
+
+    _, _, figure_kinds, _ = _figure_meta(sheet)
+
     if amounts:
         user_val = amounts[0].value
-        candidates = [
-            (fig, _parse_money(fig))
-            for fact in sheet.facts
-            if fact.key == 'portfolio.total_value'
-            for fig in fact.figures
-            if '₹' in fig
-        ]
-        if not candidates:
-            candidates = [
-                (fig, _parse_money(fig))
-                for fact in sheet.facts
-                for fig in fact.figures
-                if '₹' in fig
-            ]
-        for fig_str, sheet_val in candidates:
-            if sheet_val is not None and sheet_val != 0:
-                if abs(user_val - sheet_val) / abs(sheet_val) > Decimal('0.01'):
-                    return fig_str
-                return None
+        for fact in sheet.facts:
+            if fact.owner != target_owner:
+                continue
+            for idx, fig in enumerate(fact.figures):
+                if '₹' not in fig:
+                    continue
+                f_kind = fact.kinds[idx] if idx < len(fact.kinds) else next(iter(figure_kinds.get(fig, {'value'})), 'value')
+                if f_kind != target_kind:
+                    continue
+                sheet_val = _parse_money(fig)
+                if sheet_val is not None and sheet_val != 0:
+                    if abs(user_val - sheet_val) / abs(sheet_val) > Decimal('0.01'):
+                        return fig
+                    return None
+        return None
 
-    pct_match = _PCT_RE.search(question)
     if pct_match:
         user_pct = Decimal(pct_match.group(1))
         for fact in sheet.facts:
-            for fig in fact.figures:
-                if fig.endswith('%'):
-                    sheet_pct = Decimal(fig.rstrip('%').replace('−', '-'))
-                    if sheet_pct != 0 and abs(user_pct - sheet_pct) / abs(sheet_pct) > Decimal('0.01'):
+            if fact.owner != target_owner:
+                continue
+            for idx, fig in enumerate(fact.figures):
+                if not fig.endswith('%'):
+                    continue
+                f_kind = fact.kinds[idx] if idx < len(fact.kinds) else next(iter(figure_kinds.get(fig, {'return'})), 'return')
+                if f_kind != target_kind:
+                    continue
+                sheet_pct = Decimal(fig.rstrip('%').replace('−', '-'))
+                if sheet_pct != 0:
+                    if abs(user_pct - sheet_pct) / abs(sheet_pct) > Decimal('0.01'):
                         return fig
                     return None
     return None
 
 
-def _run_skill_blocks(ctx, turn_in: TurnIn) -> tuple[list[Block], list[Block]]:
-    """Run matching deterministic skill before any model call. Returns (all_blocks, figure_blocks)."""
-    try:
-        understood = understand(ctx, turn_in, Slots(), classifier=None)
-    except MiraError:
-        return [], []
-    if understood.route != 'pattern' or not understood.skill_key:
-        return [], []
-    skills = {entry.key: entry for entry in all_skills()}
-    entry = skills.get(understood.skill_key)
-    if entry is None:
-        return [], []
-    params: dict = {}
-    if 'member_id' in entry.inputs.model_fields and understood.slots.member_id is not None:
-        params['member_id'] = understood.slots.member_id
-    if 'fund' in entry.inputs.model_fields and understood.slots.fund_id is not None:
-        params['fund'] = understood.slots.fund_id
-    if 'amount' in entry.inputs.model_fields and understood.slots.amount is not None:
-        params['amount'] = understood.slots.amount
-    try:
-        q = entry.inputs.model_validate(params)
-        result: SkillResult = entry.execute(ctx, q)
-    except Exception:  # noqa: BLE001
-        return [], []
-    blocks = compose(ctx, understood, [result])
-    figure_blocks = [b for b in blocks if b.type in ('figure', 'rows')]
-    return blocks, figure_blocks
+def _skill_params(entry, slots: Slots, sliders: dict[str, str] | None) -> tuple[dict, str | None]:
+    values = {
+        'member_id': slots.member_id,
+        'scheme_id': slots.fund_id,
+        'fund_id': slots.fund_id,
+        'fund': slots.fund_id,
+        'amount': slots.amount,
+    }
+    if slots.period:
+        period = slots.period.label.removeprefix('FY ') if entry.pack == 'tax' else slots.period.label
+        values.update(period=period, start=slots.period.start, end=slots.period.end)
+    selected = {'member_id', 'scheme_id', 'fund_id', 'fund', 'period', 'start', 'end'}
+    values.update({key: value for key, value in (sliders or {}).items() if key not in selected})
+    params = {k: v for k, v in values.items() if k in entry.inputs.model_fields and v is not None}
+    for name, field in entry.inputs.model_fields.items():
+        if field.is_required() and name not in params:
+            if name in ('fund', 'fund_id', 'scheme_id'):
+                return params, 'ask.which_fund'
+            if name in ('period', 'start', 'end'):
+                return params, 'ask.year'
+            return params, 'ask.which'
+    return params, None
+
+
+def _is_ask_back(understood: Understood) -> bool:
+    if understood.route != 'asked' or understood.ask is None:
+        return False
+    if understood.options:
+        return True
+    if understood.ask.text != say('ask.which', understood.language):
+        return True
+    return len(matching_keys(understood.question)) > 1
 
 
 def _stream_with_deadline(
@@ -189,13 +298,63 @@ def _stream_with_deadline(
     fact_lines: list[str],
     deadline: float,
 ) -> tuple[str | None, bool]:
-    """Collect streamed chunks until `deadline`. Returns (text, timed_out)."""
+    """Collect streamed chunks in a worker thread until `deadline`. Returns (text, timed_out)."""
+    q: queue.Queue[tuple[str, object]] = queue.Queue()
+    stop_event = threading.Event()
+    it_holder: list[object] = [None]
+
+    def worker() -> None:
+        it = None
+        try:
+            it = writer.reply(messages, fact_lines, MAX_WORDS)
+            it_holder[0] = it
+            for chunk in it:
+                if stop_event.is_set():
+                    break
+                q.put(('chunk', chunk))
+            q.put(('done', None))
+        except Exception as exc:  # noqa: BLE001
+            q.put(('err', exc))
+        finally:
+            close = getattr(it, 'close', None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:  # noqa: BLE001
+                    pass
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+
     parts: list[str] = []
-    for chunk in writer.reply(messages, fact_lines, MAX_WORDS):
-        if time.monotonic() > deadline:
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            stop_event.set()
+            close = getattr(it_holder[0], 'close', None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:  # noqa: BLE001
+                    pass
             return None, True
-        parts.append(chunk)
-    return ''.join(parts).strip(), False
+        try:
+            kind, payload = q.get(timeout=remaining)
+        except queue.Empty:
+            stop_event.set()
+            close = getattr(it_holder[0], 'close', None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:  # noqa: BLE001
+                    pass
+            return None, True
+        if kind == 'chunk':
+            parts.append(str(payload))
+        elif kind == 'done':
+            return ''.join(parts).strip(), False
+        elif kind == 'err':
+            raise payload  # type: ignore[misc]
 
 
 def converse(
@@ -207,29 +366,65 @@ def converse(
     writer: Writer | None = None,
 ) -> list[Block]:
     """Answer `turn_in` safely: guards first, figures first, checked model prose after."""
+    db = getattr(ctx, 'db', None)
+    opened_tx = db is not None and not db.in_transaction()
+
     question = redact(turn_in.text)
     language: Lang = turn_in.language
+    asked_in = 'hi-en' if language == 'en' and _is_hinglish_input(turn_in.text) else None
 
-    if distress(question):
-        return [_sentence(say('guard.distress', language))]
-    if pressure(question):
-        return [_sentence(say('guard.pressure', language))]
+    understood = understand(ctx, turn_in, Slots(), classifier=None)
+    if understood.distress:
+        return [_sentence(say('guard.distress', understood.language))]
+    if understood.pressure:
+        return [_sentence(say('guard.pressure', understood.language))]
+    if understood.wants_advice or understood.out_of_domain or _is_ask_back(understood):
+        return compose(ctx, understood, [])
+
+    all_skill_blocks: list[Block] = []
+    figure_blocks: list[Block] = []
+    missing_blocks: list[Block] = []
+
+    if understood.route == 'pattern' and understood.skill_key:
+        skills = {entry.key: entry for entry in all_skills()}
+        entry = skills.get(understood.skill_key)
+        if entry is not None:
+            params, ask_key = _skill_params(entry, understood.slots, turn_in.sliders)
+            if ask_key is not None:
+                return [_sentence(say(ask_key, understood.language))]
+            try:
+                results: list[SkillResult] = run_plan(ctx, [(entry.key, params)])
+            except MiraError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                record_degraded('mira', 'talk_skill_failed', entry.key, type(exc).__name__)
+                return [_sentence(say('talk.fallback', language))]
+            all_skill_blocks = compose(ctx, understood, results)
+            figure_blocks = [b for b in all_skill_blocks if b.type in ('figure', 'rows')]
+            missing_blocks = [b for b in all_skill_blocks if b.type == 'missing']
 
     # Read everything from the database before the writer runs.
     worry = _is_worry(question)
-    fall_note = _load_fall_note(ctx, language) if worry else None
-    all_skill_blocks, figure_blocks = _run_skill_blocks(ctx, turn_in)
+    scope_ids = (
+        {str(understood.slots.member_id)}
+        if understood.slots.member_id is not None
+        else {str(mid) for mid in getattr(ctx, 'member_ids', ())}
+    )
+    fall_note = _load_fall_note(ctx, language, scope_ids) if worry else None
+
+    if opened_tx and db is not None and db.in_transaction():
+        db.rollback()
 
     if writer is None:
         if all_skill_blocks:
             return all_skill_blocks
         return [_sentence(say('talk.fallback', language))]
 
-    blocks: list[Block] = list(figure_blocks)
+    blocks: list[Block] = list(figure_blocks) + list(missing_blocks)
 
     if worry:
         blocks.append(_sentence(say('talk.worry', language)))
-        scale = _scale_slots(sheet)
+        scale = _scale_slots(sheet, question)
         if scale is not None:
             blocks.append(_sentence(say('talk.scale', language, **scale)))
         if fall_note is not None:
@@ -265,12 +460,11 @@ def converse(
         blocks.append(_sentence(say('talk.fallback', language)))
         return blocks
 
-    problems = check_reply(reply_text, sheet, language, disagreed_value=disagreed_value)
+    problems = check_reply(reply_text, sheet, language, disagreed_value=disagreed_value, asked_in=asked_in)
     if not problems:
         blocks.append(_sentence(reply_text))
         return blocks
 
-    # One second try with the problem code only (never the wrong text).
     if time.monotonic() > deadline:
         record_degraded('mira', 'talk_timeout', 'converse', 'Model retry deadline exceeded')
         blocks.append(_sentence(say('talk.fallback', language)))
@@ -289,7 +483,7 @@ def converse(
         blocks.append(_sentence(say('talk.fallback', language)))
         return blocks
 
-    retry_problems = check_reply(retry_text, sheet, language, disagreed_value=disagreed_value)
+    retry_problems = check_reply(retry_text, sheet, language, disagreed_value=disagreed_value, asked_in=asked_in)
     if not retry_problems:
         blocks.append(_sentence(retry_text))
         return blocks
