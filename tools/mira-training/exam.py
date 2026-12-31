@@ -46,6 +46,7 @@ def main(argv=None, *, predict=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exam', type=Path, required=True)
     parser.add_argument('--address', required=True)
+    parser.add_argument('--model', type=Path, default=None)
     parser.add_argument('--out', type=Path, default=Path('exam-scores.json'))
     args = parser.parse_args(argv)
     rows = read_rows(args.exam)
@@ -55,6 +56,8 @@ def main(argv=None, *, predict=None):
     replies = [predict(row) for row in rows]
     result = score(rows, replies)
     result['exam_sha256'] = hashlib.sha256(args.exam.read_bytes()).hexdigest()
+    if args.model is not None:
+        result['file_sha256'] = hashlib.sha256(args.model.read_bytes()).hexdigest()
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8', newline='\n')
     print(json.dumps(result['overall']))
     return result

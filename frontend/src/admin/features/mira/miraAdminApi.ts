@@ -61,8 +61,9 @@ export interface MiraSuggestionMonth {
   waiting: number;
 }
 
-export function fetchMiraAdmin(signal?: AbortSignal): Promise<MiraAdminOverview> {
-  return adminFetch<MiraAdminOverview>("/mira", signal ? { signal } : undefined);
+export function fetchMiraAdmin(signal?: AbortSignal, q?: string): Promise<MiraAdminOverview> {
+  const query = q ? `?q=${encodeURIComponent(q)}` : "";
+  return adminFetch<MiraAdminOverview>(`/mira${query}`, signal ? { signal } : undefined);
 }
 
 export function fetchMiraSuggestions(signal?: AbortSignal): Promise<MiraSuggestionMonth[]> {

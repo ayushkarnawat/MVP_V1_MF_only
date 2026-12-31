@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AdminRequestError } from "../../lib/adminApi";
 import type { AdminMe } from "../../lib/adminTypes";
@@ -17,6 +17,7 @@ import {
   putMiraTesters,
   type MiraAdminOverview,
   type MiraAdminSwitch,
+  type MiraAdminTester,
   type MiraSuggestionMonth,
 } from "./miraAdminApi";
 
@@ -46,10 +47,53 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
   const [selectedTesters, setSelectedTesters] = useState<string[]>(
     () => initialData?.testers.filter(t => t.on).map(t => t.id) ?? [],
   );
+  const [phoneQuery, setPhoneQuery] = useState("");
+  const [normalTesters, setNormalTesters] = useState<MiraAdminTester[]>(() => initialData?.testers ?? []);
+  const [searchTesters, setSearchTesters] = useState<MiraAdminTester[] | null>(null);
+  const [knownTesters, setKnownTesters] = useState<Record<string, MiraAdminTester>>(
+    () => Object.fromEntries((initialData?.testers ?? []).map(t => [t.id, t])),
+  );
 
+  const hasEditedSearch = useRef(false);
+  const searchSeq = useRef(0);
   const dialogTitleId = useId();
   const qpdId = useId();
   const charsId = useId();
+  const phoneSearchId = useId();
+
+  const rememberTesters = (rows: MiraAdminTester[]) => {
+    setKnownTesters(prev => {
+      const next = { ...prev };
+      for (const t of rows) next[t.id] = t;
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!hasEditedSearch.current) return;
+    const seq = ++searchSeq.current;
+    if (phoneQuery.length < 4) {
+      setSearchTesters(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetchMiraAdmin(controller.signal, phoneQuery)
+        .then(res => {
+          if (controller.signal.aborted || seq !== searchSeq.current) return;
+          setSearchTesters(res.testers);
+          rememberTesters(res.testers);
+        })
+        .catch(err => {
+          if (controller.signal.aborted || seq !== searchSeq.current) return;
+          setError(err instanceof AdminRequestError ? err.detail || copy.loadError : copy.loadError);
+        });
+    }, 300);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [phoneQuery]);
 
   useEffect(() => {
     if (initialData) return;
@@ -60,6 +104,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
       .then(res => {
         if (controller.signal.aborted) return;
         setData(res);
+        setNormalTesters(res.testers);
+        rememberTesters(res.testers);
         setQuestionsPerDay(res.limits.questions_a_day);
         setCharacters(res.limits.characters);
         setSelectedTesters(res.testers.filter(t => t.on).map(t => t.id));
@@ -70,8 +116,45 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
         setError(err instanceof AdminRequestError ? err.detail || copy.loadError : copy.loadError);
         setLoading(false);
       });
-    return () => controller.abort();
+    const displayedTesters = (() => {
+    if (phoneQuery.length >= 4 && searchTesters !== null) {
+      return searchTesters;
+    }
+    const seen = new Set(normalTesters.map(t => t.id));
+    const extras = selectedTesters
+      .filter(id => !seen.has(id) && knownTesters[id])
+      .map(id => knownTesters[id]);
+    return [...normalTesters, ...extras];
+  })();
+
+  return () => controller.abort();
   }, [initialData]);
+
+  useEffect(() => {
+    if (!hasEditedSearch.current) return;
+    const seq = ++searchSeq.current;
+    if (phoneQuery.length < 4) {
+      setSearchTesters(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetchMiraAdmin(controller.signal, phoneQuery)
+        .then(res => {
+          if (controller.signal.aborted || seq !== searchSeq.current) return;
+          setSearchTesters(res.testers);
+          rememberTesters(res.testers);
+        })
+        .catch(err => {
+          if (controller.signal.aborted || seq !== searchSeq.current) return;
+          setError(err instanceof AdminRequestError ? err.detail || copy.loadError : copy.loadError);
+        });
+    }, 300);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [phoneQuery]);
 
   useEffect(() => {
     if (tab !== "suggestions") return;
@@ -83,7 +166,18 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
       .catch(() => {
         if (!controller.signal.aborted) setError(copy.loadError);
       });
-    return () => controller.abort();
+    const displayedTesters = (() => {
+    if (phoneQuery.length >= 4 && searchTesters !== null) {
+      return searchTesters;
+    }
+    const seen = new Set(normalTesters.map(t => t.id));
+    const extras = selectedTesters
+      .filter(id => !seen.has(id) && knownTesters[id])
+      .map(id => knownTesters[id]);
+    return [...normalTesters, ...extras];
+  })();
+
+  return () => controller.abort();
   }, [tab]);
 
   const applySwitch = async (sw: MiraAdminSwitch, nextOn: boolean, reason?: string) => {
@@ -94,6 +188,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
     try {
       const updated = await putMiraSwitch(sw.key, nextOn, reason);
       setData(updated);
+      setNormalTesters(updated.testers);
+      rememberTesters(updated.testers);
       setPendingSwitch(null);
       setSwitchReason("");
       setStatusMsg(copy.saved);
@@ -133,6 +229,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
     try {
       const updated = await putMiraLimits({ questions_a_day: questionsPerDay, characters });
       setData(updated);
+      setNormalTesters(updated.testers);
+      rememberTesters(updated.testers);
       setStatusMsg(copy.saved);
     } catch (err) {
       setError(err instanceof AdminRequestError && err.detail ? err.detail : copy.saveError);
@@ -149,6 +247,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
     try {
       const updated = await putMiraTesters(selectedTesters);
       setData(updated);
+      setNormalTesters(updated.testers);
+      rememberTesters(updated.testers);
       setStatusMsg(copy.saved);
     } catch (err) {
       setError(err instanceof AdminRequestError && err.detail ? err.detail : copy.saveError);
@@ -160,6 +260,17 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
   const toggleTester = (id: string) => {
     setSelectedTesters(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
   };
+
+  const displayedTesters = (() => {
+    if (phoneQuery.length >= 4 && searchTesters !== null) {
+      return searchTesters;
+    }
+    const seen = new Set(normalTesters.map(t => t.id));
+    const extras = selectedTesters
+      .filter(id => !seen.has(id) && knownTesters[id])
+      .map(id => knownTesters[id]);
+    return [...normalTesters, ...extras];
+  })();
 
   return (
     <div aria-busy={loading ? "true" : undefined} style={{ display: "grid", gap: 16 }}>
@@ -311,19 +422,38 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
               <div className="ufa-card" style={{ padding: 16 }}>
                 <h2 className="ufa-h2" style={{ marginBottom: 4 }}>{copy.testersTitle}</h2>
                 <p className="ufa-sub" style={{ marginBottom: 8 }}>{copy.testersSubtitle}</p>
-                <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
-                  {data.testers.map(t => (
-                    <label key={t.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <input
-                        type="checkbox"
-                        disabled={!canManage || busy}
-                        checked={selectedTesters.includes(t.id)}
-                        onChange={() => toggleTester(t.id)}
-                      />
-                      <span>{t.label}</span>
-                    </label>
-                  ))}
+                <div style={{ marginBottom: 10 }}>
+                  <label htmlFor={phoneSearchId} className="ufa-lbl">{copy.testerSearchLabel}</label>
+                  <input
+                    id={phoneSearchId}
+                    type="search"
+                    inputMode="numeric"
+                    className="ufa-inp"
+                    disabled={busy}
+                    value={phoneQuery}
+                    onChange={e => {
+                      hasEditedSearch.current = true;
+                      setPhoneQuery(e.target.value.replace(/\D/g, ""));
+                    }}
+                  />
                 </div>
+                {phoneQuery.length >= 4 && searchTesters !== null && displayedTesters.length === 0 ? (
+                  <p className="ufa-sub" style={{ marginBottom: 10 }}>{copy.testerSearchEmpty}</p>
+                ) : (
+                  <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
+                    {displayedTesters.map(t => (
+                      <label key={t.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <input
+                          type="checkbox"
+                          disabled={!canManage || busy}
+                          checked={selectedTesters.includes(t.id)}
+                          onChange={() => toggleTester(t.id)}
+                        />
+                        <span>{t.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
                 <button
                   type="button"
                   data-clickable

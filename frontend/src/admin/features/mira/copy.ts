@@ -19,6 +19,8 @@ export const miraAdminCopy = {
   saveLimits: "Save limits",
   testersTitle: "Testers",
   testersSubtitle: "Choose testers from the list below.",
+  testerSearchLabel: "Last digits of the phone",
+  testerSearchEmpty: "No account with these digits.",
   saveTesters: "Save testers",
   suggestionsTitle: "Suggestions record",
   suggestionsHeads: ["Month", "Shown", "Makes sense", "Does not", "Ahead", "Behind", "Waiting"],
