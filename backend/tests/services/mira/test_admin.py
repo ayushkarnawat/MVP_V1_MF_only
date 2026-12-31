@@ -230,3 +230,66 @@ def test_production_switch_needs_second_owner_409(admin_env, monkeypatch):
     row = db.scalar(select(FeatureFlag).where(FeatureFlag.key == 'mira', FeatureFlag.environment == 'production'))
     assert row is not None and row.approved_by is None
     assert flag_enabled(db, 'mira') is False
+
+
+def test_pack_switches_do_not_overwrite_each_other_and_limits_validate_both(admin_env):
+    from datetime import timedelta
+    from app.models.app_settings import AppSetting
+
+    db, owner, _, _ = admin_env
+    packs = sorted({s.pack for s in all_skills()})
+    assert len(packs) >= 2
+    p1, p2 = packs[0], packs[1]
+
+    # Prime the 60s cache with [] before toggling two packs.
+    assert get_setting(db, 'mira.packs_off', []) == []
+    admin.set_switch(db, owner, f'pack:{p1}', False, 'Turn off first')
+    # Simulate another worker with stale [] in cache by inserting/toggling second pack without relying on cache.
+    db.add(
+        AppSetting(
+            key='mira.packs_off',
+            value=[p1],
+            effective_from=today_ist(),
+            set_by=str(owner.id),
+            approved_by=str(owner.id),
+        )
+    )
+    db.commit()
+    ov = admin.set_switch(db, owner, f'pack:{p2}', False, 'Turn off second')
+    off_keys = {s.key for s in ov.switches if not s.on}
+    assert f'pack:{p1}' in off_keys
+    assert f'pack:{p2}' in off_keys
+
+    # Limits: invalid second value must not persist the first value.
+    admin.set_limits(db, owner, 60, 500)
+    with pytest.raises(SettingsError):
+        admin.set_limits(db, owner, 75, 50)
+    ov_after = admin.overview(db)
+    assert ov_after.limits.questions_a_day == 60
+    assert ov_after.limits.characters == 500
+
+    # Tester search q finds older account outside newest 50, excluding pending_deletion.
+    old_user = User(phone_number='+919111227788', created_at=datetime.now(timezone.utc) - timedelta(days=365))
+    del_user = User(
+        phone_number='+919111227799',
+        created_at=datetime.now(timezone.utc),
+        pending_deletion=True,
+    )
+    db.add_all([old_user, del_user])
+    db.flush()
+    db.add(
+        HouseholdMember(
+            user_id=old_user.id,
+            name='Meera Nair',
+            relationship=Relationship.SELF,
+            created_at=datetime.now(timezone.utc),
+        )
+    )
+    db.commit()
+
+    ov_search = admin.overview(db, q='7788')
+    tester_ids = {t.id for t in ov_search.testers}
+    assert str(old_user.id) in tester_ids
+    assert str(del_user.id) not in tester_ids
+    meera = next(t for t in ov_search.testers if t.id == str(old_user.id))
+    assert meera.label == 'Meera ••88'

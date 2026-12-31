@@ -60,3 +60,14 @@ def test_only_owner_role_can_name_testers(mira_admin_api):
     res = client.put('/admin/api/mira/testers', json={'account_ids': [str(user.id)]})
     assert res.status_code == 200
     assert any(t['id'] == str(user.id) and t['on'] is True for t in res.json()['testers'])
+
+
+def test_overview_search_by_phone_last_digits(mira_admin_api):
+    client, db, _, _ = mira_admin_api
+    older = User(phone_number='+919988774321', created_at=datetime(2020, 1, 1, tzinfo=timezone.utc))
+    db.add(older)
+    db.commit()
+
+    res = client.get('/admin/api/mira?q=4321')
+    assert res.status_code == 200
+    assert any(t['id'] == str(older.id) and t['label'] == 'User ••21' for t in res.json()['testers'])

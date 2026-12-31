@@ -13,8 +13,9 @@ from app.services.legal.consent import latest_state, record_consent
 from app.services.legal.registry import LegalDocument
 from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
+from app.services.mira.limits import DAILY_QUESTIONS
 from app.services.mira.schemas import ConsentKey, ConsentText, Lang, MiraStatus
-from app.services.settings import flag_enabled
+from app.services.settings import flag_enabled, get_setting
 
 CONSENT_KEYS = ('mira', 'mira_journal', 'mira_vault', 'mira_voice', 'mira_pictures', 'mira_training')
 
@@ -53,8 +54,10 @@ def load_status(db, user) -> MiraStatus:
             consent[key] = row.recorded_at.isoformat()
     if consent['mira'] is None:
         consent = dict.fromkeys(CONSENT_KEYS)
+    today = today_ist()
     enabled = flag_enabled(db, 'mira', account_id=user.id)
-    usage = db.get(MiraUsageDaily, (user.id, today_ist()))
+    usage = db.get(MiraUsageDaily, (user.id, today))
+    daily_limit = get_setting(db, 'mira.questions_a_day', DAILY_QUESTIONS, on=today)
     voice_on = enabled and flag_enabled(db, 'mira_voice', account_id=user.id)
     pictures_on = enabled and flag_enabled(db, 'mira_pictures', account_id=user.id)
     offer = [key for key, on in (('mira_voice', voice_on), ('mira_pictures', pictures_on))
@@ -67,7 +70,7 @@ def load_status(db, user) -> MiraStatus:
         suggestions=enabled and flag_enabled(db, 'mira_suggestions', account_id=user.id),
         voice=voice_on and bool(consent['mira_voice']),
         pictures=pictures_on and bool(consent['mira_pictures']),
-        questions_left=max(0, 60 - (usage.questions if usage else 0)),
+        questions_left=max(0, daily_limit - (usage.questions if usage else 0)),
         popup=pref.show_popup if pref else True, name=name,
         saved_chats_days=pref.saved_chats_days if pref else None,
         remember_facts=pref.remember_facts if pref else True, offer=offer,

@@ -24,18 +24,47 @@ from app.services.mira.skills.shared import line
 from app.services.mira.templates import sentences
 from app.services.mira.where_map import WHERE, Place
 
+_WB_START = r"(?<![\w\u0900-\u097f])"
+_WB_END = r"(?![\w\u0900-\u097f])"
+
 _INTENT_RE = re.compile(
-    r"\b(where|find|open|go to|show me|how do i|how to|change|update|delete|remove|add|"
-    r"kahan|kaha|kidhar|kaise|kholo|khol|batao|badlu|badalna|hatana|mitana|jodo)\b"
-    r"|कहाँ|किधर|कैसे|खोल|जाऊँ|बदल|हटा|मिटा|जोड़",
+    _WB_START
+    + r"(?:"
+    + r"where|open|go\s+to|take\s+me\s+to|navigate\s+to|show\s+me\s+where|"
+    + r"how\s+(?:do\s+i|to|can\s+i)\s+(?:open|find|add|delete|remove|update|change|view|see|check|access|go\s+to|get\s+to|reach|withdraw)|"
+    + r"(?:add|delete|remove)\s+(?:my\s+|a\s+|an\s+|the\s+)?(?:gold|property|house|real\s+estate|account|consent|note|contact)|"
+    + r"kahan|kaha|kidhar|kholo|kholna|jodo|jodna|badlu|badalna|hatana|mitana|"
+    + r"kaise\s+(?:khole|kholu|kholna|jodu|jode|jodna|badlu|badle|badalna|hatau|hataye|hatana|mitau|mitaye|mitana|dekhu|dekhe|dekhna|milega)|"
+    + r"कहाँ|कहा|किधर|खोलो|खोलूँ|खोलें|खोलना|जाऊँ|जोड़ूँ|जोड़ो|जोड़ें|जोड़ना|जोड़|बदलूँ|बदलो|बदलना|हटाऊँ|हटाओ|हटाना|मिटाऊँ|मिटाओ|मिटाना|"
+    + r"कैसे\s+(?:खोल[\w\u0900-\u097f]*|जोड़[\w\u0900-\u097f]*|बदल[\w\u0900-\u097f]*|हटा[\w\u0900-\u097f]*|मिटा[\w\u0900-\u097f]*|देख[\w\u0900-\u097f]*|मिल[\w\u0900-\u097f]*)"
+    + r")"
+    + _WB_END,
+    re.IGNORECASE,
+)
+
+_ADD_RE = re.compile(
+    _WB_START + r"(?:add|new|jodo|jodu|jodna|जोड़ूँ|जोड़ो|जोड़ें|जोड़ना|जोड़)" + _WB_END,
     re.IGNORECASE,
 )
 
 _SENSITIVE_RE = re.compile(
-    r"\b(delete|erase|remove account|sign|consent|withdraw|phone|mobile|email)\b"
-    r"|हटा|मिटा|साइन|सहमति|अनुमति|फ़ोन|फोन|ईमेल|नंबर",
+    _WB_START
+    + r"(?:delete|erase|remove\s+account|sign|consent|withdraw|phone|mobile|email|"
+    + r"हटा[\w\u0900-\u097f]*|मिटा[\w\u0900-\u097f]*|साइन|सहमति|अनुमति|फ़ोन|फोन|ईमेल|नंबर)"
+    + _WB_END,
     re.IGNORECASE,
 )
+
+_KEYWORD_PATTERNS: list[tuple[str, Place, str, re.Pattern[str]]] = [
+    (
+        place_key,
+        place,
+        kw,
+        re.compile(_WB_START + re.escape(kw) + _WB_END, re.IGNORECASE),
+    )
+    for place_key, place in WHERE.items()
+    for kw in place.keywords
+]
 
 
 def _word(ctx: SkillContext, key: str, **slots) -> str:
@@ -46,15 +75,22 @@ def _word(ctx: SkillContext, key: str, **slots) -> str:
 
 
 def _match_place(text: str) -> tuple[str, Place] | None:
-    lowered = text.casefold()
     best: tuple[int, str, Place] | None = None
-    for place_key, place in WHERE.items():
-        for kw in place.keywords:
-            if kw.casefold() in lowered:
-                score = len(kw)
-                if best is None or score > best[0]:
-                    best = (score, place_key, place)
-    return (best[1], best[2]) if best is not None else None
+    for place_key, place, kw, pattern in _KEYWORD_PATTERNS:
+        if pattern.search(text):
+            score = len(kw)
+            if best is None or score > best[0]:
+                best = (score, place_key, place)
+    if best is None:
+        return None
+    _, place_key, place = best
+    if place_key in ("gold", "gold_add"):
+        target = "gold_add" if _ADD_RE.search(text) else "gold"
+        return target, WHERE[target]
+    if place_key in ("real_estate", "real_estate_add"):
+        target = "real_estate_add" if _ADD_RE.search(text) else "real_estate"
+        return target, WHERE[target]
+    return place_key, place
 
 
 def _build_steps(ctx: SkillContext, place: Place, current_route: str) -> list[Row]:

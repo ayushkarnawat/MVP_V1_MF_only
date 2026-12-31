@@ -144,7 +144,6 @@ def test_non_place_question_returns_none(where_ctx):
     assert where(where_ctx, 'What is my portfolio worth?', page) is None
 
 
-@pytest.mark.xfail(reason='corrected in run 4a2', strict=False)
 @pytest.mark.parametrize('query,expected_href', [
     ('mera tax kahan hai', '/portfolio/mutual-funds/tax-and-gains'),
     ('folio health kahan dekhu', '/profile/folio-health'),
@@ -159,7 +158,6 @@ def test_hinglish_queries(where_ctx, query, expected_href):
     assert turn.blocks[2].items[0].do.href == expected_href
 
 
-@pytest.mark.xfail(reason='corrected in run 4a2', strict=False)
 @pytest.mark.parametrize('query,expected_href', [
     ('नॉमिनी कहाँ बदलूँ', '/profile/folio-health'),
     ('मेरा टैक्स कहाँ दिखेगा', '/portfolio/mutual-funds/tax-and-gains'),
@@ -180,3 +178,95 @@ def test_thread_id_accepted_and_reused(where_ctx):
     second = where(where_ctx, 'Where is my vault?', page, thread_id=first.thread_id)
     assert first is not None and second is not None
     assert second.thread_id == first.thread_id
+
+
+def test_gold_and_property_add_vs_list_and_delete(where_ctx):
+    page = PageContext(route='/home', member_id=None)
+    assert where(where_ctx, 'How do I add gold?', page).blocks[2].items[0].do.href == '/portfolio/gold/add'
+    assert where(where_ctx, 'Where is my gold?', page).blocks[2].items[0].do.href == '/portfolio/gold'
+    assert where(where_ctx, 'delete my gold entry', page).blocks[2].items[0].do.href == '/portfolio/gold'
+    assert where(where_ctx, 'How do I add a property?', page).blocks[2].items[0].do.href == '/portfolio/real-estate/add'
+    assert where(where_ctx, 'Where is my property?', page).blocks[2].items[0].do.href == '/portfolio/real-estate'
+    assert where(where_ctx, 'remove a property', page).blocks[2].items[0].do.href == '/portfolio/real-estate'
+    del_acct = where(where_ctx, 'delete my account', page)
+    assert del_acct.blocks[2].items[0].do.href == '/profile/data-privacy'
+    assert del_acct.highlight is None
+
+
+def test_whole_word_matching_and_non_place_matrix(where_ctx):
+    page = PageContext(route='/home', member_id=None)
+    # 60 sentences: 20 English, 20 Hindi script, 20 Hinglish; 30+ non-place (None).
+    cases: list[tuple[str, str | None]] = [
+        # English (20: 10 place, 10 non-place)
+        ('Where is my home wealth?', '/home'),
+        ('Show me where asset allocation is', '/home'),
+        ('Where can I find my mutual funds?', '/portfolio/mutual-funds'),
+        ('How do I open performance?', '/portfolio/mutual-funds/performance'),
+        ('Take me to holdings', '/portfolio/mutual-funds/holdings'),
+        ('Open portfolio x-ray', '/portfolio/mutual-funds/holdings/x-ray'),
+        ('Where are my transactions?', '/portfolio/mutual-funds/transactions'),
+        ('Where is overlap?', '/portfolio/mutual-funds/overlap'),
+        ('How do I add gold?', '/portfolio/gold/add'),
+        ('Where is my vault?', '/portfolio/mutual-funds/vault'),
+        ('Why did my portfolio change today?', None),
+        ('how is my gold doing', None),
+        ('How do I stop a SIP', None),
+        ('Where is my cash balance?', None),
+        ('Open this case for me', None),
+        ('What is my XIRR this year?', None),
+        ('Should I sell my mutual funds?', None),
+        ('Explain capital gains tax rules', None),
+        ('How much loan EMI do I pay?', None),
+        ('Tell me about my family returns', None),
+        # Hindi script (20: 10 place, 10 non-place)
+        ('होम कहाँ है', '/home'),
+        ('म्यूचुअल फंड कहाँ मिलेगा', '/portfolio/mutual-funds'),
+        ('प्रदर्शन कहाँ खोलूँ', '/portfolio/mutual-funds/performance'),
+        ('होल्डिंग्स कहाँ है', '/portfolio/mutual-funds/holdings'),
+        ('टैक्स कहाँ मिलेगा', '/portfolio/mutual-funds/tax-and-gains'),
+        ('वॉल्ट खोलो', '/portfolio/mutual-funds/vault'),
+        ('जर्नल कहाँ है', '/portfolio/mutual-funds/journal'),
+        ('सोना कैसे जोड़ूँ', '/portfolio/gold/add'),
+        ('प्रॉपर्टी कहाँ जोड़ूँ', '/portfolio/real-estate/add'),
+        ('नॉमिनी कहाँ मिलेगा', '/profile/folio-health'),
+        ('मेरा पोर्टफोलियो कैसे चल रहा है', None),
+        ('मैं क्या करूँ', None),
+        ('मुझे कितना मुनाफा हुआ', None),
+        ('सोना आज कितना बढ़ा', None),
+        ('क्या यह फंड सही है', None),
+        ('एसआईपी कैसे बंद करूँ', None),
+        ('मेरा रिटर्न कैसा है', None),
+        ('लोन की ईएमआई कितनी है', None),
+        ('डायरेक्ट और रेगुलर में क्या फर्क है', None),
+        ('आज बाज़ार क्यों गिरा', None),
+        # Hinglish (20: 10 place, 10 non-place)
+        ('home kahan hai', '/home'),
+        ('portfolio kahan milega', '/portfolio'),
+        ('mutual fund kahan hai', '/portfolio/mutual-funds'),
+        ('returns kahan dekhu', '/portfolio/mutual-funds/performance'),
+        ('holdings kaise khole', '/portfolio/mutual-funds/holdings'),
+        ('tax kahan milega', '/portfolio/mutual-funds/tax-and-gains'),
+        ('vault kholo', '/portfolio/mutual-funds/vault'),
+        ('gold kaise jodu', '/portfolio/gold/add'),
+        ('property kaise jodu', '/portfolio/real-estate/add'),
+        ('nominee kahan milega', '/profile/folio-health'),
+        ('tax kitna lagega batao', None),
+        ('mera portfolio kaisa chal raha hai', None),
+        ('gold mein kitna profit hua batao', None),
+        ('sip kaise band karu', None),
+        ('kya mujhe ye fund bechna chahiye', None),
+        ('cash kitna rakhu', None),
+        ('case study batao', None),
+        ('xirr kitna aaya hai', None),
+        ('market aaj kyun gira batao', None),
+        ('loan jaldi kaise chukau', None),
+    ]
+    assert len(cases) == 60
+    assert sum(1 for _, href in cases if href is None) >= 30
+    for query, expected_href in cases:
+        turn = where(where_ctx, query, page)
+        if expected_href is None:
+            assert turn is None, f'Expected None for {query!r}'
+        else:
+            assert turn is not None, f'Expected {expected_href} for {query!r}'
+            assert turn.blocks[2].items[0].do.href == expected_href, f'Wrong href for {query!r}'
