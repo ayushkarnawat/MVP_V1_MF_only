@@ -142,6 +142,9 @@ def find_clashes(db, user, today) -> list[Clash]:
                     continue
                 seen.add((sale.id, pair))
                 tax, load = _cost(db, seller, folio, sale)
+                fraction = min(abs(buy.amount), abs(sale.amount)) / abs(sale.amount) if sale.amount else Decimal('0')
+                tax = tax * fraction if tax is not None else None
+                load = load * fraction if load is not None else None
                 cost = tax + load if tax is not None and load is not None else None
                 missing = ()
                 if cost is None:

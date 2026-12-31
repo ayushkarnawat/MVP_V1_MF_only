@@ -52,7 +52,7 @@ def test_clash_cost_is_whatif_tax_plus_exit_load(opposite,monkeypatch):
     monkeypatch.setattr(module,'run_whatif',lambda db,request:NS(withheld=None,costs=NS(tax_total='3744',exit_load='1500')))
     monkeypatch.setattr(module,'exit_load_for',lambda *a:ExitLoadRule(D('1'),365))
     result=find(opposite)[0]
-    assert result.tax==D('3744') and result.exit_load==D('1500') and result.cost==D('5244')
+    assert result.tax==D('673.92') and result.exit_load==D('270') and result.cost==D('943.92')
 
 
 def test_unknown_clash_cost_is_not_zero(opposite):
@@ -111,5 +111,5 @@ def test_sale_is_excluded_from_its_own_whatif(opposite,monkeypatch):
         assert all(t.type!=T.REDEMPTION for t in rows)
         return NS(withheld=None,costs=NS(tax_total='10',exit_load='0'))
     monkeypatch.setattr(module,'run_whatif',page)
-    assert find(opposite)[0].cost==D('10')
+    assert find(opposite)[0].cost==D('1.8')
     assert opposite[0].db.scalar(select(Transaction).where(Transaction.type==T.REDEMPTION)) is not None

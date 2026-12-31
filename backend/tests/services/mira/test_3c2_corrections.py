@@ -53,7 +53,7 @@ def test_briefing_never_names_an_impossible_cause(away, late, opposite):
         event.moves_json = [{**event.moves_json[0], 'change_pct': '4'}]
     ctx.db.flush()
     result = make(away)
-    assert result is None or event.title not in result.sentences['en']
+    assert (result is not None and result.facts['pending'] and 'change' not in result.facts['figures']) if late else result is None
 
 
 def test_daily_visit_uses_price_known_at_visit(away):
@@ -197,18 +197,23 @@ def test_memory_edit_and_permanent_delete(away,value):
     assert ctx.db.query(MiraBriefing).count()==before
 
 
-def test_hybrid_class_exposure_uses_only_that_class():
-    from uuid import uuid4
-    from app.services.mira.money_map import _positions
-    sid = str(uuid4())
-    row = NS(scheme_id=sid, scheme_name='Invented Hybrid')
-    amounts = {('fund',sid):('Invented Hybrid',D('1000'),D('100'),('Invented Hybrid',),D('0')),
-        ('rates_macro','rates'):('Debt',D('200'),D('20'),('Invented Hybrid',),D('0')),
-        ('asset_class','gold_silver'):('Gold',D('100'),D('10'),('Invented Hybrid',),D('0'))}
-    table = NS(rows=[])
-    positions = _positions([(row,D('1000'))], table, {}, {}, amounts)
-    assert sum((p.amount for p in positions if ('rates_macro','rates') in p.tags),D('0')) == D('200')
-    assert sum((p.amount for p in positions if ('asset_class','gold_silver') in p.tags),D('0')) == D('100')
+def test_hybrid_class_exposure_uses_only_that_class(money_family,monkeypatch):
+    from app.services.mira.money_map import _amounts
+    ctx,funds,_=money_family
+    holdings=[NS(scheme_id=str(f.id),scheme_name=f.name,current_value='1000',
+        amc_name=f.amc_name,sebi_category=f.sebi_category) for f in funds]
+    allocation=NS(total_value=D('2000'),classes=[NS(key=key,value=D(total),percentage=D(pct),funds=[
+        NS(scheme_id=funds[0].id,name=funds[0].name,value=D(first)),
+        NS(scheme_id=funds[1].id,name=funds[1].name,value=D(second))])
+        for key,total,pct,first,second in [('debt','500','25','200','300'),('gold','100','5','100','0')]])
+    monkeypatch.setattr('app.services.mira.money_map.load_sector_weights',lambda *a:{})
+    amounts=_amounts(ctx.db,holdings,NS(rows=[],hide_headlines=False),allocation,TODAY)
+    debt=amounts[('rates_macro','rates')][5]
+    gold=amounts[('asset_class','gold_silver')][5]
+    assert sum((p.amount for p in debt if p.fund==str(funds[0].id)),D('0'))==D('200')
+    assert sum((p.amount for p in debt if p.fund==str(funds[1].id)),D('0'))==D('300')
+    assert sum((p.amount for p in gold if p.fund==str(funds[0].id)),D('0'))==D('100')
+    assert sum((p.amount for p in gold if p.fund==str(funds[1].id)),D('0'))==D('0')
 
 
 def test_family_sums_daily_lines_before_sampling(replay):
@@ -276,7 +281,7 @@ def test_six_year_history_matches_portfolio_holdings_and_balances(replay,monkeyp
                 on=date(year,month,day)
                 if index==0 and on>=date(2026,7,1):
                     continue
-                tx(replay,T.PURCHASE_SIP,on,'999.95','9.9995',index)
+                tx(replay,T.PURCHASE_SIP,on,'999.95','9.999',index)
     for row in ctx.db.scalars(select(Transaction)):
         row.stamp_duty=D('.05')
     tx(replay,T.REDEMPTION,date(2024,8,10),'2000','20')
@@ -285,11 +290,13 @@ def test_six_year_history_matches_portfolio_holdings_and_balances(replay,monkeyp
     held=D('519.943')  # 57 persisted instalments, less the 50 units sold/switched.
     tx(replay,T.DIVIDEND_PAYOUT,date(2025,10,1),str(held*2),'.0001')
     start=date(2021,1,5)
-    ctx.db.add_all(NavHistory(scheme_id=fund.id,date=start+timedelta(days=n),nav=D('100'))
+    ctx.db.add_all(NavHistory(scheme_id=fund.id,date=start+timedelta(days=n),nav=D('100')+D(n)/100)
         for fund in funds for n in range((end-start).days+1))
     ctx.db.flush()
     result=calculate(replay)
     assert result.you is not None and result.as_of==end, failures
+    assert result.you==D('168425') and result.cash==D('3039.89')
+    assert result.paid_in==D('138000') and result.other_paid_in==D('144000')
     page=total_value(replace(ctx,today=end),TotalValueIn(member_id=ctx.member_ids[0]))
     assert (result.you-result.cash).quantize(D('1'))==page.figures[0].value.quantize(D('1'))
     assert sum(d.count for d in result.decisions)==3

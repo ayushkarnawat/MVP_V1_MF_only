@@ -35,7 +35,10 @@ def main(*, scheme_ids=None, now=None):
                     continue
                 score_yesterday(db, now.astimezone(IST).date(), user=user)
                 since = briefing_since(db, user, now)
-                save_briefing(db, user, make_briefing(db, user, since, now))
+                value = make_briefing(db, user, since, now)
+                stored = save_briefing(db, user, value)
+                if stored is None and value is not None and value.facts.get('clash'):
+                    save_briefing(db, user, make_briefing(db, user, since, now, include_clashes=False))
                 db.commit()
         except Exception as error:
             logger.warning('mira briefing user=%s error=%s', uid, type(error).__name__)
