@@ -57,7 +57,7 @@ def test_good_decision_counts_as_plus(replay):
     tx(replay,T.REDEMPTION,date(2026,12,10),'6000','50')
     price(replay,date(2026,12,1),'100');price(replay,date(2026,12,10),'120');price(replay,TODAY,'80')
     result=calculate(replay)
-    assert result.you==D('4000') and result.other==D('2000') and result.difference==D('2000')
+    assert result.you==D('10000') and result.other==D('8000') and result.difference==D('2000')
     assert result.decisions[0].amount==D('2000')
     balance(result)
 

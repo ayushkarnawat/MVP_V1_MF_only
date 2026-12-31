@@ -1,4 +1,4 @@
-"""02:20 IST, then --scheme-id refreshes after stored prices land."""
+"""02:20 and 07:40 IST; --scheme-id optionally narrows a stored-price refresh."""
 import argparse
 import logging
 from datetime import datetime, timedelta, timezone
@@ -13,6 +13,7 @@ from app.services.admin.degraded import record_degraded
 from app.services.mira.briefing import briefing_since, families_for_refresh, make_briefing, save_briefing
 from app.services.mira.detective.recipes import score_yesterday
 from app.services.mira.dates import IST
+from app.services.mira import briefing
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,9 @@ def main(*, scheme_ids=None, now=None):
             with SessionLocal() as db:
                 user = db.get(User, uid)
                 if user is None:
+                    continue
+                status = briefing.load_status(db, user)
+                if not status.enabled or not status.consent['mira'] or not status.popup:
                     continue
                 score_yesterday(db, now.astimezone(IST).date(), user=user)
                 since = briefing_since(db, user, now)

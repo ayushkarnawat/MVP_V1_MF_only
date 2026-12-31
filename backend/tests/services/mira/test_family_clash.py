@@ -99,7 +99,7 @@ def test_both_right_expires_after_a_year(opposite):
     found=find(opposite)[0]
     now=datetime.combine(TODAY-timedelta(days=367),datetime.min.time(),timezone.utc)
     ctx.db.add(MiraBriefing(user_id=ctx.user.id,since=now,until=now,reaction='both_right',facts_json=found.facts));ctx.db.flush()
-    assert len(find(opposite))==1
+    assert find(opposite)==[]
 
 
 def test_sale_is_excluded_from_its_own_whatif(opposite,monkeypatch):

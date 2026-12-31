@@ -41,7 +41,7 @@ class Clash:
     facts: dict
     missing: tuple[str, ...]
 
-    def blocks(self, language, *, turn_id=None):
+    def blocks(self, language, *, turn_id=None, briefing_id=None):
         title = say('clash.title', language, who=self.seller, other=self.buyer)
         rows = [Row(label=self.seller, value=rupees(self.sold), sub=day(self.sold_on, language)),
                 Row(label=self.buyer, value=rupees(self.bought), sub=day(self.bought_on, language))]
@@ -58,8 +58,12 @@ class Clash:
             slots = dict(who=self.seller, other=self.buyer, fund=self.fund)
             draft = Next(label=say(keys[2], language, **slots), do=dict(kind='draft',
                 title=say(keys[0], language, **slots), text=say(keys[1], language, **slots)))
-            # The turn lacks facts_json. Only a stored briefing may currently carry a pair reaction.
-            result.append(NextBlock(type='next', style='foot', items=[draft], plain=draft.label))
+            items = [draft]
+            target_id = briefing_id or turn_id
+            if target_id:
+                items.append(Next(label=say(keys[3], language),do=dict(kind='react',target='briefing' if briefing_id else 'turn',
+                    id=str(target_id),value='both_right')))
+            result.append(NextBlock(type='next', style='foot', items=items, plain=' '.join(i.label for i in items)))
         else:
             record_degraded('mira', 'wording_unavailable', 'family_clash', 'Approved family-clash action wording unavailable')
         return tuple(result)
@@ -71,9 +75,8 @@ def _pair(facts):
 
 
 def _silenced(db, user, today):
-    cutoff = datetime.combine(today-timedelta(days=365), datetime.min.time(), timezone.utc)
     return {_pair(row.facts_json) for row in db.scalars(select(MiraBriefing).where(
-        MiraBriefing.user_id == user.id, MiraBriefing.until >= cutoff))
+        MiraBriefing.user_id == user.id))
         if row.facts_json.get('clash') and not row.facts_json.get('undone')
         and (row.reaction == 'both_right' or row.facts_json.get('value') == 'both_right')}
 
