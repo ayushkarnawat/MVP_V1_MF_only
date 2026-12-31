@@ -112,6 +112,8 @@ def compose(ctx, understood: Understood, results: list[SkillResult]) -> list[Blo
     turn_id = getattr(ctx, 'turn_id', '')
     if understood.ask:
         return [_sentence(understood.ask.text)]
+    if understood.sentence:
+        return [_sentence(say(understood.sentence, language))]
     if understood.distress:
         return [_sentence(say('guard.distress', language))]
     if understood.out_of_domain:

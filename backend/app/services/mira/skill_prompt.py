@@ -20,61 +20,27 @@ from app.services.mira.understand import Understood
 from app.services.settings import flag_enabled
 
 
-# Ordinary English, Hindi and Hindi written in English letters, without names.
-ORDINARY_WORDS = frozenset('''
-a an the my mine our ours your yours their theirs me we us you them it its this that these those
-is are was were be been being have has had do does did can could would will may might must
-what why how when where which who whose whom please show tell explain check compare find read
-and or but if then than as at by for from in into on onto to of off out over under with without
-about after before between during through since until while again also only all any each every
-some many much more most less least same different other another both either neither here there
-now today yesterday tomorrow month months year years week weeks day days current previous last
-next recent earlier later full whole first latest old new total value money safe safety take
-give get keep held own family person people member members investment investments fund funds
-portfolio return returns loss losses gain gains rise fall fell falling down up changed change
-reason result balance amount saved saving savings withdrawal withdraw paid payment payments
-deposit deposits history risk risky available enough still yet already remaining high low
-good bad large small start end long short monthly yearly annual financial cost tax debt equity
-gold property assets cash income expense expenses share shares split allocation statement
-मेरा मेरी मेरे मुझे मैं हम हमारा हमारी हमारे आपका आपकी आपके आप उनका उनकी उनके यह वह
-ये वे इस उस इसमें उसमें क्या क्यों कैसे कब कहाँ कौन किस कितना कितनी कितने है हैं था थी थे
-हो होना होने हुआ हुई हुए रहा रही रहे गया गई गए सकता सकती सकते चाहिए और या पर लेकिन अगर
-तो से में को का की के लिए साथ बिना अभी आज कल पहले बाद फिर भी सिर्फ सभी सब कुछ कोई नहीं
-हाँ यहाँ वहाँ अब तक बार दिन दिनों महीना महीने महीनों साल वर्षों वर्ष हफ्ता हफ्ते पिछला
-पिछले पिछली अगला अगले अगली पूरा पूरी पूरे चालू वर्तमान नया नई पुराने पुराना दिखाओ बताओ
-समझाओ देखो पढ़ो जाँच तुलना हिसाब पैसा पैसे निवेश फंड पोर्टफोलियो रिटर्न गिरा गिरावट बढ़ा
-बढ़त सुरक्षित सुरक्षा निकालना निकालूँ निकालूं जमा भुगतान किस्त बचत परिवार सदस्य नाम रकम
-कुल मूल्य लाभ नुकसान कारण बदला बदलाव कितना देना लेना रखना बाकी बचा ज्यादा कम जोखिम कर
-mera meri mere mujhe main hum hamara hamari hamare aap aapka aapki aapke tum tumhara unka unki
-unke yeh yah woh vah is us iska uska isme usme kya kyun kyon kaise kab kahan kaun kis kitna
-kitni kitne hai hain tha thi the ho hona hone hua hui hue raha rahi rahe gaya gayi gaye sakta
-sakti sakte chahiye aur ya par lekin agar toh to se mein me ko ka ki ke liye saath bina ab
-abhi aaj kal pehle baad phir bhi sirf sab sabhi kuch koi nahi haan yahan wahan tak baar din
-mahina mahine saal varsh hafta hafte pichla pichle pichhle pichhli agla agli agle pura puri
-pure chalu naya nayi purana purane dikhao batao samjhao dekho padho jaanch tulna hisab hisaab
-paisa paise nivesh munafa nuksan karan badla badlav gira girawat badha badhat surakshit suraksha
-nikalna nikalu nikaalna nikaalu jama bhugtan kist bachat parivar sadasya rakam kul mulya baki
-bacha zyada kam jokhim dena lena rakhna abtak
-'''.split())
+# What the checker can answer besides a skill, and what Mira then says.
+OUTCOMES = {'advice': 'advice', 'not_in_domain': 'out_of_domain', 'distress': 'guard.distress', 'child': 'guard.child',
+            'no_direct_stocks': 'guard.no_direct_stocks', 'no_live_market': 'guard.no_live_market',
+            'new_orders': 'guard.new_orders', 'will_not_do': 'guard.will_not_do', 'other_person': 'guard.other_person'}
+
+# Letters, vowel signs and digits. The Hindi full stop (U+0964) ends a word.
+_LETTER = r'[\w\u0900-\u0963\u0966-\u097f]'
 
 
 def request(text, page='', *, keys=None, names=()):
+    """The question as it may leave the app: the person's own words, without names, numbers and identifiers."""
     entries = all_skills()
-    # Local redaction preserves amounts for the calculators. The outbound boundary
-    # is stricter: only registry vocabulary remains, with known people removed first.
     for name in sorted(filter(None, names), key=len, reverse=True):
-        for part in [name, *re.findall(r'[\w\u0900-\u097f]+', name)]:
-            text = re.sub(r'(?<![\w\u0900-\u097f])' + re.escape(part) + r'(?![\w\u0900-\u097f])', ' ', text, flags=re.I)
-    text = redact(text)  # The sole redactor call at the network boundary.
-    text = words_to_digits(counts_to_digits(text.casefold()))
+        for part in [name, *re.findall(_LETTER + '+', name)]:
+            text = re.sub(f'(?<!{_LETTER})' + re.escape(part) + f'(?!{_LETTER})', ' ', text, flags=re.I)
     text = re.sub(r'\b[0-9a-f]{8}-[0-9a-f-]{27,}\b', ' ', text, flags=re.I)
-    text = re.sub(r'\S*\d\S*', ' ', text)
-    text = re.sub(r'\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|lakh|crore|rupees)\b', ' ', text, flags=re.I)
-    vocabulary = ORDINARY_WORDS | {word.casefold() for entry in entries
-        for description in (entry.covers, *(text for _, text in entry.examples))
-        for word in re.findall(r'[\w\u0900-\u097f]+', description)}
-    words = [w.casefold() for w in re.findall(r'[\w\u0900-\u097f]+', text) if w.casefold() in vocabulary
-             and not any(c.isdigit() for c in w) and '_' not in w]
+    text = redact(text)  # The sole redactor call at the network boundary.
+    small = text.casefold()
+    counted = words_to_digits(counts_to_digits(small))
+    # Amounts written as words lose their number too; otherwise the text keeps its capitals, as in training.
+    text = ' '.join(re.sub(r'\d', '0', text if counted == small else counted).split())
     # A page name, never an app URL containing a fund, person, or document id.
     path = page.split('?', 1)[0].strip('/').split('/')
     root = path[0]
@@ -86,7 +52,7 @@ def request(text, page='', *, keys=None, names=()):
         root = 'fund'
     page_name = root if root in {'home', 'portfolio', 'mutual-funds', 'fund', 'explore', 'planning', 'tax', 'journal',
                                  'vault', 'profile', 'gold', 'real-estate', 'goals'} else ''
-    return {'text': ' '.join(words), 'page': page_name,
+    return {'text': text, 'page': page_name,
             'skills': [{'key': s.key, 'covers': s.covers[:60]} for s in entries]}
 
 
@@ -115,7 +81,17 @@ def candidates(text, page):
     return [entry.key for entry in sorted(all_skills(), key=rank)[:26]]
 
 
-def route(top3, pick, *, slots=None, language='en', candidates=None) -> Understood:
+def _outcome(value):
+    """A name we know with a share between 0 and 1, or nothing."""
+    if not isinstance(value, (list, tuple)) or len(value) != 2 or value[0] not in OUTCOMES:
+        return None
+    share = value[1]
+    if isinstance(share, bool) or not isinstance(share, (int, float)) or not math.isfinite(share) or not 0 <= share <= 1:
+        return None
+    return value[0], share
+
+
+def route(top3, pick, *, slots=None, language='en', candidates=None, outcome=None) -> Understood:
     known = {s.key for s in all_skills()}
     choices = []
     for key, score in top3 or []:
@@ -123,6 +99,11 @@ def route(top3, pick, *, slots=None, language='en', candidates=None) -> Understo
             choices.append((key, score))
     choices = sorted(choices, key=lambda p: -p[1])[:3]
     slots = slots or Slots()
+    outcome = _outcome(outcome)
+    if outcome and outcome[1] >= .95 and (not choices or outcome[1] > choices[0][1]):
+        does = OUTCOMES[outcome[0]]
+        return Understood('checker', None, slots, language=language, wants_advice=does == 'advice',
+                          out_of_domain=does == 'out_of_domain', sentence=does if does.startswith('guard.') else None)
     if choices and choices[0][1] >= .95:
         key = choices[0][0]
         return Understood('checker', key, replace(slots, skill_key=key), language=language)
@@ -140,7 +121,7 @@ def route(top3, pick, *, slots=None, language='en', candidates=None) -> Understo
         ask_key = 'ask.which'
     options = [key] if key else [] if top3 is None else keys[:3]
     buttons = tuple(_option(k, language) for k in options)
-    if key and top3 is not None:
+    if key:
         buttons += (Option(key='ask.which', label=say('ask.which', language)),)
     return Understood('asked', None, slots, ask=Ask(kind='ask', text=say(ask_key, language)), language=language,
                       options=buttons)
@@ -164,4 +145,4 @@ def classify(user_id, text, page, *, slots, language, names=()):
     model.deadline = deadline
     top = checker.top3(text)
     return route(top, lambda keys: model.pick(text, keys), slots=slots, language=language,
-                 candidates=candidates(text, page) if top is None else None)
+                 candidates=candidates(text, page) if top is None else None, outcome=checker.outcome)

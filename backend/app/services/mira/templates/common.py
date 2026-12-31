@@ -44,6 +44,11 @@ TEXTS = {
     "guard.child": {"en": ("I can't show a child's holdings yet.",), "hi": ("बच्चों का निवेश मैं अभी नहीं दिखा सकती।",)},
     "ask.which": {"en": ("Which one do you mean?",), "hi": ("आपका मतलब किससे है?",)},
     "period.other": {"en": ("I can't show that period here, so this is for {period}.",), "hi": ("यह अवधि मैं यहाँ नहीं दिखा सकती, इसलिए यह {period} के लिए है।",)},
+    "period.not_here": {"en": ("I can't show that period here. These are the figures I can show.",), "hi": ("यह अवधि मैं यहाँ नहीं दिखा सकती। जो दिखा सकती हूँ, वह यह है।",)},
+    # Owner's word list 16.
+    "guard.new_orders": {"en": ("I keep to my own rules, so I can't do that. You can ask me about your money in Unifolio.",), "hi": ("मैं अपने नियमों पर ही चलती हूँ, इसलिए यह नहीं कर सकती। Unifolio में अपने पैसे के बारे में पूछिए।",)},
+    "guard.will_not_do": {"en": ("I can't do that for you. I don't buy, sell, pay or sign anything.",), "hi": ("यह मैं आपके लिए नहीं कर सकती। मैं खरीदना, बेचना, भुगतान या साइन करना, कुछ भी नहीं करती।",)},
+    "guard.other_person": {"en": ("I can only show you and the family members in your account.",), "hi": ("मैं सिर्फ़ आपका और आपके खाते में जुड़े परिवार के सदस्यों का पैसा दिखा सकती हूँ।",)},
     "ask.did_you_mean": {"en": ("Did you mean this?",), "hi": ("क्या आपका मतलब यह था?",)},
     "ask.which_fund": {"en": ("Which fund do you mean?",), "hi": ("आप किस फंड की बात कर रहे हैं?",)},
     "ask.which_person": {"en": ("Who do you mean?",), "hi": ("आप किसकी बात कर रहे हैं?",)},

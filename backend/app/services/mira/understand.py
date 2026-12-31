@@ -38,6 +38,7 @@ class Understood:
     question: str = ''
     pressure: bool = False
     options: tuple[Option, ...] = ()
+    sentence: str | None = None      # the key of an approved line that is the whole answer
 
 
 def _language(text: str, fallback: Lang) -> Lang:
@@ -53,11 +54,21 @@ def _language(text: str, fallback: Lang) -> Lang:
     return 'hi' if hindi else fallback
 
 
+_WORD_BEFORE = r"^\s*(?:(?:show|tell me|what is|what's)\s+)?(?:(?:me|the|my|our|mera|meri)\s+)*"
+
+
+def everyday_form(text: str) -> str:
+    """Complete a bare "allocation" or "risk of ..." only when no pattern knows the question as it stands."""
+    if matching_keys(text):
+        return text
+    text = re.sub('(' + _WORD_BEFORE + r')allocation\b', r'\1portfolio allocation', text, flags=re.I)
+    return re.sub(r'^\s*(?:the\s+)?risk of\b', 'fund risk of', text, flags=re.I)
+
+
 def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | None = None) -> Understood:
     text = redact(turn_in.text)
     language = _language(text, turn_in.language)
-    pattern_text = re.sub(r'(?<!portfolio )\ballocation\b', 'portfolio allocation', text, flags=re.I)
-    pattern_text = re.sub(r'\brisk of\b', 'fund risk of', pattern_text, flags=re.I)
+    pattern_text = everyday_form(text)
     current_key = match_pattern(pattern_text)
     if current_key:
         slots = replace(slots, skill_key=current_key,

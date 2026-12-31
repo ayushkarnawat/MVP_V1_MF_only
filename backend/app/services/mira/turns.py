@@ -40,6 +40,7 @@ from app.services.mira.run import run_plan
 from app.services.mira.schemas import (ActionBlock, Ask, FigureBlock, Next, NextBlock, Open,
                                       ReceiptAction, SentenceBlock, Turn, TurnIn)
 from app.services.mira.skills.base import SkillContext
+from app.services.mira.skills.shared import period_words
 from app.services.mira.skill_prompt import classify
 from app.services.mira.status import load_status
 from app.services.mira.templates import say, sentences
@@ -228,6 +229,27 @@ def _checked(ctx, understood, results):
     return blocks
 
 
+def _period_note(entry, period, results, text, today, language):
+    """Say it when the figures below are not for the period the person asked about."""
+    if period is None:
+        return None
+    fields = entry.inputs.model_fields
+    if 'period' not in fields:
+        numbers = any(f.unit not in ('text', 'date') for r in results for f in r.figures)
+        asked = numbers and not {'start', 'end'} & fields.keys() and read_periods(text, today)
+        return say('period.not_here', language) if asked else None
+    if period_for(entry, period, today) is not None:
+        return None
+    shown = next((f.period for r in results for f in r.figures if f.period), None) or fields['period'].default
+    if not isinstance(shown, str):
+        return say('period.not_here', language)
+    try:
+        shown = period_words(shown, language)
+    except (ValueError, IndexError):
+        pass                              # "2025-26" is already how people write a tax year
+    return say('period.other', language, period=shown)
+
+
 def _pending(understood):
     if not understood.ask:
         return None
@@ -243,11 +265,13 @@ def _reply_to_ask(ctx, body, slots, pending):
         return None
     text = body.text.strip()
     language = _language(text, body.language)
-    choice = next((o for o in pending.get('options', []) if o['label'] == text), None)
+    said = text.rstrip(' .?!।')
+    year = re.sub(r'^in\s+|\s+(?:mein|me|में)$', '', said, flags=re.I)
+    choice = next((o for o in pending.get('options', []) if o['label'] in (text, said)), None)
     if choice is None and pending['key'] == 'ask.which_person':
         matches = [o for o in pending.get('options', []) if o['kind'] == 'person' and (
-            text.casefold() in {o['label'].casefold(), *o['label'].casefold().split()} or
-            any(text.casefold() == alias.casefold() and str(member) == o['key']
+            said.casefold() in {o['label'].casefold(), *o['label'].casefold().split()} or
+            any(said.casefold() == alias.casefold() and str(member) == o['key']
                 for alias, member in ctx.memories.items()))]
         if len(matches) == 1:
             choice = matches[0]
@@ -276,14 +300,14 @@ def _reply_to_ask(ctx, body, slots, pending):
                 return None
             slots = replace(slots, period=periods[0])
     elif pending['key'] == 'ask.amount_unit' and re.fullmatch(
-            r'[₹\s]*[\d०-९,.]+\s*(?:k|cr|l|lac|lacs|lakhs?|crores?|thousand|rupees|लाख|करोड़|हजार|रुपये)?', text, re.I):
-        amounts = read_amounts(text)
+            r'[₹\s]*[\d०-९,.]+\s*(?:k|cr|l|lac|lacs|lakhs?|crores?|thousand|लाख|करोड़|हजार|हज़ार)?\s*(?:rupees|rs|रुपये|रुपए)?', said, re.I):
+        amounts = read_amounts(said)
         if len(amounts) != 1:
             return None
         slots = replace(slots, amount=amounts[0].value)
     elif pending['key'] == 'ask.year' and re.fullmatch(
-            r'(?:\d{4}|(?:FY\s*)?\d{4}-\d{2}|(?:last|this) year|pichhle? saal|पिछले साल)', text, re.I):
-        value = f'FY {text}-{str(int(text) + 1)[2:]}' if re.fullmatch(r'\d{4}', text) else text
+            r'(?:\d{4}|(?:FY\s*)?\d{4}-\d{2}|(?:last|this) year|pichhle? saal|पिछले साल)', year, re.I):
+        value = f'FY {year}-{str(int(year) + 1)[2:]}' if re.fullmatch(r'\d{4}', year) else year
         periods = read_periods(value, ctx.today)
         if len(periods) != 1:
             return None
@@ -332,6 +356,7 @@ def save_turn(db, user, body, turn, skill_results=(), slots=None, *, offer_memor
 
 
 def _claim(user_id, body):
+    body = body.model_copy(update={'language': _language(body.text, body.language)})
     with SessionLocal() as db:
         user = db.get(User, user_id)
         if user is None:
@@ -341,9 +366,11 @@ def _claim(user_id, body):
             raise MiraError('not_enabled', body.language)
         if not status.consent['mira']:
             raise MiraError('consent_needed', body.language)
-        check_length(body.text, body.language, db)
-        safe = guards.distress(body.text) or guards.pressure(body.text)
-        until = None if safe else take_turn(db, user, datetime.now(timezone.utc), body.language)
+        # A cry for help is answered however long it is, and never counted.
+        until = None
+        if not guards.distress(body.text) and not guards.pressure(body.text):
+            check_length(body.text, body.language, db)
+            until = take_turn(db, user, datetime.now(timezone.utc), body.language)
         thread_id = str(_owned_thread(db, user, body).id)
         db.commit()
         return until, thread_id
@@ -419,17 +446,22 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         # The claim already saved the thread. These are reads, safe to roll back
         # when understand closes its connection at the classifier boundary.
         slots = _slots(thread.slots)
-        if any(c.kind == 'person' and c.key == 'family' for c in body.chips or []):
-            slots = replace(slots, member_id=None)
         user_id, member_ids, member_label = user.id, ctx.member_ids, ctx.member_label
         understood = _reply_to_ask(ctx, body, slots, (thread.slots or {}).get('ask'))
-        if understood is None:
+        replied = understood is not None      # the words of a reply or a button are no new question
+        family = any(c.kind == 'person' and c.key == 'family' for c in body.chips or [])
+        # A year or an amount completes the question about one person; a newly chosen question starts with everybody.
+        if replied and family and understood.slots.skill_key != slots.skill_key:
+            understood = replace(understood, slots=replace(understood.slots, member_id=None))
+        if not replied:
+            if family:
+                slots = replace(slots, member_id=None)
             if (thread.slots or {}).get('ask') and not re.match(r'\s*(?:and|aur|और)\b', body.text, re.I):
                 slots = replace(slots, skill_key=None)
             understood = _choices(understand(ctx, body, slots), body)
         names = tuple(m.name for m in ctx.members)
         db.close()
-        if understood.ask and not understood.options and understood.ask.text == say('ask.which', understood.language):
+        if not replied and understood.ask and not understood.options and understood.ask.text == say('ask.which', understood.language):
             understood = classify(user_id, body.text, body.page.route, slots=understood.slots,
                                   language=understood.language, names=names)
         if cancelled.is_set():
@@ -440,7 +472,7 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         user = db.get(User, user_id)
         ctx = SkillContext(db, user, member_ids, member_label, today_ist(), turn.language)
         results, executions = [], []
-        has_data = True if understood.out_of_domain or understood.wants_advice else bool(
+        has_data = True if understood.out_of_domain or understood.wants_advice or understood.sentence else bool(
             db.scalar(select(Folio.id).where(Folio.household_member_id.in_(member_ids)).limit(1)) or
             db.scalar(select(Asset.id).where(Asset.user_id == user_id, Asset.status == 'active').limit(1)))
         if not has_data:
@@ -452,6 +484,8 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                 turn.blocks.append(_buttons([Next(label=o.label, do=Ask(kind='ask', text=o.label)) for o in understood.options]))
             elif understood.ask.text == say('ask.which', turn.language):
                 turn.blocks = _examples(body.page, turn.language)
+        elif understood.sentence:         # approved words with their own numbers, such as a helpline
+            turn.blocks = [_sentence(understood.sentence, turn.language)]
         elif understood.out_of_domain or understood.wants_advice:
             turn.blocks = _checked(ctx, understood, [])
         elif understood.skill_key:
@@ -482,15 +516,14 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                                    ImportStatus.REQUESTING_CAS, ImportStatus.UPLOAD_STARTED])).limit(1))
             if importing:
                 turn.blocks.insert(0, _sentence('state.importing', turn.language))
-            if entry and understood.slots.period and 'period' in entry.inputs.model_fields and period_for(entry, understood.slots.period, ctx.today) is None:
-                default = entry.inputs.model_fields['period'].default
-                shown = next((f.period for r in results for f in r.figures if f.period), None) or default or ctx.today.strftime('%Y-%m')
-                text = say('period.other', turn.language, period=shown)
-                turn.blocks.insert(0, SentenceBlock(type='sentence', text=text, plain=text))
+            note = _period_note(entry, understood.slots.period, results, body.text, ctx.today, turn.language) if entry else None
+            if note:
+                turn.blocks.insert(0, SentenceBlock(type='sentence', text=note, plain=note))
         else:
             turn.blocks = _examples(body.page, turn.language)
         if not cancelled.is_set():
-            save_turn(db, user, body, turn, executions, understood.slots, pending=_pending(understood))
+            save_turn(db, user, body, turn, executions, understood.slots, pending=_pending(understood),
+                      offer_memory=understood.sentence != 'guard.distress')
             _finish(db, user, until, cancelled, finished)
         return turn
 

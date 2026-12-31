@@ -16,7 +16,8 @@ TOP = [('portfolio.total_value', .65), ('portfolio.returns', .25), ('sips.list',
 
 def test_checker_off_shows_did_you_mean(routing):
     result = routing.route(None, 'A')
-    assert result.route == 'asked' and result.ask and len(result.options) == 1
+    assert result.route == 'asked' and result.ask
+    assert [o.key for o in result.options][1:] == ['ask.which']      # a way out, also with the checker off
     assert result.skill_key is None
 
 
@@ -60,3 +61,17 @@ def test_checker_off_menu_can_include_later_registry_skills(routing):
     result = routing.route(None, 'A', candidates=[entry.key])
     assert result.options[0].key == entry.key
     assert entry.key in routing.candidates(entry.covers, '/home')
+
+
+@pytest.mark.parametrize('outcome,sure', [(('child', .96), True), (('child', .94), False), (('made_up', .99), False),
+                                          (('child', float('nan')), False), (('child', True), False), (None, False), ('child', False)])
+def test_only_a_sure_and_known_other_answer_counts(routing, outcome, sure):
+    result = routing.route([('portfolio.total_value', .02)], None, outcome=outcome)
+    assert (result.sentence == 'guard.child') is sure
+    assert result.skill_key is None
+
+
+def test_every_other_answer_has_an_approved_sentence_in_both_languages(routing):
+    from app.services.mira.templates import sentences
+    for key in routing.OUTCOMES.values():
+        assert key in sentences() or key in ('advice', 'out_of_domain')

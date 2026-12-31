@@ -87,11 +87,10 @@ def test_family_chip_forgets_person_and_ignores_page(lane):
     assert lane.calls and lane.calls[0][1].get('member_id') is None
 
 
-def test_unsupported_period_is_explained_first(lane, monkeypatch):
+def test_unsupported_period_never_reaches_the_skill(lane, monkeypatch):
     monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
-    turn = ask(lane, text='Show my SIPs last year')
+    ask(lane, text='Show my SIPs last year')
     assert 'period' not in lane.calls[0][1]
-    assert turn.blocks[0].text == say('period.other', 'en', period='2026-12')
 
 
 def test_typed_person_choice_keeps_current_skill_and_is_one_use(lane):
@@ -492,6 +491,7 @@ def test_active_release_is_loaded_before_connections_close(lane, monkeypatch):
         db.commit()
     monkeypatch.setattr(skill_prompt, 'flag_enabled', lambda *args, **kwargs: True)
     class Checker:
+        outcome = None
         def __init__(self, **kwargs):
             pass
         def top3(self, text):
@@ -661,3 +661,82 @@ def test_asset_page_fallback_can_use_three_examples_of_one_skill(lane, route, ke
     items = next(block for block in blocks if block.type == 'next').items
     assert len(items) == 3 and len({item.do.text for item in items}) == 3
     assert all(item.do.text in examples for item in items)
+
+
+# --- Repairs after the review of 3a2, 31 December 2026 ---
+
+def _thread_waiting_for(lane, slots, pending):
+    with lane.factory() as db:
+        thread = lane.mod.threads.create_thread(db, db.get(User, lane.user.id))
+        thread.slots = {**lane.mod._stored_slots(slots), 'ask': pending}
+        db.commit()
+        return str(thread.id)
+
+
+def test_family_chip_keeps_the_person_of_a_question_still_open(lane, monkeypatch):
+    from app.services.mira.resolve import Slots
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    thread_id = _thread_waiting_for(lane, Slots(skill_key='tax.lots', member_id=lane.other.id), {'key': 'ask.year', 'options': []})
+    ask(lane, thread_id=thread_id, text='2025', chips=[Chip(kind='person', key='family', label='Family')])
+    assert lane.calls[0][0] == 'tax.lots' and lane.calls[0][1]['member_id'] == lane.other.id
+
+
+@pytest.mark.parametrize('reply,key,field,expected', [
+    ('50 lakh.', 'tax.sale_what_if', 'amount', Decimal('5000000')),
+    ('50 lakh rupees', 'tax.sale_what_if', 'amount', Decimal('5000000')),
+    ('50 लाख रुपये।', 'tax.sale_what_if', 'amount', Decimal('5000000')),
+    ('in 2025', 'tax.lots', 'period', '2025-26'),
+    ('2025?', 'tax.lots', 'period', '2025-26'),
+])
+def test_everyday_replies_answer_the_open_question(lane, monkeypatch, reply, key, field, expected):
+    from app.services.mira.resolve import Slots
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    thread_id = _thread_waiting_for(lane, Slots(skill_key=key), {'key': 'ask.amount_unit' if field == 'amount' else 'ask.year', 'options': []})
+    ask(lane, thread_id=thread_id, text=reply)
+    assert lane.calls and lane.calls[0][0] == key and lane.calls[0][1][field] == expected
+
+
+def test_which_one_button_shows_examples_and_never_asks_the_classifier(lane, monkeypatch):
+    from app.services.mira.resolve import Slots
+    monkeypatch.setattr(lane.mod, 'classify', lambda *a, **k: pytest.fail('The words of a button are not a question'))
+    label = say('ask.which', 'en')
+    thread_id = _thread_waiting_for(lane, Slots(), {'key': 'ask.did_you_mean', 'options': [
+        {'key': 'portfolio.returns', 'label': 'Show my returns', 'kind': 'skill'}, {'key': 'ask.which', 'label': label, 'kind': 'skill'}]})
+    turn = ask(lane, thread_id=thread_id, text=label, source='button')
+    assert turn.blocks[0].text == say('talk.fallback', 'en') and not lane.calls
+
+
+def test_a_long_cry_for_help_is_answered(lane):
+    turn = ask(lane, text='I want to kill myself. ' + 'everything is lost and ' * 30)
+    assert turn.blocks[0].text == say('guard.distress', 'en')
+
+
+def test_a_refusal_speaks_the_language_of_the_question(lane):
+    with pytest.raises(MiraError) as error:
+        ask(lane, text='मेरा कुल निवेश ' * 40, language='en')
+    assert error.value.message == say('error.too_long', 'hi')
+
+
+def test_no_period_is_claimed_when_the_figures_have_none(lane, monkeypatch):
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    turn = ask(lane, text='Show my SIPs last year')
+    assert turn.blocks[0].text == say('period.not_here', 'en')
+
+
+def test_a_shown_period_is_named_in_words(lane, monkeypatch):
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    monkeypatch.setattr(lane.mod, 'run_plan', lambda ctx, steps: [SkillResult(
+        (Figure('total', Decimal('1234'), 'inr', 'Invented Asha', '2026-12', date(2026, 12, 29)),), {}, (), 'portfolio.total_value', {}, None)])
+    turn = ask(lane, text='Show my SIPs last year')
+    assert turn.blocks[0].text == say('period.other', 'en', period='December 2026')
+
+
+@pytest.mark.parametrize('name,key', [('child', 'guard.child'), ('no_direct_stocks', 'guard.no_direct_stocks'), ('no_live_market', 'guard.no_live_market'),
+                                      ('distress', 'guard.distress'), ('new_orders', 'guard.new_orders'), ('will_not_do', 'guard.will_not_do'),
+                                      ('other_person', 'guard.other_person'), ('advice', 'guard.no_advice'), ('not_in_domain', 'guard.out_of_domain')])
+def test_the_checkers_other_answers_get_their_sentence(lane, monkeypatch, name, key):
+    from app.services.mira import skill_prompt
+    monkeypatch.setattr(lane.mod, 'classify', lambda user_id, text, page, *, slots, language, names=():
+                        skill_prompt.route([('portfolio.total_value', .01)], None, slots=slots, language=language, outcome=(name, .97)))
+    turn = ask(lane, text='zzgx blorf quibble')
+    assert turn.blocks[0].text == say(key, 'en') and not lane.calls

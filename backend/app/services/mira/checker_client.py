@@ -9,7 +9,7 @@ import httpx
 
 from app.config import settings
 from app.services.admin.degraded import record_degraded
-from app.services.mira.skill_prompt import request
+from app.services.mira.skill_prompt import _outcome, request
 
 _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='mira-http')
 _slots = threading.BoundedSemaphore(2)
@@ -134,7 +134,10 @@ class InternalClient:
 
 
 class CheckerClient(InternalClient):
+    outcome = None      # its best answer that is not a skill, of the last question
+
     def top3(self, text):
+        self.outcome = None
         if not self.enabled:
             return None
         payload = request(text, self.page, names=self.names)
@@ -157,6 +160,7 @@ class CheckerClient(InternalClient):
                     raise ValueError()
                 choices.append((key, score))
             self.succeeded()
+            self.outcome = _outcome(data.get('outcome'))
             return choices
         except (KeyError, TypeError, ValueError):
             self.failed('invalid')
