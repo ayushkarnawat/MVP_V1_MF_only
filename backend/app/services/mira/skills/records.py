@@ -63,20 +63,22 @@ def folio_health(ctx, q):
     for row in scoped_rows:
         rows.append({key: Figure(key, str(row[key]), 'text', row['member_name'], None, page.as_of)
                      for key in ('folio_id', 'fund_name', 'check', 'label', 'detail')})
-    folio_count = len({r['folio_id'] for r in scoped_rows})
-    figures = [Figure('count', Decimal(folio_count), 'count', scope.member_name, None, page.as_of)]
-    if scoped_rows:
-        gap = Counter(r['label'] for r in scoped_rows).most_common(1)[0][0]
-        figures.append(Figure('gap', gap, 'text', scope.member_name, None, page.as_of))
+    gap_rows = [r for r in scoped_rows if r.get('severity') != 'info' and not str(r.get('check', '')).endswith('_unknown')]
+    unknown_rows = [r for r in scoped_rows if r not in gap_rows]
+    folio_count = len({r['folio_id'] for r in gap_rows})
     missing = list(missing_lines(ctx, scope))
     member_names = {f['member_name'] for f in scoped_folios}
-    for banner in page.banners:
-        if banner.get('member_name') not in member_names:
-            continue
-        if banner.get('kind') == 'unknown_summary':
-            missing.append(f"{banner['member_name']}: {banner['count']} summary statement(s) with unknown nominee or KYC")
-        elif banner.get('kind') == 'cas_contact':
-            missing.append(f"{banner['member_name']}: {banner['count']} folio(s) with CAS request contact {banner.get('email_masked', '')}".strip())
+    summary_count = sum(b['count'] for b in page.banners
+                        if b.get('member_name') in member_names and b.get('kind') == 'unknown_summary')
+    unknown_count = max(len({r['folio_id'] for r in unknown_rows}), summary_count)
+    if unknown_count:
+        missing.append(line(ctx, TEXTS, 'records.folio_health.unknown', count=str(unknown_count)))
+    figures = []
+    if folio_count or not unknown_count:
+        figures.append(Figure('count', Decimal(folio_count), 'count', scope.member_name, None, page.as_of))
+    if gap_rows:
+        gap = Counter(r['label'] for r in gap_rows).most_common(1)[0][0]
+        figures.append(Figure('gap', gap, 'text', scope.member_name, None, page.as_of))
     return SkillResult(tuple(figures), {'folios': tuple(rows)}, tuple(dict.fromkeys(missing)),
                        'records.folio_health', {'statement': page.as_of} if page.as_of else {}, 'profile-folio-health')
 
@@ -116,16 +118,16 @@ def journal(ctx, q):
     if not load_status(ctx.db, ctx.user).consent['mira_journal']:
         raise MiraError('consent_needed', ctx.language)
     scope = scope_for(ctx, q)
-    all_members = set(ctx.db.scalars(select(HouseholdMember.id).where(HouseholdMember.user_id == ctx.user.id)).all())
     allowed = {str(mid) for mid in scope.member_ids}
-    items = search.search_notes(ctx.db, user_id=ctx.user.id, q=q.text, member_id=scope.member_id, today=ctx.today)
-    if scope.member_id is None and all_members and set(scope.member_ids) != all_members:
-        excluded = {str(mid) for mid in all_members - set(scope.member_ids)}
-        items = [item for item in items if not any(
-            ctx.db.scalar(select(JournalNoteLink.note_id).where(
-                JournalNoteLink.note_id == item.id, JournalNoteLink.kind == 'member',
-                JournalNoteLink.target_id.in_(excluded)).limit(1))
-        )]
+    items = search.search_notes(ctx.db, user_id=ctx.user.id, q=q.text, member_id=q.member_id, today=ctx.today)
+    if q.member_id is None:
+        kept = []
+        for item in items:
+            linked = set(ctx.db.scalars(select(JournalNoteLink.target_id).where(
+                JournalNoteLink.note_id == item.id, JournalNoteLink.kind == 'member')).all())
+            if not linked or (linked & allowed):
+                kept.append(item)
+        items = kept
     if not items:
         return SkillResult((), {}, (line(ctx, TEXTS, 'records.journal.none'),), 'records.journal', {}, None)
     note = notes._owned(ctx.db, ctx.user.id, items[0].id)
@@ -169,11 +171,10 @@ def vault(ctx, q):
     if not load_status(ctx.db, ctx.user).consent['mira_vault']:
         raise MiraError('consent_needed', ctx.language)
     scope = scope_for(ctx, q)
-    docs = vault_docs.list_documents(ctx.db, user_id=ctx.user.id, member_id=scope.member_id, kind=None)
-    all_members = set(ctx.db.scalars(select(HouseholdMember.id).where(HouseholdMember.user_id == ctx.user.id)).all())
-    if scope.member_id is None and all_members and set(scope.member_ids) != all_members:
+    docs = vault_docs.list_documents(ctx.db, user_id=ctx.user.id, member_id=q.member_id, kind=None)
+    if q.member_id is None:
         allowed = set(scope.member_ids)
-        docs = [d for d in docs if d.member_id in allowed or any(UUID(mid) in allowed for mid in d.member_ids)
+        docs = [d for d in docs if d.member_id in allowed or any(UUID(mid) in allowed for mid in (d.member_ids or ()))
                 or (d.member_id is None and not d.member_ids)]
     tokens = [t for t in q.text.casefold().split() if t]
     scan_doc = None

@@ -105,6 +105,7 @@ def _result(ctx, scope, key, rows, as_of, *, card=None, total=None, partial_fami
     facts, missing = [], list(extra_missing)
     if stale:
         missing.append(_missing_line(ctx, 'explore.missing.stale'))
+    unknown_flag = False
     for row in rows:
         def figure(name, value, unit='text'):
             return Figure(name, value, unit, scope.member_name, None, as_of)
@@ -125,14 +126,20 @@ def _result(ctx, scope, key, rows, as_of, *, card=None, total=None, partial_fami
             if overlap.overlap_pct is not None:
                 data['portfolio_overlap_pct'] = figure('portfolio_overlap_pct', Decimal(overlap.overlap_pct), 'pct')
             if overlap.partial or overlap.caveats:
-                detail = ', '.join(overlap.caveats) if overlap.caveats else 'partial overlap'
-                missing.append(f'{row.name}: {detail}')
+                missing.append(line(ctx, TEXTS, 'explore.missing.overlap_partly', fund=row.name))
         facts.append(data)
         if getattr(row, 'history_status', None) is not None:
             missing.append(line(ctx, TEXTS, 'explore.missing.too_new', fund=row.name))
-        flags = getattr(row, 'data_flags', None) or ()
-        if flags:
-            missing.append(f"{row.name}: {', '.join(flags)}")
+        for flag in (getattr(row, 'data_flags', None) or ()):
+            flag_key = {'stale': 'explore.missing.old_figures',
+                        'short_history': 'explore.missing.too_new',
+                        'no_metrics': 'explore.missing.not_published'}.get(flag)
+            if flag_key is not None:
+                missing.append(line(ctx, TEXTS, flag_key, fund=row.name))
+            else:
+                unknown_flag = True
+    if unknown_flag:
+        record_degraded('mira', 'explore_flag', f'explore.{key}', 'Unmapped Explore data flag')
     figures = ()
     if rows:
         total_count = total if total is not None else len(rows)
@@ -209,7 +216,8 @@ def similar_funds(ctx, q):
 def category(ctx, q):
     scope, page_scope, partial_family = _scope(ctx, q)
     result = _call_page(ctx, lists.category_funds, ctx.db, ctx.user.id, q.category, now=_now(ctx), scope=page_scope)
-    extra = (Figure('category', result.category or q.category, 'text', scope.member_name, None, result.as_of),)
+    category_name = result.explainer.title if result.explainer else (result.category or q.category).replace('_', ' ').title()
+    extra = (Figure('category', category_name, 'text', scope.member_name, None, result.as_of),)
     return _result(ctx, scope, 'category', result.rows, result.as_of, total=result.total,
                    partial_family=partial_family, stale=result.stale, extra_figures=extra,
                    empty_key='explore.category.none')
