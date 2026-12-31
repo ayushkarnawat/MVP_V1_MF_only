@@ -103,8 +103,14 @@ def verify(blocks: list[Block], results: list[SkillResult], *, ask: Ask | None =
     shown = {show(f.value, f.unit, lang) for f in figures for lang in ('en', 'hi')}
     known_numbers = set().union(*(_numbers(text) for text in shown),
                                 *(_numbers((f.period or '') + ' ' + f.owner) for f in figures))
+    # A person's own note or paper may hold any number. It must be letter for letter what the skill read.
+    quotes = {(q.kind, q.text, q.small, q.href) for result in results for q in result.quotes}
     problems = []
     for index, block in enumerate(blocks):
+        if block.type == 'quote' and not block.rows:
+            if (block.kind, block.text, block.small, block.href) in quotes and block.plain == block.text:
+                continue
+            problems.append(Problem('text', index))
         # Scan every visible field, including accessibility text and quoted document values.
         if any(text not in number_exempt and not _numbers(text) <= known_numbers
                for text in _visible(block.model_dump())):

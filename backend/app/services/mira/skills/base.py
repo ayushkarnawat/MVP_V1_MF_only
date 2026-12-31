@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Literal
@@ -26,6 +26,15 @@ class Figure:
 
 
 @dataclass(frozen=True)
+class Quote:
+    """Words of the person's own note or paper, letter for letter. Shown once, never put into a receipt or a log."""
+    kind: Literal['note', 'paper']
+    text: str
+    small: str
+    href: str | None = None
+
+
+@dataclass(frozen=True)
 class SkillResult:
     figures: tuple[Figure, ...]
     rows: Mapping[str, tuple[Mapping[str, Figure], ...]]
@@ -33,6 +42,7 @@ class SkillResult:
     formula: str
     data_dates: Mapping[str, date]
     card: str | None
+    quotes: tuple[Quote, ...] = field(default=(), kw_only=True)   # by name only, so a skill may add fields of its own
 
 
 @dataclass(frozen=True)

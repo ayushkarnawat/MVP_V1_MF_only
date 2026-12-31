@@ -4,7 +4,7 @@ from string import Formatter
 
 from app.services.admin.degraded import record_degraded
 from app.services.mira.money_text import show
-from app.services.mira.schemas import Block, FigureBlock, MissingBlock, SentenceBlock, Row, RowsBlock
+from app.services.mira.schemas import Block, FigureBlock, MissingBlock, QuoteBlock, SentenceBlock, Row, RowsBlock
 from app.services.mira.sentence_slots import SLOTS
 from app.services.mira.skills.base import Figure, SkillResult
 from app.services.mira.templates import say, sentences
@@ -115,8 +115,11 @@ def compose(ctx, understood: Understood, results: list[SkillResult]) -> list[Blo
             if rows:
                 blocks.append(RowsBlock(type='rows', style='table', rows=rows,
                                         plain='\n'.join(row.label + ': ' + (row.value or '') for row in rows)))
+        for quote in result.quotes:
+            blocks.append(QuoteBlock(type='quote', plain=quote.text, kind=quote.kind, text=quote.text,
+                                     small=quote.small, href=quote.href))
         for text in result.missing:
             blocks.append(MissingBlock(type='missing', plain=text, title=say('missing.title', language), text=text))
-        if not figures and not result.missing:
+        if not figures and not result.missing and not result.quotes:
             blocks.append(_sentence(say('state.empty', language)))
     return blocks

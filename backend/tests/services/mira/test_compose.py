@@ -76,3 +76,23 @@ def test_one_persons_figures_never_get_the_family_owner():
                      Understood('pattern', result.formula, Slots()), [result])
     assert any('Nalin' in block.plain for block in blocks)
     assert all('family' not in block.plain for block in blocks)
+
+
+def test_a_quote_is_shown_letter_for_letter_and_never_kept():
+    from app.services.mira.compose import compose
+    from app.services.mira.receipts import _stored
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills.base import Quote
+    from app.services.mira.understand import Understood
+    from app.services.mira.verify import verify
+    note = Quote('note', 'Panicked at 14.2%. Waited 7 months.', 'Journal, Jan 2025', '/journal')
+    result = replace(sample(), quotes=(note,))
+    ctx = SimpleNamespace(language='en', turn_id='turn-1')
+    blocks = compose(ctx, Understood('pattern', 'portfolio.total_value', Slots(), language='en'), [result])
+    quote = next(block for block in blocks if block.type == 'quote')
+    assert (quote.text, quote.small, quote.href) == (note.text, note.small, note.href)
+    assert verify(blocks, [result]) == []
+    quote.text = quote.plain = 'Panicked at 41.2%. Waited 7 months.'
+    assert 'text' in [problem.code for problem in verify(blocks, [result])]
+    # What a receipt stores: figures and rows. A quote is in neither.
+    assert 'Panicked' not in str([_stored(figure) for figure in result.figures]) + str(result.rows)
