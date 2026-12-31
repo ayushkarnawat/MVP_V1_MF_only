@@ -161,8 +161,9 @@ def test_typed_label_resolves_persisted_ask_with_real_answer(real_turn_route, db
             {'key': str(member_id), 'label': 'Invented Asha', 'kind': 'person'}]}})
     db_session.add(thread)
     db_session.commit()
-    response = client.post('/mira/turns', json={**BODY, 'text': 'Invented Asha', 'thread_id': str(thread.id)})
+    thread_id = thread.id
+    response = client.post('/mira/turns', json={**BODY, 'text': 'Invented Asha', 'thread_id': str(thread_id)})
     assert response.status_code == 200 and response.json()['route'] == 'button'
-    db_session.refresh(thread)
+    thread = db_session.get(MiraThread, thread_id, populate_existing=True)
     assert thread.slots['skill_key'] == 'portfolio.allocation' and thread.slots['member_id'] == str(member_id)
     assert 'ask' not in thread.slots
