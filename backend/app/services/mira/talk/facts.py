@@ -405,7 +405,7 @@ def _sheet_version(db: Session, user: User) -> str:
         select(Folio.scheme_id, func.max(NavHistory.date))
         .join(NavHistory, NavHistory.scheme_id == Folio.scheme_id)
         .join(HouseholdMember, HouseholdMember.id == Folio.household_member_id)
-        .where(HouseholdMember.user_id == user.id, HouseholdMember.relationship != Relationship.CHILD)
+        .where(HouseholdMember.user_id == user.id, HouseholdMember.relationship.is_distinct_from(Relationship.CHILD))
         .group_by(Folio.scheme_id)
         .order_by(Folio.scheme_id)
     ).all()

@@ -329,3 +329,23 @@ def test_month_sheet_matches_j11_shape_and_groups_by_day(payments):
 
     member_sheet = month_sheet(ctx.db, ctx.user, month='2027-02', member_id=ctx.member_ids[0])
     assert member_sheet.subtitle == 'Invented Member 0'
+
+
+def test_a_child_stays_out_and_a_person_without_a_relationship_stays_in(payments):
+    from app.models.enums import Relationship
+    from app.models.user import HouseholdMember
+    from app.services.mira.errors import MiraError
+    from app.services.mira.outgoings import OutgoingIn, add, month
+    ctx, _ = payments
+    everyone = month(ctx.db, ctx.user, '2027-02', None)
+    child, other = (ctx.db.get(HouseholdMember, mid) for mid in ctx.member_ids[:2])
+    child.relationship, other.relationship = Relationship.CHILD, None
+    ctx.db.flush()
+    left = month(ctx.db, ctx.user, '2027-02', None)
+    assert {i.member_id for i in everyone.items} == {child.id, other.id}
+    assert {i.member_id for i in left.items} == {other.id}
+    with pytest.raises(MiraError):
+        month(ctx.db, ctx.user, '2027-02', child.id)
+    with pytest.raises(MiraError):
+        add(ctx.db, ctx.user, OutgoingIn(label='School', amount=Decimal('800'), frequency='monthly',
+                                         next_date=date(2027, 2, 5), member_id=child.id, confirmed=True))

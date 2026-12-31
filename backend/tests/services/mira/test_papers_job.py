@@ -387,3 +387,19 @@ def test_account_number_on_the_next_line_is_hidden(world):
 def test_the_word_policy_alone_is_no_insurance(text, kind):
     from app.services.mira.sorter import sort_paper
     assert sort_paper(None, [text]).kind == kind
+
+
+def test_a_loan_statement_with_an_insurance_line_is_a_loan_statement():
+    from app.services.mira.sorter import sort_paper
+    assert sort_paper(None, ['INSURANCE PREMIUM', 'REPAYMENT SCHEDULE', 'LOAN ACCOUNT SUMMARY']).kind == 'loan statement'
+    assert sort_paper(None, ['POLICY NUMBER 12', 'INSURANCE PREMIUM', 'LOAN ACCOUNT']).kind == 'policy'
+    assert sort_paper(None, ['INSURANCE PREMIUM receipt']).kind == 'policy'
+
+
+@pytest.mark.parametrize('lines', [
+    ['Certificate of Insurance', 'Home Loan Account Number', 'Premium Receipt'],
+    ['Insurance Policy', 'Loan Account No 12', 'Premium'],
+])
+def test_insurance_for_a_loan_is_a_policy(lines):
+    from app.services.mira.sorter import sort_paper
+    assert sort_paper(None, lines).kind == 'policy'

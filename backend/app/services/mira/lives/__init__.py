@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.enums import Relationship
 from app.models.user import HouseholdMember, User
 from app.services.dashboard.member_details import require_member
 from app.services.dashboard.sip import compute_active_sips
@@ -27,13 +28,16 @@ def _resolve_member_ids(db: Session, user: User, member_id: str | None, language
     if member_id is not None:
         try:
             mid = UUID(str(member_id))
-            require_member(db, user.id, mid)
+            if require_member(db, user.id, mid).relationship == Relationship.CHILD:
+                error = MiraError('not_found', language)
+                error.reason = 'guard.child'
+                raise error
             return [mid]
         except (ValueError, HTTPException):
             raise MiraError('not_found', language) from None
     return list(db.scalars(
         select(HouseholdMember.id)
-        .where(HouseholdMember.user_id == user.id)
+        .where(HouseholdMember.user_id == user.id, HouseholdMember.relationship.is_distinct_from(Relationship.CHILD))
         .order_by(HouseholdMember.created_at, HouseholdMember.id)
     ).all())
 

@@ -107,7 +107,8 @@ _NO_ORDER_RE = re.compile(
 # A watchlist and a report are also things one only looks at, so they need a verb.
 _MAKE_RE = re.compile(
     r'\b(?:add|put|save|track|create|generate|make|prepare|jodo|jod\s+do|dalo|daalo|daal\s+do|rakho|banao|bana\s+do|nikalo)\b|'
-    r'जोड़ो|जोड़\s*दो|डालो|डाल\s*दो|रखो|बनाओ|बना\s*दो', re.I)
+    r'जोड़(?:ो|ें|िए|\s*(?:दो|दें|दीजिए))|डाल(?:ो|ें|िए|\s*(?:दो|दें|दीजिए))|रख(?:ो|ें|िए|\s*(?:दो|दें|दीजिए))|'
+    r'बना(?:ओ|एँ|इए|\s*(?:दो|दें|दीजिए))|शामिल\s*कर(?:ो|ें|\s*(?:दो|दें|दीजिए))?|शामिल\s*कीजिए', re.I)
 
 _DISALLOWED_ACTION_RE = re.compile(
     r'\b(?:sell|redeem|withdraw|pay|transfer|send\s+money|send\s+a\s+message|send\s+message|whatsapp|email|sms|becho|bhejo)\b|'
@@ -157,8 +158,9 @@ _NOTE_RE = re.compile(
 
 _WATCHLIST_CMD_WORDS = set((
     'add put save track watchlist watch list alerts alert please pls my to into on in me mein '
-    'jodo dal daal rakh rakho karo '
-    'वॉचलिस्ट में जोड़ो डालो रखो करो कृपया मेरा मेरी'
+    'jodo jod dal daal dalo daalo rakh rakho kar karo kare karen kijiye ko do dena dijiye de lo shamil zara '
+    'वॉचलिस्ट में को जोड़ो जोड़ जोड़िए जोड़ें डालो डाल डालिए डालें रखो रख रखिए रखें कर करो करें कीजिए दो दें दीजिए देना '
+    'शामिल ज़रा कृपया मेरा मेरी मेरे'
 ).split())
 
 _WATCH_CMD_WORDS = set((

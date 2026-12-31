@@ -431,3 +431,23 @@ def test_assets_sentences_in_both_languages(family, monkeypatch, language):
     for res in results:
         blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', res.formula, Slots(), language=language), [res])
         assert blocks and not any(b.type == 'sentence' and b.text == say('talk.fallback', language) for b in blocks)
+
+
+def test_no_pack_ever_counts_a_child(family):
+    from app.models.enums import Relationship
+    from app.models.user import HouseholdMember
+    from app.services.mira.errors import MiraError
+    from app.services.mira.skills import assets, records
+    from app.services.mira.skills.base import MemberIn, scope_for
+    ctx, _ = family
+    child, adult = (ctx.db.get(HouseholdMember, mid) for mid in ctx.member_ids[:2])
+    child.relationship = Relationship.CHILD         # the adult has none recorded, and still counts
+    ctx.db.flush()
+    scope = scope_for(ctx, MemberIn())
+    assert (scope.member_ids, scope.member_name) == ((adult.id,), adult.name)
+    for skill in (records.freshness, records.family):
+        assert {row['name'].value for row in skill(ctx, MemberIn()).rows['people']} == {adult.name}
+    for skill in (assets.debt, assets.maturity, records.folio_health, records.freshness, records.family):
+        with pytest.raises(MiraError) as refused:
+            skill(ctx, MemberIn(member_id=child.id))
+        assert refused.value.reason == 'guard.child'

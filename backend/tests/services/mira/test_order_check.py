@@ -478,3 +478,40 @@ def test_a_chosen_folio_with_the_same_ending_is_kept(db_session):
     sheet = check_order(db_session, user, fields=fields, today=date(2026, 12, 29))
     folio = next(f for f in sheet.fields if f.key == 'folio')
     assert (folio.value, folio.unsure) == ('22221234', False)
+
+
+def _two_plans(db):
+    from app.services.explore.normalise import search_key
+    user, member = _make_family(db)[:2]
+    made = [_make_scheme(db, name=f'Nova Flexi Cap {plan} Growth', base_name='Nova Flexi Cap', amfi=881000 + i)
+            for i, plan in enumerate(('Direct', 'Regular'))]
+    for scheme, plan in zip(made, (SchemePlanType.DIRECT, SchemePlanType.REGULAR)):
+        scheme.family_key, scheme.plan_type, scheme.search_key = 'nova-flexi', plan, search_key(scheme.name, scheme.amc_name)
+    _add_holding(db, member, made[0])
+    db.flush()
+    return user, made
+
+
+def test_the_regular_plan_of_a_fund_held_in_direct_is_found(db_session):
+    from app.services.mira.resolve import find_funds
+    user, (_, regular) = _two_plans(db_session)
+    found = find_funds(db_session, user, 'Nova Flexi Cap Regular Growth')
+    assert (found.kind, [o.key for o in found.options]) == ('one', [str(regular.id)])
+
+
+def test_a_buy_screen_without_the_plan_asks_which_plan(db_session):
+    user, made = _two_plans(db_session)
+    def fund(kind):
+        sheet = check_order(db_session, user, lines=[kind, 'Nova Flexi Cap', '₹5,000'], today=date(2026, 12, 29))
+        return next(f for f in sheet.fields if f.key == 'fund')
+    buy = fund('Buy')
+    assert buy.unsure and {o.key for o in buy.options} == {str(s.id) for s in made}
+    assert not fund('Redeem').unsure          # one can only sell what one holds
+
+
+@pytest.mark.parametrize('typed,which', [('Nova Flexi Cap Direct Growth', 0), ('Nova Flexi Cap Regular Growth', 1), ('Nova Flexi Cap Regular', 1)])
+def test_naming_the_plan_answers_the_question(db_session, typed, which):
+    user, made = _two_plans(db_session)
+    sheet = check_order(db_session, user, fields={'action': 'Buy', 'fund': typed, 'amount': '5000'}, today=date(2026, 12, 29))
+    fund = next(f for f in sheet.fields if f.key == 'fund')
+    assert (fund.value, fund.unsure) == (made[which].name, False)

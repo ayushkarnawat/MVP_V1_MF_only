@@ -489,10 +489,12 @@ def find_funds(db: Session, user: User, text: str) -> FundMatch:
         result = search_funds(db, user.id, query, 8)
         rows = [*result.your_funds, *result.all_funds]
         # Search groups plan variants for Explore; expand siblings without collapsing their names.
-        options = _ranked(text, [FundOption(str(s.scheme_id), s.name) for s in rows])
-        if options and db is not None:
-            selected = list(db.scalars(select(Scheme).where(Scheme.id.in_([UUID(o.key) for o in options]))))
+        # First the siblings, then the ranking: the search shows the plan a person holds, and they may have named the other one.
+        found = [FundOption(str(s.scheme_id), s.name) for s in rows]
+        if found and db is not None:
+            selected = list(db.scalars(select(Scheme).where(Scheme.id.in_([UUID(o.key) for o in found]))))
             families = [s.family_key for s in selected if s.family_key]
             siblings = list(db.scalars(select(Scheme).where(Scheme.family_key.in_(families)))) if families else []
-            options = _ranked(text, list({o.key: o for o in [*options, *(FundOption(str(s.id), s.name) for s in siblings)]}.values()))
+            found = list({o.key: o for o in [*found, *(FundOption(str(s.id), s.name) for s in siblings)]}.values())
+        options = _ranked(text, found)
     return FundMatch('none' if not options else 'one' if len(options) == 1 else 'choose', tuple(options))

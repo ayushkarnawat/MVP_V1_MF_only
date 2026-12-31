@@ -307,6 +307,9 @@ def _folio_parts(raw: str) -> tuple[str | None, str | None]:
     return digits[-4:], digits if len(digits) >= 6 and not hidden else None
 
 
+_PLAN_IN_NAME_RE = re.compile(r'(?<!\w)(direct|regular|डायरेक्ट|रेगुलर)(?!\w)', re.IGNORECASE)
+
+
 def _order_from_fields(fields: dict[str, str]) -> Order:
     if any(k in fields for k in ('card', 'otp')) or _is_payment(list(fields.values())):
         return Order(kind='payment', fund=None, plan=None, folio_tail=None, amount=None, units=None, unsure=())
@@ -323,6 +326,10 @@ def _order_from_fields(fields: dict[str, str]) -> Order:
     plan: Literal['direct', 'regular'] | None = (
         'direct' if 'direct' in plan_raw else 'regular' if 'regular' in plan_raw else None
     )
+    # The name chosen last says it best: "Nova Flexi Cap Regular Growth" answers the question about the plan.
+    named = _PLAN_IN_NAME_RE.search(fund or '')
+    if named:
+        plan = 'direct' if named.group(1).casefold() in ('direct', 'डायरेक्ट') else 'regular'
 
     folio_tail, folio_full = _folio_parts(_norm(fields.get('folio', '')))
 
@@ -509,6 +516,15 @@ def check_order(
             fund_options = [Option(key=o.key, label=o.label) for o in match.options]
         else:
             fund_unsure = True
+        if scheme is not None and order.kind in ('buy', 'sip') and order.plan is None and scheme.family_key:
+            # The screen does not say direct or regular. Taking the one they hold would hide a regular plan from them.
+            family = list(db.scalars(select(Scheme).where(
+                Scheme.family_key == scheme.family_key, Scheme.is_active.is_(True)).order_by(Scheme.name)))
+            if len({s.plan_type for s in family}) > 1:
+                fund_unsure = True
+                fund_options = [Option(key=str(s.id), label=s.name) for s in family
+                                if scheme.option_kind is None or s.option_kind in (scheme.option_kind, None)]
+                scheme = None
 
     folio_matches = (
         _match_user_folios(db, adult_ids, order.folio_tail, scheme_id=scheme.id if scheme else None)

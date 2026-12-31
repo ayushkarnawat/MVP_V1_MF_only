@@ -659,3 +659,17 @@ def test_a_score_the_fund_page_hides_is_not_used(db_session):
     assert score_card(db_session, funds[0].id, now=now).state != 'not_scored'
     res, counts = pick_three_with_counts(ctx, Decimal('10000'))
     assert len(res.picks) == 3 and counts['no_score'] == 0
+
+
+def test_every_suggested_fund_names_a_risk(db_session):
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000291')
+    _add_fund(db_session, code='200291', name='Known Fall Fund - Direct - Growth', score=Decimal('85.0'))
+    _add_fund(db_session, code='200292', name='Young Fund - Direct - Growth', score=Decimal('80.0'))
+    for row in db_session.scalars(select(ExploreFundMetrics)):
+        row.max_drawdown_3y = Decimal('-23.4') if row.name.startswith('Known') else None
+    db_session.flush()
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    risks = {p.name.split()[0]: p.risks[0] for p in pick_three(ctx, Decimal('10000')).picks}
+    assert risks['Known'].key == 'suggest.risk.fall' and '23.4' in risks['Known'].slots['fall'] and '-' not in risks['Known'].slots['fall']
+    assert risks['Young'].key == 'suggest.risk.fall_unknown'
