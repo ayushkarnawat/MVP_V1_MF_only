@@ -13,9 +13,9 @@ from app.services.mira.advice_rules import is_advice
 from app.services.mira.errors import MiraError
 from app.services.mira.followups import carry_over
 from app.services.mira.guards import distress, pressure
-from app.services.mira.patterns import KEYS, match_pattern
+from app.services.mira.patterns import KEYS, matching_keys
 from app.services.mira.redact import redact
-from app.services.mira.resolve import Facts, Slots, find_funds, read_amounts, read_people, read_periods
+from app.services.mira.resolve import Facts, Slots, find_funds, read_amounts, read_people, read_periods, unread_amount_number
 from app.services.mira.schemas import Ask, Lang, Option, TurnIn
 from app.services.mira.templates.common import TEXTS
 
@@ -50,7 +50,7 @@ def _language(text: str, fallback: Lang) -> Lang:
         return 'hi'
     if words & {'what', 'how', 'why', 'show', 'my', 'which', 'is', 'please', 'should'}:
         return 'en'
-    return fallback
+    return 'hi' if hindi else fallback
 
 
 def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | None = None) -> Understood:
@@ -87,7 +87,7 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
     if reset and not people:
         own = next((m for m in members if getattr(m.relationship, 'value', m.relationship) == 'self'), None)
         slots = replace(slots, member_id=None if family else own.id if own else None)
-    requested = person_chips[0].key if person_chips else (None if reset or people else turn_in.page.member_id)
+    requested = None if reset or people else person_chips[0].key if person_chips else turn_in.page.member_id
     if not requested and slots.member_id and not people:
         requested = str(slots.member_id)
     if requested:
@@ -112,31 +112,41 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
     if not facts.periods and re.search(
             r'\b(?:last|this|next)\b.{0,30}\b(?:months?|years?|weeks?|days?|quarter)\b|'
             r'\bsince\b|\d{4}-\d{2}|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b|'
-            r'\bfy\w*|\bin \d|pichh?le?.{0,30}(?:saal|mahine)|पिछले.{0,30}(?:महीने|साल|वर्ष)', text, re.I):
+            r'\bfy\w*|\bin \d|pichh?le?.{0,30}(?:saal|mahine)|पिछले.{0,30}(?:महीने|साल|वर्ष)|'
+            r'\brecent\b.{0,30}\b(?:months?|years?|weeks?)\b|\bduring\b|'
+            r'\b(?:is|agli?|pichhli?)\s+(?:timahi|saal|mahine)\b|'
+            r'(?:अगले|अगली|पिछली|इस)\s*(?:साल|वर्ष|महीने|तिमाही)', text, re.I):
         slots = replace(slots, period=None)
         return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.year'][language][0]))
-    key = match_pattern(text)
+    keys = matching_keys(text)
+    if len(keys) > 1:
+        slots = replace(slots, skill_key=None)
+        return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.which'][language][0]))
+    key = keys[0] if keys else None
     amount_skill = (key or slots.skill_key) == 'tax.sale_what_if'
-    if amount_skill and not facts.amounts:
-        cleaned = re.sub(r'\b(?:fy\s*\d{2,4}|\d{4}(?:-\d{2,4})?|80c)\b', '', text, flags=re.I)
-        number = re.search(r'\d+(?:\.\d+)?', cleaned)
+    if amount_skill:
+        number = unread_amount_number(text)
         if number:
             slots = replace(slots, amount=None)
-            return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.amount_unit'][language][0].format(number=number[0])))
+            return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.amount_unit'][language][0].format(number=number)))
     followup_fund = False
     fund_skill = (key or slots.skill_key or '').startswith('fund.')
     followup = bool(slots.fund_id and not key and not people and not facts.periods and not facts.amounts
                     and re.match(r'\s*(?:and|aur)\b', text, re.I))
-    if hasattr(ctx, 'user') and (fund_skill or followup or slots.fund_id or turn_in.page.scheme_id):
-        query = re.search(r'\b(?:for|about|of)\s+(.+?)[?.]*$', text, re.I)
+    query = re.search(r'\b(?:for|about|of)\s+(.+?)[?.]*$', text, re.I)
+    fund_scope = (key or slots.skill_key or '').startswith(('fund.', 'portfolio.', 'tax.', 'costs.', 'overlap.', 'explore.'))
+    if hasattr(ctx, 'user') and ((fund_skill and (key or not people)) or followup or (query and fund_scope)):
         query_text = query[1] if query else re.sub(r'^\s*(?:and|aur)\s+', '', text, flags=re.I).rstrip(' ?')
+        for person in people:
+            for part in person.name.split():
+                query_text = re.sub(r'(?<!\w)' + re.escape(part) + r'(?!\w)', '', query_text, flags=re.I)
         from app.services.mira.resolve import _GENERIC_FUND, _query_tokens
         named = bool({w.casefold() for w in _query_tokens(query_text)} - _GENERIC_FUND)
         fund = find_funds(ctx.db, ctx.user, query_text) if named else None
         if fund and fund.kind == 'one':
             slots = carry_over(slots, Facts(fund=fund))
             followup_fund = True
-        elif named or (not slots.fund_id and not turn_in.page.scheme_id):
+        elif named or (fund_skill and not slots.fund_id and not turn_in.page.scheme_id):
             return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.which_fund'][language][0]),
                           options=tuple(Option(key=o.key, label=o.label) for o in fund.options) if fund else ())
     if turn_in.page.scheme_id and not slots.fund_id:

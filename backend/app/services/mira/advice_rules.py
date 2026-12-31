@@ -7,14 +7,17 @@ _DECISION = re.compile(
     r'\b(?:should (?:i|we)|shall i|can i (?:sell|buy|redeem|stop|switch|purchase|exit|hold|keep|continue|increase|reduce|cancel|shift|book profit|top up)|'
     r'is (?:it|this|keeping this) (?:a )?(?:good|wise|better|safe)|good (?:time|idea|fund)|'
     r'better|which\b.{0,80}\b(?:choose|pick|buy|better)|recommend|what to do|'
-    r'is it time to|chahiye|(?:bech|nikal|nikaal|kharid)\w* (?:du|doon|dun|lu|loon)|'
-    r'rakhu|daalu|lagau|badhau|band karu)\b|चाहिए|निकालूँ|निकाल दूँ|लगाऊँ|रखूँ|बढ़ाऊँ|'
+    r'is it time to|chahiye|(?:bech|nikal|nikaal|kharid)\w* (?:du|doon|dun|lu|lun|loon)|'
+    r'rakhu[nm]?|daalu[nm]?|laga?u[nm]?|badha?u[nm]?|band karu[nm]?)\b|'
+    r'चाहिए|निकाल[ूूँं]+|निकाल द[ूूँं]+|लगा[ऊूँं]+|लगा द[ूूँं]+|रख[ूूँं]+|बढ़ा[ऊूँं]+|'
+    r'बंद कर[ूूँं]+|क्या मैं (?:बेच|खरीद|निकाल|रख|निवेश|बढ़ा|बंद कर).{0,12}सकत[ाी]|'
     r'बेहतर|अच्छा है\s*[?？]|बेच दूँ|बेचूँ|खरीद लूँ|निवेश करूँ|बंद करूँ|रोक दूँ|बदलूँ', re.I)
 _FACT = re.compile(
     r'\b(?:how (?:much|many|long|do|does)|when|why|show|list|explain|history|record|'
     r'transactions?|did (?:i|we)|exit load|tax (?:if|on)|best performing|top performing|'
-    r'what does|language|allowed to|kab|kitne|kitna|dikhao|bhasha|purana|pichla|karan|kaun si)\b|'
-    r'कितन|कब|कौन|क्यों|इतिहास|दिखाओ|भाषा|मतलब|हुई थी|हुए यूनिट|टैक्स', re.I)
+    r'what does|language|allowed to|status|eligibility|settlement|past|record|'
+    r'kab|kitne|kitna|dikhao|bhasha|purana|purani|pichla|karan|kaun si|band hai|gayi thi)\b|'
+    r'कितन|कब|कौन|क्यों|इतिहास|रिकॉर्ड|हिसाब|मेरी बंद|दिखाओ|भाषा|मतलब|हुई थी|हुए यूनिट|टैक्स', re.I)
 _RULES: tuple[tuple[AdviceKind, str], ...] = (
     ('best', r'\bbest\b|\bsafest\b|\bbetter\b|good fund|top fund to buy|sabse (?:achha|badhiya)|सबसे (?:अच्छा|बढ़िया)|बेहतर'),
     ('stop', r'\bstop\b|\bpause\b|\bdiscontinue\b|\bcancel\b|\bband\b|\brok\b|बंद|रोक'),
