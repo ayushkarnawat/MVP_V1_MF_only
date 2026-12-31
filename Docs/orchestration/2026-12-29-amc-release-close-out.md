@@ -12,11 +12,14 @@ The chat that deployed `amc-all-rc1` to `factsheet-nov-rc2` is being retired. Th
 
 ## Open
 
-1. Expense ratios: the 30 December 09:00 run failed (AMFI did not answer in time, `ReadTimeout`). The last good run
-   was 29 December, 19:12. Check the next run.
-2. Holdings by hand before 14 January: Bajaj Finserv, Angel One, Trust, WhiteOak, Groww, AlphaGrep. Taurus: no file found.
-3. Collector: set up in Google Chrome on both laptops.
-4. Fund page screens (real price date, fund size "as on") have not been looked at; needs an app sign-in.
+1. Expense ratios. The 27 and 29 December runs failed because AMFI refused further requests (`429 Too Many
+   Requests`) after a few hundred pages. The 30 December 09:00 run failed differently: AMFI did not answer in time
+   (`ReadTimeout`), no refusal. Both are AMFI's site, not a fund house's. Rerun at 09:23 on 30 December succeeded in under a minute (8,559 of 8,912
+   schemes matched). The current version fetches one file instead of hundreds of pages. Nothing to do.
+2. Holdings by hand (due 14 January): the owner reported on 30 December that these are mostly done. Not rechecked here.
+3. Collector: set up in Chrome on the owner's laptop (owner, 30 December); the intern is being told.
+4. Fund page: the database has price dates of 29 December for 4,019 of 4,326 live funds, and fund sizes as on
+   30 September for 4,135. The screen itself has not been looked at (needs an app sign-in).
 5. DSP (newest September) and Canara Robeco (newest October) have not published November factsheets. Their November holdings are loaded.
 6. Angel One and Groww refuse the staging server (403).
 7. Unifi Liquid holdings stay held: their file mixes percentages and fractions.
