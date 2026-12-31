@@ -21,6 +21,7 @@ from app.models.mira import (
 from app.services.admin.degraded import record_degraded
 from app.services.mira.dates import IST, day_ist
 from app.services.mira.jobs.engine import expire_waiting
+from app.services.mira.suggest_record import check_later
 from app.services.mira.watches import run_due_watches
 from app.services.reminders_personal import run_due_reminders
 
@@ -149,6 +150,7 @@ _PARTS: tuple[tuple[str, Callable], ...] = (
     ('suggestions', _purge_suggestions),
     ('watches', run_due_watches),
     ('reminders', run_due_reminders),
+    ('suggestions_later', check_later),      # last: nobody waits for it
 )
 
 
