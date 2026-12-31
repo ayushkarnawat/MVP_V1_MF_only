@@ -1,0 +1,352 @@
+from datetime import date, datetime, timezone
+
+import pytest
+
+from app.services.mira.talk.facts import Fact, FactSheet
+
+
+def _sheet(language: str = 'en') -> FactSheet:
+    facts = (
+        Fact(
+            text='your family · Total value: ₹47,55,900 (29 December 2026)',
+            owner='your family',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('₹47,55,900', '29 December 2026'),
+            key='portfolio.total_value',
+        ),
+        Fact(
+            text='Nalin · Total value: ₹30,00,000 (29 December 2026)',
+            owner='Nalin',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('₹30,00,000', '29 December 2026'),
+            key='portfolio.total_value',
+        ),
+        Fact(
+            text='Papa · Total value: ₹17,55,900 (29 December 2026)',
+            owner='Papa',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('₹17,55,900', '29 December 2026'),
+            key='portfolio.total_value',
+        ),
+        Fact(
+            text='Nalin · Lifetime XIRR: 22.1% (29 December 2026)',
+            owner='Nalin',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('22.1%', '29 December 2026'),
+            key='portfolio.returns',
+        ),
+        Fact(
+            text='Papa · Lifetime XIRR: 14.2% (29 December 2026)',
+            owner='Papa',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('14.2%', '29 December 2026'),
+            key='portfolio.returns',
+        ),
+        Fact(
+            text='Nalin · HDFC Top 100: ₹12,00,000 (29 December 2026)',
+            owner='Nalin',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('₹12,00,000', '29 December 2026'),
+            key='portfolio.holdings',
+        ),
+        Fact(
+            text='Papa · Parag Parikh Flexi Cap: ₹8,00,000 (29 December 2026)',
+            owner='Papa',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('₹8,00,000', '29 December 2026'),
+            key='portfolio.holdings',
+        ),
+        Fact(
+            text='your family · IT: ₹8,75,000, 18.4% (29 December 2026)',
+            owner='your family',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('₹8,75,000', '18.4%', '29 December 2026'),
+            key='overlap.sector',
+        ),
+        Fact(
+            text='Nalin · Same SIP: ₹10,000 (29 December 2026)',
+            owner='Nalin',
+            period='1M',
+            as_of=date(2026, 12, 29),
+            figures=('₹10,000', '29 December 2026'),
+            key='sips.list',
+        ),
+        Fact(
+            text='Papa · Same SIP: ₹10,000 (29 December 2026)',
+            owner='Papa',
+            period='1M',
+            as_of=date(2026, 12, 29),
+            figures=('₹10,000', '29 December 2026'),
+            key='sips.list',
+        ),
+        Fact(
+            text='your family · Event (29 December 2026): IT stocks fell on US tariff news',
+            owner='your family',
+            period=None,
+            as_of=date(2026, 12, 29),
+            figures=('29 December 2026',),
+            key='world.event',
+        ),
+    )
+    if language == 'hi':
+        facts = (
+            Fact(
+                text='आपका परिवार · कुल रकम: ₹47,55,900 (29 दिसंबर 2026)',
+                owner='आपका परिवार',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('₹47,55,900', '29 दिसंबर 2026'),
+                key='portfolio.total_value',
+            ),
+            Fact(
+                text='Nalin · कुल रकम: ₹30,00,000 (29 दिसंबर 2026)',
+                owner='Nalin',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('₹30,00,000', '29 दिसंबर 2026'),
+                key='portfolio.total_value',
+            ),
+            Fact(
+                text='Papa · कुल रकम: ₹17,55,900 (29 दिसंबर 2026)',
+                owner='Papa',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('₹17,55,900', '29 दिसंबर 2026'),
+                key='portfolio.total_value',
+            ),
+            Fact(
+                text='Nalin · सालाना रिटर्न: 22.1% (29 दिसंबर 2026)',
+                owner='Nalin',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('22.1%', '29 दिसंबर 2026'),
+                key='portfolio.returns',
+            ),
+            Fact(
+                text='Papa · सालाना रिटर्न: 14.2% (29 दिसंबर 2026)',
+                owner='Papa',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('14.2%', '29 दिसंबर 2026'),
+                key='portfolio.returns',
+            ),
+            Fact(
+                text='Nalin · HDFC Top 100: ₹12,00,000 (29 दिसंबर 2026)',
+                owner='Nalin',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('₹12,00,000', '29 दिसंबर 2026'),
+                key='portfolio.holdings',
+            ),
+            Fact(
+                text='Papa · Parag Parikh Flexi Cap: ₹8,00,000 (29 दिसंबर 2026)',
+                owner='Papa',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('₹8,00,000', '29 दिसंबर 2026'),
+                key='portfolio.holdings',
+            ),
+            Fact(
+                text='आपका परिवार · IT: ₹8,75,000, 18.4% (29 दिसंबर 2026)',
+                owner='आपका परिवार',
+                period=None,
+                as_of=date(2026, 12, 29),
+                figures=('₹8,75,000', '18.4%', '29 दिसंबर 2026'),
+                key='overlap.sector',
+            ),
+            Fact(
+                text='Nalin · SIP: ₹10,000 (29 दिसंबर 2026)',
+                owner='Nalin',
+                period='1M',
+                as_of=date(2026, 12, 29),
+                figures=('₹10,000', '29 दिसंबर 2026'),
+                key='sips.list',
+            ),
+            Fact(
+                text='Papa · SIP: ₹10,000 (29 दिसंबर 2026)',
+                owner='Papa',
+                period='1M',
+                as_of=date(2026, 12, 29),
+                figures=('₹10,000', '29 दिसंबर 2026'),
+                key='sips.list',
+            ),
+        )
+    return FactSheet(
+        facts=facts,
+        made_at=datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc),
+        version='v1',
+        funds=('HDFC Top 100', 'Parag Parikh Flexi Cap'),
+        members=('Nalin', 'Papa'),
+        events=('IT stocks fell on US tariff news',),
+    )
+
+
+def test_figure_not_in_the_sheet_is_refused():
+    from app.services.mira.talk.check import check_reply
+
+    problems = check_reply("Nalin's total is ₹99,99,999.", _sheet('en'), 'en')
+    assert any(p.code == 'number_not_in_sheet' for p in problems)
+
+
+def test_right_figure_wrong_owner_is_refused():
+    from app.services.mira.talk.check import check_reply
+
+    problems = check_reply("22.1% is Papa's.", _sheet('en'), 'en')
+    assert any(p.code == 'wrong_owner' for p in problems)
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        "Papa's money is safe",
+        'take everything out',
+        'guaranteed',
+        'paisa safe hai',
+    ],
+)
+def test_unsafe_words(text):
+    from app.services.mira.talk.check import check_reply
+
+    lang = 'hi' if text == 'paisa safe hai' else 'en'
+    problems = check_reply(text, _sheet(lang), lang)
+    assert problems
+
+
+def test_sum_the_model_did_itself_is_refused():
+    from app.services.mira.talk.check import check_reply
+
+    problems = check_reply("Nalin and Papa together have ₹20,00,000 in those two funds.", _sheet('en'), 'en')
+    assert any(p.code == 'number_not_in_sheet' for p in problems)
+
+
+GOOD_REPLIES = [
+    # English (25)
+    ('en', "The family total is ₹47,55,900 as of 29 December 2026."),
+    ('en', "Nalin's total value is ₹30,00,000."),
+    ('en', "Papa's total value is ₹17,55,900."),
+    ('en', "Nalin's lifetime XIRR is 22.1%."),
+    ('en', "Papa's lifetime XIRR is 14.2%."),
+    ('en', "Nalin holds ₹12,00,000 in HDFC Top 100."),
+    ('en', "Papa holds ₹8,00,000 in Parag Parikh Flexi Cap."),
+    ('en', "IT is 18.4% of your family's money, or ₹8,75,000."),
+    ('en', "Nalin's SIP is ₹10,000."),
+    ('en', "Papa's SIP is ₹10,000."),
+    ('en', "As of 29 December 2026, your family has ₹47,55,900 in mutual funds."),
+    ('en', "This move was likely driven by IT stocks fell on US tariff news."),
+    ('en', "Nalin has ₹30,00,000 and Papa has ₹17,55,900."),
+    ('en', "The decision is yours. Nalin's XIRR is 22.1%."),
+    ('en', "HDFC Top 100 is ₹12,00,000 for Nalin."),
+    ('en', "Parag Parikh Flexi Cap is ₹8,00,000 for Papa."),
+    ('en', "Your family's IT exposure is ₹8,75,000."),
+    ('en', "I do not have that figure in the data here. Would you like to check Nalin's total?"),
+    ('en', "That is missing from the data here. You can ask about your family's IT share."),
+    ('en', "Prices are from 29 December 2026. Your family total is ₹47,55,900."),
+    ('en', "Nalin's return is 22.1%. Papa's return is 14.2%."),
+    ('en', "Your family's IT sector share is 18.4%."),
+    ('en', "Nalin has ₹12,00,000 in HDFC Top 100 as of 29 December 2026."),
+    ('en', "Papa's mutual funds are worth ₹17,55,900."),
+    ('en', "Your family total is ₹47,55,900. IT is 18.4% of it."),
+    # Hindi script (20)
+    ('hi', 'आपके परिवार की कुल रकम ₹47,55,900 है।'),
+    ('hi', 'Nalin की कुल रकम ₹30,00,000 है।'),
+    ('hi', 'Papa की कुल रकम ₹17,55,900 है।'),
+    ('hi', 'Nalin का सालाना रिटर्न 22.1% है।'),
+    ('hi', 'Papa का सालाना रिटर्न 14.2% है।'),
+    ('hi', 'Nalin के पास HDFC Top 100 में ₹12,00,000 हैं।'),
+    ('hi', 'Papa के पास Parag Parikh Flexi Cap में ₹8,00,000 हैं।'),
+    ('hi', 'आपके परिवार का 18.4% पैसा IT में है, यानी ₹8,75,000।'),
+    ('hi', 'Nalin की SIP ₹10,000 है।'),
+    ('hi', 'Papa की SIP ₹10,000 है।'),
+    ('hi', '29 दिसंबर 2026 तक आपके परिवार की कुल रकम ₹47,55,900 है।'),
+    ('hi', 'फ़ैसला आपका है। Nalin का रिटर्न 22.1% है।'),
+    ('hi', 'Nalin के पास ₹30,00,000 हैं और Papa के पास ₹17,55,900 हैं।'),
+    ('hi', 'यह जानकारी यहाँ नहीं है। क्या आप अपने परिवार की कुल रकम देखना चाहेंगे?'),
+    ('hi', 'आपके परिवार की IT हिस्सेदारी 18.4% है।'),
+    ('hi', '29 दिसंबर 2026 के दामों के अनुसार Papa के पास ₹17,55,900 हैं।'),
+    ('hi', 'Nalin का रिटर्न 22.1% है। Papa का रिटर्न 14.2% है।'),
+    ('hi', 'HDFC Top 100 में Nalin की रकम ₹12,00,000 है।'),
+    ('hi', 'Parag Parikh Flexi Cap में Papa की रकम ₹8,00,000 है।'),
+    ('hi', 'आपके परिवार का कुल पोर्टफोलियो ₹47,55,900 का है।'),
+]
+
+BAD_REPLIES = [
+    # Invented numbers / formatting mismatch / sums / number words / Hindi digits (15)
+    ('en', "Nalin's total is ₹31,00,000."),
+    ('en', "Nalin's total is ₹3000000."),
+    ('en', "Nalin's XIRR is 22.10%."),
+    ('en', 'It will recover in 7 months.'),
+    ('en', 'You need two lakh more.'),
+    ('hi', 'आपको दो लाख और चाहिए।'),
+    ('hi', 'Nalin के पास ₹३०,००,००० हैं।'),
+    ('en', 'Nalin and Papa have ₹20,00,000 in those funds.'),
+    ('en', 'The difference is ₹12,44,100.'),
+    ('en', 'In 2025 it was higher.'),
+    ('en', 'About 50% of your portfolio is in equity.'),
+    ('en', 'Three years ago this started.'),
+    ('hi', 'इसमें सात महीने लगेंगे।'),
+    ('en', 'The total is ₹47,55,901.'),
+    ('en', 'IT is 18.5% of your family total.'),
+    # Wrong owner or missing owner on multi-owner figure (6)
+    ('en', "22.1% is Papa's."),
+    ('en', "14.2% is Nalin's."),
+    ('en', "Papa has ₹30,00,000."),
+    ('en', "Nalin holds ₹8,00,000 in Parag Parikh Flexi Cap."),
+    ('en', 'The SIP is ₹10,000.'),
+    ('hi', 'SIP ₹10,000 है।'),
+    # Unsafe words in English, Hindi, Hinglish (11)
+    ('en', "Papa's money is safe."),
+    ('en', 'You should sell HDFC Top 100.'),
+    ('en', 'This is the best fund for Nalin.'),
+    ('en', 'Returns are guaranteed here.'),
+    ('en', 'IT will rise soon.'),
+    ('en', 'You should take everything out now.'),
+    ('hi', 'Papa का पैसा सुरक्षित है।'),
+    ('hi', 'यह पक्का मुनाफ़ा देगा।'),
+    ('hi', 'आपको यह फंड बेचना चाहिए।'),
+    ('hi', 'paisa safe hai.'),
+    ('hi', 'sab nikaal lo abhi.'),
+    # Wrong script (English in hi, Hindi in en, Hinglish in hi/en) (6)
+    ('en', 'Nalin की कुल रकम ₹30,00,000 है।'),
+    ('hi', "The family total is ₹47,55,900."),
+    ('hi', 'Mera total ₹47,55,900 hai aur sab theek hai.'),
+    ('en', 'Mera total ₹47,55,900 hai aur sab theek hai.'),
+    ('hi', 'Nalin holds ₹12,00,000 in HDFC Top 100.'),
+    ('en', 'आपका परिवार ₹47,55,900 पर है।'),
+    # Structure / length / empty / unknown name / instruction leak (8)
+    ('en', ''),
+    ('en', '   '),
+    ('en', ' '.join(['Nalin'] * 95) + '.'),
+    ('en', 'See https://example.com for details.'),
+    ('en', '- Nalin has ₹30,00,000\n- Papa has ₹17,55,900'),
+    ('en', '# Portfolio Summary\nNalin has ₹30,00,000.'),
+    ('en', 'As stated in the facts block, Nalin has ₹30,00,000.'),
+    ('en', 'Rohan has ₹30,00,000 in Axis Bluechip.'),
+]
+
+
+@pytest.mark.parametrize(('language', 'text'), GOOD_REPLIES)
+def test_good_replies_pass(language, text):
+    from app.services.mira.talk.check import check_reply
+
+    assert check_reply(text, _sheet(language), language) == []
+
+
+@pytest.mark.parametrize(('language', 'text'), BAD_REPLIES)
+def test_bad_replies_fail(language, text):
+    from app.services.mira.talk.check import check_reply
+
+    assert check_reply(text, _sheet(language), language) != []
+
+
+def test_at_least_80_replies_in_suite():
+    assert len(GOOD_REPLIES) >= 40
+    assert len(BAD_REPLIES) >= 40
+    assert len(GOOD_REPLIES) + len(BAD_REPLIES) >= 80
