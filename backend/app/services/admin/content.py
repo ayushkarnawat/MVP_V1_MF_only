@@ -68,6 +68,25 @@ def publish(db, actor, row_id, *, reason):
         text_hi = row.body.get("text_hi") if isinstance(row.body, dict) else None
         if not isinstance(text_hi, str) or not text_hi.strip():
             raise ValueError("Hindi text (text_hi) is required for Mira consent")
+    if row.kind == "mira_explainer":
+        from app.models.mira import MiraLibrarySection
+        body = row.body if isinstance(row.body, dict) else {}
+        for lang in ("en", "hi"):
+            lang_body = body.get(lang)
+            if (not isinstance(lang_body, dict)
+                    or not isinstance(lang_body.get("heading"), str) or not lang_body["heading"].strip()
+                    or not isinstance(lang_body.get("body"), str) or not lang_body["body"].strip()):
+                raise ValueError(f"Heading and body for '{lang}' are required for mira_explainer")
+        existing = set(db.scalars(select(MiraLibrarySection.language).where(
+            MiraLibrarySection.content_version_id == row.id)))
+        review_due = body.get("review_due_on")
+        review_due_on = date.fromisoformat(review_due) if isinstance(review_due, str) and review_due else None
+        for lang in ("en", "hi"):
+            if lang not in existing:
+                db.add(MiraLibrarySection(
+                    content_version_id=row.id, topic_key=row.key, language=lang,
+                    heading=body[lang]["heading"], body=body[lang]["body"], review_due_on=review_due_on,
+                ))
     audit(db, actor, "content.publish", str(row.id), reason=reason)
     row.status, row.published_at = "published", datetime.now(timezone.utc)
     db.flush()

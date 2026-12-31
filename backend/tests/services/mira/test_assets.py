@@ -1,14 +1,23 @@
 from decimal import Decimal
 
+import pytest
+
 from app.services.gold.fine_grams import GoldHolding
 from app.services.gold.valuation import view
 from app.services.metals.provider import RateQuote
 from test_trial_skills import family
 
 
+def _flags_on(monkeypatch, *keys):
+    from app.services.mira.skills import assets
+    allowed = set(keys) or {'gold', 'real_estate'}
+    monkeypatch.setattr(assets, 'flag_enabled', lambda db, key, **kw: key in allowed)
+
+
 def test_gold_equals_gold_page(family, monkeypatch):
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn
+    _flags_on(monkeypatch, 'gold')
     ctx, _ = family
     quote = RateQuote(Decimal('8000'), ctx.today, 'test', 'Synthetic price', False, 0)
     holding = GoldHolding(ctx.member_ids[0], 'physical', Decimal('12'), quote)
@@ -24,11 +33,12 @@ def test_gold_covers_owned_gold_instead_of_gold_fund_returns():
     assert 'owns' in entry.covers and 'return' in entry.covers
 
 
-def test_property_equals_property_value_service(family):
+def test_property_equals_property_value_service(family, monkeypatch):
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn
     from app.models.assets import Asset, AssetOwner, AssetValuation
     from app.services.real_estate.value_feed import gross_value
+    _flags_on(monkeypatch, 'real_estate')
     ctx, _ = family
     asset = Asset(user_id=ctx.user.id, name='Invented Flat', asset_class='real_estate', subtype='flat',
         status='active', acquired_on_precision='day', cost_basis_kind='purchase', entry_precision='exact', source='manual')
@@ -49,9 +59,7 @@ def test_debt_equals_allocation_page(family, monkeypatch):
     holdings = stored_holdings(ctx, scope_for(ctx, MemberIn()))
     for holding in holdings:
         holding.asset_class = 'Debt'
-    async def stored(*args, **kwargs):
-        return holdings
-    monkeypatch.setattr('app.services.dashboard.allocation.compute_holdings', stored)
+    monkeypatch.setattr(assets, 'stored_holdings', lambda *args: holdings)
     result = assets.debt(ctx, MemberIn())
     assert [(f.key, f.value) for f in result.figures] == [('total', Decimal('240')), ('share', Decimal('100.00'))]
 
@@ -59,6 +67,7 @@ def test_debt_equals_allocation_page(family, monkeypatch):
 def test_gold_past_holdings_are_not_valued_as_owned(family, monkeypatch):
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn
+    _flags_on(monkeypatch, 'gold')
     ctx, _ = family
     quote = RateQuote(Decimal('8000'), ctx.today, 'test', 'Synthetic price', False, 0)
     holding = GoldHolding(ctx.member_ids[0], 'physical', Decimal('12'), quote, status='past')
@@ -80,11 +89,12 @@ def test_maturity_uses_the_recorded_fund_date_and_value(family, monkeypatch):
     assert result.rows['maturities'][0]['current_value'].value == Decimal(holdings[0].current_value)
 
 
-def test_missing_cost_uses_gold_page_visibility(family):
+def test_missing_cost_uses_gold_page_visibility(family, monkeypatch):
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn
     from app.services.gold.cost_basis import visibility
     from app.models.assets import Asset, AssetOwner
+    _flags_on(monkeypatch, 'gold')
     ctx, _ = family
     asset = Asset(user_id=ctx.user.id, name='Invented Gold', asset_class='gold', subtype='physical',
         status='active', acquired_on_precision='day', cost_basis_kind='unknown', entry_precision='rough', source='quick_capture')
@@ -102,6 +112,7 @@ def test_gold_does_not_hide_an_unpriced_owned_asset(family, monkeypatch):
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn
     from app.models.assets import Asset, AssetOwner
+    _flags_on(monkeypatch, 'gold')
     ctx, _ = family
     quote = RateQuote(Decimal('8000'), ctx.today, 'test', 'Synthetic price', False, 0)
     holding = GoldHolding(ctx.member_ids[0], 'physical', Decimal('12'), quote)
@@ -138,3 +149,159 @@ def test_maturity_includes_owned_sgb(family):
     result = assets.maturity(ctx, MemberIn())
     assert result.rows['maturities'][0]['maturity_date'].value == series.maturity_date
     assert result.rows['maturities'][0]['name'].value == asset.name
+
+
+def test_stale_gold_shows_value_and_stale_notice_with_date(family, monkeypatch):
+    from datetime import timedelta
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    _flags_on(monkeypatch, 'gold')
+    ctx, _ = family
+    old_date = ctx.today - timedelta(days=10)
+    quote = RateQuote(Decimal('8000'), old_date, 'test', 'Synthetic price', False, 10)
+    holding = GoldHolding(ctx.member_ids[0], 'physical', Decimal('12'), quote, stale_business_days=3)
+    monkeypatch.setattr(assets, 'load_holdings', lambda *args: [holding])
+    result = assets.gold(ctx, MemberIn())
+    assert result.figures and result.figures[0].value == Decimal('96000')
+    assert result.data_dates['gold'] == old_date
+    assert result.missing and 'rate is from' in result.missing[0]
+
+
+def test_property_without_value_says_partly_and_counts_others(family, monkeypatch):
+    from app.models.assets import Asset, AssetOwner, AssetValuation
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    _flags_on(monkeypatch, 'real_estate')
+    ctx, _ = family
+    valued = Asset(user_id=ctx.user.id, name='Valued Flat', asset_class='real_estate', subtype='flat',
+                   status='active', acquired_on_precision='day', cost_basis_kind='purchase', entry_precision='exact', source='manual')
+    unvalued = Asset(user_id=ctx.user.id, name='Unvalued Plot', asset_class='real_estate', subtype='plot',
+                     status='active', acquired_on_precision='day', cost_basis_kind='unknown', entry_precision='rough', source='manual')
+    ctx.db.add_all([valued, unvalued])
+    ctx.db.flush()
+    ctx.db.add_all([
+        AssetOwner(asset_id=valued.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+        AssetValuation(asset_id=valued.id, as_of=ctx.today, value=Decimal('1500000'), source='self'),
+        AssetOwner(asset_id=unvalued.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+    ])
+    ctx.db.flush()
+    result = assets.property_value(ctx, MemberIn())
+    assert {f.key: f.value for f in result.figures}['total'] == Decimal('1500000')
+    assert result.missing and 'Unvalued Plot' in result.missing[0]
+
+
+def test_property_loan_unknown_vs_no_loan_and_future_acquired_on(family, monkeypatch):
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from app.models.assets import Asset, AssetLiability, AssetOwner, AssetValuation, LiabilityBalance
+    from app.services.mira.compose import compose
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    from app.services.mira.understand import Understood
+    _flags_on(monkeypatch, 'real_estate')
+    ctx, _ = family
+    flat = Asset(user_id=ctx.user.id, name='Flat A', asset_class='real_estate', subtype='flat',
+                 status='active', acquired_on=ctx.today, acquired_on_precision='day',
+                 cost_basis_kind='purchase', entry_precision='exact', source='manual')
+    future = Asset(user_id=ctx.user.id, name='Future Flat', asset_class='real_estate', subtype='flat',
+                   status='active', acquired_on=ctx.today + timedelta(days=30), acquired_on_precision='day',
+                   cost_basis_kind='purchase', entry_precision='exact', source='manual')
+    ctx.db.add_all([flat, future])
+    ctx.db.flush()
+    ctx.db.add_all([
+        AssetOwner(asset_id=flat.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+        AssetValuation(asset_id=flat.id, as_of=ctx.today, value=Decimal('2000000'), source='self'),
+        AssetOwner(asset_id=future.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+        AssetValuation(asset_id=future.id, as_of=ctx.today, value=Decimal('9000000'), source='self'),
+    ])
+    ctx.db.flush()
+    # No loan -> owed == 0 -> .no_loan sentence
+    res_no_loan = assets.property_value(ctx, MemberIn())
+    assert {f.key: f.value for f in res_no_loan.figures} == {'total': Decimal('2000000'), 'owed': Decimal('0')}
+    blocks = compose(SimpleNamespace(language='en', turn_id='t1'), Understood('pattern', 'assets.property', Slots(), language='en'), [res_no_loan])
+    assert any(b.type == 'sentence' and 'no loan on it' in b.text for b in blocks)
+    # Active loan with unknown balance -> owed omitted -> .value sentence
+    loan = AssetLiability(user_id=ctx.user.id, asset_id=flat.id, kind='home_loan')
+    ctx.db.add(loan)
+    ctx.db.flush()
+    res_unknown = assets.property_value(ctx, MemberIn())
+    assert 'owed' not in {f.key: f.value for f in res_unknown.figures}
+    blocks_u = compose(SimpleNamespace(language='en', turn_id='t1'), Understood('pattern', 'assets.property', Slots(), language='en'), [res_unknown])
+    assert any(b.type == 'sentence' and 'Loans are not taken off' in b.text for b in blocks_u)
+    # Known loan balance -> owed figure -> main sentence
+    ctx.db.add(LiabilityBalance(liability_id=loan.id, as_on=ctx.today, outstanding=Decimal('500000'), source='manual'))
+    ctx.db.flush()
+    res_loan = assets.property_value(ctx, MemberIn())
+    assert {f.key: f.value for f in res_loan.figures}['owed'] == Decimal('500000')
+    blocks_l = compose(SimpleNamespace(language='en', turn_id='t1'), Understood('pattern', 'assets.property', Slots(), language='en'), [res_loan])
+    assert any(b.type == 'sentence' and 'owed on it' in b.text for b in blocks_l)
+
+
+def test_gold_and_property_flags_off_give_pack_off(family, monkeypatch):
+    from app.services.mira.errors import MiraError
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    monkeypatch.setattr(assets, 'flag_enabled', lambda *args, **kw: False)
+    ctx, _ = family
+    with pytest.raises(MiraError, match='not_enabled') as g_err:
+        assets.gold(ctx, MemberIn())
+    assert 'switched off' in g_err.value.message
+    with pytest.raises(MiraError, match='not_enabled') as p_err:
+        assets.property_value(ctx, MemberIn())
+    assert 'switched off' in p_err.value.message
+
+
+def test_no_debt_fund_says_zero_not_add_statement(family):
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    ctx, _ = family
+    res = assets.debt(ctx, MemberIn())
+    assert {f.key: f.value for f in res.figures} == {'total': Decimal('0'), 'share': Decimal('0.00')}
+    assert not any('Add a statement' in m for m in res.missing)
+
+
+@pytest.mark.parametrize('language', ['en', 'hi'])
+def test_assets_sentences_in_both_languages(family, monkeypatch, language):
+    from dataclasses import replace
+    from datetime import date
+    from types import SimpleNamespace
+    from app.models.assets import Asset, AssetOwner, AssetValuation
+    from app.services.mira.compose import compose
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn, scope_for
+    from app.services.mira.skills.shared import stored_holdings
+    from app.services.mira.templates.common import TEXTS as COMMON
+    from app.services.mira.understand import Understood
+    _flags_on(monkeypatch, 'gold', 'real_estate')
+    ctx, _ = family
+    ctx = replace(ctx, language=language)
+    quote = RateQuote(Decimal('8000'), ctx.today, 'test', 'Synthetic price', False, 0)
+    holding = GoldHolding(ctx.member_ids[0], 'physical', Decimal('12'), quote)
+    monkeypatch.setattr(assets, 'load_holdings', lambda *args: [holding])
+    asset = Asset(user_id=ctx.user.id, name='Flat S', asset_class='real_estate', subtype='flat',
+                  status='active', acquired_on_precision='day', cost_basis_kind='purchase', entry_precision='exact', source='manual')
+    gap_gold = Asset(user_id=ctx.user.id, name='Gold Gap', asset_class='gold', subtype='physical',
+                     status='active', acquired_on_precision='day', cost_basis_kind='unknown', entry_precision='rough', source='quick_capture')
+    ctx.db.add_all([asset, gap_gold])
+    ctx.db.flush()
+    ctx.db.add_all([
+        AssetOwner(asset_id=asset.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+        AssetValuation(asset_id=asset.id, as_of=ctx.today, value=Decimal('2000000'), source='self'),
+        AssetOwner(asset_id=gap_gold.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+    ])
+    ctx.db.flush()
+    mf_holdings = stored_holdings(ctx, scope_for(ctx, MemberIn()))
+    mf_holdings[0].maturity_date = date(2027, 6, 1)
+    monkeypatch.setattr(assets, 'stored_holdings', lambda *args: mf_holdings)
+    results = [
+        assets.gold(ctx, MemberIn()),
+        assets.property_value(ctx, MemberIn()),
+        assets.debt(ctx, MemberIn()),
+        assets.maturity(ctx, MemberIn()),
+        assets.missing(ctx, MemberIn()),
+    ]
+    for res in results:
+        blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', res.formula, Slots(), language=language), [res])
+        assert blocks and not any(b.type == 'sentence' and b.text == COMMON['talk.fallback'][language][0] for b in blocks)

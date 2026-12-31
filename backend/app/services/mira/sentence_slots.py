@@ -1,6 +1,7 @@
 """Select approved sentences and bind existing facts. Never calculate a figure."""
 from collections.abc import Callable
 
+from app.services.mira.money_text import day
 from app.services.mira.skills.base import Figure, SkillResult
 
 Slots = dict[str, Figure | str]
@@ -216,6 +217,167 @@ def second_you(r, language, who):
     return _bind(r, who, r.formula + '.' + case, **({} if case == 'flat' else {'difference': 'gap_magnitude'}))
 
 
+def _more(r, count_fig: Figure) -> Sentences:
+    shown = len(r.rows.get('funds', ()))
+    if shown and count_fig.value > shown:
+        return [('explore.more', {'shown': str(shown), 'count': count_fig})]
+    return []
+
+
+def explore_find(r, language, who):
+    facts = _facts(r)
+    if not r.rows.get('funds') or 'count' not in facts:
+        return []
+    return _bind(r, who, r.formula, count='count') + _more(r, facts['count'])
+
+
+def explore_filter(r, language, who):
+    out: Sentences = []
+    if r.rows.get('filters'):
+        out.append(('explore.filters_used', {}))
+    facts = _facts(r)
+    if r.rows.get('funds') and 'count' in facts:
+        out.extend(_bind(r, who, r.formula, count='count'))
+        out.extend(_more(r, facts['count']))
+    return out
+
+
+def explore_compare(r, language, who):
+    funds = r.rows.get('funds', ())
+    if not funds:
+        return []
+    names = ', '.join(row['name'].value for row in funds if 'name' in row)
+    return [(r.formula, {'funds': names})] if names else []
+
+
+def explore_similar(r, language, who):
+    if not r.rows.get('funds'):
+        return []
+    return _bind(r, who, r.formula, count='count', fund='fund')
+
+
+def explore_category(r, language, who):
+    facts = _facts(r)
+    if not r.rows.get('funds') or 'count' not in facts:
+        return []
+    return _bind(r, who, r.formula + '.plain', category='category', count='count') + _more(r, facts['count'])
+
+
+def explore_holds_stock(r, language, who):
+    facts = _facts(r)
+    if not r.rows.get('funds') or 'count' not in facts:
+        return []
+    return _bind(r, who, r.formula, count='count', company='company', date='date') + _more(r, facts['count'])
+
+
+def assets_gold(r, language, who):
+    facts = _facts(r)
+    total = facts.get('total')
+    as_of = total.as_of if total and total.as_of else r.data_dates.get('gold')
+    if total is None or as_of is None:
+        return []
+    return [(r.formula, {'who': who, 'value': total, 'date': day(as_of, language)})]
+
+
+def assets_property(r, language, who):
+    facts = _facts(r)
+    if 'total' not in facts:
+        return []
+    if 'owed' not in facts:
+        return _bind(r, who, r.formula + '.value', value='total')
+    if facts['owed'].value == 0:
+        return _bind(r, who, r.formula + '.no_loan', value='total')
+    return _bind(r, who, r.formula, value='total', owed='owed')
+
+
+def assets_debt(r, language, who):
+    return _bind(r, who, r.formula, value='total', share='share')
+
+
+def assets_maturity(r, language, who):
+    rows = r.rows.get('maturities', ())
+    if not rows:
+        return []
+    first = rows[0]
+    if 'name' not in first or 'maturity_date' not in first:
+        return []
+    if 'current_value' in first:
+        return [(r.formula, {'item': first['name'], 'date': first['maturity_date'], 'value': first['current_value']}),
+                (r.formula + '.value_note', {})]
+    return [(r.formula, {'item': first['name'], 'date': first['maturity_date'], 'value': '—'})]
+
+
+def assets_missing(r, language, who):
+    facts = _facts(r)
+    count = facts.get('count')
+    if count is None:
+        return []
+    if count.value == 0:
+        return [(r.formula + '.none', {'who': who})]
+    rows = r.rows.get('assets', ())
+    if len(rows) == 1 and count.value == 1 and 'name' in rows[0]:
+        field = ('cost' if language == 'en' else 'लागत') if 'missing_cost' in rows[0] else ('value' if language == 'en' else 'कीमत')
+        return [(r.formula, {'item': rows[0]['name'], 'field': field})]
+    return [(r.formula + '.many', {'count': count, 'who': who})]
+
+
+def records_folio_health(r, language, who):
+    facts = _facts(r)
+    count = facts.get('count')
+    if count is None:
+        return []
+    if count.value == 0:
+        return [(r.formula + '.none', {'who': who})]
+    return _bind(r, who, r.formula, count='count', gap='gap')
+
+
+def records_freshness(r, language, who):
+    facts = _facts(r)
+    people = r.rows.get('people', ())
+    if not people:
+        return []
+    if len(people) == 1:
+        p = people[0]
+        if 'statement_date' in p and 'price_date' in facts:
+            return [(r.formula, {'who': p['name'].value, 'price_date': facts['price_date'], 'statement_date': p['statement_date']})]
+        if 'statement_date' not in p:
+            return [(r.formula + '.none', {'who': p['name'].value})]
+    out: Sentences = [(r.formula + '.each', {})]
+    for p in people:
+        if 'statement_date' not in p:
+            out.append((r.formula + '.none', {'who': p['name'].value}))
+    return out
+
+
+def records_journal(r, language, who):
+    main = _bind(r, who, r.formula, date='date')
+    return main + [(r.formula + '.check', {})] if main else []
+
+
+def records_vault(r, language, who):
+    main = _bind(r, who, r.formula, document='document', page='page')
+    return main + [(r.formula + '.check', {})] if main else []
+
+
+def records_family(r, language, who):
+    people = r.rows.get('people', ())
+    if not people:
+        return []
+    return [(r.formula + '.plain', {'count': str(len(people))})]
+
+
+def explain_term(r, language, who):
+    return []
+
+
+def explain_how_calculated(r, language, who):
+    return _bind(r, who, r.formula, figure='heading')
+
+
+def explain_app_help(r, language, who):
+    return [(r.formula, {})] if r.rows.get('links') else []
+
+
 SLOTS: dict[str, Callable[[SkillResult, str, str], Sentences]] = {
     'portfolio.total_value': total_value, 'portfolio.change_explained': change_explained,
     'portfolio.returns': portfolio_returns, 'portfolio.allocation': allocation,
@@ -230,4 +392,11 @@ SLOTS: dict[str, Callable[[SkillResult, str, str], Sentences]] = {
     'costs.expense': expense, 'costs.exit_load_today': exit_load, 'tax.gains_this_year': gains,
     'tax.allowance_left': allowance, 'tax.lots': lots, 'tax.turning_long_term': turning,
     'tax.sale_what_if': sale, 'tax.report': report,
+    'explore.find': explore_find, 'explore.filter': explore_filter, 'explore.compare': explore_compare,
+    'explore.similar': explore_similar, 'explore.category': explore_category, 'explore.holds_stock': explore_holds_stock,
+    'assets.gold': assets_gold, 'assets.property': assets_property, 'assets.debt': assets_debt,
+    'assets.maturity': assets_maturity, 'assets.missing': assets_missing,
+    'records.folio_health': records_folio_health, 'records.freshness': records_freshness,
+    'records.journal': records_journal, 'records.vault': records_vault, 'records.family': records_family,
+    'explain.term': explain_term, 'explain.how_calculated': explain_how_calculated, 'explain.app_help': explain_app_help,
 }

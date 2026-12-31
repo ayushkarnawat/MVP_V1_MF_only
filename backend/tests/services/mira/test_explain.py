@@ -30,3 +30,31 @@ def test_app_help_uses_only_fixed_app_links(family):
     assert app_help(ctx, HelpIn(page='vault')).rows['links'][0]['href'].value == '/portfolio/mutual-funds/vault'
     with pytest.raises(ValidationError):
         HelpIn(page='https://invalid.test')
+
+
+def test_explain_term_and_how_calculated_show_heading_and_body_in_compose(family, actor):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from app.services.admin import content
+    from app.services.mira.compose import compose
+    from app.services.mira.library import load_library_drafts
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills.explain import CalculationIn, TermIn, how_calculated, term
+    from app.services.mira.templates.common import TEXTS as COMMON
+    from app.services.mira.understand import Understood
+    ctx, _ = family
+    rows = load_library_drafts(ctx.db, actor)
+    for key in ('nav', 'xirr'):
+        row = next(r for r in rows if r.key == key)
+        content.approve(ctx.db, actor, row.id, reason='Review')
+        content.publish(ctx.db, actor, row.id, reason='Publish')
+    for language in ('en', 'hi'):
+        lctx = replace(ctx, language=language)
+        t_res = term(lctx, TermIn(topic='nav'))
+        h_res = how_calculated(lctx, CalculationIn(topic='xirr'))
+        for res in (t_res, h_res):
+            blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', res.formula, Slots(), language=language), [res])
+            assert not any(b.type == 'sentence' and b.text == COMMON['talk.fallback'][language][0] for b in blocks)
+            rows_block = next(b for b in blocks if b.type == 'rows')
+            assert rows_block.rows[0].label == res.rows['sections'][0]['name'].value
+            assert rows_block.rows[0].value == res.rows['sections'][0]['explanation'].value

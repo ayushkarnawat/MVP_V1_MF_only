@@ -1,25 +1,27 @@
 """Asset figures use the services behind their pages."""
-import asyncio
 import calendar
 from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select
 
-from app.models.assets import Asset, GoldDetail
+from app.models.assets import Asset, AssetLiability, AssetOwner, GoldDetail
 from app.models.metals import SgbSeries
 from app.services.admin.degraded import record_degraded
 from app.services.assets.owners import selected_share
-from app.services.dashboard.allocation import compute_allocation
 from app.services.gold.cost_basis import visibility
 from app.services.gold.holdings_reader import load_holdings, selected_assets
 from app.services.gold.valuation import view
+from app.services.mira.errors import MiraError
+from app.services.mira.money_text import day
 from app.services.mira.registry import skill
 from app.services.mira.skills.base import Figure, MemberIn, SkillResult, scope_for
 from app.services.mira.skills.shared import line, missing_lines, stored_holdings
 from app.services.mira.templates.assets import TEXTS
 from app.services.mira.templates.common import TEXTS as COMMON
+from app.services.real_estate import loans, ownership
 from app.services.real_estate.value_feed import gross_value
+from app.services.settings import flag_enabled
 
 
 def _register(key, topic, covers):
@@ -38,52 +40,85 @@ def _empty(ctx, key):
 
 @_register('gold', 'the gold my family owns', 'Values the gold the family owns, as the Gold page does; not a gold fund return or a gold price forecast.')
 def gold(ctx, q):
+    if not flag_enabled(ctx.db, 'gold', account_id=ctx.user.id):
+        raise MiraError('not_enabled', ctx.language, text='pack_off')
     scope = scope_for(ctx, q)
     holdings = [h for h in load_holdings(ctx.db, ctx.user.id, list(scope.member_ids), ctx.today) if h.status == 'active']
     selected = [asset for asset, _ in selected_assets(ctx.db, ctx.user.id, list(scope.member_ids), ctx.today) if asset.status == 'active']
     if any(asset.id not in {h.id for h in holdings} for asset in selected):
-        return _empty(ctx, 'gold')
+        record_degraded('mira', 'asset_unavailable', 'assets.gold', 'Stored gold rate unavailable')
+        return SkillResult((), {}, (line(ctx, TEXTS, 'assets.gold.no_rate'),), 'assets.gold', {}, None)
     if not holdings:
         return _empty(ctx, 'gold')
     values = [view(holding, holding.quote, ctx.today) for holding in holdings]
     as_of = min(v.as_of for v in values)
     missing = ()
     if any(v.status == 'stale' for v in values):
-        # The stale-price sentence needs owner wording before these figures can be shown.
+        stale_as_of = min(v.as_of for v in values if v.status == 'stale')
         record_degraded('mira', 'asset_stale', 'assets.gold', 'Stored asset prices stale')
-        return SkillResult((), {}, (line(ctx, COMMON, 'error.figure_check'),), 'assets.gold', {}, None)
+        missing = (line(ctx, TEXTS, 'assets.gold.stale', date=day(stale_as_of, ctx.language)),)
     return SkillResult((Figure('total', sum((v.value for v in values), Decimal('0')), 'inr', scope.member_name, None, as_of),),
                        {}, missing, 'assets.gold', {'gold': as_of}, None)
 
 
 @_register('property', 'my property value', 'Shows the selected ownership share of gross property values from the property page; loan balance is separate.')
 def property_value(ctx, q):
+    if not flag_enabled(ctx.db, 'real_estate', account_id=ctx.user.id):
+        raise MiraError('not_enabled', ctx.language, text='pack_off')
     scope = scope_for(ctx, q)
     values = []
-    for asset in ctx.db.scalars(select(Asset).where(Asset.user_id == ctx.user.id,
-            Asset.asset_class == 'real_estate', Asset.status == 'active')):
+    missing_notes = []
+    owed: Decimal | None = Decimal('0')
+    assets = ctx.db.scalars(select(Asset).where(
+        Asset.user_id == ctx.user.id, Asset.asset_class == 'real_estate', Asset.status == 'active',
+        Asset.acquired_on.is_(None) | (Asset.acquired_on <= ctx.today),
+    ).order_by(Asset.id)).all()
+    for asset in assets:
         share = selected_share(ctx.db, asset.id, scope.member_ids)
         if not share:
             continue
         value = gross_value(ctx.db, asset, ctx.today)
         if value is None:
-            return _empty(ctx, 'property')
-        values.append(value * share / 100)
+            missing_notes.append(line(ctx, TEXTS, 'assets.property.partly', item=asset.name))
+        else:
+            values.append(value * share / 100)
+        if owed is not None:
+            owners = ctx.db.scalars(select(AssetOwner).where(AssetOwner.asset_id == asset.id)).all()
+            active_loans = ctx.db.scalars(select(AssetLiability).where(
+                AssetLiability.asset_id == asset.id,
+                AssetLiability.start_date.is_(None) | (AssetLiability.start_date <= ctx.today),
+                AssetLiability.closed_on.is_(None) | (AssetLiability.closed_on > ctx.today),
+            )).all()
+            for loan in active_loans:
+                balance, _, _ = loans.current_balance(ctx.db, loan, ctx.today)
+                if balance is None:
+                    owed = None
+                    break
+                scoped_fraction = ownership.selected_loan_share(
+                    ownership.Ownership(owners), ownership.LoanOwnership(loan.borrower_share_pct), list(scope.member_ids))
+                owed += balance * scoped_fraction
     if not values:
+        if missing_notes:
+            return SkillResult((), {}, tuple(missing_notes), 'assets.property', {}, None)
         return _empty(ctx, 'property')
-    return SkillResult((Figure('total', sum(values, Decimal('0')), 'inr', scope.member_name, None, ctx.today),),
-                       {}, (), 'assets.property', {}, None)
+    figures = [Figure('total', sum(values, Decimal('0')), 'inr', scope.member_name, None, ctx.today)]
+    if owed is not None:
+        figures.append(Figure('owed', owed, 'inr', scope.member_name, None, ctx.today))
+    return SkillResult(tuple(figures), {}, tuple(missing_notes), 'assets.property', {}, None)
 
 
 @_register('debt', 'my debt fund allocation', 'Shows the debt value and percentage computed by the allocation page, not a recommendation.')
 def debt(ctx, q):
     scope = scope_for(ctx, q)
-    allocation = asyncio.run(compute_allocation(ctx.db, list(scope.member_ids)))
-    bucket = next((b for b in allocation.by_asset_class if b.label == 'Debt'), None)
-    if bucket is None:
+    holdings = stored_holdings(ctx, scope)
+    if not holdings:
         return _empty(ctx, 'debt')
-    return SkillResult((Figure('total', Decimal(bucket.current_value), 'inr', scope.member_name, None, None),
-                        Figure('share', Decimal(bucket.percentage), 'pct', scope.member_name, None, None)),
+    valued = [h for h in holdings if not h.nav_unavailable]
+    total_value = sum((Decimal(h.current_value) for h in valued), Decimal('0'))
+    debt_value = sum((Decimal(h.current_value) for h in valued if h.asset_class == 'Debt'), Decimal('0'))
+    share = (debt_value / total_value * 100).quantize(Decimal('0.01')) if total_value else Decimal('0.00')
+    return SkillResult((Figure('total', debt_value, 'inr', scope.member_name, None, None),
+                        Figure('share', share, 'pct', scope.member_name, None, None)),
                        {}, missing_lines(ctx, scope), 'assets.debt', {}, None)
 
 
@@ -121,20 +156,26 @@ def maturity(ctx, q):
 @_register('missing', 'gaps in my asset records', 'Shows costs hidden by the Gold page and property values absent from the property service. Does not invent absent amounts.')
 def missing(ctx, q):
     scope = scope_for(ctx, q)
+    gold_on = flag_enabled(ctx.db, 'gold', account_id=ctx.user.id)
+    re_on = flag_enabled(ctx.db, 'real_estate', account_id=ctx.user.id)
     rows = []
-    for asset in ctx.db.scalars(select(Asset).where(Asset.user_id == ctx.user.id, Asset.status == 'active')):
+    gap_count = 0
+    for asset in ctx.db.scalars(select(Asset).where(Asset.user_id == ctx.user.id, Asset.status == 'active').order_by(Asset.id)):
         if not selected_share(ctx.db, asset.id, scope.member_ids):
             continue
-        missing_cost = asset.asset_class == 'gold' and not visibility(asset.cost_basis_kind, asset.entry_precision).show_return
-        missing_value = asset.asset_class == 'real_estate' and gross_value(ctx.db, asset, ctx.today) is None
+        if asset.asset_class == 'real_estate' and asset.acquired_on is not None and asset.acquired_on > ctx.today:
+            continue
+        missing_cost = gold_on and asset.asset_class == 'gold' and not visibility(asset.cost_basis_kind, asset.entry_precision).show_return
+        missing_value = re_on and asset.asset_class == 'real_estate' and gross_value(ctx.db, asset, ctx.today) is None
         if missing_cost or missing_value:
             row = {'name': Figure('name', asset.name, 'text', scope.member_name, None, None)}
             for key, absent in (('missing_cost', missing_cost), ('missing_value', missing_value)):
                 if absent:
                     row[key] = Figure(key, Decimal('1'), 'count', scope.member_name, None, None)
+                    gap_count += 1
             rows.append(row)
     notes = missing_lines(ctx, scope)
     if rows:
         record_degraded('mira', 'asset_incomplete', 'assets.missing', 'Stored asset fields incomplete')
-        notes += (line(ctx, COMMON, 'error.figure_check'),)
-    return SkillResult((), {'assets': tuple(rows)}, notes, 'assets.missing', {}, None)
+    figures = (Figure('count', Decimal(gap_count), 'count', scope.member_name, None, None),)
+    return SkillResult(figures, {'assets': tuple(rows)}, notes, 'assets.missing', {}, None)

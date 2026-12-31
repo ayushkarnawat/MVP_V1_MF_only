@@ -54,3 +54,21 @@ def test_unapproved_or_expired_section_is_not_used(db_session, actor):
 def test_admin_accepts_explainer_kind():
     from app.api.admin.content import Draft
     assert Draft(kind='mira_explainer', key='nav', body={}, effective_from=date.today(), reason='Review').kind == 'mira_explainer'
+
+
+def test_publishing_new_explainer_version_creates_sections_in_same_transaction(db_session, actor):
+    from app.services.mira.library import find_section
+    body = {
+        'en': {'heading': 'New NAV Heading', 'body': 'New NAV explanation body.'},
+        'hi': {'heading': 'नया NAV शीर्षक', 'body': 'नया NAV विवरण।'},
+    }
+    draft_row = content.draft(db_session, actor, kind='mira_explainer', key='custom_topic',
+                              body=body, effective_from=date.today(), reason='New version', needs_legal_ok=True)
+    assert find_section(db_session, 'custom_topic', 'en') is None
+    content.approve(db_session, actor, draft_row.id, reason='Approved')
+    assert find_section(db_session, 'custom_topic', 'en') is None
+    content.publish(db_session, actor, draft_row.id, reason='Published')
+    en_sec = find_section(db_session, 'custom_topic', 'en')
+    hi_sec = find_section(db_session, 'custom_topic', 'hi')
+    assert en_sec is not None and en_sec.heading == body['en']['heading'] and en_sec.body == body['en']['body']
+    assert hi_sec is not None and hi_sec.heading == body['hi']['heading'] and hi_sec.body == body['hi']['body']
