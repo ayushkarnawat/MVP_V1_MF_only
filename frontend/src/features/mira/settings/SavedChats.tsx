@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/apiClient";
 import { MIRA_COPY } from "../copy";
 import { dayOf } from "../day";
 import { deleteAllThreads, deleteThread, listThreads, type Thread } from "../miraApi";
+import { useMira } from "../MiraProvider";
 import { SureButton } from "../SureButton";
 import type { Lang } from "../types";
 
@@ -36,6 +37,7 @@ export function SavedChats({
   onSaved,
 }: SavedChatsProps) {
   const copy = MIRA_COPY[language];
+  const { onThreadDeleted } = useMira();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [actionBusy, setActionBusy] = useState(false);
 
@@ -62,6 +64,7 @@ export function SavedChats({
     try {
       await deleteThread(id);
       setThreads(prev => prev.filter(t => t.id !== id));
+      onThreadDeleted?.(id);
       onSaved(copy.saved);
     } catch (err) {
       onError(errorMessage(err, copy.streamFailedText));
@@ -76,6 +79,7 @@ export function SavedChats({
     try {
       await deleteAllThreads();
       setThreads([]);
+      onThreadDeleted?.("all");
       onSaved(copy.saved);
     } catch (err) {
       onError(errorMessage(err, copy.streamFailedText));

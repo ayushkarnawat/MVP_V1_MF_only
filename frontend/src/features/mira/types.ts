@@ -13,11 +13,12 @@ export type Do =
   | { kind: "focus" };
 export interface Next { label: string; primary?: boolean; do: Do }
 
+export interface OpenCell { cell: number; field: string }
 export interface Row {
   label: string; value?: string; sub?: string; tone?: Tone; total?: boolean; warn?: boolean;
   mark?: "ok" | "x" | "q" | "nn" | "ask" | "skip"; mark_text?: string;
   bar?: number;
-  cells?: string[]; field?: string; actions?: Next[];
+  cells?: string[]; field?: string; open_cells?: OpenCell[] | null; actions?: Next[];
 }
 export type RowStyle = "facts" | "lines" | "bars" | "overlap" | "table" | "checks" | "steps" | "timeline" | "cards" | "fields" | "opposite";
 export interface Point { x: string; y: string; y2?: string; label?: string; tone?: Tone; amount?: string }

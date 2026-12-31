@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { MIRA_COPY } from "../copy";
-import type { Lang, Row } from "../types";
+import type { Lang, OpenCell, Row } from "../types";
+
+export function openCellsForRow(r: Row): OpenCell[] {
+  if (r.open_cells != null) return r.open_cells;
+  if ((r.cells?.length ?? 0) === 1 && r.field) return [{ cell: 0, field: r.field }];
+  return [];
+}
 
 export interface CheckTableProps {
   head?: string[];
   rows: Row[];
   language?: Lang;
   staticMode?: boolean;
-  onConfirmCell?: (rowIndex: number, newValue: string) => void;
+  onConfirmCell?: (rowIndex: number, cellIndex: number, newValue: string) => boolean | void | Promise<boolean | void>;
   onConfirmAll?: (rows: Row[]) => void;
   confirmLabel?: string;
 }
@@ -22,11 +28,13 @@ export function CheckTable({
   confirmLabel,
 }: CheckTableProps) {
   const copy = MIRA_COPY[language];
-  const [editingRow, setEditingRow] = useState<number | null>(null);
+  const [editingCell, setEditingCell] = useState<{ row: number; cell: number } | null>(null);
   const [draft, setDraft] = useState("");
-  const [confirmedRows, setConfirmedRows] = useState<Record<number, string>>({});
+  const [confirmedCells, setConfirmedCells] = useState<Record<string, string>>({});
 
-  const hasUnclear = rows.some((r, idx) => r.warn && confirmedRows[idx] === undefined);
+  const hasUnclear = rows.some((r, idx) =>
+    r.warn && openCellsForRow(r).some(c => confirmedCells[`${idx}:${c.cell}`] === undefined),
+  );
 
   if (staticMode) {
     return (
@@ -38,26 +46,30 @@ export function CheckTable({
             ))}
           </div>
         )}
-        {rows.map((r, i) => (
-          <div key={i} className={r.warn ? "mira-w" : undefined}>
-            <span>{r.label}</span>
-            {(r.cells ?? []).map((cell, j) => (
-              <span key={j} className={r.warn && j === 0 ? "mira-ed" : undefined}>
-                {cell}
-              </span>
-            ))}
-          </div>
-        ))}
+        {rows.map((r, i) => {
+          const openSet = new Set(openCellsForRow(r).map(c => c.cell));
+          return (
+            <div key={i} className={r.warn ? "mira-w" : undefined}>
+              <span>{r.label}</span>
+              {(r.cells ?? []).map((cell, j) => (
+                <span key={j} className={r.warn && openSet.has(j) ? "mira-ed" : undefined}>
+                  {cell}
+                </span>
+              ))}
+            </div>
+          );
+        })}
       </div>
     );
   }
 
-  const commitCell = (rowIndex: number, val: string) => {
+  const commitCell = async (rowIndex: number, cellIndex: number, val: string) => {
     const trimmed = val.trim();
     if (!trimmed) return;
-    setConfirmedRows(prev => ({ ...prev, [rowIndex]: trimmed }));
-    setEditingRow(null);
-    onConfirmCell?.(rowIndex, trimmed);
+    const accepted = await onConfirmCell?.(rowIndex, cellIndex, trimmed);
+    if (accepted === false) return;
+    setConfirmedCells(prev => ({ ...prev, [`${rowIndex}:${cellIndex}`]: trimmed }));
+    setEditingCell(null);
   };
 
   return (
@@ -71,21 +83,24 @@ export function CheckTable({
           </div>
         )}
         {rows.map((r, i) => {
-          const isUnclear = Boolean(r.warn) && confirmedRows[i] === undefined;
+          const openCells = openCellsForRow(r);
+          const openSet = new Set(openCells.map(c => c.cell));
+          const isUnclear = Boolean(r.warn) && openCells.some(c => confirmedCells[`${i}:${c.cell}`] === undefined);
           const cells = r.cells ?? [];
           return (
             <div key={i} className={isUnclear ? "mira-w" : undefined}>
               <span>{r.label}</span>
               {cells.map((cell, j) => {
-                const isTarget = Boolean(r.warn) && j === 0;
-                const displayValue = isTarget && confirmedRows[i] !== undefined ? confirmedRows[i] : cell;
-                if (isTarget && editingRow === i) {
+                const isTarget = Boolean(r.warn) && openSet.has(j);
+                const cellKey = `${i}:${j}`;
+                const displayValue = isTarget && confirmedCells[cellKey] !== undefined ? confirmedCells[cellKey] : cell;
+                if (isTarget && editingCell?.row === i && editingCell.cell === j) {
                   return (
                     <span key={j} className="mira-ed">
                       <form
                         onSubmit={e => {
                           e.preventDefault();
-                          commitCell(i, draft);
+                          void commitCell(i, j, draft);
                         }}
                       >
                         <input
@@ -107,7 +122,7 @@ export function CheckTable({
                       <button
                         type="button"
                         onClick={() => {
-                          setEditingRow(i);
+                          setEditingCell({ row: i, cell: j });
                           setDraft(displayValue);
                         }}
                       >
@@ -129,15 +144,13 @@ export function CheckTable({
             className="mira-pl mira-s"
             disabled={hasUnclear}
             onClick={() => {
-              const updated = rows.map((r, idx) =>
-                r.warn && confirmedRows[idx] !== undefined
-                  ? {
-                      ...r,
-                      warn: false,
-                      cells: [confirmedRows[idx], ...(r.cells?.slice(1) ?? [])],
-                    }
-                  : r,
-              );
+              const updated = rows.map((r, idx) => {
+                const nextCells = (r.cells ?? []).map((cell, j) => confirmedCells[`${idx}:${j}`] ?? cell);
+                const allDone = openCellsForRow(r).every(c => confirmedCells[`${idx}:${c.cell}`] !== undefined);
+                return r.warn && allDone
+                  ? { ...r, warn: false, cells: nextCells }
+                  : r;
+              });
               onConfirmAll(updated);
             }}
           >

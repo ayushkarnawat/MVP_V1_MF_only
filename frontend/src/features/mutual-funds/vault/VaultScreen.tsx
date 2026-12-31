@@ -205,7 +205,7 @@ export function VaultScreen() {
       onStorageReview={id => navigate(`${paths.mutualFunds.vault()}${id === "old_reports" || id === "old-reports" ? "?view=created" : id === "large_photos" || id === "photos" ? "?view=uploaded" : ""}`)} onWays={() => setDialog("ways")} onCasImport={() => { if (data.cas) void perform(() => heldImport(data.cas!.id)); }} onImport={toImport} onActivity={id => void perform(() => activityAction(id))}
       onRequestDetails={() => request ? setDialog("overdue") : void perform(() => requestPlan())}
       onDelete={ids => { setDeleting(ids); setDialog("delete"); }}
-      renderReportActions={doc => <ReportRowMenu onError={() => setError(true)} documentId={doc.id} onView={() => void perform(() => viewDocument(doc.id))} onDownload={() => void perform(() => download(doc.id))} onRename={() => { setSelected(doc); setTitle(doc.title); setDialog("rename"); }} onDelete={() => { setDeleting([doc.id]); setDialog("delete"); }} onCreated={job => void report.start(job.kind ?? "journal", {}, job)} />}
+      renderReportActions={doc => <ReportRowMenu onError={() => setError(true)} documentId={doc.id} canCreateAgain={doc.report_kind !== "mira_receipt"} onView={() => void perform(() => viewDocument(doc.id))} onDownload={() => void perform(() => download(doc.id))} onRename={() => { setSelected(doc); setTitle(doc.title); setDialog("rename"); }} onDelete={() => { setDeleting([doc.id]); setDialog("delete"); }} onCreated={job => void report.start(job.kind ?? "journal", {}, job)} />}
     />
     <div ref={host}>
 

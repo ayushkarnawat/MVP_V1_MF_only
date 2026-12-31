@@ -11,7 +11,7 @@ export function TwoLines({ points, plain, dashedLabel, solidLabel }: TwoLinesPro
   if (points.length === 0) return null;
 
   // A missing value leaves a gap at that place. It is never drawn as 0 or as the other line.
-  const num = (v?: string) => (v === undefined || v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  const num = (v?: string | null) => (v == null || v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
   const nums = points.flatMap(p => [num(p.y), num(p.y2)]).filter((v): v is number => v !== null);
   if (nums.length === 0) return null;
   const min = Math.min(...nums);

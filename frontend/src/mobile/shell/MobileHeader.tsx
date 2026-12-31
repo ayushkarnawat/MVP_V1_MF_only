@@ -19,7 +19,7 @@ export function MobileHeader({
   rightAction,
   className,
 }: MobileHeaderProps) {
-  const { openMira, isOpen } = useMira();
+  const { openMira, isOpen, status } = useMira();
   return (
     <header
       className={cn(
@@ -54,7 +54,7 @@ export function MobileHeader({
 
       {/* Right: Action Slot (Theme toggle, Member Avatar, or CTA) */}
       <div className="flex items-center justify-end gap-1 min-w-[44px]">
-        {!isOpen && (
+        {status?.enabled && !isOpen && (
           <button
             type="button"
             data-mira-door=""

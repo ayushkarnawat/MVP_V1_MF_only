@@ -32,6 +32,11 @@ export async function getMiraStatus(signal?: AbortSignal): Promise<MiraStatus> {
   return (await res.json()) as MiraStatus;
 }
 
+export async function getMiraKept(signal?: AbortSignal): Promise<{ consent: boolean; data: boolean }> {
+  const res = await miraFetch("/mira/kept", { signal });
+  return (await res.json()) as { consent: boolean; data: boolean };
+}
+
 export async function getBriefing(signal?: AbortSignal): Promise<Briefing | null> {
   const res = await miraFetch("/mira/briefing", { signal });
   if (res.status === 204) return null;

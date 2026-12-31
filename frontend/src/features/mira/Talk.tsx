@@ -69,7 +69,7 @@ export function Talk({
     return (
       <>
         <div className="mira-cv">
-          <p className="mira-me">{turn.question}</p>
+          {turn.question && <p className="mira-me">{turn.question}</p>}
           {showWords && introSentence?.type === "sentence" && (
             <p className="mira-mi">
               <TalkText text={introSentence.text} />
@@ -120,7 +120,7 @@ export function Talk({
         const ordered = [...dataBlocks, ...wordBlocks];
         return (
           <Fragment key={turn.id || tIndex}>
-            <p className="mira-me">{turn.question}</p>
+            {turn.question && <p className="mira-me">{turn.question}</p>}
             {ordered.map((block, bIndex) => {
               if (!isWords(block)) return data(block, bIndex);
               if (block.type === "sentence") {

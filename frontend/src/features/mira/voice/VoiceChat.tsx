@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnswerBlocks } from "../AnswerBlocks";
+import type { Again } from "../blocks/Chart";
 import { MIRA_COPY } from "../copy";
+import { DraftCard } from "../DraftCard";
 import { StepsLine } from "../StepsLine";
 import type { AnswerJobs } from "../Talk";
 import type { Do, Lang, Turn } from "../types";
@@ -17,7 +19,11 @@ export interface VoiceChatProps {
   pendingQuestion?: string | null;
   streamError?: { text: string; retry: boolean } | null;
   voiceError?: string | null;
-  onAction?: (d: Do) => void;
+  pendingPictureAsk?: { count: number; busy: boolean } | null;
+  onConfirmSendPictures?: () => void;
+  onCancelSendPictures?: () => void;
+  onAction?: (d: Do, at?: number, label?: string) => void;
+  onAgain?: (turn: Turn, chosen: Again) => void;
   onRetry?: () => void;
   onEnd: () => void;
   onAsk?: (text: string) => void;
@@ -34,13 +40,18 @@ export function VoiceChat({
   pendingQuestion = null,
   streamError = null,
   voiceError = null,
+  pendingPictureAsk = null,
+  onConfirmSendPictures,
+  onCancelSendPictures,
   onAction,
+  onAgain,
   onRetry,
   onEnd,
   jobs,
 }: VoiceChatProps) {
   const copy = MIRA_COPY[language];
   const [speaking, setSpeaking] = useState(false);
+  const [draftCard, setDraftCard] = useState<{ at: number; title: string; text: string } | null>(null);
   const lastSpokenIdRef = useRef<string | null>(turns.length > 0 ? turns[turns.length - 1].id : null);
 
   useEffect(() => {
@@ -87,19 +98,32 @@ export function VoiceChat({
     setSpeaking(false);
   };
 
+  const busy = streaming && pendingQuestion !== null;
+
   return (
     <>
       <div className="mira-look">{copy.voiceChatBanner}</div>
       <div className="mira-body">
         {turns.map((turn, index) => (
           <div key={index} className="mira-turn">
-            <div className="mira-qq">{turn.question}</div>
+            {turn.question && <div className="mira-qq">{turn.question}</div>}
             <AnswerBlocks
               blocks={turn.blocks}
               language={language}
-              onAction={onAction}
+              busy={busy}
+              onAgain={chosen => onAgain?.(turn, chosen)}
+              onAction={(d, label) => {
+                if (d.kind === "draft") {
+                  setDraftCard({ at: index, title: d.title, text: d.text });
+                  return;
+                }
+                onAction?.(d, index, label);
+              }}
               {...jobs}
             />
+            {draftCard?.at === index && (
+              <DraftCard title={draftCard.title} text={draftCard.text} language={language} onClose={() => setDraftCard(null)} />
+            )}
             {speaking && index === turns.length - 1 && (
               <div className="mira-foot">
                 <button type="button" className="mira-pl" onClick={handleStopSpeaking}>
@@ -125,6 +149,28 @@ export function VoiceChat({
                 )}
               </>
             )}
+          </div>
+        )}
+        {pendingPictureAsk && (
+          <div className="mira-miss" role="alert">
+            <b>{copy.cannotReadOnDevice}</b>
+            <div className="mira-bt">
+              <button
+                type="button"
+                className="mira-go"
+                disabled={pendingPictureAsk.busy}
+                onClick={onConfirmSendPictures}
+              >
+                {copy.sendPictureToServer}
+              </button>
+              <button
+                type="button"
+                disabled={pendingPictureAsk.busy}
+                onClick={onCancelSendPictures}
+              >
+                {copy.cancel}
+              </button>
+            </div>
           </div>
         )}
         {reading && !pendingQuestion && <StepsLine steps={[copy.loading]} />}

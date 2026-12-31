@@ -7,6 +7,7 @@ import styles from "./reports.module.css";
 
 export interface ReportRowMenuProps {
   documentId: string;
+  canCreateAgain?: boolean;
   onView?: () => void;
   onDownload: () => void;
   onRename: () => void;
@@ -17,6 +18,7 @@ export interface ReportRowMenuProps {
 
 export function ReportRowMenu({
   documentId,
+  canCreateAgain = true,
   onView,
   onDownload,
   onRename,
@@ -117,15 +119,17 @@ export function ReportRowMenu({
           >
             {REPORTS_COPY.rename}
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.menuItem}
-            disabled={busy}
-            onClick={handleCreateAgain}
-          >
-            {REPORTS_COPY.createAgain}
-          </button>
+          {canCreateAgain && (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              disabled={busy}
+              onClick={handleCreateAgain}
+            >
+              {REPORTS_COPY.createAgain}
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

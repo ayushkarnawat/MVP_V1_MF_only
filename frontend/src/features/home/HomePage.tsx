@@ -194,7 +194,7 @@ export function HomePage({ today, contractWealth: contractWealthProp = null }: {
         )}
       </div>
 
-      <BriefingCard />
+      <BriefingCard hidden={hidden} />
 
       {(allocation.status === "data" || contractWealth) && (
         <ShareOfWealth data={allocation.data} contractWealth={contractWealth} />
