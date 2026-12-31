@@ -71,6 +71,7 @@ services:
       - ../../backend/alembic:/app/alembic:ro
       - ../../backend/data:/app/data:ro
       - /var/lib/unifolio:/var/lib/unifolio:ro
+      - ${MIRA_MODELS_DIR:-/srv/data/mira-models}:/srv/data/mira-models:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -170,6 +171,54 @@ services:
       - "8010"
     networks:
       - mira_internal
+
+  mira-checker:
+    image: leapswitch-mira-checker:latest
+    build:
+      context: ./mira
+      dockerfile: Dockerfile.checker
+    profiles: ["mira"]
+    restart: unless-stopped
+    read_only: true
+    user: "10002:10002"
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    mem_limit: "1g"
+    cpus: "1.0"
+    environment:
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - ${MIRA_MODELS_DIR:-/srv/data/mira-models}:/models:ro
+    expose: ["8011"]
+    networks: ["mira_internal"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8011/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  mira-llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: ["mira"]
+    restart: unless-stopped
+    read_only: true
+    user: "10003:10003"
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    mem_limit: "4500m"
+    cpus: "4.0"
+    cpu_shares: 128
+    volumes:
+      - ${MIRA_MODELS_DIR:-/srv/data/mira-models}:/models:ro
+    command: ["--model", "/models/mira.gguf", "--host", "0.0.0.0", "--port", "8080", "--parallel", "2", "--cache-ram", "256", "--jinja", "--no-webui", "--log-disable"]
+    expose: ["8080"]
+    networks: ["mira_internal"]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
 
 networks:
   default:
