@@ -261,3 +261,85 @@ def test_all_5a_skills_never_call_fetcher_or_commit(family, monkeypatch):
     explain.term(ctx, explain.TermIn(topic='nav'))
     explain.how_calculated(ctx, explain.CalculationIn(topic='xirr'))
     explain.app_help(ctx, explain.HelpIn(page='vault'))
+
+
+def test_journal_and_vault_one_person_unlinked_and_left_out_child(db_session):
+    from dataclasses import replace
+    from datetime import date
+    from app.models.enums import Relationship
+    from app.models.user import HouseholdMember
+    from app.services.journal import notes
+    from app.services.mira.skills.base import SkillContext
+    from app.services.mira.skills.records import TextIn, journal, vault
+    from app.services.vault import documents
+    from test_status import make_user
+    user = make_user(db_session)
+    adult = HouseholdMember(user_id=user.id, name='Solo Adult', relationship=Relationship.SELF, created_at=datetime.now(timezone.utc))
+    db_session.add(adult)
+    db_session.flush()
+    _give_mira_consents(db_session, user, 'mira_journal', 'mira_vault')
+    notes.create_note(
+        db_session, user_id=user.id, member_id=None, type_key='free_note', links=[], now=datetime.now(timezone.utc),
+        title='Unlinked Note', body_doc={'type': 'doc', 'content': [{'type': 'paragraph', 'content': [{'type': 'text', 'text': 'Unlinked emergency plan'}]}]},
+        note_date=date(2026, 12, 29),
+    )
+    documents.file_document(
+        db_session, user_id=user.id, data=_pdf_bytes('Unlinked vault clause'), name='unlinked.pdf',
+        mime='application/pdf', kind='other', source='upload', member_id=None, title='Unlinked Doc',
+    )
+    solo_ctx = SkillContext(db_session, user, [adult.id], 'Solo Adult', date(2026, 12, 29), 'en')
+    assert journal(solo_ctx, TextIn(text='emergency')).quotes
+    assert vault(solo_ctx, TextIn(text='clause')).quotes
+    child = HouseholdMember(user_id=user.id, name='Left Out Child', relationship=Relationship.OTHER,
+                            relationship_other_label='Child', created_at=datetime.now(timezone.utc))
+    db_session.add(child)
+    db_session.flush()
+    notes.create_note(
+        db_session, user_id=user.id, member_id=child.id, type_key='free_note', links=[], now=datetime.now(timezone.utc),
+        title='Child Note', body_doc={'type': 'doc', 'content': [{'type': 'paragraph', 'content': [{'type': 'text', 'text': 'Child only secret'}]}]},
+        note_date=date(2026, 12, 29),
+    )
+    documents.file_document(
+        db_session, user_id=user.id, data=_pdf_bytes('Child only vault'), name='child.pdf',
+        mime='application/pdf', kind='other', source='upload', member_id=child.id, title='Child Doc',
+    )
+    assert not journal(solo_ctx, TextIn(text='Child only')).quotes
+    assert not vault(solo_ctx, TextIn(text='Child only')).quotes
+
+
+def test_folio_health_excludes_unknown_from_gap_count_and_uses_approved_sentences(family, monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from app.services.folio_health.view import FolioHealthOut
+    from app.services.mira.compose import compose
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills import records
+    from app.services.mira.skills.base import MemberIn
+    from app.services.mira.understand import Understood
+    ctx, folios = family
+    folio_id = folios[0][0].id
+    unknown_page = FolioHealthOut(
+        as_of=ctx.today, folio_count=1, counts={},
+        banners=[{'kind': 'unknown_summary', 'member_name': 'Invented Member 0', 'count': 1, 'email_masked': None},
+                 {'kind': 'cas_contact', 'member_name': 'Invented Member 0', 'count': 1, 'email_masked': 'a***@b.com'}],
+        rows=[{'folio_id': folio_id, 'member_id': ctx.member_ids[0], 'member_name': 'Invented Member 0',
+               'fund_name': 'Invented Trial Fund', 'check': 'nominee_unknown', 'severity': 'info',
+               'label': 'Nominee unknown', 'detail': 'From summary statement'}],
+        all_folios=[{'folio_id': folio_id, 'member_id': ctx.member_ids[0], 'member_name': 'Invented Member 0'}],
+    )
+    monkeypatch.setattr(records, 'health_view', lambda *args, **kw: unknown_page)
+    for language in ('en', 'hi'):
+        res = records.folio_health(replace(ctx, language=language), MemberIn())
+        assert not res.figures
+        assert len([m for m in res.missing if 'summary' in m or 'समरी' in m]) == 1
+        assert not any('a***@b.com' in m or 'CAS request' in m for m in res.missing)
+    clean_page = FolioHealthOut(
+        as_of=ctx.today, folio_count=1, counts={'all_good': 1}, banners=[], rows=[],
+        all_folios=[{'folio_id': folio_id, 'member_id': ctx.member_ids[0], 'member_name': 'Invented Member 0'}],
+    )
+    monkeypatch.setattr(records, 'health_view', lambda *args, **kw: clean_page)
+    for language in ('en', 'hi'):
+        res_clean = records.folio_health(replace(ctx, language=language), MemberIn())
+        assert {f.key: f.value for f in res_clean.figures} == {'count': 0}
+        blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', 'records.folio_health', Slots(), language=language), [res_clean])
+        assert any(b.type == 'sentence' for b in blocks)

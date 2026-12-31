@@ -109,6 +109,7 @@ def test_missing_cost_uses_gold_page_visibility(family, monkeypatch):
 
 
 def test_gold_does_not_hide_an_unpriced_owned_asset(family, monkeypatch):
+    from dataclasses import replace
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn
     from app.models.assets import Asset, AssetOwner
@@ -124,13 +125,24 @@ def test_gold_does_not_hide_an_unpriced_owned_asset(family, monkeypatch):
         ctx.db.add(AssetOwner(asset_id=asset.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')))
     ctx.db.flush()
     monkeypatch.setattr(assets, 'load_holdings', lambda *args: [holding])
-    result = assets.gold(ctx, MemberIn())
-    assert not result.figures and result.missing
+    for language in ('en', 'hi'):
+        result = assets.gold(replace(ctx, language=language), MemberIn())
+        assert result.figures and result.figures[0].value == Decimal('96000')
+        joined = ' '.join(result.missing)
+        assert 'Invented Gold 0' in joined and 'Invented Gold 1' in joined
+    monkeypatch.setattr(assets, 'load_holdings', lambda *args: [])
+    no_rate = assets.gold(ctx, MemberIn())
+    assert not no_rate.figures and no_rate.missing and 'no gold rate' in no_rate.missing[0]
 
 
-def test_maturity_includes_owned_sgb(family):
+def test_maturity_includes_owned_sgb(family, monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from app.services.mira.compose import compose
+    from app.services.mira.resolve import Slots
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn
+    from app.services.mira.understand import Understood
     from app.models.assets import Asset, AssetOwner, GoldDetail
     from app.models.metals import SgbSeries
     from datetime import date
@@ -146,9 +158,23 @@ def test_maturity_includes_owned_sgb(family):
     ctx.db.add_all([GoldDetail(asset_id=asset.id, gold_type='sgb', sgb_series_id=series.id),
         AssetOwner(asset_id=asset.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100'))])
     ctx.db.flush()
+    _flags_on(monkeypatch, 'real_estate')
+    assert not assets.maturity(ctx, MemberIn()).rows['maturities']
+    _flags_on(monkeypatch, 'gold')
+    monkeypatch.setattr(assets, 'load_holdings', lambda *args: [])
     result = assets.maturity(ctx, MemberIn())
-    assert result.rows['maturities'][0]['maturity_date'].value == series.maturity_date
-    assert result.rows['maturities'][0]['name'].value == asset.name
+    row = result.rows['maturities'][0]
+    assert row['maturity_date'].value == series.maturity_date
+    assert row['name'].value == asset.name
+    assert row['name'].owner == 'Invented Member 0'
+    for language in ('en', 'hi'):
+        blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', 'assets.maturity', Slots(), language=language), [result])
+        assert any(b.type == 'sentence' and '—' not in b.text for b in blocks)
+    quote = RateQuote(Decimal('8000'), ctx.today, 'test', 'Synthetic price', False, 0)
+    holding = GoldHolding(ctx.member_ids[0], 'sgb', Decimal('2'), quote, id=asset.id)
+    monkeypatch.setattr(assets, 'load_holdings', lambda *args: [holding])
+    valued = assets.maturity(ctx, MemberIn())
+    assert valued.rows['maturities'][0]['current_value'].value == view(holding, quote, ctx.today).value
 
 
 def test_stale_gold_shows_value_and_stale_notice_with_date(family, monkeypatch):
@@ -253,12 +279,112 @@ def test_gold_and_property_flags_off_give_pack_off(family, monkeypatch):
 
 
 def test_no_debt_fund_says_zero_not_add_statement(family):
+    from dataclasses import replace
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn
     ctx, _ = family
-    res = assets.debt(ctx, MemberIn())
-    assert {f.key: f.value for f in res.figures} == {'total': Decimal('0'), 'share': Decimal('0.00')}
-    assert not any('Add a statement' in m for m in res.missing)
+    for language in ('en', 'hi'):
+        res = assets.debt(replace(ctx, language=language), MemberIn())
+        assert not res.figures
+        assert res.missing and not any('Add a statement' in m for m in res.missing)
+
+
+def test_debt_unpriced_fund_counted_partly_and_all_unpriced_no_figures(family, monkeypatch):
+    from dataclasses import replace
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn, scope_for
+    from app.services.mira.skills.shared import stored_holdings
+    ctx, _ = family
+    holdings = stored_holdings(ctx, scope_for(ctx, MemberIn()))
+    holdings[0].asset_class = 'Debt'
+    holdings[1].asset_class = 'Debt'
+    holdings[1].nav_unavailable = True
+    monkeypatch.setattr(assets, 'stored_holdings', lambda *args: holdings)
+    for language in ('en', 'hi'):
+        res = assets.debt(replace(ctx, language=language), MemberIn())
+        figs = {f.key: f.value for f in res.figures}
+        assert figs == {'total': Decimal('120'), 'share': Decimal('100.00')}
+        assert any(holdings[1].scheme_name in m for m in res.missing)
+    holdings[0].nav_unavailable = True
+    none_priced = assets.debt(ctx, MemberIn())
+    assert not none_priced.figures and len(none_priced.missing) == 2
+
+
+def test_property_ignores_loan_on_unvalued_property(family, monkeypatch):
+    from app.models.assets import Asset, AssetLiability, AssetOwner, AssetValuation, LiabilityBalance
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    _flags_on(monkeypatch, 'real_estate')
+    ctx, _ = family
+    valued = Asset(user_id=ctx.user.id, name='Valued Flat', asset_class='real_estate', subtype='flat',
+                   status='active', acquired_on_precision='day', cost_basis_kind='purchase', entry_precision='exact', source='manual')
+    unvalued = Asset(user_id=ctx.user.id, name='Unvalued Plot', asset_class='real_estate', subtype='plot',
+                     status='active', acquired_on_precision='day', cost_basis_kind='unknown', entry_precision='rough', source='manual')
+    ctx.db.add_all([valued, unvalued])
+    ctx.db.flush()
+    loan = AssetLiability(asset_id=unvalued.id, kind='home_loan')
+    ctx.db.add_all([
+        AssetOwner(asset_id=valued.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+        AssetValuation(asset_id=valued.id, as_of=ctx.today, value=Decimal('1500000'), source='self'),
+        AssetOwner(asset_id=unvalued.id, household_member_id=ctx.member_ids[0], share_pct=Decimal('100')),
+        loan,
+    ])
+    ctx.db.flush()
+    ctx.db.add(LiabilityBalance(liability_id=loan.id, as_on=ctx.today, outstanding=Decimal('400000'), source='manual'))
+    ctx.db.flush()
+    res = assets.property_value(ctx, MemberIn())
+    assert {f.key: f.value for f in res.figures} == {'total': Decimal('1500000'), 'owed': Decimal('0')}
+
+
+def test_gold_total_date_is_newest_current_or_newest_stale(family, monkeypatch):
+    from datetime import timedelta
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    _flags_on(monkeypatch, 'gold')
+    ctx, _ = family
+    d_old = ctx.today - timedelta(days=10)
+    d_mid = ctx.today - timedelta(days=5)
+    d_cur = ctx.today - timedelta(days=1)
+    stale_old = GoldHolding(ctx.member_ids[0], 'physical', Decimal('5'), RateQuote(Decimal('8000'), d_old, 'test', 'Synthetic', False, 10), stale_business_days=3)
+    stale_mid = GoldHolding(ctx.member_ids[0], 'physical', Decimal('5'), RateQuote(Decimal('8000'), d_mid, 'test', 'Synthetic', False, 5), stale_business_days=3)
+    current = GoldHolding(ctx.member_ids[0], 'physical', Decimal('5'), RateQuote(Decimal('8000'), d_cur, 'test', 'Synthetic', False, 1), stale_business_days=3)
+    monkeypatch.setattr(assets, 'load_holdings', lambda *args: [stale_old, current])
+    res_mixed = assets.gold(ctx, MemberIn())
+    assert res_mixed.data_dates['gold'] == d_cur
+    assert res_mixed.missing and 'rate is from' in res_mixed.missing[0]
+    monkeypatch.setattr(assets, 'load_holdings', lambda *args: [stale_old, stale_mid])
+    res_stale = assets.gold(ctx, MemberIn())
+    assert res_stale.data_dates['gold'] == d_mid
+
+
+def test_missing_both_packs_off_and_nothing_to_check(family, monkeypatch):
+    from dataclasses import replace
+    from app.services.mira.errors import MiraError
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    ctx, _ = family
+    monkeypatch.setattr(assets, 'flag_enabled', lambda *args, **kw: False)
+    with pytest.raises(MiraError, match='not_enabled'):
+        assets.missing(ctx, MemberIn())
+    _flags_on(monkeypatch, 'gold')
+    for language in ('en', 'hi'):
+        res = assets.missing(replace(ctx, language=language), MemberIn())
+        assert not res.figures and res.missing
+
+
+def test_gold_and_property_empty_have_own_sentences(family, monkeypatch):
+    from dataclasses import replace
+    from app.services.mira.skills import assets
+    from app.services.mira.skills.base import MemberIn
+    from app.services.mira.templates.common import TEXTS as COMMON
+    _flags_on(monkeypatch, 'gold', 'real_estate')
+    ctx, _ = family
+    for language in ('en', 'hi'):
+        lctx = replace(ctx, language=language)
+        g_res = assets.gold(lctx, MemberIn())
+        p_res = assets.property_value(lctx, MemberIn())
+        assert not g_res.figures and g_res.missing[0] != COMMON['state.empty'][language][0]
+        assert not p_res.figures and p_res.missing[0] != COMMON['state.empty'][language][0]
 
 
 @pytest.mark.parametrize('language', ['en', 'hi'])

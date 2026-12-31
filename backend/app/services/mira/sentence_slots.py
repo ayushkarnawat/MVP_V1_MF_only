@@ -265,9 +265,15 @@ def explore_category(r, language, who):
 
 def explore_holds_stock(r, language, who):
     facts = _facts(r)
-    if not r.rows.get('funds') or 'count' not in facts:
+    funds = r.rows.get('funds')
+    if not funds or 'count' not in facts:
         return []
-    return _bind(r, who, r.formula, count='count', company='company', date='date') + _more(r, facts['count'])
+    out = _bind(r, who, r.formula, count='count', company='company', date='date') + _more(r, facts['count'])
+    dates = {row['holdings_as_of'].value for row in funds if 'holdings_as_of' in row}
+    if len(dates) > 1:
+        newest = facts['date'] if 'date' in facts else day(max(dates), language)
+        out.append(('explore.holds_stock.each_date', {'date': newest}))
+    return out
 
 
 def assets_gold(r, language, who):
@@ -304,7 +310,7 @@ def assets_maturity(r, language, who):
     if 'current_value' in first:
         return [(r.formula, {'item': first['name'], 'date': first['maturity_date'], 'value': first['current_value']}),
                 (r.formula + '.value_note', {})]
-    return [(r.formula, {'item': first['name'], 'date': first['maturity_date'], 'value': '—'})]
+    return [(r.formula + '.no_value', {'item': first['name'], 'date': first['maturity_date']})]
 
 
 def assets_missing(r, language, who):

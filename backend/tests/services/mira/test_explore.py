@@ -178,16 +178,23 @@ def test_page_size_25_to_50_and_unknown_id_gives_not_found(funds):
 
 
 def test_explore_carries_stale_data_flags_partial_and_caveats(funds, monkeypatch):
+    from dataclasses import replace
     from app.services.mira.skills import explore
     ctx, ids = funds
+    degraded = []
+    monkeypatch.setattr(explore, 'record_degraded', lambda *args: degraded.append(args))
     page = page_compare.compare(ctx.db, ctx.user.id, ids[:2], 'family', now=datetime.now(timezone.utc))
     page.stale = True
-    page.rows[0].data_flags = ['short_history']
+    page.rows[0].data_flags = ['stale', 'unmapped_custom_flag']
     page.rows[0].portfolio_overlap = page_compare.PortfolioOverlap(status='ok', overlap_pct=Decimal('10'), partial=True, caveats=['stale_disclosure'])
     monkeypatch.setattr(explore.comparison, 'compare', lambda *args, **kw: page)
-    res = explore.compare(ctx, explore.CompareIn(scheme_ids=ids[:2]))
-    joined = ' '.join(res.missing)
-    assert 'short_history' in joined and 'stale_disclosure' in joined
+    for language in ('en', 'hi'):
+        degraded.clear()
+        res = explore.compare(replace(ctx, language=language), explore.CompareIn(scheme_ids=ids[:2]))
+        joined = ' '.join(res.missing)
+        assert 'stale_disclosure' not in joined and 'unmapped_custom_flag' not in joined
+        assert len(degraded) == 1
+        assert len(res.missing) >= 3
 
 
 @pytest.mark.parametrize('language', ['en', 'hi'])
@@ -223,3 +230,47 @@ def test_explore_sentences_in_both_languages(funds, language):
     for res in results:
         blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', res.formula, Slots(), language=language), [res])
         assert blocks and not any(b.type == 'sentence' and b.text == say('talk.fallback', language) for b in blocks)
+
+
+def test_explore_category_uses_display_name_not_key(funds):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from app.services.mira.compose import compose
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills import explore
+    from app.services.mira.understand import Understood
+    ctx, _ = funds
+    for language in ('en', 'hi'):
+        res = explore.category(replace(ctx, language=language), explore.CategoryIn(category='flexi_cap'))
+        assert {f.key: f.value for f in res.figures}['category'] == 'Flexi Cap'
+        blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', 'explore.category', Slots(), language=language), [res])
+        assert any(b.type == 'sentence' and 'Flexi Cap' in b.text and 'flexi_cap' not in b.text for b in blocks)
+
+
+def test_holds_stock_different_dates_adds_each_date_sentence(funds):
+    from dataclasses import replace
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from app.models.enums import AssetType, DisclosureBatchStatus
+    from app.models.reference import DisclosureBatch, SchemeHolding, StockMaster
+    from app.services.mira.compose import compose
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills import explore
+    from app.services.mira.understand import Understood
+    ctx, ids = funds
+    older = ctx.today - timedelta(days=30)
+    stock = StockMaster(isin='INE000000077', name='Invented Multi Date Ltd', as_of_date=ctx.today, source='synthetic')
+    b1 = DisclosureBatch(scheme_id=ids[0], as_of_date=ctx.today, amc_name='Dawn Mutual Fund', status=DisclosureBatchStatus.WRITTEN, written_at=datetime.now(timezone.utc))
+    b2 = DisclosureBatch(scheme_id=ids[1], as_of_date=older, amc_name='Dawn Mutual Fund', status=DisclosureBatchStatus.WRITTEN, written_at=datetime.now(timezone.utc))
+    ctx.db.add_all([stock, b1, b2])
+    ctx.db.flush()
+    ctx.db.add_all([
+        SchemeHolding(batch_id=b1.id, isin=stock.isin, instrument_name=stock.name, asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('5.5'), market_value=Decimal('1000')),
+        SchemeHolding(batch_id=b2.id, isin=stock.isin, instrument_name=stock.name, asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('4.5'), market_value=Decimal('1000')),
+    ])
+    ctx.db.flush()
+    for language in ('en', 'hi'):
+        res = explore.holds_stock(replace(ctx, language=language), explore.StockIn(isin=stock.isin))
+        assert {r['holdings_as_of'].value for r in res.rows['funds']} == {ctx.today, older}
+        blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', 'explore.holds_stock', Slots(), language=language), [res])
+        assert any(b.type == 'sentence' and ('own date' in b.text or 'अपनी तारीख़' in b.text) for b in blocks)
