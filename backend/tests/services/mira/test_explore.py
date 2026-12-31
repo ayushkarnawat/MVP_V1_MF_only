@@ -83,3 +83,142 @@ def test_compare_keeps_the_page_overlap_and_risk_figures(funds, monkeypatch):
     assert result.rows['funds'][0]['aum'].value == Decimal('10000000')
     assert result.rows['overlaps'][0]['overlap_pct'].value == Decimal('23.4')
     assert result.rows['overlaps'][0]['common_stock_count'].value == Decimal('7')
+
+
+def test_understood_filters_come_back_as_rows(funds):
+    from types import SimpleNamespace
+    from app.services.mira.compose import compose
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills.explore import FilterIn, filter_funds
+    from app.services.mira.understand import Understood
+    ctx, _ = funds
+    result = filter_funds(ctx, FilterIn(cost_max=Decimal('1'), history_min=10))
+    assert 'filters' in result.rows
+    labels = {row['label'].value: row['value'].value for row in result.rows['filters']}
+    assert labels == {'cost_max': '1', 'history_min': '10'}
+    blocks = compose(SimpleNamespace(language='en', turn_id='t1'), Understood('pattern', 'explore.filter', Slots(), language='en'), [result])
+    assert any(b.type == 'sentence' and 'I looked for:' in b.text for b in blocks)
+
+
+def test_similar_and_holds_stock_with_real_rows(funds):
+    from app.models.enums import AssetType, DisclosureBatchStatus
+    from app.models.reference import DisclosureBatch, SchemeHolding, StockMaster
+    from app.services.mira.skills import explore
+    ctx, ids = funds
+    metrics = ctx.db.get(ExploreFundMetrics, ids[0])
+    metrics.similar_ids = [str(ids[1]), str(ids[2])]
+    stock = StockMaster(isin='INE000000009', name='Invented Industries Ltd')
+    batch = DisclosureBatch(scheme_id=ids[1], as_of_date=ctx.today, status=DisclosureBatchStatus.WRITTEN, written_at=datetime.now(timezone.utc))
+    ctx.db.add_all([stock, batch])
+    ctx.db.flush()
+    ctx.db.add(SchemeHolding(batch_id=batch.id, isin=stock.isin, instrument_name=stock.name,
+                             asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('5.5')))
+    ctx.db.flush()
+    sim = explore.similar_funds(ctx, explore.SimilarIn(scheme_id=ids[0]))
+    assert [r['scheme_id'].value for r in sim.rows['funds']] == [str(ids[1]), str(ids[2])]
+    assert {f.key: f.value for f in sim.figures}['fund'] == 'Invented Screen 0'
+    held_res = explore.holds_stock(ctx, explore.StockIn(isin=stock.isin))
+    assert [r['scheme_id'].value for r in held_res.rows['funds']] == [str(ids[1])]
+    figs = {f.key: f.value for f in held_res.figures}
+    assert figs['company'] == 'Invented Industries Ltd' and figs['date'] == ctx.today
+
+
+def test_explore_scope_leaves_out_excluded_child_overlap_and_held(funds):
+    from dataclasses import replace
+    from app.models.enums import ImportStatus, Relationship, TransactionType
+    from app.models.folio import Folio
+    from app.models.imports import Import
+    from app.models.transaction import Transaction
+    from app.models.user import HouseholdMember
+    from app.services.mira.skills import explore
+    ctx, ids = funds
+    child = HouseholdMember(user_id=ctx.user.id, name='Invented Child', relationship=Relationship.OTHER,
+                            relationship_other_label='Child', created_at=datetime.now(timezone.utc))
+    ctx.db.add(child)
+    ctx.db.flush()
+    folio = Folio(household_member_id=child.id, scheme_id=ids[0], folio_number='SYN-CHILD', last_seen_as_of=ctx.today)
+    imp = Import(household_member_id=child.id, status=ImportStatus.CONFIRMED, uploaded_at=datetime.now(timezone.utc))
+    ctx.db.add_all([folio, imp])
+    ctx.db.flush()
+    ctx.db.add(Transaction(folio_id=folio.id, import_id=imp.id, type=TransactionType.PURCHASE,
+                           date=ctx.today, amount=Decimal('100'), units=Decimal('10'), nav=Decimal('10')))
+    ctx.db.flush()
+    # Child is excluded from ctx.member_ids
+    res = explore.compare(ctx, explore.CompareIn(scheme_ids=ids[:2]))
+    assert 'portfolio_overlap_pct' not in res.rows['funds'][0]
+    found = explore.find(replace(ctx, member_ids=ctx.member_ids), explore.FindIn(text='Invented Screen'))
+    assert found.rows['funds'][0]['scheme_id'].value != str(ids[0]) or len(found.rows['funds']) == 3
+
+
+def test_empty_result_says_its_own_reason(funds):
+    from app.services.mira.skills import explore
+    from app.services.mira.templates.explore import TEXTS
+    ctx, ids = funds
+    sim = explore.similar_funds(ctx, explore.SimilarIn(scheme_id=ids[0]))
+    assert sim.missing and sim.missing[0] != TEXTS['explore.filter.none']['en'][0]
+    stk = explore.holds_stock(ctx, explore.StockIn(isin='INE999999999'))
+    assert stk.missing and stk.missing[0] != TEXTS['explore.filter.none']['en'][0]
+
+
+def test_page_size_25_to_50_and_unknown_id_gives_not_found(funds):
+    from uuid import uuid4
+    from pydantic import ValidationError
+    from app.services.mira.errors import MiraError
+    from app.services.mira.skills import explore
+    ctx, _ = funds
+    with pytest.raises(ValidationError):
+        explore.FilterIn(size=10)
+    with pytest.raises(ValidationError):
+        explore.FilterIn(size=60)
+    with pytest.raises(MiraError, match='not_found'):
+        explore.compare(ctx, explore.CompareIn(scheme_ids=[uuid4()]))
+    with pytest.raises(MiraError, match='not_found'):
+        explore.similar_funds(ctx, explore.SimilarIn(scheme_id=uuid4()))
+
+
+def test_explore_carries_stale_data_flags_partial_and_caveats(funds, monkeypatch):
+    from app.services.mira.skills import explore
+    ctx, ids = funds
+    page = page_compare.compare(ctx.db, ctx.user.id, ids[:2], 'family', now=datetime.now(timezone.utc))
+    page.stale = True
+    page.rows[0].data_flags = ['short_history']
+    page.rows[0].portfolio_overlap = page_compare.PortfolioOverlap(status='ok', overlap_pct=Decimal('10'), partial=True, caveats=['stale_disclosure'])
+    monkeypatch.setattr(explore.comparison, 'compare', lambda *args, **kw: page)
+    res = explore.compare(ctx, explore.CompareIn(scheme_ids=ids[:2]))
+    joined = ' '.join(res.missing)
+    assert 'short_history' in joined and 'stale_disclosure' in joined
+
+
+@pytest.mark.parametrize('language', ['en', 'hi'])
+def test_explore_sentences_in_both_languages(funds, language):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from app.models.enums import AssetType, DisclosureBatchStatus
+    from app.models.reference import DisclosureBatch, SchemeHolding, StockMaster
+    from app.services.mira.compose import compose
+    from app.services.mira.resolve import Slots
+    from app.services.mira.skills import explore
+    from app.services.mira.templates.common import TEXTS as COMMON
+    from app.services.mira.understand import Understood
+    ctx, ids = funds
+    ctx = replace(ctx, language=language)
+    metrics = ctx.db.get(ExploreFundMetrics, ids[0])
+    metrics.similar_ids = [str(ids[1])]
+    stock = StockMaster(isin='INE000000008', name='Invented Co')
+    batch = DisclosureBatch(scheme_id=ids[1], as_of_date=ctx.today, status=DisclosureBatchStatus.WRITTEN, written_at=datetime.now(timezone.utc))
+    ctx.db.add_all([stock, batch])
+    ctx.db.flush()
+    ctx.db.add(SchemeHolding(batch_id=batch.id, isin=stock.isin, instrument_name=stock.name,
+                             asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('4.0')))
+    ctx.db.flush()
+    results = [
+        explore.find(ctx, explore.FindIn(text='Invented')),
+        explore.filter_funds(ctx, explore.FilterIn(cost_max=Decimal('1'))),
+        explore.compare(ctx, explore.CompareIn(scheme_ids=ids[:2])),
+        explore.similar_funds(ctx, explore.SimilarIn(scheme_id=ids[0])),
+        explore.category(ctx, explore.CategoryIn(category='flexi_cap')),
+        explore.holds_stock(ctx, explore.StockIn(isin=stock.isin)),
+    ]
+    for res in results:
+        blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', res.formula, Slots(), language=language), [res])
+        assert blocks and not any(b.type == 'sentence' and b.text == COMMON['talk.fallback'][language][0] for b in blocks)

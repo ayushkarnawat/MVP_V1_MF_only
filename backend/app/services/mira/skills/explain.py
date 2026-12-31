@@ -31,7 +31,9 @@ def _section(ctx, q, key):
         return SkillResult((), {}, (line(ctx, TEXTS, 'explain.term.none'),), key, {}, None)
     return SkillResult((Figure('heading', section.heading, 'text', scope.member_name, None, None),
                         Figure('explanation', section.body, 'text', scope.member_name, None, None)),
-                       {}, (), key, {}, None)
+                       {'sections': ({'name': Figure('name', section.heading, 'text', scope.member_name, None, None),
+                                      'explanation': Figure('explanation', section.body, 'text', scope.member_name, None, None)},)},
+                       (), key, {}, None)
 
 
 class CalculationIn(MemberIn):
