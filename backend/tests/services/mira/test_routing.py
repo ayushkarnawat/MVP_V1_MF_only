@@ -38,7 +38,15 @@ def test_sure_checker_needs_no_model(routing):
 
 def test_uncertain_model_must_agree_with_checker(routing):
     result = routing.route(TOP, 'B')
-    assert result.route == 'model' and result.skill_key == 'portfolio.returns'
+    assert result.route == 'asked' and result.skill_key is None
+    assert result.ask.text == 'Did you mean this?'
+    assert result.options[0].key == 'portfolio.returns' and len(result.options) == 2
+
+
+@pytest.mark.parametrize('score,selected,route', [(.59, 'A', 'asked'), (.6, 'A', 'model'), (.8, 'B', 'asked')])
+def test_uncertain_choice_needs_yes_unless_first_checker_agrees(routing, score, selected, route):
+    result = routing.route([('portfolio.total_value', score), ('portfolio.returns', .2)], selected)
+    assert result.route == route
 
 
 def test_invalid_scores_and_unknown_keys_are_not_executable(routing):

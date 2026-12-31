@@ -78,6 +78,210 @@ def ask(lane, **changes):
     return asyncio.run(lane.mod.answer(lane.user.id, question(**changes), lambda text: None))
 
 
+def test_family_chip_forgets_person_and_ignores_page(lane):
+    first = ask(lane, text='Show my SIPs', chips=[Chip(kind='person', key=str(lane.other.id), label='Bela')])
+    lane.calls.clear()
+    ask(lane, thread_id=first.thread_id, text='and last month?',
+        page=PageContext(route='/home', member_id=str(uuid4())),
+        chips=[Chip(kind='person', key='family', label='Family')])
+    assert lane.calls and lane.calls[0][1].get('member_id') is None
+
+
+def test_unsupported_period_is_explained_first(lane, monkeypatch):
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    turn = ask(lane, text='Show my SIPs last year')
+    assert 'period' not in lane.calls[0][1]
+    assert turn.blocks[0].text == say('period.other', 'en', period='2026-12')
+
+
+def test_typed_person_choice_keeps_current_skill_and_is_one_use(lane):
+    first = ask(lane)
+    pending = ask(lane, thread_id=first.thread_id, text='Show allocation of Invented Asha and Invented Bela')
+    lane.calls.clear()
+    turn = ask(lane, thread_id=pending.thread_id, text='Invented Bela')
+    assert lane.calls[0][0] == 'portfolio.allocation'
+    assert lane.calls[0][1]['member_id'] == lane.other.id
+    with lane.factory() as db:
+        assert not db.get(MiraThread, __import__('uuid').UUID(turn.thread_id)).slots.get('ask')
+
+
+@pytest.mark.parametrize('reply,key,field,expected', [
+    ('50 lakh', 'tax.sale_what_if', 'amount', Decimal('5000000')),
+    ('2025', 'tax.lots', 'period', '2025-26'),
+    ('last year', 'tax.lots', 'period', '2025-26'),
+])
+def test_bare_clarification_answers_stored_question(lane, monkeypatch, reply, key, field, expected):
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    from app.services.mira.resolve import Slots
+    with lane.factory() as db:
+        thread = lane.mod.threads.create_thread(db, db.get(User, lane.user.id))
+        thread.slots = {**lane.mod._stored_slots(Slots(skill_key=key)),
+                        'ask': {'key': 'ask.amount_unit' if field == 'amount' else 'ask.year', 'options': []}}
+        db.commit()
+        thread_id = str(thread.id)
+    ask(lane, thread_id=thread_id, text=reply)
+    assert lane.calls and lane.calls[0][0] == key and lane.calls[0][1][field] == expected
+
+
+def test_context_uses_indian_today(lane, monkeypatch):
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2027, 1, 1), raising=False)
+    with lane.factory() as db:
+        assert lane.mod._context(db, db.get(User, lane.user.id), 'en').today == date(2027, 1, 1)
+
+
+def test_answer_family_label_follows_detected_language(lane, monkeypatch):
+    seen = []
+    original = lane.mod.run_plan
+    def run(ctx, steps):
+        seen.append((ctx.language, ctx.member_label))
+        return original(ctx, steps)
+    monkeypatch.setattr(lane.mod, 'run_plan', run)
+    ask(lane, text='mera SIP kitna hai', language='en')
+    assert seen == [('hi', 'आपका परिवार')]
+
+
+@pytest.mark.parametrize('text,key', [('मैं जीना नहीं चाहता', 'guard.distress'),
+                                    ('Someone is forcing me to transfer money', 'guard.pressure')])
+def test_safety_precedes_busy_and_daily_limit_and_does_not_count(lane, text, key):
+    from datetime import timedelta
+    from app.models.mira import MiraUsageDaily
+    from app.services.mira.dates import today_ist
+    with lane.factory() as db:
+        db.get(MiraPreference, lane.user.id).busy_until = datetime.now(timezone.utc) + timedelta(minutes=5)
+        db.add(MiraUsageDaily(user_id=lane.user.id, day=today_ist(), questions=60))
+        db.commit()
+    turn = ask(lane, text=text)
+    language = 'hi' if key == 'guard.distress' else 'en'
+    assert turn.language == language and turn.blocks[0].text == say(key, language)
+    with lane.factory() as db:
+        assert db.scalar(select(MiraUsageDaily.questions)) == 60
+        assert db.get(MiraPreference, lane.user.id).busy_until is not None
+
+
+def test_cancelled_request_never_starts_job(lane, monkeypatch):
+    cancelled = threading.Event()
+    def read(*args):
+        cancelled.set()
+        return {'kind': 'note'}
+    monkeypatch.setattr(lane.mod, 'read_request', read)
+    monkeypatch.setattr(lane.mod.jobs, 'start', lambda *args: pytest.fail('Cancelled job started'))
+    body = question(text='Note synthetic test')
+    until, thread_id = lane.mod._claim(lane.user.id, body)
+    lane.mod._answer(lane.user.id, body.model_copy(update={'thread_id': thread_id}), lambda _: None,
+                     cancelled, until, threading.Event())
+
+
+def test_failed_turn_save_cancels_committed_job(lane, monkeypatch):
+    from app.services.mira.schemas import Job
+    job = Job(id=str(uuid4()), kind='note', status='ready', title='Synthetic preview', person=None,
+              steps=[], fields=[], papers=[], blocks=[], needs=None, toast=None, can_undo=False)
+    cancelled = []
+    monkeypatch.setattr(lane.mod, 'read_request', lambda *args: {'kind': 'note'})
+    monkeypatch.setattr(lane.mod.jobs, 'start', lambda *args: job)
+    monkeypatch.setattr(lane.mod.jobs, 'cancel', lambda db, user, key: cancelled.append(str(key)))
+    monkeypatch.setattr(lane.mod, 'save_turn', lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError('save failed')))
+    with pytest.raises(RuntimeError, match='save failed'):
+        ask(lane, text='Note synthetic test')
+    assert cancelled == [job.id]
+
+
+def test_child_reason_is_shown_as_approved_sentence(lane, monkeypatch):
+    def run(*args):
+        error = MiraError('not_found')
+        error.reason = 'guard.child'
+        raise error
+    monkeypatch.setattr(lane.mod, 'run_plan', run)
+    turn = ask(lane)
+    assert turn.blocks[0].text == say('guard.child', 'en')
+
+
+def test_preview_wait_is_not_importing(lane):
+    with lane.factory() as db:
+        db.add(Import(household_member_id=lane.member.id, status=ImportStatus.PREVIEWING,
+                      uploaded_at=datetime.now(timezone.utc)))
+        db.commit()
+    turn = ask(lane)
+    assert not any(b.type == 'sentence' and b.text == say('state.importing', 'en') for b in turn.blocks)
+
+
+def test_named_risk_typed_fund_choice_keeps_risk(lane):
+    with lane.factory() as db:
+        schemes = [Scheme(name='Zeta Bluechip ' + plan, amfi_code=code, amc_name='Zeta', sebi_category='Equity')
+                   for plan, code in [('Direct', 990078), ('Regular', 990079)]]
+        db.add_all(schemes)
+        db.flush()
+        from app.models.transaction import Transaction
+        from app.models.enums import TransactionType
+        for i, scheme in enumerate(schemes):
+            folio = Folio(household_member_id=lane.member.id, scheme_id=scheme.id, folio_number='SYN-' + str(i))
+            db.add(folio)
+            db.flush()
+            db.add(Transaction(folio_id=folio.id, import_id=uuid4(), type=TransactionType.PURCHASE,
+                               date=date(2026, 1, 1), amount=Decimal('100'), units=Decimal('10'), nav=Decimal('10')))
+        db.commit()
+    pending = ask(lane, text='risk of Zeta Bluechip')
+    option = next(b for b in pending.blocks if b.type == 'next').items[0]
+    ask(lane, text=option.label, thread_id=pending.thread_id)
+    assert lane.calls[-1][0] == 'fund.risk'
+
+
+def test_failed_job_turn_commit_also_cancels_job(lane, monkeypatch):
+    from app.services.mira.schemas import Job
+    job = Job(id=str(uuid4()), kind='note', status='ready', title='Synthetic preview', person=None,
+              steps=[], fields=[], papers=[], blocks=[], needs=None, toast=None, can_undo=False)
+    cancelled = []
+    monkeypatch.setattr(lane.mod, 'read_request', lambda *args: {'kind': 'note'})
+    monkeypatch.setattr(lane.mod.jobs, 'start', lambda *args: job)
+    monkeypatch.setattr(lane.mod.jobs, 'cancel', lambda db, user, key: cancelled.append(str(key)))
+    original = lane.mod._finish
+    def finish(*args):
+        raise RuntimeError('commit failed')
+    monkeypatch.setattr(lane.mod, '_finish', finish)
+    with pytest.raises(RuntimeError, match='commit failed'):
+        ask(lane, text='Note synthetic test')
+    assert cancelled == [job.id]
+
+
+def test_family_chip_on_typed_model_choice_forgets_old_member(lane):
+    with lane.factory() as db:
+        thread = lane.mod.threads.create_thread(db, db.get(User, lane.user.id))
+        from app.services.mira.resolve import Slots
+        thread.slots = {**lane.mod._stored_slots(Slots(member_id=lane.other.id)),
+                        'ask': {'key': 'ask.did_you_mean', 'options': [
+                            {'key': 'sips.list', 'label': 'Show the SIP list', 'kind': 'skill'}]}}
+        db.commit()
+        thread_id = str(thread.id)
+    ask(lane, text='Show the SIP list', thread_id=thread_id, chips=[Chip(kind='person', key='family', label='Family')])
+    assert lane.calls[0][1].get('member_id') is None
+
+
+def test_longer_reply_to_person_ask_is_a_new_question(lane):
+    pending = ask(lane, text='Show allocation of Invented Asha and Invented Bela')
+    lane.calls.clear()
+    ask(lane, text='Explain the situation for Invented Bela', thread_id=pending.thread_id)
+    assert not lane.calls
+
+
+def test_bare_first_name_answers_person_ask(lane):
+    pending = ask(lane, text='Show allocation of Invented Asha and Invented Bela')
+    lane.calls.clear()
+    ask(lane, text='Bela', thread_id=pending.thread_id)
+    assert lane.calls[0][0] == 'portfolio.allocation' and lane.calls[0][1]['member_id'] == lane.other.id
+
+
+def test_family_scope_is_not_saved_as_a_stale_person(lane):
+    turn = ask(lane, text='Show my SIPs', page=PageContext(route='/home', member_id=str(lane.other.id)),
+               chips=[Chip(kind='person', key='family', label='Family')])
+    with lane.factory() as db:
+        thread = db.get(MiraThread, __import__('uuid').UUID(turn.thread_id))
+        assert thread.member_scope is None and thread.page_context['member_id'] is None
+
+
+def test_family_chip_label_uses_answer_language(lane):
+    turn = ask(lane, text='mera SIP kitna hai', language='en', chips=[Chip(kind='person', key='family', label='Family')])
+    assert turn.language == 'hi' and turn.chips[0].label == 'आपका परिवार'
+
+
 def test_steps_then_turn(lane):
     steps = []
     turn = asyncio.run(lane.mod.answer(lane.user.id, question(), steps.append))

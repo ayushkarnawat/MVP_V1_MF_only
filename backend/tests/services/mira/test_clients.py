@@ -42,7 +42,7 @@ def test_model_down_still_answers(clients):
     with httpx.Client(transport=httpx.MockTransport(down)) as http:
         client = model.ModelClient(http=http, model_file=file, approved_sha=sha)
         assert prompt.route([('portfolio.total_value', .99)], lambda keys: client.pick('value', keys)).skill_key == 'portfolio.total_value'
-        assert prompt.route([('portfolio.total_value', .7)], lambda keys: client.pick('value', keys)).route == 'asked'
+        assert prompt.route([('portfolio.total_value', .7)], lambda keys: client.pick('portfolio value', keys)).route == 'asked'
     assert degraded
 
 
@@ -68,14 +68,14 @@ def test_wait_over_six_seconds_gives_quick_answer(clients, fake_clock):
 
 def test_prompt_has_no_name_pan_amount_or_member(clients):
     checker, model, prompt, file, sha, http, requests, _ = clients
-    text = 'Invented Asha has ₹1,23,456 and 2 cr in ABCDE1234F, member 79c999a4-0315-4ba5-a684-07f14e1e9a36'
+    text = 'portfolio total Invented Asha has ₹1,23,456 and 2 cr in ABCDE1234F, member 79c999a4-0315-4ba5-a684-07f14e1e9a36'
     client = checker.CheckerClient(http=http, page='/fund/79c999a4-0315-4ba5-a684-07f14e1e9a36', names=('Invented Asha',))
     client.top3(text)
     model.ModelClient(http=http, model_file=file, approved_sha=sha, names=('Invented Asha',)).pick(text, ['portfolio.total_value'])
     sent = json.dumps(requests)
     for private in ('Asha', '123456', '1,23,456', '2 cr', 'ABCDE1234F', '79c999a4', 'member_id'):
         assert private not in sent
-    assert 'covers' in sent and 'examples' in sent
+    assert 'covers' in sent and 'examples' not in sent
 
 
 def test_unapproved_model_file_is_refused(clients):
@@ -98,18 +98,31 @@ def test_three_failures_open_breaker_for_sixty_seconds(clients, fake_clock):
     with httpx.Client(transport=httpx.MockTransport(down)) as http:
         client = checker.CheckerClient(http=http, clock=fake_clock)
         for _ in range(4):
-            assert client.top3('value') is None
+            assert client.top3('portfolio value') is None
         assert len(calls) == 3
         fake_clock.now = 60
-        client.top3('value')
+        client.top3('portfolio value')
         assert len(calls) == 4
 
 
-def test_reply_is_bounded_iterator_and_sanitizes_facts(clients):
-    _, model, _, file, sha, http, requests, _ = clients
-    client = model.ModelClient(http=http, model_file=file, approved_sha=sha, names=('Invented Asha',))
-    assert list(client.reply([{'role': 'user', 'content': 'Invented Asha total ₹88,000'}], {'total': '88000'}, 12)) == ['A']
-    assert '88000' not in json.dumps(requests)
+def test_reply_streams_ready_messages_unchanged(clients):
+    _, model, _, file, sha, _, requests, _ = clients
+    messages = [{'role': 'system', 'content': 'Use these facts: ₹88,000'},
+                {'role': 'user', 'content': 'Explain the synthetic total'}]
+    def server(request):
+        assert request.url.path == '/v1/chat/completions'
+        payload = json.loads(request.content)
+        requests.append(payload)
+        assert payload['messages'] == messages
+        assert payload['temperature'] == 0 and payload['stream'] is True
+        assert payload['max_tokens'] == 36
+        return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"First "}}]}\n\n'
+                              'data: {"choices":[{"delta":{"content":"second"}}]}\n\n'
+                              'data: [DONE]\n\n')
+    with httpx.Client(transport=httpx.MockTransport(server)) as http:
+        client = model.ModelClient(http=http, model_file=file, approved_sha=sha)
+        assert list(client.reply(messages, ['total: 88000'], 12)) == ['First ', 'second']
+    assert len(requests) == 1
 
 
 def test_invalid_responses_also_open_the_breaker(clients):
@@ -121,7 +134,7 @@ def test_invalid_responses_also_open_the_breaker(clients):
     with httpx.Client(transport=httpx.MockTransport(nonsense)) as http:
         client = checker.CheckerClient(http=http)
         for _ in range(4):
-            assert client.top3('value') is None
+            assert client.top3('portfolio value') is None
     assert len(calls) == 3
 
 
@@ -177,3 +190,145 @@ def test_classifier_receives_nested_page_name_without_route_ids(clients, page, e
     checker.CheckerClient(http=http, page=page).top3('Show this page')
     assert requests[0]['page'] == expected
     assert 'private-id' not in json.dumps(requests) and 'Invented' not in json.dumps(requests)
+
+
+@pytest.mark.parametrize('text', ['मेरा पोर्टफोलियो क्यों गिरा', 'Is my money safe to take out now?', 'mera paisa surakshit hai'])
+def test_multilingual_question_survives_boundary(clients, text):
+    _, _, prompt, _, _, _, _, _ = clients
+    assert prompt.request(text)['text'] == text.casefold().rstrip('?')
+
+
+def test_too_few_known_words_never_calls_clients(clients):
+    checker, model, _, file, sha, http, requests, _ = clients
+    assert checker.CheckerClient(http=http).top3('unknownx value') is None
+    assert model.ModelClient(http=http, model_file=file, approved_sha=sha).pick('unknownx value', ['portfolio.total_value']) is None
+    assert not requests
+
+
+def test_prompt_is_short_and_shared_prefix_is_warmed(clients, monkeypatch):
+    _, model, _, file, sha, http, requests, _ = clients
+    from app.scripts import mira_warm
+    client = model.ModelClient(http=http, model_file=file, approved_sha=sha)
+    client.pick('Show portfolio value', ['portfolio.total_value'])
+    client.pick('Explain investment risk', ['portfolio.returns'])
+    left, right = [r['prompt'] for r in requests]
+    import os
+    prefix = os.path.commonprefix([left, right])
+    assert len(prefix) >= .95 * max(len(left), len(right))
+    assert max(len(left), len(right)) < 12000
+    # The warm script uses real pick(), so its completion must prime that prefix.
+    monkeypatch.setattr(mira_warm, 'ModelClient', lambda **kwargs: client)
+    class DB:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def scalars(self, *args): return [sha]
+    monkeypatch.setattr(mira_warm, 'SessionLocal', DB)
+    assert mira_warm.main() == 0
+    assert all(r['prompt'].startswith(prefix) for r in requests[2:])
+
+
+def test_digest_cached_by_file_version_and_serialized(clients, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    _, model, _, file, sha, http, _, _ = clients
+    original = model.hashlib.file_digest
+    calls = []
+    lock = threading.Lock()
+    def digest(*args):
+        with lock:
+            calls.append(True)
+        return original(*args)
+    monkeypatch.setattr(model.hashlib, 'file_digest', digest)
+    def approved(_):
+        return model.ModelClient(http=http, model_file=file, approved_sha=sha)._approved()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert all(pool.map(approved, range(8)))
+    assert len(calls) == 1
+    file.write_bytes(b'changed artifact')
+    assert not approved(0) and len(calls) == 2
+
+
+def test_digest_preparation_is_outside_classification_deadline(clients, monkeypatch):
+    checker, model, prompt, file, sha, http, _, _ = clients
+    from app.services.mira.resolve import Slots
+    clock = [0]
+    original_digest = model.hashlib.file_digest
+    def digest(*args):
+        clock[0] += 20
+        return original_digest(*args)
+    monkeypatch.setattr(model.hashlib, 'file_digest', digest)
+    monkeypatch.setattr(prompt.time, 'monotonic', lambda: clock[0])
+    original = model.ModelClient
+    deadlines = []
+    def factory(**kwargs):
+        client = original(model_file=file, http=http, clock=lambda: clock[0], **kwargs)
+        deadlines.append(client)
+        return client
+    monkeypatch.setattr(model, 'ModelClient', factory)
+    monkeypatch.setattr(prompt, 'flag_enabled', lambda *args, **kwargs: True)
+    class DB:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def scalars(self, *args): return [sha]
+    monkeypatch.setattr(prompt, 'SessionLocal', DB)
+    class Checker:
+        def __init__(self, **kwargs): self.deadline = kwargs['deadline']
+        def top3(self, text):
+            assert self.deadline == clock[0] + 6
+            return [('portfolio.total_value', .65)]
+    monkeypatch.setattr(checker, 'CheckerClient', Checker)
+    assert prompt.classify(None, 'portfolio value', '/home', slots=Slots(), language='en').skill_key == 'portfolio.total_value'
+    assert deadlines[0].deadline == 26
+
+
+def test_reply_stops_at_deadline_and_closes_stream(clients, fake_clock):
+    _, model, _, file, sha, _, _, degraded = clients
+    class Stream(httpx.SyncByteStream):
+        closed = False
+        def __iter__(self):
+            yield b'data: {"choices":[{"delta":{"content":"First"}}]}\n\n'
+            fake_clock.now = 7
+            yield b'data: {"choices":[{"delta":{"content":"Late"}}]}\n\n'
+        def close(self): self.closed = True
+    stream = Stream()
+    with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, stream=stream))) as http:
+        client = model.ModelClient(http=http, model_file=file, approved_sha=sha, clock=fake_clock, deadline=6)
+        assert list(client.reply([{'role': 'user', 'content': 'Explain'}], [], 20)) == ['First']
+    assert stream.closed and any(row[1] == 'model_timeout' for row in degraded)
+
+
+def test_partial_hindi_member_name_is_removed(clients):
+    _, _, prompt, _, _, _, _, _ = clients
+    assert 'सुरक्षा' not in prompt.request('सुरक्षा का पोर्टफोलियो दिखाओ', names=('सुरक्षा देवी',))['text']
+
+
+def test_hindi_name_removal_keeps_other_complete_words(clients):
+    _, _, prompt, _, _, _, _, _ = clients
+    assert prompt.request('मेरा निवेश सुरक्षित है', names=('सुमन',))['text'] == 'मेरा निवेश सुरक्षित है'
+
+
+@pytest.mark.parametrize('text,private', [('दो लाख निवेश का हिसाब', ('दो', 'लाख')),
+                                         ('do lakh portfolio value', ('do', 'lakh')),
+                                         ('last twelve months portfolio value', ('twelve',))])
+def test_spelled_numbers_never_leave_question(clients, text, private):
+    _, _, prompt, _, _, _, _, _ = clients
+    sent = prompt.request(text)['text'].split()
+    assert not set(private) & set(sent)
+
+
+def test_full_menu_prompt_stays_below_limit_and_vocabulary_is_trilingual(clients):
+    _, _, prompt, _, _, _, _, _ = clients
+    from app.services.mira.registry import all_skills
+    assert len(prompt.ORDINARY_WORDS) >= 300
+    assert {'safe', 'surakshit', 'सुरक्षित'} <= prompt.ORDINARY_WORDS
+    data = prompt.request(('portfolio value ' * 34)[:500])
+    assert len(prompt.pick_prompt(data, [s.key for s in all_skills()[:26]])) < 12000
+
+
+def test_another_worker_file_change_invalidates_existing_clients(clients):
+    _, model, _, file, sha, http, _, _ = clients
+    first = model.ModelClient(http=http, model_file=file, approved_sha=sha)
+    second = model.ModelClient(http=http, model_file=file, approved_sha=sha)
+    assert first._approved() and second._approved()
+    file.write_bytes(b'new synthetic release')
+    assert not first._approved() and not second._approved()
