@@ -11,7 +11,7 @@ from app.models.journal import JournalNote
 from app.models.user import HouseholdMember
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
-from app.services.mira.jobs.say import fingerprint_hash, read_request, text_or_key, validate_member
+from app.services.mira.jobs.say import fingerprint_hash, read_request, reject_pan, text_or_key, validate_member
 from app.services.mira.schemas import Field, Need, Option, Row
 
 
@@ -26,6 +26,7 @@ class NoteRecipe:
 
     def read(self, ctx: Context, source: Source) -> Draft:
         if source.text:
+            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'note':
                 return parsed
@@ -37,6 +38,7 @@ class NoteRecipe:
         return {**draft, 'member_id': valid, 'member_unsure': False}
 
     def change_fields(self, ctx: Context, draft: Draft, fields: dict) -> Draft:
+        reject_pan(ctx, fields)
         updated = dict(draft)
         for key, value in fields.items():
             if key == 'member_id':
@@ -111,6 +113,7 @@ class NoteRecipe:
         from app.services.journal.notes import EmptyNote, NoteNotFound, create_note
 
         draft = preview.draft
+        reject_pan(ctx, draft)
         member_id = draft.get('member_id')
         if member_id:
             validate_member(ctx, member_id)

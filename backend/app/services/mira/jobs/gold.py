@@ -17,6 +17,7 @@ from app.services.mira.jobs.say import (
     child_session,
     fingerprint_hash,
     read_request,
+    reject_pan,
     text_or_key,
     today_ist,
     validate_member,
@@ -60,6 +61,7 @@ class GoldRecipe:
 
     def read(self, ctx: Context, source: Source) -> Draft:
         if source.text:
+            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'gold':
                 return parsed
@@ -84,6 +86,7 @@ class GoldRecipe:
         return {**draft, 'member_id': valid, 'member_unsure': False, 'member_options': []}
 
     def change_fields(self, ctx: Context, draft: Draft, fields: dict) -> Draft:
+        reject_pan(ctx, fields)
         updated = dict(draft)
         for key, value in fields.items():
             if key == 'member_id':
@@ -91,10 +94,14 @@ class GoldRecipe:
                 updated['member_unsure'] = False
             elif key in ('gold_type', 'name', 'form', 'quantity', 'purity_code', 'acquired_on', 'amount_paid'):
                 updated[key] = value
+                if key == 'gold_type' and value in ('sgb', 'etf', 'fund'):
+                    updated['purity_unsure'] = False
                 if key == 'purity_code':
                     updated['purity_unsure'] = False
                 if key == 'acquired_on':
                     updated['date_unsure'] = False
+                if key == 'amount_paid':
+                    updated['amount_unsure'] = False
             else:
                 raise MiraError('not_found', ctx.language)
         return updated
@@ -184,7 +191,8 @@ class GoldRecipe:
                 label=text_or_key(ctx, 'job.field.amount'),
                 value=draft.get('amount_paid'),
                 kind='money',
-                unsure=not draft.get('amount_paid'),
+                options=[Option(key=v, label=v) for v in draft['amount_options']] if draft.get('amount_options') else None,
+                unsure=bool(draft.get('amount_unsure')) or not draft.get('amount_paid'),
             ),
         ]
 
@@ -207,6 +215,7 @@ class GoldRecipe:
         from app.api.gold import HoldingIn, add_holding
 
         draft = preview.draft
+        reject_pan(ctx, draft)
         today = today_ist(ctx)
         member_id = draft.get('member_id')
         if member_id:

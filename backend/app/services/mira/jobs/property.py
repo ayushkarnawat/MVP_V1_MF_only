@@ -18,6 +18,7 @@ from app.services.mira.jobs.say import (
     child_session,
     fingerprint_hash,
     read_request,
+    reject_pan,
     text_or_key,
     today_ist,
     validate_member,
@@ -60,6 +61,7 @@ class PropertyRecipe:
 
     def read(self, ctx: Context, source: Source) -> Draft:
         if source.text:
+            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'property':
                 return parsed
@@ -80,6 +82,7 @@ class PropertyRecipe:
         return {**draft, 'member_id': valid, 'member_unsure': False, 'member_options': []}
 
     def change_fields(self, ctx: Context, draft: Draft, fields: dict) -> Draft:
+        reject_pan(ctx, fields)
         updated = dict(draft)
         for key, value in fields.items():
             if key == 'member_id':
@@ -89,6 +92,8 @@ class PropertyRecipe:
                 updated[key] = value
                 if key == 'purchase_month':
                     updated['date_unsure'] = False
+                if key == 'purchase_price':
+                    updated['amount_unsure'] = False
             else:
                 raise MiraError('not_found', ctx.language)
         return updated
@@ -144,7 +149,7 @@ class PropertyRecipe:
                 label=text_or_key(ctx, 'job.field.price'),
                 value=draft.get('purchase_price'),
                 kind='money',
-                unsure=not draft.get('purchase_price'),
+                unsure=bool(draft.get('amount_unsure')) or not draft.get('purchase_price'),
             ),
             Field(
                 key='purchase_month',
@@ -182,6 +187,7 @@ class PropertyRecipe:
         from app.api.real_estate import PropertyIn, add_property
 
         draft = preview.draft
+        reject_pan(ctx, draft)
         today = today_ist(ctx)
         member_id = draft.get('member_id')
         if member_id:

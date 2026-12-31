@@ -14,12 +14,13 @@ from app.services.mira.jobs.say import (
     child_session,
     fingerprint_hash,
     read_request,
+    reject_pan,
     text_or_key,
     validate_member,
 )
 from app.services.mira.schemas import Field, Need, Option, Row
 
-_REPEATS = ('none', 'weekly', 'monthly', 'quarterly', 'yearly')
+_REPEATS = ('none', 'weekly', 'monthly', 'yearly')
 
 
 class ReminderRecipe:
@@ -27,6 +28,7 @@ class ReminderRecipe:
 
     def read(self, ctx: Context, source: Source) -> Draft:
         if source.text:
+            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'reminder':
                 return parsed
@@ -45,12 +47,18 @@ class ReminderRecipe:
         return {**draft, 'member_id': valid, 'member_unsure': False}
 
     def change_fields(self, ctx: Context, draft: Draft, fields: dict) -> Draft:
+        reject_pan(ctx, fields)
         updated = dict(draft)
         for key, value in fields.items():
             if key == 'member_id':
                 updated['member_id'] = validate_member(ctx, value) if value is not None else None
                 updated['member_unsure'] = False
-            elif key in ('title', 'next_on', 'repeat', 'link'):
+            elif key == 'repeat':
+                rep = 'none' if value is None else value
+                if rep not in _REPEATS:
+                    raise MiraError('not_found', ctx.language)
+                updated['repeat'] = rep
+            elif key in ('title', 'next_on', 'link'):
                 updated[key] = value
                 if key == 'next_on':
                     updated['date_unsure'] = False
@@ -87,7 +95,7 @@ class ReminderRecipe:
                 label=text_or_key(ctx, 'job.field.repeat'),
                 value=draft.get('repeat') or 'none',
                 kind='choice',
-                options=[Option(key=r, label=r) for r in _REPEATS],
+                options=[Option(key=r, label=text_or_key(ctx, f'reminder.option.{r}')) for r in _REPEATS],
                 unsure=False,
             ),
             Field(
@@ -128,6 +136,7 @@ class ReminderRecipe:
         from app.services.reminders_personal import create
 
         draft = preview.draft
+        reject_pan(ctx, draft)
         member_id = draft.get('member_id')
         if member_id:
             validate_member(ctx, member_id)
@@ -146,7 +155,7 @@ class ReminderRecipe:
                     member_id=UUID(member_id) if member_id else None,
                     title=str(draft['title']),
                     next_on=next_on,
-                    repeat=draft.get('repeat') or 'none',
+                    repeat=None if draft.get('repeat') in (None, 'none') else draft.get('repeat'),
                     link=draft.get('link'),
                     now=datetime.now(timezone.utc),
                 )

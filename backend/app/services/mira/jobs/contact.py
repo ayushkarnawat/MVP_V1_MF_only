@@ -12,7 +12,7 @@ from app.models.contacts import Contact
 from app.models.user import HouseholdMember
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
-from app.services.mira.jobs.say import child_session, fingerprint_hash, read_request, text_or_key, validate_member
+from app.services.mira.jobs.say import child_session, fingerprint_hash, read_request, reject_pan, text_or_key, validate_member
 from app.services.mira.schemas import Field, Need, Option, Row
 
 _ROLES = ('mf_distributor', 'ria', 'ca', 'insurance_agent', 'bank_rm', 'stockbroker', 'pms_aif')
@@ -23,6 +23,7 @@ class ContactRecipe:
 
     def read(self, ctx: Context, source: Source) -> Draft:
         if source.text:
+            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'contact':
                 return parsed
@@ -44,6 +45,7 @@ class ContactRecipe:
         return {**draft, 'member_id': valid, 'member_unsure': False}
 
     def change_fields(self, ctx: Context, draft: Draft, fields: dict) -> Draft:
+        reject_pan(ctx, fields)
         updated = dict(draft)
         for key, value in fields.items():
             if key == 'member_id':
@@ -134,6 +136,7 @@ class ContactRecipe:
         from app.services.contacts.service import InvalidEscalationId, MemberNotYours, create_contact
 
         draft = preview.draft
+        reject_pan(ctx, draft)
         member_id = draft.get('member_id')
         if member_id:
             validate_member(ctx, member_id)
