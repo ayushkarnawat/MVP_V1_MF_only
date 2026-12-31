@@ -350,3 +350,12 @@ Built test-first, review gates run, all additive for old clients (a response wit
 - `order_check.py` asks direct or regular when a buy or SIP screen does not say; the plan in the fund's name answers it.
 - `suggest_buy.py`: every suggestion names a risk (three new sentences, word list 15).
 - `backend/tests/mira_checks/`: eight check scripts (T6 step 2), not collected by a normal test run. No migration, no new route.
+
+## 2026-12-31: Mira, the parts connected in the conversation (dormant while Mira is off)
+
+- `asked_inputs.py::read_inputs` gives a skill the word it needs (company, sector, category, filters, term, paper, two funds, amount) or the question to ask first; the open question and what its buttons stand for are kept in `mira_threads.slots['ask']`.
+- `understand.py`: `guessed` marks a named fund whose question no pattern knows; the checker is asked, and the fund's facts stand when it is not sure.
+- `skill_prompt.py`: the checker sees the person's own words without names, ids and digits; its other answers (advice, distress, other person and so on) lead to approved sentences.
+- `talk/converse.py::own_words`: words of the language model after the figures. Needs `mira_model` and exactly one approved file, waits at most 6 seconds, holds no database connection, and any failure leaves the approved answer. The fact sheet is kept in memory (`talk/facts.py::sheet_for`, 50 people) and made after `GET /mira/status`.
+- `advise.py`: picks, stop and "what should I look at" behind `mira_suggestions`; Explore's own order ("cheapest index funds") for everyone. `Suggestion.row_id` is the saved row the reactions point to.
+- No migration, no new route.
