@@ -1,9 +1,10 @@
 """Fact sheet builder and freshness check for Mira free conversation."""
 import hashlib
 import re
-from collections import Counter
+import threading
+from collections import Counter, OrderedDict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
@@ -636,3 +637,50 @@ def facts_at_login(db: Session, user: User) -> FactSheet:
         surnames=surnames,
         fund_sectors=_fund_sectors(db, adult_ids, today),
     )
+
+
+def answer_sheet(db: Session, user: User, sheet: FactSheet, results: Sequence, member_id, language: Lang) -> tuple[FactSheet, tuple[str, ...]]:
+    """The sheet for one answer: the figures just worked out come first, then what is known about the same person."""
+    members = list(db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user.id)
+                              .order_by(HouseholdMember.created_at, HouseholdMember.id)))
+    adults = [m for m in members if m.relationship != Relationship.CHILD]
+    display_names = _build_adult_display_names(adults)
+    funds = list(sheet.funds)
+    own = [fact for result in results for fact in
+           _facts_from_result(result, language, adults, display_names, sheet.child_names, sheet.surnames, funds)][:MAX_FACTS]
+    owner = display_names.get(member_id)
+    rest = [fact for fact in sheet.facts if fact.text not in {f.text for f in own} and (
+        owner is None or fact.owner == owner or fact.key in ('goal', 'limit', 'world.event'))]
+    figures = tuple(dict.fromkeys(fig for fact in own for fig, kind in zip(fact.figures, fact.kinds) if kind != 'date'))
+    return replace(sheet, facts=tuple([*own, *rest][:MAX_FACTS]), funds=tuple(funds)), figures
+
+
+def warm_sheet(user_id: UUID) -> None:
+    """Runs after the page got its answer, so that the first question does not wait for the sheet."""
+    from app.db.session import SessionLocal
+    from app.services.mira.skill_prompt import approved_model
+    try:
+        with SessionLocal() as db:
+            user = db.get(User, user_id)
+            if user is not None and all(approved_model(db, user_id)):
+                sheet_for(db, user)
+    except Exception as error:
+        record_degraded('mira', 'talk_sheet_failed', 'facts', type(error).__name__)
+
+
+_sheets: OrderedDict[UUID, FactSheet] = OrderedDict()
+_sheets_lock = threading.Lock()
+
+
+def sheet_for(db: Session, user: User) -> FactSheet:
+    """The sheet of this person, made again only when something behind it changed. Kept in memory, never on disk."""
+    with _sheets_lock:
+        kept = _sheets.get(user.id)
+    if kept is None or not fresh(db, user, kept):
+        kept = facts_at_login(db, user)
+    with _sheets_lock:
+        _sheets[user.id] = kept
+        _sheets.move_to_end(user.id)
+        while len(_sheets) > 50:
+            _sheets.popitem(last=False)
+    return kept

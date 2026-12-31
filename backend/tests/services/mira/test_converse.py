@@ -517,9 +517,21 @@ def test_an_explanation_is_answered_with_the_approved_words(db_session):
     assert blocks and say('talk.fallback', 'en') not in [b.text for b in blocks if b.type == 'sentence']
 
 
-@pytest.mark.xfail(strict=True, reason='Joined with turns.py after run 3a2: its period_for turns "3 years" into the skill\'s own "3Y".')
 def test_the_period_reaches_the_skill_in_its_own_words(db_session, monkeypatch):
     seen = []
     monkeypatch.setattr(converse_module, 'run_plan', lambda c, steps: seen.extend(steps) or [])
     converse(_seed_portfolio(db_session), _turn('Past performance of the scheme Nova Flexi Cap over 3 years'), _sheet(), None, writer=None)
     assert seen[0][1]['period'] == '3Y'
+
+
+def _words(sheet, replies, **kwargs):
+    from app.services.mira.talk.converse import own_words
+    return own_words(_plain_ctx(), 'How much is everything worth?', sheet, 'en', None, None, writer=_FakeWriter(replies), release=lambda: None, **kwargs)
+
+
+def test_words_that_break_off_or_are_about_something_else_are_not_shown():
+    good = 'Your family total is ₹47,55,900.'
+    assert _words(_sheet(), [good])[1].text == good
+    assert _words(_sheet(), ['Your family total is ₹47,55,900 and', good])[1].text == good
+    assert _words(_sheet(), ['Your family total is ₹47,55,900 and'] * 2)[1] is None
+    assert _words(_sheet(), [good] * 2, must=('₹12',))[1] is None

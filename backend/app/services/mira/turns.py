@@ -43,8 +43,11 @@ from app.services.mira.schemas import (ActionBlock, Ask, FigureBlock, Next, Next
                                       ReceiptAction, SentenceBlock, Turn, TurnIn)
 from app.services.mira.skills.base import SkillContext
 from app.services.mira.skills.shared import period_words
-from app.services.mira.skill_prompt import classify
+from app.services.mira.model_client import ModelClient
+from app.services.mira.skill_prompt import approved_model, classify
 from app.services.mira.status import load_status
+from app.services.mira.talk.converse import QUICK_SECONDS, needs_words, own_words, without_words
+from app.services.mira.talk.facts import answer_sheet, sheet_for
 from app.services.mira.templates import say, sentences
 from app.services.mira.understand import Understood, _language, understand
 from app.services.mira.verify import verify
@@ -367,6 +370,51 @@ def save_turn(db, user, body, turn, skill_results=(), slots=None, *, offer_memor
     db.flush()
 
 
+# Packs whose approved sentence may give way to Mira's own words. Tax, reasons and lists keep theirs: they carry a caution.
+_SPOKEN_PACKS = {'portfolio', 'fund', 'sips', 'overlap', 'costs', 'assets'}
+
+
+def _writer(db, user_id, page):
+    on, approved = approved_model(db, user_id)
+    return ModelClient(enabled=True, approved_sha=approved, page=page.route) if on and approved else None
+
+
+def _own_words(db, user, ctx, body, understood, results, blocks, on_step):
+    """The answer with Mira's own checked words, or None: then the approved sentences stand."""
+    if body.source == 'button':
+        return None
+    entry = next((s for s in all_skills() if s.key == understood.skill_key), None)
+    shown = [b for b in blocks if b.type in ('figure', 'rows', 'chart')]
+    unsure = say('error.figure_check', understood.language)
+    if entry and (entry.pack not in _SPOKEN_PACKS or entry.key == 'portfolio.second_you' or not shown
+                  or any(getattr(b, 'text', None) == unsure for b in blocks)):
+        return None
+    writer = _writer(db, user.id, body.page)
+    if writer is None:
+        return None
+    member_id, language = understood.slots.member_id, understood.language
+    try:
+        sheet = sheet_for(db, user)
+        if not entry and not needs_words(body.text, sheet):
+            return None
+        sheet, figures = answer_sheet(db, user, sheet, results, member_id, language)
+        if entry and not figures:
+            return None
+        lead, words = own_words(ctx, body.text, sheet, language, member_id, on_step, writer=writer, release=db.rollback,
+                                must=figures, seconds=QUICK_SECONDS)
+    except Exception as error:      # talk is an extra: the checked answer is there without it
+        db.rollback()
+        record_degraded('mira', 'talk_failed', 'turns', type(error).__name__)
+        return None
+    if words is not None and not guards.guard_blocks([words]):
+        record_degraded('mira', 'guard', 'turns', 'guard')
+        words = None
+    if words is None:
+        return [*lead, *blocks] if entry else without_words(lead, sheet, body.text, language)
+    facts = sorted((b for b in blocks if b.type not in ('sentence', 'next')), key=lambda b: b.type == 'missing')
+    return [*facts, *lead, words, *(b for b in blocks if b.type == 'next')]
+
+
 def _claim(user_id, body):
     body = body.model_copy(update={'language': _language(body.text, body.language)})
     with SessionLocal() as db:
@@ -499,7 +547,7 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             if understood.options:
                 turn.blocks.append(_buttons([Next(label=o.label, do=Ask(kind='ask', text=o.label)) for o in understood.options]))
             elif understood.ask.text == say('ask.which', turn.language):
-                turn.blocks = _examples(body.page, turn.language)
+                turn.blocks = (None if replied else _own_words(db, user, ctx, body, understood, [], [], on_step)) or _examples(body.page, turn.language)
         elif understood.sentence:         # approved words with their own numbers, such as a helpline
             turn.blocks = [_sentence(understood.sentence, turn.language)]
         elif understood.out_of_domain or understood.wants_advice:
@@ -537,6 +585,8 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                 executions = [(entry.key, r) for r in results]
                 on_step(say('step.checking', turn.language))
                 turn.blocks = _checked(ctx, understood, results)
+                if not replied:
+                    turn.blocks = _own_words(db, user, ctx, body, understood, results, turn.blocks, on_step) or turn.blocks
                 turn.highlight = next((r.card for r in results if r.card), None)
             if not results or not any(r.figures or r.rows or r.missing for r in results):
                 turn.blocks = _examples(body.page, turn.language)

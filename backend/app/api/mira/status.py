@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.api.mira import MiraRoute
@@ -11,6 +11,7 @@ from app.services.legal.consent import evidence_from_request
 from app.services.mira.errors import MiraError
 from app.services.mira.schemas import ConsentKey, ConsentText, Lang, MiraStatus, Strict
 from app.services.mira.status import consent_texts, load_status, set_consent, set_preferences
+from app.services.mira.talk.facts import warm_sheet
 
 router = APIRouter(route_class=MiraRoute)
 
@@ -48,8 +49,11 @@ def consented_user(db: Session = Depends(get_db), user: User = Depends(enabled_u
 
 
 @router.get('/status', response_model=MiraStatus)
-def status(db: Session = Depends(get_db), user: User = Depends(enabled_user)):
-    return load_status(db, user)
+def status(background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(enabled_user)):
+    result = load_status(db, user)
+    if result.consent['mira']:
+        background.add_task(warm_sheet, user.id)
+    return result
 
 
 @router.put('/preferences', response_model=MiraStatus)

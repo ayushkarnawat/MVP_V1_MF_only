@@ -798,3 +798,85 @@ def test_a_named_fund_goes_to_the_checker_and_keeps_its_facts_when_unsure(lane, 
                         skill_prompt.route([('explain.why_moved', .97 if sure else .4)], None, slots=slots, language=language))
     ask(lane, text='Why did Zebra Technology fall?')
     assert lane.calls[0][0] == ('explain.why_moved' if sure else 'fund.facts')
+
+
+# --- Mira's own words ---
+
+class _Writer:
+    def __init__(self, lane, *replies):
+        self.lane, self.replies, self.calls = lane, list(replies), 0
+
+    def reply(self, messages, facts, max_words):
+        assert self.lane.engine.pool.checkedout() == 0      # no connection is held while the model writes
+        self.calls += 1
+        self.facts = facts
+        yield self.replies.pop(0) if self.replies else ''
+
+
+@pytest.fixture
+def talk(lane, monkeypatch):
+    from app.services.mira.talk import facts
+    facts._sheets.clear()
+    monkeypatch.setattr(lane.mod, 'run_plan', lambda ctx, steps: [SkillResult(
+        (Figure('total', Decimal('1234'), 'inr', 'your family', None, date(2026, 12, 29)),), {}, (), 'portfolio.total_value', {}, None)])
+    def use(*replies):
+        writer = _Writer(lane, *replies)
+        monkeypatch.setattr(lane.mod, '_writer', lambda *a: writer)
+        return writer
+    return use
+
+
+def _texts(turn):
+    return [b.text for b in turn.blocks if b.type == 'sentence']
+
+
+def test_typed_question_is_answered_in_own_words_after_the_figure(lane, talk):
+    writer = talk('Together your family has ₹1,234.')
+    turn = ask(lane, text='Show my total investments')
+    assert _texts(turn) == ['Together your family has ₹1,234.'] and '₹1,234' in writer.facts[0]
+    kinds = [b.type for b in turn.blocks]
+    assert kinds.index('figure') < kinds.index('sentence')
+
+
+@pytest.mark.parametrize('replies', [('Together your family has ₹9,999.',) * 2, ('Everything is safe.',) * 2, ('',)])
+def test_words_that_fail_leave_the_approved_answer(lane, talk, monkeypatch, replies):
+    talk(*replies)
+    spoken = ask(lane, text='Show my total investments')
+    monkeypatch.setattr(lane.mod, '_writer', lambda *a: None)
+    assert _texts(spoken) == _texts(ask(lane, text='Show my total investments')) and _texts(spoken)
+
+
+def test_a_button_never_waits_for_the_model(lane, talk):
+    writer = talk('Together your family has ₹1,234.')
+    ask(lane, text='Show my total investments', source='button')
+    assert writer.calls == 0
+
+
+def test_a_broken_sheet_leaves_the_approved_answer(lane, talk, monkeypatch):
+    talk('Together your family has ₹1,234.')
+    def broken(*args):
+        raise RuntimeError('synthetic')
+    monkeypatch.setattr(lane.mod, 'sheet_for', broken)
+    assert ask(lane, text='Show my total investments').blocks[0].type == 'sentence'
+
+
+def test_no_model_without_flag_and_approved_file(lane):
+    with lane.factory() as db:
+        assert lane.mod._writer(db, lane.user.id, PageContext(route='/home', member_id=None)) is None
+
+
+def test_sheet_is_kept_until_something_changes(lane, monkeypatch):
+    from app.services.mira.talk import facts
+    facts._sheets.clear()
+    made = []
+    monkeypatch.setattr(facts, 'facts_at_login', lambda db, user: made.append(1) or SimpleNamespace(version='1'))
+    monkeypatch.setattr(facts, 'fresh', lambda db, user, sheet: len(made) < 2 and not stale)
+    stale = []
+    with lane.factory() as db:
+        user = db.get(User, lane.user.id)
+        facts.sheet_for(db, user), facts.sheet_for(db, user)
+        assert len(made) == 1
+        stale.append(1)
+        facts.sheet_for(db, user)
+        assert len(made) == 2
+    facts._sheets.clear()

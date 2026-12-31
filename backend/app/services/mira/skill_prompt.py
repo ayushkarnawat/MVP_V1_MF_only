@@ -127,15 +127,21 @@ def route(top3, pick, *, slots=None, language='en', candidates=None, outcome=Non
                       options=buttons)
 
 
+def approved_model(db, user_id):
+    """(is the model on for this person, the one approved file)."""
+    if not flag_enabled(db, 'mira_model', account_id=user_id):
+        return False, None
+    releases = list(db.scalars(select(MiraModelRelease.file_sha256).where(MiraModelRelease.active.is_(True))))
+    return True, releases[0] if len(releases) == 1 else None
+
+
 def classify(user_id, text, page, *, slots, language, names=()):
     """The release and flags are read afresh; all connections close before HTTP."""
     from app.services.mira.checker_client import CheckerClient
     from app.services.mira.model_client import ModelClient
     with SessionLocal() as db:
         checker_on = flag_enabled(db, 'mira_checker', account_id=user_id)
-        model_on = flag_enabled(db, 'mira_model', account_id=user_id)
-        releases = list(db.scalars(select(MiraModelRelease.file_sha256).where(MiraModelRelease.active.is_(True)))) if model_on else []
-        approved = releases[0] if len(releases) == 1 else None
+        model_on, approved = approved_model(db, user_id)
     if len(request(text, page, names=names)['text'].split()) < 2:
         record_degraded('mira', 'classifier_empty', 'routing', 'insufficient_words')
         return route([], None, slots=slots, language=language)
