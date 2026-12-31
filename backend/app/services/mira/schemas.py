@@ -212,7 +212,7 @@ class Turn(Strict):
 
 
 class TurnIn(Strict):
-    text: Annotated[str, PField(max_length=500)]
+    text: Annotated[str, PField(max_length=1000)]
     thread_id: str | None = None
     chips: list[Chip] | None = None
     page: PageContext
@@ -229,7 +229,7 @@ class MiraStatus(Strict):
     suggestions: bool
     voice: bool
     pictures: bool
-    questions_left: Annotated[int, PField(ge=0, le=60)]
+    questions_left: Annotated[int, PField(ge=0, le=500)]
     popup: bool
     name: str
     saved_chats_days: Literal[30, 90, 365] | None   # None: chats are not saved

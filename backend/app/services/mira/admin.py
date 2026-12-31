@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models.admin import AdminUser
 from app.models.admin_modules import ContentVersion
-from app.models.app_settings import FeatureFlag
+from app.models.app_settings import AppSetting, FeatureFlag
 from app.models.enums import Relationship
 from app.models.mira import (
     MiraFeedback,
@@ -23,7 +23,16 @@ from app.models.mira import (
     MiraUsageDaily,
 )
 from app.models.user import HouseholdMember, User
-from app.services.admin.settings_admin import SettingsError, propose_flag, propose_setting
+from app.services.admin.audit import audit
+from app.services.admin.settings_admin import (
+    SettingsError,
+    _change,
+    _live_setting,
+    _normalize,
+    _setting_view,
+    propose_flag,
+    setting_spec,
+)
 from app.services.mira.dates import today_ist
 from app.services.mira.limits import DAILY_QUESTIONS, MAX_CHARACTERS
 from app.services.mira.registry import all_skills
@@ -325,13 +334,25 @@ def _limits(db: Session) -> MiraAdminLimits:
     )
 
 
-def _testers(db: Session) -> list[MiraAdminTester]:
+def _testers(db: Session, q: str | None = None) -> list[MiraAdminTester]:
     flag = _latest_flag(db, "mira")
     allow_set = set(flag.allow_list) if flag is not None else set()
     users = db.scalars(select(User).where(User.pending_deletion.is_(False)).order_by(User.created_at.desc()).limit(50)).all()
+    user_ids = {u.id for u in users}
+    digits = "".join(ch for ch in (q or "") if ch.isdigit())
+    if len(digits) >= 4:
+        matched = db.scalars(
+            select(User)
+            .where(User.pending_deletion.is_(False), User.phone_number.endswith(digits))
+            .order_by(User.created_at.desc())
+            .limit(50)
+        ).all()
+        for match in matched:
+            if match.id not in user_ids:
+                users.append(match)
+                user_ids.add(match.id)
     if not users and not allow_set:
         return []
-    user_ids = {u.id for u in users}
     for raw_id in allow_set:
         try:
             extra = db.get(User, UUID(str(raw_id)))
@@ -362,7 +383,7 @@ def _testers(db: Session) -> list[MiraAdminTester]:
     return testers
 
 
-def overview(db: Session) -> MiraAdminOverview:
+def overview(db: Session, q: str | None = None) -> MiraAdminOverview:
     now = datetime.now(timezone.utc)
     return MiraAdminOverview(
         switches=_switches(db),
@@ -371,8 +392,25 @@ def overview(db: Session) -> MiraAdminOverview:
         needs=_needs(db),
         health=_health(db, now),
         limits=_limits(db),
-        testers=_testers(db),
+        testers=_testers(db, q=q),
     )
+
+
+def _write_setting_in_tx(db: Session, locked_actor: AdminUser, key: str, value: object, reason: str) -> None:
+    today = today_ist()
+    previous = _live_setting(db, key, today)
+    before = _setting_view(previous) if previous is not None else {"key": key, "value": setting_spec(key).default}
+    row = AppSetting(
+        key=key,
+        value=value,
+        effective_from=today,
+        reason=reason,
+        set_by=str(locked_actor.id),
+        approved_by=str(locked_actor.id) if locked_actor.role == "owner" else None,
+    )
+    db.add(row)
+    db.flush()
+    audit(db, locked_actor, "settings.propose", f"setting:{row.id}", before=before, after=_setting_view(row), reason=reason)
 
 
 def set_switch(db: Session, actor: AdminUser, key: str, on: bool, reason: str | None = None) -> MiraAdminOverview:
@@ -389,28 +427,27 @@ def set_switch(db: Session, actor: AdminUser, key: str, on: bool, reason: str | 
         pack = key.removeprefix("pack:")
         if pack not in _pack_names():
             raise SettingsError(400, "unknown_switch")
-        packs_off = list(get_setting(db, "mira.packs_off", []))
-        if on:
-            packs_off = [p for p in packs_off if p != pack]
-        elif pack not in packs_off:
-            packs_off.append(pack)
-        propose_setting(
-            db,
-            actor,
-            "mira.packs_off",
-            sorted(set(packs_off)),
-            effective_from=today_ist(),
-            reason=effective_reason,
-        )
+        with _change(db, actor, "settings.draft", effective_reason) as locked_actor:
+            previous = _live_setting(db, "mira.packs_off", today_ist())
+            packs_off = list(previous.value) if previous is not None and isinstance(previous.value, list) else []
+            if on:
+                packs_off = [p for p in packs_off if p != pack]
+            elif pack not in packs_off:
+                packs_off.append(pack)
+            value = _normalize("mira.packs_off", sorted(set(packs_off)))
+            _write_setting_in_tx(db, locked_actor, "mira.packs_off", value, effective_reason)
     else:
         raise SettingsError(400, "unknown_switch")
     return overview(db)
 
 
 def set_limits(db: Session, actor: AdminUser, questions_a_day: int, characters: int) -> MiraAdminOverview:
-    today = today_ist()
-    propose_setting(db, actor, "mira.questions_a_day", questions_a_day, effective_from=today, reason="Updated Mira limits")
-    propose_setting(db, actor, "mira.characters", characters, effective_from=today, reason="Updated Mira limits")
+    q_val = _normalize("mira.questions_a_day", questions_a_day)
+    c_val = _normalize("mira.characters", characters)
+    reason = "Updated Mira limits"
+    with _change(db, actor, "settings.draft", reason) as locked_actor:
+        _write_setting_in_tx(db, locked_actor, "mira.questions_a_day", q_val, reason)
+        _write_setting_in_tx(db, locked_actor, "mira.characters", c_val, reason)
     return overview(db)
 
 

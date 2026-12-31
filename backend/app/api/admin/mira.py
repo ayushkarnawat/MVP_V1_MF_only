@@ -28,10 +28,11 @@ class TestersBody(BaseModel):
 
 @router.get('', response_model=admin.MiraAdminOverview)
 def get_overview(
+    q: str | None = None,
     actor: AdminUser = Depends(require_admin('mira.view')),
     db: Session = Depends(get_db),
 ) -> admin.MiraAdminOverview:
-    return admin.overview(db)
+    return admin.overview(db, q=q)
 
 
 @router.get('/suggestions', response_model=list[admin.MiraSuggestionMonth])

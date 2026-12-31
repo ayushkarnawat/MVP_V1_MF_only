@@ -166,3 +166,38 @@ def test_remember_facts_can_be_turned_off(db_session):
     user = make_user(db_session)
     assert load_status(db_session, user).remember_facts is True
     assert set_preferences(db_session, user, remember_facts=False).remember_facts is False
+
+
+def test_questions_left_uses_daily_limit_setting_and_schemas_allow_admin_max(db_session):
+    from app.models.app_settings import AppSetting
+    from app.services.mira.dates import today_ist
+    from app.services.mira.schemas import PageContext, TurnIn
+    from app.services.settings import clear_settings_cache
+
+    clear_settings_cache()
+    admin = AdminUser(name="Limit Owner", email="limit@example.test", role="owner", status="active")
+    db_session.add(admin)
+    db_session.flush()
+    db_session.add(
+        AppSetting(
+            key="mira.questions_a_day",
+            value=500,
+            effective_from=today_ist(),
+            set_by=str(admin.id),
+            approved_by=str(admin.id),
+        )
+    )
+    user = make_user(db_session)
+    db_session.add(MiraUsageDaily(user_id=user.id, day=today_ist(), questions=10))
+    db_session.flush()
+
+    status = load_status(db_session, user)
+    assert status.questions_left == 490
+    turn_in = TurnIn(
+        text="x" * 1000,
+        page=PageContext(route="/home", member_id=None),
+        language="en",
+        source="typed",
+    )
+    assert len(turn_in.text) == 1000
+    clear_settings_cache()
