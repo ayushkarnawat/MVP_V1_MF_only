@@ -25,6 +25,7 @@ from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.import_.crypto import encrypt_bytes
 from app.services.mira import guards, memory, threads, where
+from app.services.mira import advise as advice_answers
 from app.services.mira.asked_inputs import completes, read_inputs
 from app.services.mira.compose import compose
 from app.services.mira.errors import MiraError
@@ -37,7 +38,7 @@ from app.services.mira.limits import check_length, end_turn, take_turn
 from app.services.mira.patterns import match_pattern
 from app.services.mira.receipts import save_receipt
 from app.services.mira.registry import all_skills
-from app.services.mira.resolve import Period, Slots, read_amounts, read_people, read_periods
+from app.services.mira.resolve import Period, Slots, read_amounts, read_periods
 from app.services.mira.run import run_plan
 from app.services.mira.schemas import (ActionBlock, Ask, FigureBlock, Next, NextBlock, Open,
                                       ReceiptAction, SentenceBlock, Turn, TurnIn)
@@ -300,8 +301,10 @@ def _reply_to_ask(ctx, body, slots, pending):
                 except (ValueError, HTTPException):
                     raise MiraError('not_found', language) from None
                 slots = replace(slots, member_id=UUID(value))
+        elif kind == 'said':
+            return Understood('button', advice_answers.SAID, slots, language=language, question=text, inputs={'rows': value})
         elif kind == 'input':             # the thread is ours: what the button stands for was written by read_inputs
-            return Understood('button', slots.skill_key, slots, language=language, question=text, inputs=json.loads(value))
+            return Understood('button', slots.skill_key, slots, language=language, question=text, inputs=json.loads(value) if isinstance(value, str) else value)
         elif kind == 'fund':
             if ctx.db.get(Scheme, UUID(value)) is None:
                 raise MiraError('not_found', language)
@@ -313,7 +316,7 @@ def _reply_to_ask(ctx, body, slots, pending):
             slots = replace(slots, period=periods[0])
     elif pending['key'] in ('ask.amount_unit', 'ask.how_much') and re.fullmatch(
             r'[₹\s]*[\d०-९,.]+\s*(?:k|cr|l|lac|lacs|lakhs?|crores?|thousand|लाख|करोड़|हजार|हज़ार)?\s*(?:rupees|rs|रुपये|रुपए)?', said, re.I):
-        amounts = read_amounts(said)
+        amounts = read_amounts(said) or read_amounts('₹' + said.lstrip('₹ '))      # "10,000" answers "how much?"
         if len(amounts) != 1:
             return None
         slots = replace(slots, amount=amounts[0].value)
@@ -519,10 +522,14 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             if (thread.slots or {}).get('ask') and not re.match(r'\s*(?:and|aur|और)\b', body.text, re.I):
                 slots = replace(slots, skill_key=None)
             understood = _choices(understand(ctx, body, slots), body)
+        asks_advice = understood.wants_advice or understood.skill_key in advice_answers.KEYS
+        # Explore's own order is a fact, so "best large cap funds" gets the list and no pick.
+        listed = None if replied else advice_answers.sort_request(ctx, body.text)
+        around = not replied and advice_answers.looks_around(body.text) and not understood.skill_key
         names = tuple(m.name for m in ctx.members)
         db.close()
         unknown = understood.ask and not understood.options and understood.ask.text == say('ask.which', understood.language)
-        if not replied and (unknown or understood.guessed):
+        if not replied and not listed and not around and (unknown or understood.guessed):
             better = classify(user_id, body.text, body.page.route, slots=understood.slots,
                               language=understood.language, names=names)
             # A named fund without a known question still gets its facts when the checker is not sure either.
@@ -536,6 +543,34 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         user = db.get(User, user_id)
         ctx = SkillContext(db, user, member_ids, member_label, today_ist(), turn.language)
         results, executions = [], []
+        advice = None
+        if listed:
+            advice = advice_answers.sorted_answer(ctx, *listed)
+        elif around or asks_advice or understood.wants_advice:
+            if understood.skill_key == advice_answers.SAID:
+                advice = advice_answers.Advice(advice_answers.said_rows(understood.inputs['rows']), test_version=True)
+            else:
+                scope = next((c.key for c in body.chips or [] if c.kind == 'person' and c.key != 'family'), body.page.member_id)
+                if scope and not any(c.kind == 'person' and c.key == 'family' for c in body.chips or []):
+                    person = next(m for m in db.scalars(select(HouseholdMember).where(HouseholdMember.id == UUID(scope))))
+                    ctx = replace(ctx, member_ids=[person.id], member_label=person.name)
+                keep = understood.skill_key if understood.skill_key in advice_answers.KEYS else None
+                advice = advice_answers.advise(ctx, body.text, body.page, understood.slots, keep=keep, inputs=understood.inputs)
+            if advice is None and (around or not understood.wants_advice):
+                understood = replace(understood, wants_advice=True, ask=None, skill_key=None)
+        if advice:
+            turn.route = 'button' if body.source == 'button' else 'asked' if advice.ask else 'advice_rule' if not listed else 'pattern'
+            turn.blocks = advice.blocks
+            if not guards.guard_blocks(turn.blocks):
+                record_degraded('mira', 'guard', 'turns', 'guard')
+                turn.blocks = [block for block in turn.blocks if guards.guard_blocks([block])]
+            turn.test_version = advice.test_version
+            if advice.ask and advice.options:
+                turn.blocks.append(_buttons([Next(label=o['label'], do=Ask(kind='ask', text=o['label'])) for o in advice.options]))
+            pending = {'key': advice.ask or 'suggest', 'options': list(advice.options)} if advice.ask or advice.options else None
+            save_turn(db, user, body, turn, slots=replace(understood.slots, skill_key=advice.keep, amount=None, fund_id=advice.fund), pending=pending)
+            _finish(db, user, until, cancelled, finished)
+            return turn
         has_data = True if understood.out_of_domain or understood.wants_advice or understood.sentence else bool(
             db.scalar(select(Folio.id).where(Folio.household_member_id.in_(member_ids)).limit(1)) or
             db.scalar(select(Asset.id).where(Asset.user_id == user_id, Asset.status == 'active').limit(1)))

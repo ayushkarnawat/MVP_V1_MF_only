@@ -880,3 +880,49 @@ def test_sheet_is_kept_until_something_changes(lane, monkeypatch):
         facts.sheet_for(db, user)
         assert len(made) == 2
     facts._sheets.clear()
+
+
+# --- Suggestions ---
+
+@pytest.fixture
+def adviser(lane, monkeypatch):
+    from app.services.mira import advise
+    monkeypatch.setattr(advise, 'flag_enabled', lambda *a, **k: True)
+    seen = []
+    def buy(ctx, amount):
+        seen.append((ctx.member_ids, amount))
+        risks = {'label': say('button.what_wrong', 'en'), 'kind': 'said', 'key': [['First Fund', 'It can fall.']]}
+        return advise.Advice([advise._sentence('Picked')], options=(risks,), test_version=True)
+    monkeypatch.setattr(advise, '_buy', buy)
+    return seen
+
+
+def test_a_pick_waits_for_the_amount_and_then_explains_its_risks(lane, adviser):
+    first = ask(lane, text='Which fund should I buy?')
+    assert first.blocks[0].text == say('ask.how_much', 'en') and first.route == 'asked'
+    second = ask(lane, thread_id=first.thread_id, text='10,000')
+    assert adviser == [([lane.member.id, lane.other.id], Decimal('10000'))] and second.test_version
+    third = ask(lane, thread_id=first.thread_id, text=say('button.what_wrong', 'en'), source='button')
+    assert third.blocks[0].rows[0].sub == 'It can fall.' and not lane.calls
+    ask(lane, thread_id=first.thread_id, text='Show my SIPs')
+    assert lane.calls[0][0] == 'sips.list' and len(adviser) == 1
+
+
+def test_a_pick_for_the_person_on_the_page(lane, adviser):
+    ask(lane, text='Where should my next ₹10,000 go?', page=PageContext(route='/home', member_id=str(lane.other.id)))
+    assert adviser == [([lane.other.id], Decimal('10000'))]
+
+
+def test_advice_without_the_switch_stays_the_standard_line(lane):
+    for text in ('Which fund should I buy?', 'What needs my attention?', 'Should I stop my SIP?'):
+        turn = ask(lane, text=text)
+        assert turn.blocks[0].text == say('guard.no_advice', 'en') and not turn.test_version and not lane.calls
+
+
+def test_a_sorted_list_needs_no_checker(lane, monkeypatch):
+    from app.services.mira import advise
+    monkeypatch.setattr(advise, '_category', lambda ctx, text: 'large_cap')
+    monkeypatch.setattr(advise, 'sorted_answer', lambda ctx, category, by: advise.Advice([advise._sentence(f'{category} {by}')]))
+    monkeypatch.setattr(lane.mod, 'classify', lambda *a, **k: pytest.fail('not needed'))
+    turn = ask(lane, text='top 3 large cap funds?')
+    assert turn.blocks[0].text == 'large_cap None' and not turn.test_version

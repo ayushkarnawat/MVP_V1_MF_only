@@ -26,6 +26,11 @@ TEXTS = {
     "button.undo": {"en": ("Undo",), "hi": ("वापस लीजिए",)},
     "button.yes": {"en": ("Yes",), "hi": ("हाँ",)},
     "button.no": {"en": ("No",), "hi": ("नहीं",)},
+    # Owner's word list 16.
+    "button.see_it": {"en": ("See it",), "hi": ("देखिए",)},
+    "button.what_wrong": {"en": ("What could go wrong?",), "hi": ("क्या गड़बड़ हो सकती है?",)},
+    "button.makes_sense": {"en": ("Makes sense",), "hi": ("ठीक लगता है",)},
+    "button.does_not": {"en": ("Does not",), "hi": ("ठीक नहीं लगता",)},
     "button.add_statement": {"en": ("Add a statement",), "hi": ("स्टेटमेंट जोड़िए",)},
     "guard.no_advice": {
         "en": ("This decision is yours. Unifolio cannot give investment advice.",),

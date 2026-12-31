@@ -381,7 +381,7 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
         }
     ]
 
-    record_suggestion(
+    saved = record_suggestion(
         ctx.db,
         ctx.user.id,
         kind='stop',
@@ -401,4 +401,5 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
         rule_version=RULE_VERSION,
         note=note_quote,
         blocks=tuple(blocks),
+        row_id=saved.id,
     )

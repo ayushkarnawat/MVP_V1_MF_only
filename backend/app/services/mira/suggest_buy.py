@@ -614,12 +614,13 @@ def pick_three_with_counts(
         if note_quote is not None:
             blocks.append(note_quote)
 
+    row_id = None
     for p, loan_id in combined_pairs:
         if p.kind in ('fund', 'repay_loan'):
             db_risks: list[Reason | dict] = list(p.risks)
             if p.kind == 'repay_loan' and loan_id is not None:
                 db_risks.append({'key': 'loan', 'slots': {'liability_id': str(loan_id)}})
-            record_suggestion(
+            saved = record_suggestion(
                 ctx.db,
                 ctx.user.id,
                 kind='buy',
@@ -630,6 +631,8 @@ def pick_three_with_counts(
                 rule_version=RULE_VERSION,
                 score_as_of=p.score_as_of,
             )
+            if p is chosen_pick:
+                row_id = saved.id
 
     return (
         Suggestion(
@@ -640,6 +643,7 @@ def pick_three_with_counts(
             rule_version=RULE_VERSION,
             note=note_quote,
             blocks=tuple(blocks),
+            row_id=row_id,
         ),
         counts,
     )
