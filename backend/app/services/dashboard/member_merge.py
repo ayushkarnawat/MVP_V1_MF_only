@@ -58,6 +58,55 @@ def _txn_key(t: Transaction) -> tuple:
     return (t.date, t.amount, t.units, t.type, t.occurrence)
 
 
+def _merge_mira(db: Session, user_id: uuid.UUID, source_id: uuid.UUID, target_id: uuid.UUID) -> None:
+    from app.models import mira
+    from app.services.mira.jobs import store
+
+    def replace_members(value, key=''):
+        if isinstance(value, dict):
+            return {k: replace_members(v, k) for k, v in value.items()}
+        if isinstance(value, list):
+            items = [replace_members(v, key) for v in value]
+            return list(dict.fromkeys(items)) if key in {'members', 'member_ids'} else items
+        if key in {'member_id', 'member_ids', 'members'} and str(value) == str(source_id):
+            return str(target_id) if isinstance(value, str) else target_id
+        return value
+
+    identities = {
+        mira.MiraGoalProfile: ('goal',),
+        mira.MiraWatch: ('skill_key', 'inputs', 'condition'),
+        mira.UserReminder: ('title', 'link', 'next_on', 'repeat', 'channels'),
+    }
+
+    def identity(row, fields):
+        return tuple({k: v for k, v in row.inputs.items() if k != '_last_fired_price_day'}
+                     if isinstance(row, mira.MiraWatch) and field == 'inputs' else getattr(row, field)
+                     for field in fields)
+
+    for mapper in mira.Base.registry.mappers:
+        cls = mapper.class_
+        if cls.__module__ != mira.__name__ or 'member_id' not in mapper.columns:
+            continue
+        fields = identities.get(cls)
+        targets = db.query(cls).filter_by(user_id=user_id, member_id=target_id).all() if fields else []
+        for row in db.query(cls).filter_by(user_id=user_id, member_id=source_id).all():
+            if cls is mira.MiraWatch:
+                row.inputs = replace_members(row.inputs)
+            if fields and any(identity(row, fields) == identity(other, fields) for other in targets):
+                db.delete(row)
+            else:
+                row.member_id = target_id
+                targets.append(row)
+    # Family jobs can have no member_id while the encrypted preview still names the source.
+    for job in db.query(mira.MiraJob).filter_by(user_id=user_id).all():
+        if job.preview_encrypted:
+            payload = store.unseal(job.preview_encrypted)
+            changed = replace_members(payload)
+            if payload != changed:
+                job.preview_encrypted = store.seal(changed)
+    db.flush()
+
+
 def merge_member_into(
     db: Session, user_id: uuid.UUID, source_id: uuid.UUID, target_id: uuid.UUID,
     *, background_tasks: BackgroundTasks | None = None,
@@ -164,6 +213,7 @@ def merge_member_into(
         {Contact.household_member_id: target.id}, synchronize_session="fetch",
     )
     db.flush()
+    _merge_mira(db, user_id, source.id, target.id)
     db.delete(source)
     if same_pan and target.pan_source == MemberPanSource.USER_ENTERED:
         # The merged statement shows the PAN the user typed: it's verified now.

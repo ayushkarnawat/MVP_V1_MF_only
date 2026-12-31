@@ -4,12 +4,14 @@
 # Without the model file there is nothing to start: Mira then answers without it, and this is not an error.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-models=${MIRA_MODELS_DIR:-/srv/data/mira-models}
 case "${1:-}" in
 stop)
 	docker compose --profile mira stop mira-llm
 	;;
 start)
+	compose_environment=$(docker compose config --environment) || exit 1
+	models=$(printf '%s\n' "$compose_environment" | sed -n 's/^MIRA_MODELS_DIR=//p')
+	models=${models:-/srv/data/mira-models}
 	if [ ! -s "$models/mira.gguf" ]; then
 		echo "mira-model: no model file, nothing to start"
 		exit 0

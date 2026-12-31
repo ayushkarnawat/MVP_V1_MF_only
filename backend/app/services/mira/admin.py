@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -14,6 +15,7 @@ from app.models.admin import AdminUser
 from app.models.admin_modules import ContentVersion
 from app.models.app_settings import AppSetting, FeatureFlag
 from app.models.enums import Relationship
+from app.models.degraded import DegradedPart
 from app.models.mira import (
     MiraFeedback,
     MiraJob,
@@ -297,8 +299,12 @@ def _health(db: Session, now: datetime) -> list[MiraAdminHealth]:
     failed_jobs = int(
         db.scalar(
             select(func.count())
-            .select_from(MiraJob)
-            .where(MiraJob.created_at >= since, MiraJob.status == "failed")
+            .select_from(DegradedPart)
+            .where(DegradedPart.feature == 'mira', DegradedPart.last_seen >= now - timedelta(hours=24),
+                   DegradedPart.kind.in_(('nightly_part_failed', 'watch_failed', 'reminder_failed',
+                                          'job_followup_failed', 'job_recovered', 'job_file_cleanup',
+                                          'statement_journal_failed', 'statement_followup_failed',
+                                          'briefing_job_failed', 'world_job_failed', 'jobs_expire_failed')))
         )
         or 0
     )
@@ -480,11 +486,13 @@ def suggestions_summary(db: Session) -> list[MiraSuggestionMonth]:
         month = created_at.strftime("%Y-%m")
         b = buckets[month]
         b["shown"] += 1
-        if reaction == "makes_sense":
+        if reaction == "useful":
             b["makes_sense"] += 1
-        elif reaction == "does_not":
+        elif reaction == "not_useful":
             b["does_not"] += 1
-        outcome = later_result.get("outcome") or later_result.get("status") if isinstance(later_result, dict) else None
+        fund = later_result.get('fund_return_pct') if isinstance(later_result, dict) else None
+        middle = later_result.get('category_middle_pct') if isinstance(later_result, dict) else None
+        outcome = ('ahead' if Decimal(fund) >= Decimal(middle) else 'behind') if fund is not None and middle is not None else None
         if outcome == "ahead":
             b["ahead"] += 1
         elif outcome == "behind":

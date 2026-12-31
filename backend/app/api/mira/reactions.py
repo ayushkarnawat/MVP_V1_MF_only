@@ -12,6 +12,7 @@ from app.db.session import get_db
 from app.models.mira import MiraBriefing, MiraFeedback, MiraMemory, MiraSuggestion, MiraTurn
 from app.models.user import User
 from app.services.mira.errors import MiraError
+from app.services.mira.memory import confirm_memory
 from app.services.mira.briefing import utc
 from app.services.mira.dates import IST
 from app.services.mira.schemas import Strict
@@ -69,7 +70,7 @@ def react(db, user, body: ReactionIn, now):
         if value not in {'right', 'yes'}:
             raise MiraError('failed')
         previous = row.confirmed_at.isoformat() if row.confirmed_at else None
-        row.confirmed_at = now
+        confirm_memory(db, user, row.id, now=now)
     else:
         if value == 'both_right':
             from app.services.mira.family_clash import find_clashes

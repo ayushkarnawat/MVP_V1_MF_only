@@ -110,6 +110,12 @@ class MiraLibrarySection(Identified, Base):
 
 class MiraModelRelease(Identified, Base):
     __tablename__ = "mira_model_releases"
+    __table_args__ = (
+        CheckConstraint("kind IN ('model','checker')", name="ck_mira_release_kind"),
+        Index('uq_mira_release_active_kind', 'kind', unique=True,
+              postgresql_where=text('active'), sqlite_where=text('active')),
+    )
+    kind: Mapped[str] = mapped_column(String, default='model', server_default='model')
     name: Mapped[str] = mapped_column(String)
     file_sha256: Mapped[str] = mapped_column(String(64))
     licence: Mapped[str] = mapped_column(String)

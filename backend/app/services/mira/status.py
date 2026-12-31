@@ -80,10 +80,7 @@ def load_status(db, user) -> MiraStatus:
 def set_preferences(db, user, *, language: Lang | None = None, popup: bool | None = None,
                     saved_chats_days: int | None = None, remember_facts: bool | None = None) -> MiraStatus:
     """`saved_chats_days` 0 turns saving off, and the saved chats go at once."""
-    pref = db.get(MiraPreference, user.id)
-    if pref is None:
-        pref = MiraPreference(user_id=user.id)
-        db.add(pref)
+    pref = _ensure_preference(db, user.id)
     if language is not None:
         pref.language = language
     if popup is not None:
@@ -98,6 +95,18 @@ def set_preferences(db, user, *, language: Lang | None = None, popup: bool | Non
         pref.saved_chats_days = saved_chats_days
     db.flush()
     return load_status(db, user)
+
+
+def _ensure_preference(db, user_id):
+    pref = db.get(MiraPreference, user_id)
+    if pref is None:
+        if db.get_bind().dialect.name == 'postgresql':
+            from sqlalchemy.dialects.postgresql import insert
+        else:
+            from sqlalchemy.dialects.sqlite import insert
+        db.execute(insert(MiraPreference).values(user_id=user_id).on_conflict_do_nothing(index_elements=['user_id']))
+        pref = db.get(MiraPreference, user_id, populate_existing=True)
+    return pref
 
 
 def _erase_threads(db, user):
@@ -141,6 +150,8 @@ def set_consent(db, user, key: ConsentKey, given: bool, evidence, version: str |
     record_consent(db, user_id=user.id, documents=documents,
                    action=ConsentAction.GIVEN if given else ConsentAction.WITHDRAWN,
                    surface='mira', evidence=evidence)
+    if key == 'mira' and given:
+        _ensure_preference(db, user.id)
     if key == 'mira' and not given:
         _erase_chats(db, user)
     db.flush()
