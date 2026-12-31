@@ -4,7 +4,7 @@ import { ApiError } from "../../../lib/apiClient";
 import { MIRA_COPY } from "../copy";
 import { CloseIcon, MiraRingSvg } from "../Icons";
 import { FieldsCard } from "../jobs/FieldsCard";
-import { addOutgoing, getOutgoings } from "../miraApi";
+import { addOutgoing, deleteOutgoing, getOutgoings } from "../miraApi";
 import type { Do, Field, Lang, Point, Row, WideSheet } from "../types";
 
 export interface MonthViewProps {
@@ -37,6 +37,15 @@ function shiftMonth(ym: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+function buildNextDate(ym: string, dayNum: number): string {
+  const [yStr, mStr] = ym.split("-");
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const clamped = Math.min(Math.max(dayNum, 1), lastDay);
+  return `${yStr}-${mStr}-${String(clamped).padStart(2, "0")}`;
+}
+
 function matchesDay(row: Row, day: string): boolean {
   if (row.actions?.some(a => a.label === day || (a.do.kind === "sheet" && a.do.id === day))) {
     return true;
@@ -58,19 +67,45 @@ export function MonthView({
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [addingPayment, setAddingPayment] = useState(false);
   const [editingFieldKey, setEditingFieldKey] = useState<string | null>(null);
-  const [paymentDraft, setPaymentDraft] = useState({ title: "", amount: "", day: "" });
+  const [paymentDraft, setPaymentDraft] = useState<{
+    label: string;
+    amount: string;
+    day: string;
+    frequency: "monthly" | "annual" | "once";
+  }>({ label: "", amount: "", day: "", frequency: "monthly" });
   const newFields: Field[] = [
-    { key: "title", label: copy.monthWhat, value: paymentDraft.title, kind: "text", unsure: false },
+    { key: "label", label: copy.monthWhat, value: paymentDraft.label, kind: "text", unsure: false },
     { key: "amount", label: copy.monthAmount, value: paymentDraft.amount, kind: "money", unsure: false },
     { key: "day", label: copy.monthDayOfMonth, value: paymentDraft.day, kind: "text", unsure: false },
+    {
+      key: "frequency",
+      label: copy.monthFrequency,
+      value: paymentDraft.frequency,
+      kind: "choice",
+      options: [
+        { key: "monthly", label: copy.monthFrequencyMonthly },
+        { key: "annual", label: copy.monthFrequencyAnnual },
+        { key: "once", label: copy.monthFrequencyOnce },
+      ],
+      unsure: false,
+    },
   ];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef(false);
+
+  const cleanAmount = paymentDraft.amount.replace(/[₹,\s]/g, "");
+  const amountOk = /^\d+(?:\.\d+)?$/.test(cleanAmount) && Number(cleanAmount) > 0;
+  const trimmedDay = paymentDraft.day.trim();
+  const dayNum = Number(trimmedDay);
+  const dayOk = trimmedDay !== "" && Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= 31;
+  const canSave = paymentDraft.label.trim().length > 0 && amountOk && dayOk;
 
   const leftFigure = sheet.left.find(b => b.type === "figure");
   const leftChart = sheet.left.find(b => b.type === "chart");
   const rightMissing = sheet.right.find(b => b.type === "missing");
+  const rightSentence = sheet.right.find(b => b.type === "sentence");
   const rightRows = sheet.right.find(b => b.type === "rows");
   const rightNext = sheet.right.find(b => b.type === "next");
 
@@ -79,6 +114,7 @@ export function MonthView({
   const days = points.filter(p => p.x !== "");
 
   const loadMonth = async (targetMonth: string) => {
+    if (inFlightRef.current) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -106,18 +142,26 @@ export function MonthView({
   };
 
   const handleSavePayment = async () => {
-    if (busy) return;
+    if (inFlightRef.current || busy || !canSave) return;
+    inFlightRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      const payload: Record<string, string> = { month };
-      for (const f of newFields) {
-        if (f.value) payload[f.key] = f.value;
-      }
-      const updated = await addOutgoing(payload);
+      const updated = await addOutgoing(
+        {
+          label: paymentDraft.label.trim(),
+          amount: cleanAmount,
+          frequency: paymentDraft.frequency,
+          next_date: buildNextDate(month, dayNum),
+          member_id: memberId ?? null,
+          confirmed: true,
+        },
+        month,
+        memberId,
+      );
       setSheet(updated);
       setAddingPayment(false);
-      setPaymentDraft({ title: "", amount: "", day: "" });
+      setPaymentDraft({ label: "", amount: "", day: "", frequency: "monthly" });
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -125,6 +169,27 @@ export function MonthView({
           : undefined;
       setError(msg ?? copy.streamFailedText);
     } finally {
+      inFlightRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const handleDeletePayment = async (id: string) => {
+    if (inFlightRef.current || busy) return;
+    inFlightRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await deleteOutgoing(id, month, memberId);
+      setSheet(updated);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? (err.payload as { message?: string } | null)?.message
+          : undefined;
+      setError(msg ?? copy.streamFailedText);
+    } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
@@ -213,6 +278,7 @@ export function MonthView({
               <span key={d.x} className={cls}>
                 <button
                   type="button"
+                  disabled={busy}
                   aria-pressed={isSelected}
                   onClick={() => setSelectedDay(prev => (prev === d.x ? null : d.x))}
                 >
@@ -236,8 +302,11 @@ export function MonthView({
             {rightMissing.text}
           </div>
         )}
+        {rightSentence && rightSentence.type === "sentence" && (
+          <p className="mira-sm">{rightSentence.text}</p>
+        )}
         {filteredRows.length === 0 ? (
-          <p className="mira-sm">{copy.noPaymentsMonth}</p>
+          !rightSentence && <p className="mira-sm">{copy.noPaymentsMonth}</p>
         ) : (
           filteredRows.map((r, i) => (
             <div key={i} className="mira-cl">
@@ -255,6 +324,27 @@ export function MonthView({
               <div>
                 <b>{r.label}</b>
                 {r.sub && <p>{r.sub}</p>}
+                {!staticMode && r.actions && r.actions.length > 0 && (
+                  <div className="mira-foot">
+                    {r.actions.map((act, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="mira-pl"
+                        disabled={busy}
+                        onClick={() => {
+                          if (act.do.kind === "sheet" && act.do.sheet === "month" && act.do.id) {
+                            void handleDeletePayment(act.do.id);
+                          } else {
+                            onDo?.(act.do);
+                          }
+                        }}
+                      >
+                        {act.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ))
@@ -268,14 +358,17 @@ export function MonthView({
               editingKey={editingFieldKey}
               onEditingKeyChange={setEditingFieldKey}
               onChange={(key, val) =>
-                setPaymentDraft(prev => ({ ...prev, [key]: val }))
+                setPaymentDraft(prev => ({
+                  ...prev,
+                  [key]: val,
+                }))
               }
             />
             <div className="mira-foot">
               <button
                 type="button"
                 className="mira-pl mira-s"
-                disabled={busy}
+                disabled={busy || !canSave}
                 onClick={() => void handleSavePayment()}
               >
                 {copy.yesSave}
@@ -298,6 +391,7 @@ export function MonthView({
                 key={i}
                 className={item.primary ? "mira-pl mira-s" : "mira-pl"}
                 type="button"
+                disabled={staticMode ? undefined : busy}
                 tabIndex={staticMode ? -1 : undefined}
                 onClick={() => {
                   if (staticMode) return;

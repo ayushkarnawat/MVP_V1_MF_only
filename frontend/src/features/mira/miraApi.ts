@@ -293,11 +293,24 @@ export async function getOutgoings(
   return (await res.json()) as WideSheet;
 }
 
+export interface AddOutgoingBody {
+  label: string;
+  amount: string;
+  frequency: "monthly" | "annual" | "once";
+  next_date: string;
+  member_id?: string | null;
+  confirmed: true;
+}
+
 export async function addOutgoing(
-  body: Record<string, string>,
+  body: AddOutgoingBody,
+  month: string,
+  memberId?: string | null,
   signal?: AbortSignal,
 ): Promise<WideSheet> {
-  const res = await miraFetch("/mira/outgoings", {
+  const query = new URLSearchParams({ month });
+  if (memberId) query.set("member_id", memberId);
+  const res = await miraFetch(`/mira/outgoings?${query.toString()}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -308,9 +321,13 @@ export async function addOutgoing(
 
 export async function deleteOutgoing(
   id: string,
+  month: string,
+  memberId?: string | null,
   signal?: AbortSignal,
 ): Promise<WideSheet> {
-  const res = await miraFetch(`/mira/outgoings?id=${encodeURIComponent(id)}`, {
+  const query = new URLSearchParams({ id, month });
+  if (memberId) query.set("member_id", memberId);
+  const res = await miraFetch(`/mira/outgoings?${query.toString()}`, {
     method: "DELETE",
     signal,
   });

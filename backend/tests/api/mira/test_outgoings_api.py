@@ -68,7 +68,10 @@ def test_adding_for_one_person_answers_with_the_view_that_was_open(signed_in, db
     body = {'amount': '500', 'frequency': 'monthly', 'next_date': '2027-01-15', 'confirmed': True}
     client.post('/mira/outgoings?month=2027-01', json={**body, 'label': 'Rent for all'})
     family = client.post('/mira/outgoings?month=2027-01', json={**body, 'label': 'Own', 'member_id': str(member.id)}).json()
-    assert sorted(row['label'] for row in family['left'][0]['rows']) == ['Own', 'Rent for all']
+    family_rows = next(b for b in family['right'] if b['type'] == 'rows')['rows']
+    assert 'Own' in family_rows[0]['sub'] and 'Rent for all' in family_rows[0]['sub']
     one = client.post(f'/mira/outgoings?month=2027-01&member_id={member.id}',
                       json={**body, 'label': 'Own too', 'member_id': str(member.id)}).json()
-    assert sorted(row['label'] for row in one['left'][0]['rows']) == ['Own', 'Own too']
+    one_rows = next(b for b in one['right'] if b['type'] == 'rows')['rows']
+    assert 'Own' in one_rows[0]['sub'] and 'Own too' in one_rows[0]['sub']
+    assert 'Rent for all' not in one_rows[0]['sub']
