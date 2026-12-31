@@ -221,3 +221,5 @@ Written on 30 December 2026, for goals and the 1,000 lives, “just say it”, r
 | 215 | a regular payment | एक नियमित भुगतान |
 | 216 | a new area rate | इलाके का नया रेट |
 | 217 | a reminder setting | रिमाइंडर में बदलाव |
+| 218 | a record for {who} | {who} का कोई रिकॉर्ड |
+| 219 | a newer statement | एक नया स्टेटमेंट |

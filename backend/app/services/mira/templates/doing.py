@@ -289,4 +289,6 @@ TEXTS = {
     "job.later.property_recurring_items": {"en": ("a regular payment",), "hi": ("एक नियमित भुगतान",)},
     "job.later.property_reference_values": {"en": ("a new area rate",), "hi": ("इलाके का नया रेट",)},
     "job.later.asset_reminder_state": {"en": ("a reminder setting",), "hi": ("रिमाइंडर में बदलाव",)},
+    "job.later.person": {"en": ("a record for {who}",), "hi": ("{who} का कोई रिकॉर्ड",)},
+    "job.later.import": {"en": ("a newer statement",), "hi": ("एक नया स्टेटमेंट",)},
 }

@@ -3,7 +3,7 @@ import asyncio
 import hashlib
 from copy import deepcopy
 from dataclasses import replace
-from datetime import datetime, timezone
+from functools import lru_cache
 from uuid import UUID, uuid4, uuid5, NAMESPACE_OID
 
 from sqlalchemy import select
@@ -21,18 +21,21 @@ from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.import_ import service, file_storage
 from app.services.import_.confirm_people import AlreadyImportedError, confirm_people_import, _match_rows
-from app.services.import_.deletion import delete_import
-from app.services.import_.parser import ParseError, parse_cas_pdf_bytes
+from app.services.import_.deletion import delete_import, removed_with_last_import
+from app.services.import_.name_match import compare_names
+from app.services.import_.parser import STAMP_DUTY_RATE, ParseError, parse_cas_pdf_bytes
 from app.services.import_.people_resolution import plan_people
-from app.services.import_.schemas import PersonConfirmation, SchemeConfirmation
+from app.services.import_.schemas import PersonConfirmation
 from app.services.mira.errors import MiraError
-from app.services.mira.jobs import store
+from app.services.mira.jobs.undo import added_for_person
 from app.services.mira.jobs.recipe import Preview, Source, StepDone, Upload
 from app.services.mira.money_text import day
 from app.services.mira.schemas import Need, Next, NextBlock, Open, Option, Paper, Row, SentenceBlock
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.doing import TEXTS
+from app.services.tax.classes import TaxClass
+from app.services.tax.rules import NoTaxRule, rule_for
 from app.services.vault.matching import match_owner
 from app.services.vault.reading import read_document, safety_check, WrongPassword
 
@@ -64,6 +67,18 @@ def _open(ctx, text, href):
     return NextBlock(type='next', plain=text, style='foot', items=[Next(label=text, do=Open(kind='open', href=href))])
 
 
+def _stamp_rate(db):
+    """The rate of the purchase date, read as the import page reads it."""
+    @lru_cache(maxsize=None)
+    def rate_on(on):
+        try:
+            rate = rule_for(db, TaxClass.EQUITY_ORIENTED, on).stamp_duty_rate
+        except NoTaxRule:
+            return STAMP_DUTY_RATE
+        return rate if rate is not None else STAMP_DUTY_RATE
+    return rate_on
+
+
 def _read(ctx, upload, key, password=None):
     if safety_check(upload.data, upload.name, upload.mime, max_bytes=20 * 1024 * 1024):
         raise MiraError('bad_file', ctx.language)
@@ -72,7 +87,7 @@ def _read(ctx, upload, key, password=None):
         reading = read_document(upload.data, upload.mime, password=password)
         if reading.locked:
             return {**doc, 'mode': 'password', 'wrong': False}
-        parsed = parse_cas_pdf_bytes(upload.data, password or '')
+        parsed = parse_cas_pdf_bytes(upload.data, password or '', stamp_rate=_stamp_rate(ctx.db))
         if reading.doc_class != 'cas':
             raise MiraError('bad_file', ctx.language)
     except WrongPassword:
@@ -117,12 +132,31 @@ def _plans(ctx, parsed):
     from app.services.import_.people_resolution import resolve_self as match_self
     match = match_self(me, parsed.people) if me else None
     plans = plan_people(ctx.db, ctx.user.id, parsed.people, match.person_key if match else None)
-    if any(plan.status == 'other_account' for plan in plans):
-        raise MiraError('not_found', ctx.language)
     for plan in plans:
         if plan.member_id:
             require_member(ctx.db, ctx.user.id, plan.member_id)
     return plans
+
+
+def _needs_page(ctx, plans, people, seen) -> bool:
+    """Someone Mira must not add or decide on: held by another account, or a second person with the name of a member
+    (or of someone else in the same job). The import page asks about these."""
+    if any(plan.status == 'other_account' for plan in plans):
+        return True
+    members = list(ctx.db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == ctx.user.id)))
+    for plan in plans:
+        if plan.member_id is None and any(_same_name(plan.name, member.name) for member in members):
+            return True
+        # `seen` holds the people of the earlier files of this job; two PANs under one name are never one person.
+        pan = next((person.pan for person in people if person.key == plan.person_key), None)
+        if any(pan and other and pan != other and _same_name(plan.name, name) for name, other in seen):
+            return True
+        seen.append((plan.name, pan))
+    return False
+
+
+def _same_name(one, other) -> bool:
+    return compare_names(one, other).result in ('exact', 'variant')
 
 
 def _child_session(db):
@@ -171,7 +205,7 @@ class Followups:
             except Exception:
                 db.rollback()
                 record_degraded('mira', 'statement_journal_failed', 'statement', 'Import journal generation failed')
-        tasks = BackgroundTasks()
+        tasks = BackgroundTasks()     # collected first, so that one failing part does not stop the others
         for member_id in self.members:
             routes.invalidate_holdings_cache(member_id)
             if db.get(HouseholdMember, member_id) is not None:
@@ -179,7 +213,23 @@ class Followups:
                     tasks.add_task(routes._prefetch_member_nav_history, member_id)
                 tasks.add_task(routes.rebuild_member_snapshots, member_id)
         routes.claim_and_dispatch_recompute(db, self.ctx.user.id, tasks)
-        asyncio.run(tasks())
+        if self.ctx.tasks is not None:
+            for task in tasks.tasks:
+                self.ctx.tasks.add_task(_safely, task)
+        else:
+            asyncio.run(_all(tasks.tasks))
+
+
+async def _safely(task):
+    try:
+        await task()
+    except Exception:
+        record_degraded('mira', 'statement_followup_failed', 'statement', 'Work after an import failed')
+
+
+async def _all(tasks):
+    for task in tasks:
+        await _safely(task)
 
 
 def _followups(ctx, member_ids, import_ids=()):
@@ -211,7 +261,11 @@ class Statement:
     def change_fields(self, ctx, draft, fields):
         if set(fields) == {'add_member'} and fields['add_member'] == 'yes':
             pending = self.preview(ctx, draft).needs
-            if pending is None or pending.kind != 'person':
+            waiting = {plan.person_key for doc in draft['documents'] if doc['mode'] == 'cas' for plan in _plans(ctx, doc['parsed'])
+                       if plan.member_id is None
+                       and f"add_member:{doc['id']}:{plan.person_key}" not in draft.get('accepted_people', [])}
+            # This form names nobody: with two people waiting, a second tap would agree to the one not yet seen.
+            if pending is None or pending.kind != 'person' or len(waiting) > 1:
                 raise MiraError('not_found', ctx.language)
             return self.select_person(ctx, draft, pending.options[0].key)
         else:
@@ -250,7 +304,7 @@ class Statement:
         preview = Preview(draft=dict(draft), fingerprint=_fingerprint(ctx, documents))
         member_ids = set()
         added, skipped, pending = 0, 0, {}
-        people = []
+        people, seen = [], []
         for doc in documents:
             paper = Paper(id=doc['id'], name=doc['name'], kind='statement', place='portfolio', person=None,
                           note=_text(ctx, 'job.nothing_saved'))
@@ -270,12 +324,13 @@ class Statement:
                 continue
             parsed = doc['parsed']
             plans = _plans(ctx, parsed)
+            by_page = _needs_page(ctx, plans, parsed.people, seen)
             known = [plan for plan in plans if plan.member_id]
             member_ids.update(str(plan.member_id) for plan in known)
             owner_id = doc.get('member_id') or (str(known[0].member_id) if len(known) == 1 else None)
             for plan in plans:
                 consent_key = f"add_member:{doc['id']}:{plan.person_key}"
-                if plan.member_id is None and consent_key not in draft.get('accepted_people', []):
+                if not by_page and plan.member_id is None and consent_key not in draft.get('accepted_people', []):
                     preview.needs = preview.needs or Need(kind='person', paper_id=doc['id'],
                         text=_text(ctx, 'statement.stranger', name=plan.name),
                         options=[Option(key=consent_key, label=COMMON['button.yes'][ctx.language][0])])
@@ -301,6 +356,8 @@ class Statement:
                 raise MiraError('not_found', ctx.language)
             page = None
             try:
+                if by_page:
+                    raise service.ImportPromptError('mira_opens_page', '', None)
                 page = asyncio.run(service.start_import_session(ctx.db, ctx.user.id, member, parsed,
                     doc['name'], doc['pdf'], client=client))
                 sessions.append(page.session_id)
@@ -359,6 +416,8 @@ class Statement:
                 if doc['mode'] != 'cas':
                     raise MiraError('bad_file', ctx.language)
                 plans = _plans(replace(ctx, db=work), doc['parsed'])
+                if any(plan.status == 'other_account' for plan in plans):
+                    raise MiraError('changed', ctx.language)
                 member_id = doc.get('member_id') or next((str(plan.member_id) for plan in plans if plan.member_id), None)
                 member = require_member(work, ctx.user.id, UUID(member_id)) if member_id else work.scalar(
                     select(HouseholdMember).where(HouseholdMember.user_id == ctx.user.id,
@@ -414,7 +473,16 @@ class Statement:
                 Transaction.folio_id.in_(folios),
                 Import.id.notin_([UUID(key) for key in ctx.undo_targets] or [target.id]),
                 Import.uploaded_at > target.uploaded_at).limit(1))
-        return _text(ctx, 'statement.what', source=later.source_cas_type.value if later.source_cas_type else '') if later else None
+        if later is not None:
+            return _text(ctx, 'job.later.import')
+        # Taking back a person's last statement also removes the person, if the statement had brought them in.
+        member = ctx.db.get(HouseholdMember, target.household_member_id)
+        left = ctx.db.scalar(select(Import.id).where(Import.household_member_id == member.id,
+            Import.id.notin_([UUID(key) for key in ctx.undo_targets] or [target.id]),
+            Import.status == ImportStatus.CONFIRMED).limit(1))
+        if member.relationship != Relationship.SELF and left is None and removed_with_last_import(member):
+            return added_for_person(ctx, member.id)
+        return None
 
     def undo(self, ctx, step):
         with _child_session(ctx.db) as work:

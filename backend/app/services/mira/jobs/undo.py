@@ -3,7 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from app.models.assets import Asset, AssetLiability, PropertyRecurringItem
+from app.models.assets import Asset, AssetLiability, AssetOwner, PropertyRecurringItem
 from app.models.notifications import Notification, NotificationDelivery
 from app.services.assets.privacy import _entries
 from app.services.assets.reminders import KINDS
@@ -74,6 +74,33 @@ def already_removed(ctx, step):
         from app.models.imports import Import
         return ctx.db.get(Import, UUID(step.target_id)) is None
     return False
+
+
+def added_for_person(ctx, member_id) -> str | None:
+    """Words for something the person made for this member. Taking the member away would delete or unlink it."""
+    from app.models.contacts import Contact
+    from app.models.journal import JournalNoteLink
+    from app.models.mira import MiraGoalProfile, MiraOutgoing, MiraPitch, MiraPromise, MiraWatch, UserReminder
+    from app.models.tax import MemberTaxProfile
+    from app.models.user import HouseholdMember
+    from app.models.vault import StatementPassword, StatementRequest, VaultDocument
+
+    member = ctx.db.get(HouseholdMember, member_id)
+    if member is None:
+        return None
+    checks = [select(model.member_id).where(model.member_id == member_id) for model in (
+        UserReminder, MiraWatch, MiraGoalProfile, MiraPitch, MiraPromise, MiraOutgoing, MemberTaxProfile,
+        StatementPassword, StatementRequest)]
+    checks += [select(AssetOwner.id).where(AssetOwner.household_member_id == member_id),
+               select(Contact.id).where(Contact.household_member_id == member_id, Contact.deleted_at.is_(None)),
+               select(JournalNoteLink.note_id).where(JournalNoteLink.kind == 'member',
+                                                     JournalNoteLink.target_id == str(member_id))]
+    found = any(ctx.db.execute(query.limit(1)).first() for query in checks)
+    # A report about several people holds the member in a JSON list, which SQLite and Postgres search differently.
+    found = found or any(member_id == own or str(member_id) in (shared or []) for own, shared in ctx.db.execute(
+        select(VaultDocument.member_id, VaultDocument.member_ids).where(
+            VaultDocument.user_id == ctx.user.id, VaultDocument.deleted_at.is_(None))))
+    return line(ctx, TEXTS, 'job.later.person', who=member.name) if found else None
 
 
 def dependent(ctx, step, saved):

@@ -1,7 +1,7 @@
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
 from pydantic import Field, SecretStr
 from sqlalchemy.orm import Session
 
@@ -71,13 +71,13 @@ def change_job(job_id: str, patch: Patch, db: Session = Depends(get_db), user: U
 
 
 @router.post('/jobs/{job_id}/confirm', response_model=Job)
-def confirm(job_id: str, db: Session = Depends(get_db), user: User = Depends(consented_user)):
-    return engine.confirm(db, user, job_id)
+def confirm(job_id: str, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(consented_user)):
+    return engine.confirm(db, user, job_id, tasks=tasks)
 
 
 @router.post('/jobs/{job_id}/undo', response_model=Job)
-def undo(job_id: str, db: Session = Depends(get_db), user: User = Depends(consented_user)):
-    return engine.undo_job(db, user, job_id)
+def undo(job_id: str, tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(consented_user)):
+    return engine.undo_job(db, user, job_id, tasks=tasks)
 
 
 @router.post('/jobs/{job_id}/cancel', response_model=Job)

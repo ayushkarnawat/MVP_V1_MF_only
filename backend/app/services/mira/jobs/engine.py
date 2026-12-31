@@ -7,12 +7,13 @@ from fastapi import HTTPException
 from sqlalchemy import and_, or_, select, update
 
 from app.models.mira import MiraJob, MiraJobStep, MiraPreference
+from app.models.user import HouseholdMember
 from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs import recipe, store
 from app.services.mira.jobs.undo import dependent, snapshot_asset, already_removed
-from app.services.mira.schemas import Job
+from app.services.mira.schemas import Job, Need, SentenceBlock
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.doing import TEXTS
 
@@ -180,12 +181,24 @@ def change(db, user, job_id, patch: dict) -> Job:
     return _output(ctx, row)
 
 
-def confirm(db, user, job_id) -> Job:
+def _after(callbacks):
+    """The save stands. A follow-up that fails is recorded and neither stops the next one nor turns the answer into an error."""
+    for callback in callbacks:
+        try:
+            callback()
+        except Exception:
+            record_degraded('mira', 'job_followup_failed', 'jobs', 'Work after a saved job failed')
+
+
+def confirm(db, user, job_id, *, tasks=None) -> Job:
     ctx, row = _load(db, user, job_id)
-    while row.status == 'running':
+    for _ in range(200):          # ten seconds for the other tab; a crashed one is freed after five minutes
+        if row.status != 'running':
+            break
         db.rollback()
         sleep(0.05)
         ctx, row = _load(db, user, job_id)
+    ctx.tasks = tasks
     if row.status in ('done', 'undone'):
         return _output(ctx, row)
     if row.status == 'expired':
@@ -200,7 +213,7 @@ def confirm(db, user, job_id) -> Job:
     row = store.owned(db, user, job_id, lock=True)
     if row.status in ('running', 'done', 'undone'):
         db.rollback()
-        return confirm(db, user, job_id)
+        return confirm(db, user, job_id, tasks=tasks)
     if row.status != 'ready' or row.preview_encrypted != previous:
         db.rollback()
         raise MiraError('changed', ctx.language)
@@ -242,25 +255,29 @@ def confirm(db, user, job_id) -> Job:
         db.commit()
     except BaseException as error:
         db.rollback()
-        for callback in ctx.after_rollback:
-            callback()
+        _after(ctx.after_rollback)
         current = store.owned(db, user, row_id, lock=True)
         if current.status == 'running':
             current.status = 'ready'
             db.commit()
             if isinstance(error, MiraError) and error.code == 'changed':
                 refreshed = handler.preview(ctx, payload['preview']['draft'])
+                if refreshed.needs is None and refreshed.fingerprint == preview.fingerprint:
+                    # Nothing changed and it was refused all the same: the page has to do it, or Yes fails for ever.
+                    text = line(ctx, TEXTS, 'job.opens_page')
+                    refreshed.needs = Need(kind='field', text=text)
+                    refreshed.blocks.append(SentenceBlock(type='sentence', plain=text, text=text))
                 current = store.owned(db, user, row_id, lock=True)
                 _save(current, payload['source'], refreshed)
                 db.commit()
         raise
-    for callback in ctx.after_commit:
-        callback()
+    _after(ctx.after_commit)
     return get(db, user, row_id)
 
 
-def undo_job(db, user, job_id) -> Job:
+def undo_job(db, user, job_id, *, tasks=None) -> Job:
     ctx, row = _load(db, user, job_id, lock=True)
+    ctx.tasks = tasks
     if row.status == 'undone':
         return _output(ctx, row)
     if row.status != 'done':
@@ -288,6 +305,9 @@ def undo_job(db, user, job_id) -> Job:
         current.status = 'undone'
         state = store.unseal(current.preview_encrypted)
         state['toast'] = line(ctx, TEXTS, 'job.undone')
+        # A person this undo took away again must not hide the job that says so.
+        state['members'] = [key for key in state.get('members', []) if transaction.scalar(
+            select(HouseholdMember.id).where(HouseholdMember.id == UUID(key)))]   # asked fresh: a child session deleted
         current.preview_encrypted = store.seal(state)
         for step in steps:
             step.undone_at = datetime.now(timezone.utc)
@@ -295,6 +315,8 @@ def undo_job(db, user, job_id) -> Job:
 
     ctx.finish = finish
     try:
+        row.member_id = None      # or removing the person would delete this job in the middle of its own undo
+        db.flush()
         for saved in steps:
             data = store.unseal(saved.before_encrypted)
             step = recipe.StepDone(saved.target_kind, saved.target_id, data['before'])
@@ -305,8 +327,7 @@ def undo_job(db, user, job_id) -> Job:
     except BaseException:
         db.rollback()
         raise
-    for callback in ctx.after_commit:
-        callback()
+    _after(ctx.after_commit)
     return get(db, user, row.id)
 
 

@@ -1,6 +1,6 @@
 import asyncio
 import copy
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from importlib import import_module
 from io import BytesIO
@@ -321,7 +321,7 @@ def test_multi_member_job_rechecks_every_member_on_read(world, monkeypatch):
     db, user, me, meera, statement, engine, Source, Upload, _, data = world
     own = family_result([{'name': me.name, 'pan': 'ABCDE1234K'}])
     other = family_result([{'name': meera.name, 'pan': 'BXQPS5678L'}])
-    monkeypatch.setattr(statement, 'parse_cas_pdf_bytes', lambda data, password: copy.deepcopy(
+    monkeypatch.setattr(statement, 'parse_cas_pdf_bytes', lambda data, password, **_: copy.deepcopy(
         other if b'Meera Example' in data else own))
     job = engine.start(db, user, Source('statement', [Upload('invented-own.pdf', data),
         Upload('invented-family.pdf', pdf('Consolidated Account Statement', 'CAMS', 'Name: Meera Example', 'PAN: BXQPS5678L'))]))
@@ -357,7 +357,7 @@ def test_parser_receives_original_bytes_and_password(world, monkeypatch):
     data = pdf('Consolidated Account Statement', 'CAMS', 'Name: Invented Owner',
                'PAN: ABCDE1234K', password='invented-pass')
     seen = []
-    def parse(data, password):
+    def parse(data, password, **_):
         seen.append((data, password))
         return copy.deepcopy(parsed)
     monkeypatch.setattr(statement, 'parse_cas_pdf_bytes', parse)
@@ -416,7 +416,7 @@ def test_two_months_in_one_job_do_not_block_each_others_undo(world, monkeypatch)
     from dataclasses import replace
     from datetime import date
     db, user, _, _, statement, engine, Source, Upload, parsed, data = world
-    def parse(data, password):
+    def parse(data, password, **_):
         result = copy.deepcopy(parsed)
         if b'February' in data:
             result.transactions = [replace(row, txn_date=date(2024, 2, 1), amount=Decimal('6000')) for row in result.transactions]
@@ -483,9 +483,11 @@ def test_failed_followup_does_not_remove_committed_statement(world, monkeypatch)
         raise RuntimeError('invented followup failure')
     monkeypatch.setattr(routes, 'rebuild_member_snapshots', fail)
     job = start(world)
-    with pytest.raises(RuntimeError, match='invented followup failure'):
-        engine.confirm(db, user, job.id)
-    assert engine.get(db, user, job.id).status == 'done'
+    dispatched = []
+    monkeypatch.setattr(routes, 'try_claim_recompute', lambda *a: True)
+    monkeypatch.setattr(routes, '_dispatch_recompute_and_release_claim_on_failure', lambda *a: dispatched.append(1))
+    assert engine.confirm(db, user, job.id).status == 'done'      # saved is saved: no error, and the next task still runs
+    assert dispatched == [1]
     assert db.query(Import).filter(Import.status == ImportStatus.CONFIRMED).count() == 1
     assert len(list(file_storage.default_file_storage._base_dir.rglob('*.pdf'))) == 1
 
@@ -515,3 +517,147 @@ def test_followups_keep_the_import_pages_member_order(world, monkeypatch):
     statement._followups(ctx, requested)
     ctx.after_commit[0]()
     assert seen == requested
+
+
+STRANGER = [{'name': 'Invented Stranger', 'pan': 'DLKMN4321N'}]
+STRANGER_PDF = ('Consolidated Account Statement', 'CAMS', 'Name: Invented Stranger', 'PAN: DLKMN4321N')
+
+
+def _people(world, people):
+    world[8].__dict__.update(family_result(people).__dict__)
+
+
+def _add_stranger(world):
+    db, user, engine = world[0], world[1], world[5]
+    _people(world, STRANGER)
+    job = start(world, pdf(*STRANGER_PDF))
+    job = engine.change(db, user, job.id, {'person': job.needs.options[0].key})
+    job = engine.confirm(db, user, job.id)
+    return job, db.scalar(select(HouseholdMember).where(HouseholdMember.name == 'Invented Stranger'))
+
+
+@pytest.mark.parametrize('what', ['contact', 'reminder'])
+def test_undo_keeps_a_person_for_whom_something_was_added_later(world, what):
+    from app.models.contacts import Contact
+    from app.models.mira import UserReminder
+    db, user, engine = world[0], world[1], world[5]
+    job, person = _add_stranger(world)
+    if what == 'contact':
+        db.add(Contact(user_id=user.id, household_member_id=person.id, role='ca', name='Later CA'))
+    else:
+        db.add(UserReminder(user_id=user.id, member_id=person.id, title='x', next_on=date(2027, 1, 5)))
+    db.commit()
+    result = engine.undo_job(db, user, job.id)
+    assert result.status == 'done' and 'Invented Stranger' in result.toast
+    assert db.get(HouseholdMember, person.id) is not None
+
+
+def test_undo_of_a_new_person_stays_visible(world):
+    db, user, engine = world[0], world[1], world[5]
+    job, person = _add_stranger(world)
+    person_id = person.id
+    assert engine.undo_job(db, user, job.id).status == 'undone'
+    db.expire_all()
+    assert db.get(HouseholdMember, person_id) is None
+    assert engine.get(db, user, job.id).status == 'undone'
+    assert [row.id for row in engine.list_jobs(db, user)] == [job.id]
+
+
+def test_second_statement_of_a_new_person_can_be_undone_after_the_first(world):
+    from dataclasses import replace
+    db, user, engine = world[0], world[1], world[5]
+    first, _ = _add_stranger(world)
+    other = family_result(STRANGER)
+    other.schemes = [replace(row, folio='999999') for row in other.schemes]
+    other.transactions = [replace(row, folio='999999', txn_date=date(2024, 2, 1), amount=Decimal('6000'))
+                          for row in other.transactions]
+    other.people = [replace(p, folio_keys=[(amc, '999999') for amc, _ in p.folio_keys]) for p in other.people]
+    world[8].__dict__.update(other.__dict__)
+    second = engine.confirm(db, user, start(world, pdf(*STRANGER_PDF)).id)
+    assert engine.undo_job(db, user, first.id).status == 'undone'
+    assert engine.undo_job(db, user, second.id).status == 'undone'
+    assert db.query(Import).count() == 0
+
+
+@pytest.mark.parametrize('who', ['Invented Owner', 'Meera Example', 'Meera E'])
+def test_a_member_name_with_another_pan_is_left_to_the_page(world, who):
+    db, user, me, meera, engine = world[0], world[1], world[2], world[3], world[5]
+    name = me.name if who == 'Invented Owner' else who
+    _people(world, [{'name': name, 'pan': 'DLKMN4321N'}])
+    before = db.query(HouseholdMember).count()
+    job = start(world)
+    assert job.status == 'needs' and job.needs.kind == 'field'
+    assert any(item.do.href == '/import' for block in job.blocks if block.type == 'next' for item in block.items)
+    with pytest.raises(MiraError):
+        engine.confirm(db, user, job.id)
+    assert db.query(HouseholdMember).count() == before
+
+
+def test_a_person_of_another_account_is_left_to_the_page_without_saying_so(world):
+    from app.models.enums import MemberPanSource
+    from app.models.user import User
+    from app.services.import_.crypto import encrypt_pan, hash_pan
+    db = world[0]
+    other = User(phone_number='9000000999', created_at=datetime.now(timezone.utc))
+    db.add(other)
+    db.flush()
+    db.add(HouseholdMember(user_id=other.id, name='Elsewhere', relationship=Relationship.SELF,
+        created_at=datetime.now(timezone.utc), pan_encrypted=encrypt_pan('DLKMN4321N'),
+        pan_lookup_hash=hash_pan('DLKMN4321N'), pan_source=MemberPanSource.CAS))
+    db.commit()
+    _people(world, [{'name': world[2].name, 'pan': 'ABCDE1234K'}, {'name': 'Elsewhere', 'pan': 'DLKMN4321N'}])
+    job = start(world)
+    assert job.status == 'needs' and job.needs.kind == 'field' and 'Elsewhere' not in job.needs.text
+
+
+def test_two_pans_under_one_name_never_look_ready(world, monkeypatch):
+    db, user, me, _, statement, engine, Source, Upload, _, data = world
+    me.pan_encrypted = me.pan_lookup_hash = None
+    db.commit()
+    one = family_result([{'name': me.name, 'pan': 'ABCDE1234K'}])
+    two = family_result([{'name': me.name, 'pan': 'DLKMN4321N'}])
+    monkeypatch.setattr(statement, 'parse_cas_pdf_bytes', lambda d, p, **_: copy.deepcopy(two if b'SECOND' in d else one))
+    job = engine.start(db, user, Source('statement', [Upload('a.pdf', data),
+        Upload('b.pdf', pdf('Consolidated Account Statement', 'CAMS', 'SECOND'))]))
+    assert job.status == 'needs' and job.needs.kind == 'field'
+
+
+def test_a_yes_refused_without_any_change_goes_to_the_page(world, monkeypatch):
+    db, user, engine = world[0], world[1], world[5]
+    job = start(world)
+    monkeypatch.setattr(world[4].recipe, 'do', lambda ctx, preview: (_ for _ in ()).throw(MiraError('changed', 'en')))
+    with pytest.raises(MiraError):
+        engine.confirm(db, user, job.id)
+    after = engine.get(db, user, job.id)
+    assert after.status == 'needs' and after.needs.kind == 'field'
+
+
+def test_a_yes_that_names_nobody_is_refused_with_two_people_waiting(world):
+    db, user, engine = world[0], world[1], world[5]
+    _people(world, [{'name': 'Invented First', 'pan': 'DLKMN4321N'}, {'name': 'Another Second', 'pan': 'CQWPA1234B'}])
+    job = start(world)
+    with pytest.raises(MiraError):
+        engine.change(db, user, job.id, {'fields': {'add_member': 'yes'}})
+    assert engine.get(db, user, job.id).status == 'needs'
+
+
+def test_newer_statement_is_named_as_one_in_the_refusal(world):
+    from dataclasses import replace
+    db, user, engine, parsed = world[0], world[1], world[5], world[8]
+    job = engine.confirm(db, user, start(world).id)
+    parsed.transactions = [replace(row, txn_date=date(2024, 2, 1), amount=Decimal('6000')) for row in parsed.transactions]
+    normal_import(world)
+    toast = engine.undo_job(db, user, job.id).toast
+    assert 'a newer statement was added' in toast
+
+
+def test_stamp_duty_rate_is_read_by_date(world, monkeypatch):
+    seen = []
+    parsed = world[8]
+
+    def parse(data, password, *, stamp_rate):
+        seen.append(stamp_rate(date(2025, 1, 1)))
+        return copy.deepcopy(parsed)
+    monkeypatch.setattr(world[4], 'parse_cas_pdf_bytes', parse)
+    start(world)
+    assert seen and isinstance(seen[0], Decimal)

@@ -60,6 +60,7 @@ class Context:
     after_rollback: list[Callable[[], None]] = field(default_factory=list)
     toast: str | None = None
     undo_targets: set[str] = field(default_factory=set)
+    tasks: object | None = None          # the route's BackgroundTasks: slow follow-ups run after the answer
 
 
 class Recipe(Protocol):
