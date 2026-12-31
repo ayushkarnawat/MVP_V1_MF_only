@@ -55,5 +55,6 @@ class Investigation:
                           for g in self.guesses],
             checks_json=[dict(subject=self.subject.model_dump(mode='json'),
                               member_ids=[str(mid) for mid in self.member_ids],
+                              since=plain(self.facts.get('since')),
                               as_of=self.as_of.isoformat() if self.as_of else None)],
             open_points=list(self.open_points))

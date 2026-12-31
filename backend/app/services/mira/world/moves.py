@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.reference import NavHistory, Scheme
@@ -37,11 +37,21 @@ class IndexFund:
 
 
 def price_move(db: Session, scheme_id: UUID, on: date) -> tuple[Decimal, date] | None:
-    rows = db.execute(select(NavHistory.date, NavHistory.nav).where(
-        NavHistory.scheme_id == scheme_id, NavHistory.date <= on).order_by(NavHistory.date.desc()).limit(2)).all()
-    if len(rows) != 2 or rows[1].nav <= 0 or rows[0].date - rows[1].date > _LONGEST_GAP:
-        return None
-    return (rows[0].nav / rows[1].nav - 1) * 100, rows[0].date
+    return price_moves(db, [scheme_id], on).get(scheme_id)
+
+
+def price_moves(db: Session, scheme_ids, on: date) -> dict[UUID, tuple[Decimal, date]]:
+    if not scheme_ids:
+        return {}
+    ranked = select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav,
+        func.row_number().over(partition_by=NavHistory.scheme_id, order_by=NavHistory.date.desc()).label('rank')).where(
+            NavHistory.scheme_id.in_(scheme_ids), NavHistory.date <= on).subquery()
+    prices = {}
+    for sid, day, nav in db.execute(select(ranked.c.scheme_id, ranked.c.date, ranked.c.nav)
+                                  .where(ranked.c.rank <= 2).order_by(ranked.c.date.desc())):
+        prices.setdefault(sid, []).append((day, nav))
+    return {sid: ((rows[0][1] / rows[1][1] - 1) * 100, rows[0][0]) for sid, rows in prices.items()
+            if len(rows) == 2 and rows[1][1] > 0 and rows[0][0] - rows[1][0] <= _LONGEST_GAP}
 
 
 def index_funds(db: Session, dictionaries: Dictionaries) -> tuple[IndexFund, ...]:
@@ -64,12 +74,13 @@ def index_funds(db: Session, dictionaries: Dictionaries) -> tuple[IndexFund, ...
 def moves_for(db: Session, tags: Iterable[dict], on: date, *, funds: tuple[IndexFund, ...] | None = None) -> tuple[Move, ...]:
     """One move per tag: the middle one of its index funds with the newest price, so one odd fund cannot decide."""
     funds = index_funds(db, load_dictionaries(db)) if funds is None else funds
+    prices = price_moves(db, [fund.id for fund in funds], on)
     result = []
     for tag in tags:
         foreign = bool(tag.get('foreign', False))
         moved = [(found[1], found[0], fund.name) for fund in funds
                  if fund.foreign == foreign and (foreign or (tag['kind'], tag['key']) in fund.keys)
-                 and (found := price_move(db, fund.id, on)) is not None]
+                 and (found := prices.get(fund.id)) is not None]
         if not moved:
             continue
         newest = max(day for day, _, _ in moved)

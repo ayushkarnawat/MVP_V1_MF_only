@@ -12,6 +12,7 @@ from app.services.mira.schemas import ChartBlock, Point, Row, RowsBlock
 from app.services.mira.skills.base import Figure, SkillResult, scope_for
 from app.services.mira.skills.shared import line, missing_lines, stored_holdings
 from app.services.mira.templates.explain import TEXTS
+from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.news.config import SECTOR_LABELS
 
 
@@ -48,6 +49,8 @@ def why_moved(ctx, q: WhyMovedIn) -> WhyMovedResult:
     rows, figures, missing_keys = [], [], set()
 
     def text(key, **slots):
+        if key == 'ask.which_person':
+            return line(ctx, COMMON, key, **slots)
         if key not in TEXTS:
             missing_keys.add(key)
             return ''
@@ -61,6 +64,11 @@ def why_moved(ctx, q: WhyMovedIn) -> WhyMovedResult:
         noticed = text(result.noticed, **slots)
         if noticed:
             rows.append(Row(label=noticed))
+        if facts.get('new_money'):
+            key = 'explain.why_moved.money_in' if facts['new_money'] > 0 else 'explain.why_moved.money_out'
+            message = text(key, amount=rupees(abs(facts['new_money'])))
+            if message:
+                rows.append(Row(label=message))
         for key in ('moved', 'others', 'since', 'new_money'):
             if key not in facts:
                 continue
@@ -85,7 +93,10 @@ def why_moved(ctx, q: WhyMovedIn) -> WhyMovedResult:
                 slots[key] = rupees(value) if unit == 'inr' else percent(value) if unit == 'pct' else str(value)
         evidence = ''
         if guess.verdict != 'q' and guess.text in {'guess.fund', 'guess.market', 'guess.sector'}:
-            evidence = text(guess.text + ('.no' if guess.verdict == 'x' else '.yes'), **slots)
+            suffix = '.no' if guess.verdict == 'x' else '.yes'
+            if guess.text == 'guess.sector' and guess.verdict == 'ok' and not guess.evidence.get('reports'):
+                suffix = '.prices_only'
+            evidence = text(guess.text + suffix, **slots)
         if label:
             rows.append(Row(label=label, sub=evidence or None, mark=guess.verdict))
     if facts:
