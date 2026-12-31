@@ -13,7 +13,9 @@ from sqlalchemy import select
 from app.models.journal import JournalNote, JournalNoteLink
 from app.services.admin.degraded import record_degraded
 from app.services.mira.compose import compose
+from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
+from app.services.mira.followups import period_for
 from app.services.mira.money_text import MONTHS
 from app.services.mira.patterns import matching_keys
 from app.services.mira.redact import redact
@@ -35,6 +37,7 @@ from app.services.mira.templates import say
 from app.services.mira.understand import Understood, understand
 
 MAX_SECONDS = 20.0
+QUICK_SECONDS = 6.0      # the master plan: a longer wait for the model gives the quick answer
 
 _WORRY_RE = re.compile(
     r'\b(?:nervous|worried|scared|afraid|anxious|panic|panicking|fear)\b|'
@@ -269,7 +272,7 @@ def _skill_params(entry, slots: Slots, sliders: dict[str, str] | None) -> tuple[
         'amount': slots.amount,
     }
     if slots.period:
-        period = slots.period.label.removeprefix('FY ') if entry.pack == 'tax' else slots.period.label
+        period = period_for(entry, slots.period, today_ist())
         values.update(period=period, start=slots.period.start, end=slots.period.end)
     selected = {'member_id', 'scheme_id', 'fund_id', 'fund', 'period', 'start', 'end'}
     values.update({key: value for key, value in (sliders or {}).items() if key not in selected})
@@ -376,14 +379,12 @@ def converse(
 
     question = redact(turn_in.text)
     language: Lang = turn_in.language
-    asked_in = 'hi-en' if language == 'en' and _is_hinglish_input(turn_in.text) else None
 
     def fallen_back(blocks: list[Block]) -> list[Block]:
         """The approved sentence promises figures, so there must be some."""
         if any(b.type in ('figure', 'rows', 'chart') for b in blocks):
             return [*blocks, _sentence(say('talk.fallback', language)), *closing]
-        totals = _totals(sheet, question)
-        return [*blocks, _sentence(say('talk.fallback', language)), totals] if totals else [*blocks, _sentence(say('error.failed', language))]
+        return without_words(blocks, sheet, question, language)
 
     understood = understand(ctx, turn_in, Slots(), classifier=None)
     if understood.distress:
@@ -420,83 +421,84 @@ def converse(
                 # An explanation, or nothing to show: the approved words are the whole answer.
                 return all_skill_blocks
 
-    # Read everything from the database before the writer runs.
-    worry = _is_worry(question) and _has_fallen(sheet)      # its words speak of "a week like this"
-    scope_ids = (
-        {str(understood.slots.member_id)}
-        if understood.slots.member_id is not None
-        else {str(mid) for mid in getattr(ctx, 'member_ids', ())}
-    )
-    fall_note = _load_fall_note(ctx, language, scope_ids) if worry else None
-
-    if opened_tx and db is not None and db.in_transaction():
-        db.rollback()
+    def release() -> None:
+        if opened_tx and db is not None and db.in_transaction():
+            db.rollback()
 
     if writer is None:
-        if all_skill_blocks:
-            return all_skill_blocks
-        return fallen_back([])
+        release()
+        return all_skill_blocks or fallen_back([])
+    lead, words = own_words(ctx, turn_in.text, sheet, language, understood.slots.member_id, on_step, writer=writer, release=release)
+    blocks = [*figure_blocks, *lead]
+    return [*blocks, words, *closing] if words is not None else fallen_back(blocks)
 
-    blocks: list[Block] = list(figure_blocks)
 
+def needs_words(question: str, sheet: FactSheet) -> bool:
+    """A worry after a fall, or a wrong figure: Mira has something to say although no lookup was asked for."""
+    question = redact(question)
+    return (_is_worry(question) and _has_fallen(sheet)) or _check_user_figure(question, sheet) is not None
+
+
+def without_words(blocks: list[Block], sheet: FactSheet, question: str, language: Lang) -> list[Block]:
+    """The approved sentence promises figures, so there must be some."""
+    totals = _totals(sheet, redact(question))
+    return [*blocks, _sentence(say('talk.fallback', language)), totals] if totals else [*blocks, _sentence(say('error.failed', language))]
+
+
+def _complete(text: str) -> bool:
+    """A stream that broke off or ran into its limit ends in the middle of a sentence."""
+    return bool(re.search(r'[.!?।]["”’)*]*\s*$', text))
+
+
+def own_words(ctx, text: str, sheet: FactSheet, language: Lang, member_id, on_step, *, writer: Writer,
+              release: Callable[[], None], must: tuple[str, ...] = (), seconds: float | None = None) -> tuple[list[Block], SentenceBlock | None]:
+    """The approved lines that come first, and Mira's own checked sentences, or None when they did not work out.
+
+    `release` gives the database connection back before the model writes. `must`: figures of the answer; words that
+    name none of them are about something else."""
+    db = getattr(ctx, 'db', None)
+    question = redact(text)
+    asked_in = 'hi-en' if language == 'en' and _is_hinglish_input(text) else None
+    # Read everything from the database before the writer runs.
+    worry = _is_worry(question) and _has_fallen(sheet)      # its words speak of "a week like this"
+    scope_ids = {str(member_id)} if member_id is not None else {str(mid) for mid in getattr(ctx, 'member_ids', ())}
+    fall_note = _load_fall_note(ctx, language, scope_ids) if worry and db is not None else None
+    release()
+
+    lead: list[Block] = []
     if worry:
-        blocks.append(_sentence(say('talk.worry', language)))
+        lead.append(_sentence(say('talk.worry', language)))
         scale = _scale_slots(sheet, question)
         if scale is not None:
-            blocks.append(_sentence(say('talk.scale', language, **scale)))
+            lead.append(_sentence(say('talk.scale', language, **scale)))
         if fall_note is not None:
-            blocks.append(_sentence(say('talk.own_note', language, date=fall_note.date_label)))
-            blocks.append(QuoteBlock(
-                type='quote',
-                kind='note',
-                text=fall_note.text,
-                plain=fall_note.text,
-                small=fall_note.date_label,
-                href='/journal',
-            ))
-
+            lead.append(_sentence(say('talk.own_note', language, date=fall_note.date_label)))
+            lead.append(QuoteBlock(type='quote', kind='note', text=fall_note.text, plain=fall_note.text,
+                                   small=fall_note.date_label, href='/journal'))
     disagreed_value = _check_user_figure(question, sheet)
     if disagreed_value is not None:
-        blocks.append(_sentence(say('talk.disagree', language, value=disagreed_value)))
+        lead.append(_sentence(say('talk.disagree', language, value=disagreed_value)))
 
     if on_step is not None:
         on_step(say('step.checking', language))
-
-    deadline = time.monotonic() + MAX_SECONDS
-    messages, fact_lines = build_prompt(question, sheet, language)
-
-    try:
-        reply_text, timed_out = _stream_with_deadline(writer, messages, fact_lines, deadline)
-    except Exception as exc:  # noqa: BLE001
-        record_degraded('mira', 'talk_writer_failed', 'converse', type(exc).__name__)
-        return fallen_back(blocks)
-
-    if timed_out or reply_text is None:
-        record_degraded('mira', 'talk_timeout', 'converse', 'Model reply timed out')
-        return fallen_back(blocks)
-
-    problems = check_reply(reply_text, sheet, language, disagreed_value=disagreed_value, asked_in=asked_in)
-    if not problems:
-        return [*blocks, _sentence(reply_text), *closing]
-
-    if time.monotonic() > deadline:
-        record_degraded('mira', 'talk_timeout', 'converse', 'Model retry deadline exceeded')
-        return fallen_back(blocks)
-
-    retry_messages, retry_facts = build_prompt(question, sheet, language, retry_problem=problems[0].code)
-    try:
-        retry_text, timed_out = _stream_with_deadline(writer, retry_messages, retry_facts, deadline)
-    except Exception as exc:  # noqa: BLE001
-        record_degraded('mira', 'talk_writer_failed', 'converse', type(exc).__name__)
-        return fallen_back(blocks)
-
-    if timed_out or retry_text is None:
-        record_degraded('mira', 'talk_timeout', 'converse', 'Model retry timed out')
-        return fallen_back(blocks)
-
-    retry_problems = check_reply(retry_text, sheet, language, disagreed_value=disagreed_value, asked_in=asked_in)
-    if not retry_problems:
-        return [*blocks, _sentence(retry_text), *closing]
-
-    record_degraded('mira', 'talk_check_failed', 'converse', retry_problems[0].code)
-    return fallen_back(blocks)
+    deadline = time.monotonic() + (MAX_SECONDS if seconds is None else seconds)
+    problem = None
+    for _ in range(2):
+        messages, fact_lines = build_prompt(question, sheet, language, **({'retry_problem': problem} if problem else {}))
+        try:
+            reply, timed_out = _stream_with_deadline(writer, messages, fact_lines, deadline)
+        except Exception as exc:  # noqa: BLE001
+            record_degraded('mira', 'talk_writer_failed', 'converse', type(exc).__name__)
+            return lead, None
+        if timed_out or reply is None:
+            record_degraded('mira', 'talk_timeout', 'converse', 'Model reply timed out')
+            return lead, None
+        problems = check_reply(reply, sheet, language, disagreed_value=disagreed_value, asked_in=asked_in)
+        problem = problems[0].code if problems else 'incomplete' if not _complete(reply) else (
+            'other_subject' if must and not any(figure in reply for figure in must) else None)
+        if problem is None:
+            return lead, _sentence(reply)
+        if time.monotonic() > deadline:
+            break
+    record_degraded('mira', 'talk_check_failed', 'converse', problem or 'timeout')
+    return lead, None

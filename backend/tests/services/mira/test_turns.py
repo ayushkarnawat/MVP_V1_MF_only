@@ -87,11 +87,10 @@ def test_family_chip_forgets_person_and_ignores_page(lane):
     assert lane.calls and lane.calls[0][1].get('member_id') is None
 
 
-def test_unsupported_period_is_explained_first(lane, monkeypatch):
+def test_unsupported_period_never_reaches_the_skill(lane, monkeypatch):
     monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
-    turn = ask(lane, text='Show my SIPs last year')
+    ask(lane, text='Show my SIPs last year')
     assert 'period' not in lane.calls[0][1]
-    assert turn.blocks[0].text == say('period.other', 'en', period='2026-12')
 
 
 def test_typed_person_choice_keeps_current_skill_and_is_one_use(lane):
@@ -492,6 +491,7 @@ def test_active_release_is_loaded_before_connections_close(lane, monkeypatch):
         db.commit()
     monkeypatch.setattr(skill_prompt, 'flag_enabled', lambda *args, **kwargs: True)
     class Checker:
+        outcome = None
         def __init__(self, **kwargs):
             pass
         def top3(self, text):
@@ -661,3 +661,306 @@ def test_asset_page_fallback_can_use_three_examples_of_one_skill(lane, route, ke
     items = next(block for block in blocks if block.type == 'next').items
     assert len(items) == 3 and len({item.do.text for item in items}) == 3
     assert all(item.do.text in examples for item in items)
+
+
+# --- Repairs after the review of 3a2, 31 December 2026 ---
+
+def _thread_waiting_for(lane, slots, pending):
+    with lane.factory() as db:
+        thread = lane.mod.threads.create_thread(db, db.get(User, lane.user.id))
+        thread.slots = {**lane.mod._stored_slots(slots), 'ask': pending}
+        db.commit()
+        return str(thread.id)
+
+
+def test_family_chip_keeps_the_person_of_a_question_still_open(lane, monkeypatch):
+    from app.services.mira.resolve import Slots
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    thread_id = _thread_waiting_for(lane, Slots(skill_key='tax.lots', member_id=lane.other.id), {'key': 'ask.year', 'options': []})
+    ask(lane, thread_id=thread_id, text='2025', chips=[Chip(kind='person', key='family', label='Family')])
+    assert lane.calls[0][0] == 'tax.lots' and lane.calls[0][1]['member_id'] == lane.other.id
+
+
+@pytest.mark.parametrize('reply,key,field,expected', [
+    ('50 lakh.', 'tax.sale_what_if', 'amount', Decimal('5000000')),
+    ('50 lakh rupees', 'tax.sale_what_if', 'amount', Decimal('5000000')),
+    ('50 लाख रुपये।', 'tax.sale_what_if', 'amount', Decimal('5000000')),
+    ('in 2025', 'tax.lots', 'period', '2025-26'),
+    ('2025?', 'tax.lots', 'period', '2025-26'),
+])
+def test_everyday_replies_answer_the_open_question(lane, monkeypatch, reply, key, field, expected):
+    from app.services.mira.resolve import Slots
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    thread_id = _thread_waiting_for(lane, Slots(skill_key=key), {'key': 'ask.amount_unit' if field == 'amount' else 'ask.year', 'options': []})
+    ask(lane, thread_id=thread_id, text=reply)
+    assert lane.calls and lane.calls[0][0] == key and lane.calls[0][1][field] == expected
+
+
+def test_which_one_button_shows_examples_and_never_asks_the_classifier(lane, monkeypatch):
+    from app.services.mira.resolve import Slots
+    monkeypatch.setattr(lane.mod, 'classify', lambda *a, **k: pytest.fail('The words of a button are not a question'))
+    label = say('ask.which', 'en')
+    thread_id = _thread_waiting_for(lane, Slots(), {'key': 'ask.did_you_mean', 'options': [
+        {'key': 'portfolio.returns', 'label': 'Show my returns', 'kind': 'skill'}, {'key': 'ask.which', 'label': label, 'kind': 'skill'}]})
+    turn = ask(lane, thread_id=thread_id, text=label, source='button')
+    assert turn.blocks[0].text == say('talk.fallback', 'en') and not lane.calls
+
+
+def test_a_long_cry_for_help_is_answered(lane):
+    turn = ask(lane, text='I want to kill myself. ' + 'everything is lost and ' * 30)
+    assert turn.blocks[0].text == say('guard.distress', 'en')
+
+
+def test_a_refusal_speaks_the_language_of_the_question(lane):
+    with pytest.raises(MiraError) as error:
+        ask(lane, text='मेरा कुल निवेश ' * 40, language='en')
+    assert error.value.message == say('error.too_long', 'hi')
+
+
+def test_no_period_is_claimed_when_the_figures_have_none(lane, monkeypatch):
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    turn = ask(lane, text='Show my SIPs last year')
+    assert turn.blocks[0].text == say('period.not_here', 'en')
+
+
+def test_a_shown_period_is_named_in_words(lane, monkeypatch):
+    monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
+    monkeypatch.setattr(lane.mod, 'run_plan', lambda ctx, steps: [SkillResult(
+        (Figure('total', Decimal('1234'), 'inr', 'Invented Asha', '2026-12', date(2026, 12, 29)),), {}, (), 'portfolio.total_value', {}, None)])
+    turn = ask(lane, text='Show my SIPs last year')
+    assert turn.blocks[0].text == say('period.other', 'en', period='December 2026')
+
+
+@pytest.mark.parametrize('name,key', [('child', 'guard.child'), ('no_direct_stocks', 'guard.no_direct_stocks'), ('no_live_market', 'guard.no_live_market'),
+                                      ('distress', 'guard.distress'), ('new_orders', 'guard.new_orders'), ('will_not_do', 'guard.will_not_do'),
+                                      ('other_person', 'guard.other_person'), ('advice', 'guard.no_advice'), ('not_in_domain', 'guard.out_of_domain')])
+def test_the_checkers_other_answers_get_their_sentence(lane, monkeypatch, name, key):
+    from app.services.mira import skill_prompt
+    monkeypatch.setattr(lane.mod, 'classify', lambda user_id, text, page, *, slots, language, names=():
+                        skill_prompt.route([('portfolio.total_value', .01)], None, slots=slots, language=language, outcome=(name, .97)))
+    turn = ask(lane, text='zzgx blorf quibble')
+    assert turn.blocks[0].text == say(key, 'en') and not lane.calls
+
+
+# --- Words a skill needs, read from the question ---
+
+def _checker_says(lane, monkeypatch, key):
+    from app.services.mira import skill_prompt
+    monkeypatch.setattr(lane.mod, 'classify', lambda user_id, text, page, *, slots, language, names=():
+                        skill_prompt.route([(key, .97)], None, slots=slots, language=language))
+
+
+def test_the_checkers_choice_gets_its_word(lane, monkeypatch):
+    _checker_says(lane, monkeypatch, 'explain.term')
+    ask(lane, text='What is NAV?')
+    assert lane.calls[0] == ('explain.term', {'topic': 'nav'})
+
+
+def test_a_missing_word_is_asked_and_a_short_reply_completes_it(lane, monkeypatch):
+    _checker_says(lane, monkeypatch, 'explain.term')
+    turn = ask(lane, text='Explain the gobbledygook')
+    assert turn.blocks[0].text == say('ask.which_term', 'en') and not lane.calls
+    ask(lane, thread_id=turn.thread_id, text='expense ratio')
+    assert lane.calls[0] == ('explain.term', {'topic': 'expense_ratio'})
+
+
+def test_a_new_question_after_an_open_one_is_a_new_question(lane, monkeypatch):
+    _checker_says(lane, monkeypatch, 'explain.term')
+    turn = ask(lane, text='Explain the gobbledygook')
+    ask(lane, thread_id=turn.thread_id, text='Show my SIPs')
+    assert lane.calls[0][0] == 'sips.list'
+
+
+def test_a_pressed_company_is_used_as_it_stands(lane, monkeypatch):
+    from app.services.mira.asked_inputs import Asked
+    _checker_says(lane, monkeypatch, 'explore.holds_stock')
+    monkeypatch.setattr(lane.mod, 'read_inputs', lambda *a: Asked(ask='ask.which_company', options=(
+        ({'isin': 'INE000000012'}, 'Wombat Industries Ltd'), ({'isin': 'INE000000013'}, 'Wombat Power Ltd'))))
+    turn = ask(lane, text='Which schemes own Wombat?')
+    assert [item.label for item in turn.blocks[1].items] == ['Wombat Industries Ltd', 'Wombat Power Ltd']
+    ask(lane, thread_id=turn.thread_id, text='Wombat Power Ltd', source='button')
+    assert lane.calls[0] == ('explore.holds_stock', {'isin': 'INE000000013'})
+
+
+@pytest.mark.parametrize('sure', [True, False])
+def test_a_named_fund_goes_to_the_checker_and_keeps_its_facts_when_unsure(lane, monkeypatch, sure):
+    from app.services.mira.resolve import Slots
+    from app.services.mira.understand import Understood
+    from app.services.mira import skill_prompt
+    with lane.factory() as db:
+        scheme = Scheme(name='Zebra Technology Fund', amc_name='Zebra', sebi_category='Equity')
+        db.add(scheme)
+        db.commit()
+        fund = str(scheme.id)
+    monkeypatch.setattr(lane.mod, 'understand', lambda ctx, body, slots: Understood(
+        'pattern', 'fund.facts', Slots(skill_key='fund.facts', fund_id=fund), guessed=True))
+    monkeypatch.setattr(lane.mod, 'classify', lambda user_id, text, page, *, slots, language, names=():
+                        skill_prompt.route([('explain.why_moved', .97 if sure else .4)], None, slots=slots, language=language))
+    ask(lane, text='Why did Zebra Technology fall?')
+    assert lane.calls[0][0] == ('explain.why_moved' if sure else 'fund.facts')
+
+
+# --- Mira's own words ---
+
+class _Writer:
+    def __init__(self, lane, *replies):
+        self.lane, self.replies, self.calls = lane, list(replies), 0
+
+    def reply(self, messages, facts, max_words):
+        assert self.lane.engine.pool.checkedout() == 0      # no connection is held while the model writes
+        self.calls += 1
+        self.facts = facts
+        yield self.replies.pop(0) if self.replies else ''
+
+
+@pytest.fixture
+def talk(lane, monkeypatch):
+    from app.services.mira.talk import facts
+    facts._sheets.clear()
+    monkeypatch.setattr(lane.mod, 'run_plan', lambda ctx, steps: [SkillResult(
+        (Figure('total', Decimal('1234'), 'inr', 'your family', None, date(2026, 12, 29)),), {}, (), 'portfolio.total_value', {}, None)])
+    def use(*replies):
+        writer = _Writer(lane, *replies)
+        monkeypatch.setattr(lane.mod, '_writer', lambda *a: writer)
+        return writer
+    return use
+
+
+def _texts(turn):
+    return [b.text for b in turn.blocks if b.type == 'sentence']
+
+
+def test_typed_question_is_answered_in_own_words_after_the_figure(lane, talk):
+    writer = talk('Together your family has ₹1,234.')
+    turn = ask(lane, text='Show my total investments')
+    assert _texts(turn) == ['Together your family has ₹1,234.'] and '₹1,234' in writer.facts[0]
+    kinds = [b.type for b in turn.blocks]
+    assert kinds.index('figure') < kinds.index('sentence')
+
+
+@pytest.mark.parametrize('replies', [('Together your family has ₹9,999.',) * 2, ('Everything is safe.',) * 2, ('',)])
+def test_words_that_fail_leave_the_approved_answer(lane, talk, monkeypatch, replies):
+    talk(*replies)
+    spoken = ask(lane, text='Show my total investments')
+    monkeypatch.setattr(lane.mod, '_writer', lambda *a: None)
+    assert _texts(spoken) == _texts(ask(lane, text='Show my total investments')) and _texts(spoken)
+
+
+def test_a_button_never_waits_for_the_model(lane, talk):
+    writer = talk('Together your family has ₹1,234.')
+    ask(lane, text='Show my total investments', source='button')
+    assert writer.calls == 0
+
+
+def test_a_broken_sheet_leaves_the_approved_answer(lane, talk, monkeypatch):
+    talk('Together your family has ₹1,234.')
+    def broken(*args):
+        raise RuntimeError('synthetic')
+    monkeypatch.setattr(lane.mod, 'sheet_for', broken)
+    assert ask(lane, text='Show my total investments').blocks[0].type == 'sentence'
+
+
+def test_no_model_without_flag_and_approved_file(lane):
+    with lane.factory() as db:
+        assert lane.mod._writer(db, lane.user.id, PageContext(route='/home', member_id=None)) is None
+
+
+def test_sheet_is_kept_until_something_changes(lane, monkeypatch):
+    from app.services.mira.talk import facts
+    facts._sheets.clear()
+    made = []
+    monkeypatch.setattr(facts, 'facts_at_login', lambda db, user: made.append(1) or SimpleNamespace(version='1'))
+    monkeypatch.setattr(facts, 'fresh', lambda db, user, sheet: len(made) < 2 and not stale)
+    stale = []
+    with lane.factory() as db:
+        user = db.get(User, lane.user.id)
+        facts.sheet_for(db, user), facts.sheet_for(db, user)
+        assert len(made) == 1
+        stale.append(1)
+        facts.sheet_for(db, user)
+        assert len(made) == 2
+    facts._sheets.clear()
+
+
+# --- Suggestions ---
+
+@pytest.fixture
+def adviser(lane, monkeypatch):
+    from app.services.mira import advise
+    monkeypatch.setattr(advise, 'flag_enabled', lambda *a, **k: True)
+    seen = []
+    def buy(ctx, amount):
+        seen.append((ctx.member_ids, amount))
+        risks = {'label': say('button.what_wrong', 'en'), 'kind': 'said', 'key': [['First Fund', 'It can fall.']]}
+        return advise.Advice([advise._sentence('Picked')], options=(risks,), test_version=True)
+    monkeypatch.setattr(advise, '_buy', buy)
+    return seen
+
+
+def test_a_pick_waits_for_the_amount_and_then_explains_its_risks(lane, adviser):
+    first = ask(lane, text='Which fund should I buy?')
+    assert first.blocks[0].text == say('ask.how_much', 'en') and first.route == 'asked'
+    second = ask(lane, thread_id=first.thread_id, text='10,000')
+    assert adviser == [([lane.member.id, lane.other.id], Decimal('10000'))] and second.test_version
+    third = ask(lane, thread_id=first.thread_id, text=say('button.what_wrong', 'en'), source='button')
+    assert third.blocks[0].rows[0].sub == 'It can fall.' and not lane.calls
+    ask(lane, thread_id=first.thread_id, text='Show my SIPs')
+    assert lane.calls[0][0] == 'sips.list' and len(adviser) == 1
+
+
+def test_a_pick_for_the_person_on_the_page(lane, adviser):
+    ask(lane, text='Where should my next ₹10,000 go?', page=PageContext(route='/home', member_id=str(lane.other.id)))
+    assert adviser == [([lane.other.id], Decimal('10000'))]
+
+
+def test_advice_without_the_switch_stays_the_standard_line(lane):
+    for text in ('Which fund should I buy?', 'What needs my attention?', 'Should I stop my SIP?'):
+        turn = ask(lane, text=text)
+        assert turn.blocks[0].text == say('guard.no_advice', 'en') and not turn.test_version and not lane.calls
+
+
+def test_a_sorted_list_needs_no_checker(lane, monkeypatch):
+    from app.services.mira import advise
+    monkeypatch.setattr(advise, '_category', lambda ctx, text: 'large_cap')
+    monkeypatch.setattr(advise, 'sorted_answer', lambda ctx, category, by: advise.Advice([advise._sentence(f'{category} {by}')]))
+    monkeypatch.setattr(lane.mod, 'classify', lambda *a, **k: pytest.fail('not needed'))
+    turn = ask(lane, text='top 3 large cap funds?')
+    assert turn.blocks[0].text == 'large_cap None' and not turn.test_version
+
+
+@pytest.mark.parametrize('text,people', [('Where should Bela invest ₹10000?', 'other'), ('Where should Invented Bela invest ₹10000?', 'other'), ('Where should my son invest ₹10000?', 'guard.other_person'),
+                                         ('Where should Rahul invest ₹10000?', 'guard.other_person'), ('Where should we invest ₹10000?', 'all')])
+def test_advice_is_for_the_person_named(lane, adviser, text, people):
+    turn = ask(lane, text=text)
+    if people.startswith('guard.'):
+        assert turn.blocks[0].text == say(people, 'en')
+    else:
+        assert adviser == [([lane.other.id] if people == 'other' else [lane.member.id, lane.other.id], Decimal('10000'))]
+
+
+def test_the_person_is_kept_while_the_amount_is_asked(lane, adviser):
+    first = ask(lane, text='Which fund should Bela buy?')
+    ask(lane, thread_id=first.thread_id, text='10,000')
+    assert adviser == [([lane.other.id], Decimal('10000'))]
+
+
+def test_the_lists_buttons_carry_their_category(lane, monkeypatch):
+    from app.services.mira import advise
+    seen = []
+    def listed(ctx, category, by):
+        seen.append((category, by))
+        return advise.Advice([advise._sentence('list')], options=({'label': 'ELSS: lowest cost', 'kind': 'sort', 'key': ['elss', 'cost']},))
+    monkeypatch.setattr(advise, 'sort_request', lambda ctx, text: ('elss', None) if text.startswith('top') else None)
+    monkeypatch.setattr(advise, 'sorted_answer', listed)
+    first = ask(lane, text='top tax saving funds')
+    ask(lane, thread_id=first.thread_id, text='ELSS: lowest cost', source='button')
+    assert seen == [('elss', None), ('elss', 'cost')] and not lane.calls
+
+
+def test_advice_as_a_reply_is_still_advice(lane, monkeypatch):
+    _checker_says(lane, monkeypatch, 'explore.similar')
+    first = ask(lane, text='anything alike')
+    assert first.blocks[0].text == say('ask.which_fund', 'en')
+    assert ask(lane, thread_id=first.thread_id, text='sell Nova').blocks[0].text == say('guard.no_advice', 'en')
+    again = ask(lane, text='anything alike')
+    assert ask(lane, thread_id=again.thread_id, text='Show my SIPs') and lane.calls[0][0] == 'sips.list'

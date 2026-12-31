@@ -188,3 +188,20 @@ def test_rejected_model_output_is_recorded_without_question_text(monkeypatch):
     result = module.understand(context(), turn('Nila has ₹47,55,900'), Slots(), classifier=Classifier())
     assert result.route == 'asked'
     assert calls == [('mira', 'classifier_invalid', 'understand', 'Classifier returned an unsupported choice')]
+
+
+def test_every_registered_example_keeps_its_own_answer():
+    from app.services.mira.registry import all_skills
+    from app.services.mira.patterns import matching_keys
+    from app.services.mira.understand import everyday_form
+    wrong = [text for entry in all_skills() for _, text in entry.examples if list(matching_keys(everyday_form(text))) != [entry.key]]
+    assert wrong == []
+
+
+@pytest.mark.parametrize('text,key', [('allocation', 'portfolio.allocation'), ('the allocation of Asha', 'portfolio.allocation'),
+                                      ('Show my sector allocation', None), ('What is the risk of losing my job?', None)])
+def test_only_a_bare_word_is_completed(text, key):
+    from app.services.mira.patterns import match_pattern
+    from app.services.mira.understand import everyday_form
+    found = match_pattern(everyday_form(text))
+    assert found == key if key else found not in ('portfolio.allocation', 'fund.risk')

@@ -195,14 +195,25 @@ def test_classifier_receives_nested_page_name_without_route_ids(clients, page, e
 @pytest.mark.parametrize('text', ['मेरा पोर्टफोलियो क्यों गिरा', 'Is my money safe to take out now?', 'mera paisa surakshit hai'])
 def test_multilingual_question_survives_boundary(clients, text):
     _, _, prompt, _, _, _, _, _ = clients
-    assert prompt.request(text)['text'] == text.casefold().rstrip('?')
+    assert prompt.request(text)['text'] == text      # as people write it: the checker was trained like that
 
 
-def test_too_few_known_words_never_calls_clients(clients):
+def test_one_word_never_calls_clients(clients):
     checker, model, _, file, sha, http, requests, _ = clients
-    assert checker.CheckerClient(http=http).top3('unknownx value') is None
-    assert model.ModelClient(http=http, model_file=file, approved_sha=sha).pick('unknownx value', ['portfolio.total_value']) is None
+    assert checker.CheckerClient(http=http).top3('unknownx') is None
+    assert model.ModelClient(http=http, model_file=file, approved_sha=sha).pick('unknownx', ['portfolio.total_value']) is None
     assert not requests
+
+
+def test_question_keeps_its_words_but_no_digit(clients):
+    _, _, prompt, _, _, _, _, _ = clients
+    sent = prompt.request('Why did Nova Technology fall 7.5% after ₹1,23,456 on 12 Dec? Ask\nAsha', names=('Asha Rao',))['text']
+    assert sent == 'Why did Nova Technology fall 0.0% after ₹0,00,000 on 00 Dec? Ask'
+
+
+def test_hindi_full_stop_does_not_hide_a_name(clients):
+    _, _, prompt, _, _, _, _, _ = clients
+    assert 'सुमन' not in prompt.request('यह पैसा किसका है, सुमन।', names=('सुमन देवी',))['text']
 
 
 def test_prompt_is_short_and_shared_prefix_is_warmed(clients, monkeypatch):
@@ -272,6 +283,7 @@ def test_digest_preparation_is_outside_classification_deadline(clients, monkeypa
         def scalars(self, *args): return [sha]
     monkeypatch.setattr(prompt, 'SessionLocal', DB)
     class Checker:
+        outcome = None
         def __init__(self, **kwargs): self.deadline = kwargs['deadline']
         def top3(self, text):
             assert self.deadline == clock[0] + 6
@@ -307,8 +319,8 @@ def test_hindi_name_removal_keeps_other_complete_words(clients):
     assert prompt.request('मेरा निवेश सुरक्षित है', names=('सुमन',))['text'] == 'मेरा निवेश सुरक्षित है'
 
 
-@pytest.mark.parametrize('text,private', [('दो लाख निवेश का हिसाब', ('दो', 'लाख')),
-                                         ('do lakh portfolio value', ('do', 'lakh')),
+@pytest.mark.parametrize('text,private', [('दो लाख निवेश का हिसाब', ('दो',)),
+                                         ('do lakh portfolio value', ('do',)),
                                          ('last twelve months portfolio value', ('twelve',))])
 def test_spelled_numbers_never_leave_question(clients, text, private):
     _, _, prompt, _, _, _, _, _ = clients
@@ -316,13 +328,23 @@ def test_spelled_numbers_never_leave_question(clients, text, private):
     assert not set(private) & set(sent)
 
 
-def test_full_menu_prompt_stays_below_limit_and_vocabulary_is_trilingual(clients):
+def test_full_menu_prompt_stays_below_limit(clients):
     _, _, prompt, _, _, _, _, _ = clients
     from app.services.mira.registry import all_skills
-    assert len(prompt.ORDINARY_WORDS) >= 300
-    assert {'safe', 'surakshit', 'सुरक्षित'} <= prompt.ORDINARY_WORDS
     data = prompt.request(('portfolio value ' * 34)[:500])
     assert len(prompt.pick_prompt(data, [s.key for s in all_skills()[:26]])) < 12000
+
+
+@pytest.mark.parametrize('body,expected', [({'top3': [['portfolio.total_value', .02]], 'outcome': ['advice', .97]}, ('advice', .97)),
+                                           ({'top3': [['portfolio.total_value', .02]], 'outcome': 'advice'}, None),
+                                           ({'top3': [['portfolio.total_value', .02]]}, None)])
+def test_checker_hands_on_its_other_answer(clients, body, expected):
+    import httpx
+    checker, *_ = clients
+    with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=body))) as http:
+        client = checker.CheckerClient(http=http)
+        assert client.top3('Should I buy gold now') == [('portfolio.total_value', .02)]
+        assert client.outcome == expected
 
 
 def test_another_worker_file_change_invalidates_existing_clients(clients):

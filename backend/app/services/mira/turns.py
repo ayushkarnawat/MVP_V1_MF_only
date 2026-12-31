@@ -1,6 +1,7 @@
 """Question orchestration. Each worker owns its sessions; no model owns a connection."""
 import asyncio
 import calendar
+import json
 import re
 import threading
 from dataclasses import asdict, replace
@@ -24,6 +25,9 @@ from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.import_.crypto import encrypt_bytes
 from app.services.mira import guards, memory, threads, where
+from app.services.mira import advise as advice_answers
+from app.services.mira.advice_rules import is_advice
+from app.services.mira.asked_inputs import completes, read_inputs
 from app.services.mira.compose import compose
 from app.services.mira.errors import MiraError
 from app.services.mira.dates import today_ist
@@ -35,13 +39,17 @@ from app.services.mira.limits import check_length, end_turn, take_turn
 from app.services.mira.patterns import match_pattern
 from app.services.mira.receipts import save_receipt
 from app.services.mira.registry import all_skills
-from app.services.mira.resolve import Period, Slots, read_amounts, read_people, read_periods
+from app.services.mira.resolve import Period, Slots, read_amounts, read_periods
 from app.services.mira.run import run_plan
 from app.services.mira.schemas import (ActionBlock, Ask, FigureBlock, Next, NextBlock, Open,
                                       ReceiptAction, SentenceBlock, Turn, TurnIn)
 from app.services.mira.skills.base import SkillContext
-from app.services.mira.skill_prompt import classify
+from app.services.mira.skills.shared import period_words
+from app.services.mira.model_client import ModelClient
+from app.services.mira.skill_prompt import approved_model, classify
 from app.services.mira.status import load_status
+from app.services.mira.talk.converse import QUICK_SECONDS, needs_words, own_words, without_words
+from app.services.mira.talk.facts import answer_sheet, sheet_for
 from app.services.mira.templates import say, sentences
 from app.services.mira.understand import Understood, _language, understand
 from app.services.mira.verify import verify
@@ -166,7 +174,7 @@ def _validate_page(ctx, body):
         raise MiraError('not_found', body.language) from None
 
 
-def _params(entry, slots, sliders, today=None):
+def _params(entry, slots, sliders, today=None, inputs=None):
     values = {'member_id': slots.member_id, 'scheme_id': slots.fund_id, 'fund_id': slots.fund_id, 'fund': slots.fund_id,
               'amount': slots.amount}
     if slots.period:
@@ -175,6 +183,7 @@ def _params(entry, slots, sliders, today=None):
     # Sliders change calculator inputs, never the person, fund or period already chosen.
     selected = {'member_id', 'scheme_id', 'fund_id', 'fund', 'period', 'start', 'end'}
     values.update({key: value for key, value in (sliders or {}).items() if key not in selected})
+    values.update(inputs or {})
     return {k: v for k, v in values.items() if k in entry.inputs.model_fields and v is not None}
 
 
@@ -228,6 +237,31 @@ def _checked(ctx, understood, results):
     return blocks
 
 
+def _period_note(entry, period, results, text, today, language):
+    """Say it when the figures below are not for the period the person asked about."""
+    if period is None:
+        return None
+    fields = entry.inputs.model_fields
+    if 'period' not in fields:
+        numbers = any(f.unit not in ('text', 'date') for r in results for f in r.figures)
+        asked = numbers and not {'start', 'end'} & fields.keys() and read_periods(text, today)
+        return say('period.not_here', language) if asked else None
+    if period_for(entry, period, today) is not None:
+        return None
+    shown = next((f.period for r in results for f in r.figures if f.period), None) or fields['period'].default
+    if not isinstance(shown, str):
+        return say('period.not_here', language)
+    try:
+        shown = period_words(shown, language)
+    except (ValueError, IndexError):
+        pass                              # "2025-26" is already how people write a tax year
+    return say('period.other', language, period=shown)
+
+
+def _plain(value):
+    return value if value is None or isinstance(value, (str, list)) else str(value)
+
+
 def _pending(understood):
     if not understood.ask:
         return None
@@ -243,11 +277,13 @@ def _reply_to_ask(ctx, body, slots, pending):
         return None
     text = body.text.strip()
     language = _language(text, body.language)
-    choice = next((o for o in pending.get('options', []) if o['label'] == text), None)
+    said = text.rstrip(' .?!।')
+    year = re.sub(r'^in\s+|\s+(?:mein|me|में)$', '', said, flags=re.I)
+    choice = next((o for o in pending.get('options', []) if o['label'] in (text, said)), None)
     if choice is None and pending['key'] == 'ask.which_person':
         matches = [o for o in pending.get('options', []) if o['kind'] == 'person' and (
-            text.casefold() in {o['label'].casefold(), *o['label'].casefold().split()} or
-            any(text.casefold() == alias.casefold() and str(member) == o['key']
+            said.casefold() in {o['label'].casefold(), *o['label'].casefold().split()} or
+            any(said.casefold() == alias.casefold() and str(member) == o['key']
                 for alias, member in ctx.memories.items()))]
         if len(matches) == 1:
             choice = matches[0]
@@ -266,6 +302,12 @@ def _reply_to_ask(ctx, body, slots, pending):
                 except (ValueError, HTTPException):
                     raise MiraError('not_found', language) from None
                 slots = replace(slots, member_id=UUID(value))
+        elif kind == 'sort':
+            return Understood('button', advice_answers.SORT, slots, language=language, question=text, inputs={'sort': value})
+        elif kind == 'said':
+            return Understood('button', advice_answers.SAID, slots, language=language, question=text, inputs={'rows': value})
+        elif kind == 'input':             # the thread is ours: what the button stands for was written by read_inputs
+            return Understood('button', slots.skill_key, slots, language=language, question=text, inputs=json.loads(value) if isinstance(value, str) else value)
         elif kind == 'fund':
             if ctx.db.get(Scheme, UUID(value)) is None:
                 raise MiraError('not_found', language)
@@ -275,19 +317,23 @@ def _reply_to_ask(ctx, body, slots, pending):
             if len(periods) != 1:
                 return None
             slots = replace(slots, period=periods[0])
-    elif pending['key'] == 'ask.amount_unit' and re.fullmatch(
-            r'[₹\s]*[\d०-९,.]+\s*(?:k|cr|l|lac|lacs|lakhs?|crores?|thousand|rupees|लाख|करोड़|हजार|रुपये)?', text, re.I):
-        amounts = read_amounts(text)
+    elif pending['key'] in ('ask.amount_unit', 'ask.how_much') and re.fullmatch(
+            r'[₹\s]*[\d०-९,.]+\s*(?:k|cr|l|lac|lacs|lakhs?|crores?|thousand|लाख|करोड़|हजार|हज़ार)?\s*(?:rupees|rs|रुपये|रुपए)?', said, re.I):
+        amounts = read_amounts(said) or read_amounts('₹' + said.lstrip('₹ '))      # "10,000" answers "how much?"
         if len(amounts) != 1:
             return None
         slots = replace(slots, amount=amounts[0].value)
     elif pending['key'] == 'ask.year' and re.fullmatch(
-            r'(?:\d{4}|(?:FY\s*)?\d{4}-\d{2}|(?:last|this) year|pichhle? saal|पिछले साल)', text, re.I):
-        value = f'FY {text}-{str(int(text) + 1)[2:]}' if re.fullmatch(r'\d{4}', text) else text
+            r'(?:\d{4}|(?:FY\s*)?\d{4}-\d{2}|(?:last|this) year|pichhle? saal|पिछले साल)', year, re.I):
+        value = f'FY {year}-{str(int(year) + 1)[2:]}' if re.fullmatch(r'\d{4}', year) else year
         periods = read_periods(value, ctx.today)
         if len(periods) != 1:
             return None
         slots = replace(slots, period=periods[0])
+    elif pending['key'] in ('ask.which_fund', 'ask.which_funds', 'ask.which_company', 'ask.which_category', 'ask.which_term',
+                            'ask.which_paper') and slots.skill_key and completes(said) and (
+                                slots.skill_key in advice_answers.KEYS or not is_advice(said)):
+        slots = replace(slots, fund_id=None)      # read_inputs looks the words up and asks again when it finds nothing
     else:
         return None
     return Understood('button', slots.skill_key, slots, language=language, question=text)
@@ -331,7 +377,53 @@ def save_turn(db, user, body, turn, skill_results=(), slots=None, *, offer_memor
     db.flush()
 
 
+# Packs whose approved sentence may give way to Mira's own words. Tax, reasons and lists keep theirs: they carry a caution.
+_SPOKEN_PACKS = {'portfolio', 'fund', 'sips', 'overlap', 'costs', 'assets'}
+
+
+def _writer(db, user_id, page):
+    on, approved = approved_model(db, user_id)
+    return ModelClient(enabled=True, approved_sha=approved, page=page.route) if on and approved else None
+
+
+def _own_words(db, user, ctx, body, understood, results, blocks, on_step):
+    """The answer with Mira's own checked words, or None: then the approved sentences stand."""
+    if body.source == 'button':
+        return None
+    entry = next((s for s in all_skills() if s.key == understood.skill_key), None)
+    shown = [b for b in blocks if b.type in ('figure', 'rows', 'chart')]
+    unsure = say('error.figure_check', understood.language)
+    if entry and (entry.pack not in _SPOKEN_PACKS or entry.key == 'portfolio.second_you' or not shown
+                  or any(getattr(b, 'text', None) == unsure for b in blocks)):
+        return None
+    writer = _writer(db, user.id, body.page)
+    if writer is None:
+        return None
+    member_id, language = understood.slots.member_id, understood.language
+    try:
+        sheet = sheet_for(db, user)
+        if not entry and not needs_words(body.text, sheet):
+            return None
+        sheet, figures = answer_sheet(db, user, sheet, results, member_id, language)
+        if entry and not figures:
+            return None
+        lead, words = own_words(ctx, body.text, sheet, language, member_id, on_step, writer=writer, release=db.rollback,
+                                must=figures, seconds=QUICK_SECONDS)
+    except Exception as error:      # talk is an extra: the checked answer is there without it
+        db.rollback()
+        record_degraded('mira', 'talk_failed', 'turns', type(error).__name__)
+        return None
+    if words is not None and not guards.guard_blocks([words]):
+        record_degraded('mira', 'guard', 'turns', 'guard')
+        words = None
+    if words is None:
+        return [*lead, *blocks] if entry else without_words(lead, sheet, body.text, language)
+    facts = sorted((b for b in blocks if b.type not in ('sentence', 'next')), key=lambda b: b.type == 'missing')
+    return [*facts, *lead, words, *(b for b in blocks if b.type == 'next')]
+
+
 def _claim(user_id, body):
+    body = body.model_copy(update={'language': _language(body.text, body.language)})
     with SessionLocal() as db:
         user = db.get(User, user_id)
         if user is None:
@@ -341,9 +433,11 @@ def _claim(user_id, body):
             raise MiraError('not_enabled', body.language)
         if not status.consent['mira']:
             raise MiraError('consent_needed', body.language)
-        check_length(body.text, body.language, db)
-        safe = guards.distress(body.text) or guards.pressure(body.text)
-        until = None if safe else take_turn(db, user, datetime.now(timezone.utc), body.language)
+        # A cry for help is answered however long it is, and never counted.
+        until = None
+        if not guards.distress(body.text) and not guards.pressure(body.text):
+            check_length(body.text, body.language, db)
+            until = take_turn(db, user, datetime.now(timezone.utc), body.language)
         thread_id = str(_owned_thread(db, user, body).id)
         db.commit()
         return until, thread_id
@@ -419,19 +513,34 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         # The claim already saved the thread. These are reads, safe to roll back
         # when understand closes its connection at the classifier boundary.
         slots = _slots(thread.slots)
-        if any(c.kind == 'person' and c.key == 'family' for c in body.chips or []):
-            slots = replace(slots, member_id=None)
         user_id, member_ids, member_label = user.id, ctx.member_ids, ctx.member_label
         understood = _reply_to_ask(ctx, body, slots, (thread.slots or {}).get('ask'))
-        if understood is None:
+        replied = understood is not None      # the words of a reply or a button are no new question
+        family = any(c.kind == 'person' and c.key == 'family' for c in body.chips or [])
+        # A year or an amount completes the question about one person; a newly chosen question starts with everybody.
+        if replied and family and understood.slots.skill_key != slots.skill_key:
+            understood = replace(understood, slots=replace(understood.slots, member_id=None))
+        if not replied:
+            if family:
+                slots = replace(slots, member_id=None)
             if (thread.slots or {}).get('ask') and not re.match(r'\s*(?:and|aur|और)\b', body.text, re.I):
                 slots = replace(slots, skill_key=None)
             understood = _choices(understand(ctx, body, slots), body)
+        asks_advice = understood.wants_advice or understood.skill_key in advice_answers.KEYS
+        # Explore's own order is a fact, so "best large cap funds" gets the list and no pick.
+        listed = (understood.inputs['sort'] if understood.skill_key == advice_answers.SORT else
+                  None if replied else advice_answers.sort_request(ctx, body.text))
+        whom = None if replied else advice_answers.asked_person(ctx, body.text)
+        around = not replied and advice_answers.looks_around(body.text) and not understood.skill_key
         names = tuple(m.name for m in ctx.members)
         db.close()
-        if understood.ask and not understood.options and understood.ask.text == say('ask.which', understood.language):
-            understood = classify(user_id, body.text, body.page.route, slots=understood.slots,
-                                  language=understood.language, names=names)
+        unknown = understood.ask and not understood.options and understood.ask.text == say('ask.which', understood.language)
+        if not replied and not listed and not around and (unknown or understood.guessed):
+            better = classify(user_id, body.text, body.page.route, slots=understood.slots,
+                              language=understood.language, names=names)
+            # A named fund without a known question still gets its facts when the checker is not sure either.
+            if unknown or better.skill_key or better.wants_advice or better.sentence:
+                understood = replace(better, question=understood.question)
         if cancelled.is_set():
             return turn
         turn.language, turn.route = understood.language, 'button' if body.source == 'button' else understood.route
@@ -440,7 +549,45 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         user = db.get(User, user_id)
         ctx = SkillContext(db, user, member_ids, member_label, today_ist(), turn.language)
         results, executions = [], []
-        has_data = True if understood.out_of_domain or understood.wants_advice else bool(
+        advice = None
+        if listed:
+            advice = advice_answers.sorted_answer(ctx, *listed)
+        elif around or asks_advice or understood.wants_advice:
+            if understood.skill_key == advice_answers.SAID:
+                advice = advice_answers.Advice(advice_answers.said_rows(understood.inputs['rows']), test_version=True)
+            else:
+                scope = next((c.key for c in body.chips or [] if c.kind == 'person' and c.key != 'family'), body.page.member_id)
+                if any(c.kind == 'person' and c.key == 'family' for c in body.chips or []):
+                    scope = None
+                scope = understood.slots.member_id if replied else whom or scope      # a name in the question wins
+                if scope and not str(scope).startswith('guard.'):
+                    person = db.get(HouseholdMember, UUID(str(scope)))
+                    ctx = replace(ctx, member_ids=[person.id], member_label=person.name)
+                    understood = replace(understood, slots=replace(understood.slots, member_id=person.id))
+                elif not replied:
+                    understood = replace(understood, slots=replace(understood.slots, member_id=None))
+                keep = understood.skill_key if understood.skill_key in advice_answers.KEYS else None
+                advice = advice_answers.advise(ctx, body.text, body.page, understood.slots, keep=keep, inputs=understood.inputs)
+                if advice and whom in ('guard.other_person', 'guard.child'):
+                    db.rollback()             # a pick that nobody sees is not kept
+                    user = db.get(User, user_id)
+                    advice = advice_answers.Advice([_sentence(whom, turn.language)])
+            if advice is None and (around or not understood.wants_advice):
+                understood = replace(understood, wants_advice=True, ask=None, skill_key=None)
+        if advice:
+            turn.route = 'button' if body.source == 'button' else 'asked' if advice.ask else 'advice_rule' if not listed else 'pattern'
+            turn.blocks = advice.blocks
+            if not guards.guard_blocks(turn.blocks):
+                record_degraded('mira', 'guard', 'turns', 'guard')
+                turn.blocks = [block for block in turn.blocks if guards.guard_blocks([block])]
+            turn.test_version = advice.test_version
+            if advice.ask and advice.options:
+                turn.blocks.append(_buttons([Next(label=o['label'], do=Ask(kind='ask', text=o['label'])) for o in advice.options]))
+            pending = {'key': advice.ask or 'suggest', 'options': list(advice.options)} if advice.ask or advice.options else None
+            save_turn(db, user, body, turn, slots=replace(understood.slots, skill_key=advice.keep, amount=None, fund_id=advice.fund), pending=pending)
+            _finish(db, user, until, cancelled, finished)
+            return turn
+        has_data = True if understood.out_of_domain or understood.wants_advice or understood.sentence else bool(
             db.scalar(select(Folio.id).where(Folio.household_member_id.in_(member_ids)).limit(1)) or
             db.scalar(select(Asset.id).where(Asset.user_id == user_id, Asset.status == 'active').limit(1)))
         if not has_data:
@@ -451,16 +598,31 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             if understood.options:
                 turn.blocks.append(_buttons([Next(label=o.label, do=Ask(kind='ask', text=o.label)) for o in understood.options]))
             elif understood.ask.text == say('ask.which', turn.language):
-                turn.blocks = _examples(body.page, turn.language)
+                turn.blocks = (None if replied else _own_words(db, user, ctx, body, understood, [], [], on_step)) or _examples(body.page, turn.language)
+        elif understood.sentence:         # approved words with their own numbers, such as a helpline
+            turn.blocks = [_sentence(understood.sentence, turn.language)]
         elif understood.out_of_domain or understood.wants_advice:
             turn.blocks = _checked(ctx, understood, [])
         elif understood.skill_key:
             scoped = [understood.slots.member_id] if understood.slots.member_id else member_ids
             entry = next((s for s in all_skills() if s.key == understood.skill_key), None)
+            asked = read_inputs(ctx, entry, body.text, body.page, understood.slots) if entry and not understood.inputs else None
+            if asked and asked.ask:
+                understood = replace(understood, ask=Ask(kind='ask', text=say(asked.ask, turn.language)))
+                turn.route, turn.blocks = 'asked', [_sentence(asked.ask, turn.language)]
+                pending = {'key': asked.ask, 'options': [{'key': json.dumps({k: _plain(v) for k, v in values.items()}), 'label': label, 'kind': 'input'}
+                                                         for values, label in asked.options]}
+                if asked.options:
+                    turn.blocks.append(_buttons([Next(label=label, do=Ask(kind='ask', text=label)) for _, label in asked.options]))
+                elif asked.ask == 'ask.which':
+                    turn.blocks = _examples(body.page, turn.language)
+                save_turn(db, user, body, turn, slots=understood.slots, pending=pending)
+                _finish(db, user, until, cancelled, finished)
+                return turn
             if entry:
                 step = 'sips' if entry.pack == 'sips' else 'tax' if entry.pack == 'tax' else 'fund' if entry.pack == 'fund' else 'notes' if entry.pack == 'journal' else 'vault' if entry.pack == 'vault' else 'portfolio'
                 on_step(say('step.reading_' + step, turn.language))
-                params = _params(entry, understood.slots, body.sliders, ctx.today)
+                params = _params(entry, understood.slots, body.sliders, ctx.today, understood.inputs or asked.values)
                 try:
                     results = run_plan(ctx, [(entry.key, params)])
                 except MiraError as error:
@@ -474,6 +636,8 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                 executions = [(entry.key, r) for r in results]
                 on_step(say('step.checking', turn.language))
                 turn.blocks = _checked(ctx, understood, results)
+                if not replied:
+                    turn.blocks = _own_words(db, user, ctx, body, understood, results, turn.blocks, on_step) or turn.blocks
                 turn.highlight = next((r.card for r in results if r.card), None)
             if not results or not any(r.figures or r.rows or r.missing for r in results):
                 turn.blocks = _examples(body.page, turn.language)
@@ -482,15 +646,14 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                                    ImportStatus.REQUESTING_CAS, ImportStatus.UPLOAD_STARTED])).limit(1))
             if importing:
                 turn.blocks.insert(0, _sentence('state.importing', turn.language))
-            if entry and understood.slots.period and 'period' in entry.inputs.model_fields and period_for(entry, understood.slots.period, ctx.today) is None:
-                default = entry.inputs.model_fields['period'].default
-                shown = next((f.period for r in results for f in r.figures if f.period), None) or default or ctx.today.strftime('%Y-%m')
-                text = say('period.other', turn.language, period=shown)
-                turn.blocks.insert(0, SentenceBlock(type='sentence', text=text, plain=text))
+            note = _period_note(entry, understood.slots.period, results, body.text, ctx.today, turn.language) if entry else None
+            if note:
+                turn.blocks.insert(0, SentenceBlock(type='sentence', text=note, plain=note))
         else:
             turn.blocks = _examples(body.page, turn.language)
         if not cancelled.is_set():
-            save_turn(db, user, body, turn, executions, understood.slots, pending=_pending(understood))
+            save_turn(db, user, body, turn, executions, understood.slots, pending=_pending(understood),
+                      offer_memory=understood.sentence != 'guard.distress')
             _finish(db, user, until, cancelled, finished)
         return turn
 

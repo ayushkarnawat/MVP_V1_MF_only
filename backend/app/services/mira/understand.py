@@ -38,6 +38,9 @@ class Understood:
     question: str = ''
     pressure: bool = False
     options: tuple[Option, ...] = ()
+    guessed: bool = False            # a fund is named, but no pattern knows the question: the checker may know better
+    inputs: dict | None = None       # what a pressed option stands for
+    sentence: str | None = None      # the key of an approved line that is the whole answer
 
 
 def _language(text: str, fallback: Lang) -> Lang:
@@ -53,11 +56,21 @@ def _language(text: str, fallback: Lang) -> Lang:
     return 'hi' if hindi else fallback
 
 
+_WORD_BEFORE = r"^\s*(?:(?:show|tell me|what is|what's)\s+)?(?:(?:me|the|my|our|mera|meri)\s+)*"
+
+
+def everyday_form(text: str) -> str:
+    """Complete a bare "allocation" or "risk of ..." only when no pattern knows the question as it stands."""
+    if matching_keys(text):
+        return text
+    text = re.sub('(' + _WORD_BEFORE + r')allocation\b', r'\1portfolio allocation', text, flags=re.I)
+    return re.sub(r'^\s*(?:the\s+)?risk of\b', 'fund risk of', text, flags=re.I)
+
+
 def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | None = None) -> Understood:
     text = redact(turn_in.text)
     language = _language(text, turn_in.language)
-    pattern_text = re.sub(r'(?<!portfolio )\ballocation\b', 'portfolio allocation', text, flags=re.I)
-    pattern_text = re.sub(r'\brisk of\b', 'fund risk of', pattern_text, flags=re.I)
+    pattern_text = everyday_form(text)
     current_key = match_pattern(pattern_text)
     if current_key:
         slots = replace(slots, skill_key=current_key,
@@ -139,6 +152,11 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
         if person.name.split()[0].casefold() in _ALSO_WORDS:
             match_text = re.sub(r'(?<!\w)' + re.escape(person.name.split()[0]) + r"(?:['’]s)?(?!\w)", ' ', match_text, flags=re.I)
     keys = matching_keys(' '.join(match_text.split()))
+    if not people and not set(keys) - {'explore.compare', 'overlap.two_funds', 'fund.facts'}:
+        from app.services.mira.asked_inputs import pair_skill
+        pair = pair_skill(text)
+        if pair:
+            return result('pattern', pair)
     if len(keys) > 1:
         slots = replace(slots, skill_key=None)
         return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.which'][language][0]))
@@ -149,7 +167,7 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
         if number:
             slots = replace(slots, amount=None)
             return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.amount_unit'][language][0].format(number=number)))
-    followup_fund = False
+    followup_fund = guessed = False
     fund_skill = (key or slots.skill_key or '').startswith('fund.')
     followup = bool(slots.fund_id and not key and not people and not facts.periods and not facts.amounts
                     and re.match(r'\s*(?:and|aur)\b', text, re.I))
@@ -170,16 +188,18 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
             followup_fund = True
             if not key and not followup:
                 key = 'fund.returns' if re.search(r'(?<!\w)(?:returns?|रिटर्न)(?!\w)', text, re.I) else 'fund.facts'
-                fund_skill = True
+                fund_skill = guessed = True
         elif (named and (fund_skill or followup or _NON_PEOPLE.search(query_text) or (fund and fund.kind == 'choose'))) or (fund_skill and not slots.fund_id and not turn_in.page.scheme_id):
-            return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.which_fund'][language][0]),
+            if not key and not fund_skill:
+                slots, guessed = replace(slots, fund_id=None), True
+            return result('asked', guessed=guessed, ask=Ask(kind='ask', text=TEXTS['ask.which_fund'][language][0]),
                           options=tuple(Option(key=o.key, label=o.label) for o in fund.options) if fund else ())
     if key and not fund_skill and not followup_fund and not fund_chips:
         slots = replace(slots, fund_id=None)
     if turn_in.page.scheme_id and not slots.fund_id and (fund_skill or not key):
         slots = replace(slots, fund_id=turn_in.page.scheme_id)
     if key:
-        return result('pattern', key)
+        return result('pattern', key, guessed=guessed)
     if (people or facts.periods or followup_fund) and slots.skill_key:
         return result('pattern', slots.skill_key)
     if re.search(r'weather|football|recipe|मौसम|खाना बनाने', text, re.I):

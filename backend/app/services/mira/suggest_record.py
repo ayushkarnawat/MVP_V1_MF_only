@@ -75,6 +75,7 @@ class Suggestion:
     rule_version: str
     note: QuoteBlock | None
     blocks: tuple[Block, ...]
+    row_id: UUID | None = None      # the saved row of the chosen pick, for "Makes sense" and "Does not"
 
 
 def is_fresh_ter_date(ter_date: date | None, today: date) -> bool:

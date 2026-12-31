@@ -11,7 +11,7 @@ _DECISION = re.compile(fold(
     r'is (?:it|this|keeping this) (?:a )?(?:good|wise|better|safe)|good (?:time|idea|fund)|'
     r'better than(?!.{0,30}\b(?:nifty|sensex|index|benchmark|market|fd|fixed deposit|inflation|last)\b)|better (?:to|for me|for us|option|choice|idea|if i|off)|(?:which|what)\b.{0,60}\b(?:is|are|would be|will be) (?:the )?better|'
     r'which\b.{0,80}\b(?:choose|pick|buy)|recommend|what to do|'
-    r'is it time to|(?:i|we) should|suggest\w*|worth (?:continuing|keeping|holding)|chahiye|'
+    r'\btop\b.{0,40}\bto (?:buy|invest)\b|where (?:should|do|can|could) .{1,30}\b(?:go|invest|put)\b|invest\b.{0,40}\b(?:which|what) funds?\b|is it time to|(?:i|we) should|suggest\w*|worth (?:continuing|keeping|holding)|chahiye|'
     r'(?:bech|nikal|nikaal|kharid|daal|rok|ruk|kar|rakh|le|chalne|badha|laga)\w* (?:du|doon|dun|doo|lu|lun|loon)|'
     r'(?:lagana|rakhna|bechna|lena|nikalna|kharidna|daalna|karna) (?:sahi|theek|thik|ac+hh?a)|(?:rakhte|bechte|kharidte) ya|ya (?:rakhte|bechte|kharidte)|'
     r'(?:konsa|konsi|kaun ?s[aie])\b.{0,30}\b(?:sahi|lu|lun|loon|chunu|chunun|theek)|(?:sahi|theek|thik) ra?he?g[ai]|'
