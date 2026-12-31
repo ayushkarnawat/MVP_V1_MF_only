@@ -60,7 +60,7 @@ def test_blocks_and_actions_are_discriminated_and_money_stays_text():
     with pytest.raises(ValidationError):
         schemas.Next(label="Open", do={"kind": "open", "href": "/home", "act": "confirm"})
     with pytest.raises(ValidationError):
-        schemas.TurnIn(text="x" * 501, page={"route": "/home", "member_id": None}, language="en", source="typed")
+        schemas.TurnIn(text="x" * 1001, page={"route": "/home", "member_id": None}, language="en", source="typed")
 
 
 def test_turn_sliders_are_bounded_text():

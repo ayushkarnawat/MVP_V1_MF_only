@@ -1,7 +1,8 @@
 """Mira watches: user-defined alerts evaluated via existing skills."""
+import asyncio
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
@@ -15,6 +16,8 @@ from app.models.reference import Scheme
 from app.models.user import HouseholdMember, User
 from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
+from app.services.home.context import load_home_inputs
+from app.services.home.wealth import build_wealth_series
 from app.services.mira.dates import day_ist, today_ist
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day, show
@@ -310,7 +313,8 @@ def patch_item(db: Session, user, item_id: str, *, active: bool | None = None,
             row.active = False
             db.flush()
             raise MiraError('failed', language)
-        if row.repeat is not None and row.next_on <= today:
+        # Only one that was off and is behind: one due today must still go out tonight.
+        if not row.active and row.repeat is not None and row.next_on < today:
             advance_reminder(row, today)
         row.active = True
     elif active is False:
@@ -382,9 +386,9 @@ def evaluate_watch(db: Session, watch: MiraWatch, now: datetime) -> bool:
     if kind == 'fund_value':
         scope = pack_scope(ctx, MemberIn(member_id=watch.member_id))
         fund_id = str((watch.inputs or {}).get('fund', ''))
-        holdings = [h for h in stored_holdings(ctx, scope) if h.scheme_id == fund_id and h.current_value is not None]
+        holdings = [h for h in stored_holdings(ctx, scope) if h.scheme_id == fund_id]
         watch.last_checked_at = now
-        if not holdings:
+        if not holdings or any(h.current_value is None for h in holdings):
             return False
         actual = sum((Decimal(h.current_value) for h in holdings), Decimal('0'))
         unit = 'inr'
@@ -407,10 +411,17 @@ def evaluate_watch(db: Session, watch: MiraWatch, now: datetime) -> bool:
             return False
         actual = Decimal(str(fig.value))
         unit = 'inr'
+    elif kind == 'day_change':
+        # Home's own change over one day, without its benchmark: a missing index must not silence the watch.
+        scope = pack_scope(ctx, MemberIn(member_id=watch.member_id))
+        inputs = asyncio.run(load_home_inputs(db, scope, ctx.today, nav_start=ctx.today - timedelta(days=400)))
+        page = build_wealth_series(db, scope, inputs, today=ctx.today, period='1D')
+        watch.last_checked_at = now
+        if page.change_pct is None or inputs.not_counted:
+            return False
+        actual, unit = abs(Decimal(page.change_pct)), 'pct'
     else:
         params = dict(watch.inputs or {})
-        if kind == 'day_change':
-            params['period'] = '1D'
         if watch.member_id is not None:
             params.setdefault('member_id', str(watch.member_id))
         results = run_plan(ctx, [(watch.skill_key, params)])
@@ -418,14 +429,13 @@ def evaluate_watch(db: Session, watch: MiraWatch, now: datetime) -> bool:
         if not results:
             return False
         fig = _extract_figure(results[0], watch.condition.get('key', ''))
-        if fig is None:
+        # A total without every fund in it is too low: a "below" watch would go off for nothing.
+        if fig is None or kind == 'family_value' and results[0].missing:
             return False
         try:
             actual = Decimal(str(fig.value))
         except (InvalidOperation, ValueError):
             return False
-        if kind == 'day_change':
-            actual = abs(actual)
         unit = fig.unit
 
     op = watch.condition.get('op', 'gt')

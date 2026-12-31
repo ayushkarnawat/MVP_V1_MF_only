@@ -1,15 +1,16 @@
 """Single savings goal simulation across 1,000 lives (B6)."""
 import calendar
-import math
 from datetime import date
 from decimal import Decimal
 
+from app.services.mira.goals import add_months
 from app.services.mira.lives.returns import Months
 from app.services.mira.lives.shape import (
     NUM_LIVES,
     build_prefix,
     draw_blocks,
     drawdown_stats,
+    fall_line,
     make_columns,
     make_slider,
     missing_block,
@@ -150,7 +151,7 @@ def one_save(body: LivesIn, months: Months, seed: int, life: int, *, goal_target
     ok = v >= target
     dd, at = drawdown_stats(path)
     dd_pct = round(-dd * 100)
-    fall_year = today.year + math.ceil(at / 12)
+    fall_year = add_months(today, at).year
     step = 1 if n_months <= 24 else 3
     points = [
         Point(x=str(i), y=str(round(val, 2)))
@@ -161,7 +162,7 @@ def one_save(body: LivesIn, months: Months, seed: int, life: int, *, goal_target
         sentence = say('lives.one.reached', language, life=life + 1, left=short_rupees(v - target, language))
     else:
         sentence = say('lives.one.short', language, life=life + 1, short=short_rupees(target - v, language))
-    tail = text_or_key('lives.one.drawdown', language, pct=dd_pct, year=fall_year)
+    tail = fall_line(dd_pct, fall_year, language)
     return OneLife(
         life=life,
         reached=ok,

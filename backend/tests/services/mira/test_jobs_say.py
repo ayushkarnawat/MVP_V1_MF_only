@@ -5,7 +5,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from types import ModuleType, SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -71,11 +71,11 @@ def test_kal_mummy_ke_liye_10_gram(family):
 def test_future_date_is_asked(family):
     db, user, arjun, _ = family
     ctx = _ctx(db, user, today=date(2026, 12, 30))
-    draft = read_request('add 5 gram gold coin for Arjun tomorrow ₹45,000', ctx)
+    draft = read_request('add 5 gram 22k gold coin for Arjun tomorrow ₹45,000', ctx)
     assert draft is not None
     assert draft['acquired_on'] == (today_ist() + timedelta(days=1)).isoformat() or draft['acquired_on'] == '2026-12-31'
 
-    job = engine.start(db, user, recipe.Source(kind='gold', text='add 5 gram gold coin for Arjun tomorrow ₹45,000'))
+    job = engine.start(db, user, recipe.Source(kind='gold', text='add 5 gram 22k gold coin for Arjun tomorrow ₹45,000'))
     assert job.status == 'needs'
     assert job.needs is not None
     assert job.needs.key == 'acquired_on'
@@ -124,7 +124,7 @@ def test_fields_equal_the_pages_form(family):
     field_keys = {f.key for f in preview.fields}
     assert field_keys.issubset(set(HoldingIn.model_fields.keys()))
 
-    too_long = 'G' * (HoldingIn.model_fields['name'].metadata[0].max_length + 1)
+    too_long = 'G' * (next(m.max_length for m in HoldingIn.model_fields['name'].metadata if hasattr(m, 'max_length')) + 1)
     bad = recipe.for_kind('gold').change_fields(ctx, draft, {'name': too_long, 'purity_code': '24k', 'acquired_on': '2026-12-29'})
     with pytest.raises(MiraError):
         recipe.for_kind('gold').do(ctx, recipe.for_kind('gold').preview(ctx, bad))
@@ -352,7 +352,7 @@ _84_SENTENCES = [
 def test_84_sentences_en_hi_hinglish(family, sentence, expected_kind):
     db, user, arjun, meera = family
     if not db.scalar(select(Scheme.id).limit(1)):
-        db.add(Scheme(name='Dawn Equity Direct Growth', amc_name='Dawn AMC', sebi_category='Flexi Cap', is_active=True))
+        db.add(Scheme(name='Dawn Equity Direct Growth', amc_name='Dawn AMC', sebi_category='Flexi Cap', is_active=True, search_key='dawn equity direct growth'))
         db.commit()
     ctx = _ctx(db, user, memories={'mummy': meera.id}, today=date(2026, 12, 30))
     draft = read_request(sentence, ctx)
@@ -365,7 +365,7 @@ def test_84_sentences_en_hi_hinglish(family, sentence, expected_kind):
 
 def test_watchlist_already_on_list_and_bad_inputs(family):
     db, user, _, _ = family
-    scheme = Scheme(name='Dawn Equity Direct Growth', amc_name='Dawn AMC', sebi_category='Flexi Cap', is_active=True)
+    scheme = Scheme(name='Dawn Equity Direct Growth', amc_name='Dawn AMC', sebi_category='Flexi Cap', is_active=True, search_key='dawn equity direct growth')
     db.add(scheme)
     db.flush()
     db.add(UserWatchlist(user_id=user.id, scheme_id=scheme.id, added_at=datetime.now(timezone.utc), alerts=True))
@@ -424,7 +424,7 @@ def test_member_never_offers_self_or_pan_and_undo_blocks_later_tables(family):
     db.commit()
     blocked_watch = engine.undo_job(db, user, mem_job.id)
     assert blocked_watch.status == 'done'
-    assert 'fund_value' in (blocked_watch.toast or '')
+    assert 'Rohan' in (blocked_watch.toast or '')
 
 
 def test_pan_refused_in_all_actions(family):
@@ -442,7 +442,7 @@ def test_pan_refused_in_all_actions(family):
         with pytest.raises(MiraError) as exc2:
             engine.change(db, user, job.id, {'fields': {field_key: 'abcde1234f'}})
         assert exc2.value.message == TEXTS['say.pan_refused']['en'][0]
-        row = db.get(MiraJob, job.id)
+        row = db.get(MiraJob, UUID(job.id))
         assert row is not None and 'abcde1234f' not in (row.preview_encrypted or '').lower()
         from app.services.mira.jobs import store
         unsealed = store.unseal(row.preview_encrypted) if row.preview_encrypted else {}
@@ -488,7 +488,7 @@ def test_reminder_and_watch_with_standin_modules(family, monkeypatch):
 
 def test_undo_each_kind(family, tmp_path, monkeypatch):
     db, user, arjun, _ = family
-    scheme = Scheme(name='Dawn Equity Direct Growth', amc_name='Dawn AMC', sebi_category='Flexi Cap', is_active=True)
+    scheme = Scheme(name='Dawn Equity Direct Growth', amc_name='Dawn AMC', sebi_category='Flexi Cap', is_active=True, search_key='dawn equity direct growth')
     db.add(scheme)
     db.add(TaxRuleRow(
         tax_class='equity_oriented',
@@ -574,7 +574,16 @@ def test_undo_each_kind(family, tmp_path, monkeypatch):
     assert engine.undo_job(db, user, w_job.id).status == 'undone'
     assert len(removed_w) == 1
 
-    # 9 & 10. report: journal & tax
+
+def test_undo_reports(family, tmp_path, monkeypatch):
+    try:
+        import fcntl  # noqa: F401
+    except ImportError:     # Windows has no file locks; the lock itself is tested on Linux
+        monkeypatch.setitem(sys.modules, 'fcntl', SimpleNamespace(flock=lambda *a: None, lockf=lambda *a: None, LOCK_EX=2, LOCK_SH=1, LOCK_NB=4, LOCK_UN=8))
+    db, user, _, _ = family
+    db.add(TaxRuleRow(tax_class='equity_oriented', tax_year='2025-26', version_no=1, version_label='v1',
+                      effective_from=date(2025, 4, 1), status=TaxRuleStatus.ACTIVE))
+    db.commit()
     from app.config import settings
     import app.services.mira.jobs.report as report_mod
     monkeypatch.setattr(settings, 'export_lock_dir', str(tmp_path))
@@ -588,3 +597,114 @@ def test_undo_each_kind(family, tmp_path, monkeypatch):
     rep_t = engine.start(db, user, recipe.Source(kind='report', text='generate tax report'))
     assert engine.confirm(db, user, rep_t.id).status == 'done'
     assert engine.undo_job(db, user, rep_t.id).status == 'undone'
+
+
+@pytest.fixture
+def funds(family):
+    from app.models.reference import StockMaster
+    db, user, arjun, meera = family
+    db.add(Scheme(name='Dawn Equity Direct Growth', amc_name='Dawn AMC', sebi_category='Flexi Cap', is_active=True, search_key='dawn equity direct growth'))
+    for isin, sector in (('INE000A01011', 'Information Technology'), ('INE000A01012', 'Financial Services'), ('INE000A01013', 'Healthcare')):
+        db.add(StockMaster(isin=isin, name=isin, sector=sector, as_of_date=date(2026, 12, 1), source='test'))
+    db.commit()
+    return db, user, arjun, meera
+
+
+@pytest.mark.parametrize('sentence', [
+    'delete my reminder', 'reminder band karo', 'मेरा रिमाइंडर हटाओ', 'cancel my reminder for LIC',
+    'Dawn Equity ko watchlist se hatao', 'maine sona liya tha kya', 'sona kab liya tha batao',
+    'gold add karne ka tarika batao', 'tax report kab milegi', 'if I add gold will tax change',
+    'I want to add gold later, not now', 'my watchlist', 'I have set a budget for my house', 'stop my LIC reminder',
+])
+def test_sentences_that_are_no_order(funds, sentence):
+    db, user, _, _ = funds
+    assert read_request(sentence, _ctx(db, user, today=date(2026, 12, 30))) is None
+
+
+@pytest.mark.parametrize('sentence,amount', [
+    ('add 5 gram gold coin for Arjun ₹74,999', '74999'), ('add 10 gram gold coin for Arjun ₹1,42,750', '142750'),
+    ('add 1,500 gram gold bar for Arjun ₹1.5 crore', '15000000.0'), ('Arjun ke liye 10 gram sona ₹80,000 jodo', '80000'),
+    ('अर्जुन के लिए 10 ग्राम सोना ₹80,000 जोड़ो', '80000'),
+])
+def test_amounts_are_never_cut_short(funds, sentence, amount):
+    db, user, _, _ = funds
+    draft = read_request(sentence, _ctx(db, user, today=date(2026, 12, 30)))
+    assert Decimal(draft['amount_paid']) == Decimal(amount) and draft['purity_unsure'] is True
+
+
+def test_weight_is_whole_or_asked(funds):
+    db, user, _, _ = funds
+    ctx = _ctx(db, user, today=date(2026, 12, 30))
+    assert Decimal(read_request('add 1,500 gram gold bar for Arjun', ctx)['quantity']) == 1500
+    for sentence in ('add two gold coins of 10 gram each for Arjun', 'add 5 gram and 10 gram gold for Arjun'):
+        assert read_request(sentence, ctx)['quantity'] is None
+
+
+@pytest.mark.parametrize('sentence,kind,value,fund', [
+    ('alert me when Dawn Equity drops 5%', None, None, True),
+    ('jab Dawn Equity 5% gire to alert lagao', None, None, True),
+    ('alert me when my portfolio drops 5%', 'day_change', '5', False),
+    ('alert me when Dawn Equity crosses 2 lakh rupees', 'fund_value', '200000', True),
+    ('alert me when Zzyzx Bluechip crosses 2 lakh', None, None, False),
+    ('tell me when my portfolio crosses 50 lakh', 'family_value', '5000000', False),
+    ('tell me when exit load on Dawn Equity ends', 'exit_load', None, True),
+])
+def test_a_named_fund_never_becomes_the_whole_portfolio(funds, sentence, kind, value, fund):
+    db, user, _, _ = funds
+    draft = read_request(sentence, _ctx(db, user, today=date(2026, 12, 30)))
+    assert draft['watch_kind'] == kind and bool(draft['scheme_id']) is fund
+    assert (Decimal(draft['value']) if draft['value'] else None) == (Decimal(value) if value else None)
+
+
+@pytest.mark.parametrize('sentence,sector', [
+    ('alert me when IT sector share goes above 25%', 'Information Technology'),
+    ('alert me if my banking sector is above 30%', 'Financial Services'),
+    ('alert me when unicorn sector goes above 25%', None),
+])
+def test_sector_is_one_we_know(funds, sentence, sector):
+    db, user, _, _ = funds
+    assert read_request(sentence, _ctx(db, user, today=date(2026, 12, 30)))['sector'] == sector
+
+
+@pytest.mark.parametrize('sentence,repeat,unsure', [
+    ('remind me every 2 weeks to check SIPs', 'none', True), ('remind me every 3 months to check SIPs', 'none', True),
+    ('har do mahine SIP yaad dilana', 'none', True), ('remind me daily to check SIPs', 'none', True),
+    ('har ek mahine SIP yaad dilana', 'monthly', False), ('remind me on every 5th to check SIPs', 'monthly', False),
+])
+def test_repeat_is_read_or_asked(funds, sentence, repeat, unsure):
+    db, user, _, _ = funds
+    ctx = _ctx(db, user, today=date(2026, 12, 30))
+    draft = read_request(sentence, ctx)
+    assert (draft['repeat'], draft['repeat_unsure']) == (repeat, unsure)
+    preview = recipe.for_kind('reminder').preview(ctx, {**draft, 'next_on': '2027-02-01'})
+    assert next(f for f in preview.fields if f.key == 'repeat').unsure is unsure
+
+
+def test_past_reminder_note_and_plain_sentences(funds):
+    db, user, _, _ = funds
+    ctx = _ctx(db, user, today=date(2026, 12, 30))
+    past = read_request('remind me on 5 January 2025 to pay LIC', ctx)
+    assert recipe.for_kind('reminder').preview(ctx, past).needs.key == 'next_on'
+    assert read_request('note: call bank', ctx)['body'] == 'call bank'
+    assert read_request('note: I paid 5000 a month', ctx)['kind'] == 'note'
+    assert read_request('add contact Ramesh, needs my permission to call', ctx)['kind'] == 'contact'
+
+
+def test_undo_when_it_was_deleted_in_settings(funds):
+    from app.models.mira import UserReminder as Reminder
+    db, user, _, _ = funds
+    for text, model in (('remind me on 5 January 2099 to pay LIC', Reminder), ('alert me when my portfolio drops 5%', MiraWatch)):
+        job = engine.start(db, user, recipe.Source(kind='reminder' if model is Reminder else 'watch', text=text))
+        assert engine.confirm(db, user, job.id).status == 'done'
+        db.delete(db.scalar(select(model)))
+        db.commit()
+        assert engine.undo_job(db, user, job.id).status == 'undone'
+
+
+def test_a_watch_that_cannot_work_is_said_before_the_yes(funds):
+    db, user, arjun, _ = funds
+    job = engine.start(db, user, recipe.Source(kind='watch', text='tell me when exit load on Dawn Equity ends'))
+    assert job.needs.key == 'member_id'
+    job = engine.change(db, user, job.id, {'fields': {'member_id': str(arjun.id)}})
+    assert job.status == 'needs' and job.needs.text == TEXTS['job.watch.cannot']['en'][0]
+    assert db.scalar(select(func.count()).select_from(MiraWatch)) == 0

@@ -38,8 +38,8 @@ class WatchlistRecipe:
     kind = 'watchlist'
 
     def read(self, ctx: Context, source: Source) -> Draft:
+        reject_pan(ctx, [source.text, source.rows])
         if source.text:
-            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'watchlist':
                 return parsed
@@ -151,6 +151,7 @@ class WatchlistRecipe:
             put_watchlist(ctx.db, ctx.user.id, sid, alerts=draft.get('alerts'), now=datetime.now(timezone.utc))
         except (HTTPException, ValueError):
             raise MiraError('failed', ctx.language) from None
+        ctx.toast = text_or_key(ctx, 'job.watchlist.added', fund=scheme.name)
         return [StepDone('watchlist', str(sid), None)]
 
     def undo(self, ctx: Context, step: StepDone) -> None:

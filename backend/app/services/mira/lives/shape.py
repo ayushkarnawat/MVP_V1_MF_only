@@ -27,6 +27,12 @@ def seed_for(user_id: UUID | str, mode: str, goal_ids: list[str] | tuple[str, ..
     return int.from_bytes(sha256(raw).digest(), 'big')
 
 
+def fall_line(pct: int, year: int, language: Lang) -> str:
+    if pct <= 0:
+        return text_or_key('lives.one.no_fall', language)
+    return text_or_key('lives.one.drawdown', language, pct=f'{pct}%', year=year)
+
+
 def draw_blocks(values: tuple[float, ...], seed: int, months_needed: int, n_lives: int = NUM_LIVES) -> list[list[float]]:
     """Draw `n_lives` paths of fixed 50-year length from `seed`, then slice to `months_needed`."""
     m = len(values)

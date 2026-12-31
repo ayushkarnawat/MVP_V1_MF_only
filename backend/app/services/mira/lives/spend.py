@@ -1,14 +1,15 @@
 """Retirement / spending simulation across 1,000 lives (B6)."""
-import math
 from datetime import date
 from decimal import Decimal
 
+from app.services.mira.goals import add_months
 from app.services.mira.lives.returns import Months
 from app.services.mira.lives.shape import (
     INFLATION,
     NUM_LIVES,
     draw_blocks,
     drawdown_stats,
+    fall_line,
     make_columns,
     make_slider,
     missing_block,
@@ -109,7 +110,7 @@ def run_spend(body: LivesIn, months: Months, seed: int, *, today: date, language
     def _say_row(item: tuple[int, float, int, float]) -> str:
         _, v, out, _ = item
         if out:
-            yr = today.year + math.ceil(out / 12)
+            yr = add_months(today, out).year
             return say('lives.value.out', language, year=yr)
         return say('lives.value.left', language, amount=short_rupees(v, language))
 
@@ -146,7 +147,7 @@ def one_spend(body: LivesIn, months: Months, seed: int, life: int, *, today: dat
     ok = out == 0
     dd, at = drawdown_stats(path[:len(series) - 1] or path[:1])
     dd_pct = round(-dd * 100)
-    fall_year = today.year + math.ceil(at / 12)
+    fall_year = add_months(today, at).year
 
     step = 3
     points = [
@@ -158,10 +159,10 @@ def one_spend(body: LivesIn, months: Months, seed: int, life: int, *, today: dat
         sentence = say('lives.one.reached', language, life=life + 1, left=short_rupees(v, language))
         big = short_rupees(v, language)
     else:
-        ran_out_year = today.year + math.ceil(out / 12)
+        ran_out_year = add_months(today, out).year
         sentence = say('lives.one.ran_out', language, life=life + 1, year=ran_out_year)
         big = str(ran_out_year)
-    tail = text_or_key('lives.one.drawdown', language, pct=dd_pct, year=fall_year)
+    tail = fall_line(dd_pct, fall_year, language)
     return OneLife(
         life=life,
         reached=ok,

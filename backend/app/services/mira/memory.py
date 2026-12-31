@@ -46,8 +46,22 @@ _ALIAS_RE = re.compile(
     r')',
     re.IGNORECASE,
 )
-_ALIAS_IS_RE = re.compile(r'^\s*([^\s]+)\s+is\s+(.+?)\s*[.।!]?\s*$', re.IGNORECASE)
-_ALIAS_HAI_RE = re.compile(r'^\s*([^\s]+)\s+(.+?)\s+(?:hai|hain|हैं|है)\s*[.।!]?\s*$', re.IGNORECASE)
+# What is offered above must also be understood here, or the person says yes and nothing changes.
+_ALIAS_START_RE = re.compile(r'^\s*(?:call\s+my|my|mera|meri|mere|मेरा|मेरी|मेरे)\s+', re.IGNORECASE)
+_ALIAS_READ = tuple(re.compile(pattern + r'\s*[.।!]?\s*$', re.IGNORECASE) for pattern in (
+    r"^\s*(\S+?)(?:['’]s\s+name)?\s+is\s+(.+?)",
+    r'^\s*(\S+)\s+(?:ka|ki|का|की)\s+(?:naam|नाम)\s+(.+?)(?:\s+(?:hai|hain|हैं|है))?',
+    r'^\s*(\S+)\s+(.+?)\s+(?:hai|hain|हैं|है)',
+))
+_ALIAS_CALL_RE = re.compile(r'^\s*call\s+my\s+(\S+)\s+(.+?)\s*[.।!]?\s*$', re.IGNORECASE)
+
+
+def _read_alias(text: str) -> tuple[str, str] | None:
+    match = _ALIAS_CALL_RE.match(text)
+    if match is None:
+        rest = _ALIAS_START_RE.sub('', text)
+        match = next((m for pattern in _ALIAS_READ if (m := pattern.match(rest))), None)
+    return (match.group(1).casefold(), match.group(2).strip().casefold()) if match else None
 _LIMIT_RE = re.compile(
     r'(?:'
     r'(?:never\s+want|no\s+fund|don\'?t\s+want|keep\s+at\s+least|max(?:imum)?|at\s+most|not\s+more\s+than|above|below|under)\b.*?(?:\d+\s*%|months?|lakh|crore|₹|rs\.?)'
@@ -143,10 +157,12 @@ def person_aliases(db: Session, user) -> dict[str, UUID]:
         return {}
     members = db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user.id)).all()
     by_name: dict[str, list[UUID]] = {}
+    by_first: dict[str, list[UUID]] = {}
     for member in members:
         key = member.name.strip().casefold()
         if key:
             by_name.setdefault(key, []).append(member.id)
+            by_first.setdefault(key.split()[0], []).append(member.id)
 
     rows = db.scalars(
         select(MiraMemory)
@@ -161,12 +177,11 @@ def person_aliases(db: Session, user) -> dict[str, UUID]:
     aliases: dict[str, UUID] = {}
     for row in rows:
         text = decrypt_bytes(row.text_encrypted).decode().strip()
-        match = _ALIAS_IS_RE.match(text) or _ALIAS_HAI_RE.match(text)
-        if not match:
+        read = _read_alias(text)
+        if read is None:
             continue
-        word = match.group(1).strip().casefold()
-        name = match.group(2).strip().casefold()
-        ids = by_name.get(name, [])
+        word, name = read
+        ids = by_name.get(name) or by_first.get(name, [])
         if word and len(ids) == 1:
             aliases[word] = ids[0]
     return aliases

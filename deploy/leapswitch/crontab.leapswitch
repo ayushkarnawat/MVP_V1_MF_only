@@ -103,6 +103,7 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 
 # Mira's board of public events: 20 minutes after each news refresh, and once after the night's catch-up.
 35 7,10,13,16,19,22 *  *  * $RUN mira-world            -m app.scripts.mira_world
+45 1 *  *  *                 $RUN mira-nightly          -m app.scripts.mira_nightly
 0  2 *  *  *                 $RUN mira-world-night      -m app.scripts.mira_world
 
 # Papers and drafts that waited for a Yes for more than 24 hours are deleted, also while Mira is off.

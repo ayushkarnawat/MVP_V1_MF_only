@@ -46,8 +46,8 @@ class ReportRecipe:
     kind = 'report'
 
     def read(self, ctx: Context, source: Source) -> Draft:
+        reject_pan(ctx, [source.text, source.rows])
         if source.text:
-            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'report':
                 return parsed
@@ -105,7 +105,7 @@ class ReportRecipe:
 
         report_kind = draft.get('report_kind')
         years = available_tax_years(ctx.db, today=today_ist(ctx))
-        tax_year = draft.get('tax_year')
+        tax_year = draft.get('tax_year') if draft.get('tax_year') in years else None
         if not tax_year and report_kind == 'tax' and len(years) == 1:
             tax_year = years[0]
 
@@ -115,7 +115,7 @@ class ReportRecipe:
                 label=text_or_key(ctx, 'job.field.report_kind'),
                 value=report_kind,
                 kind='choice',
-                options=[Option(key=k, label=k) for k in _REPORT_KINDS],
+                options=[Option(key=k, label=text_or_key(ctx, f'job.report.{k}')) for k in _REPORT_KINDS],
                 unsure=report_kind not in _REPORT_KINDS,
             ),
             Field(

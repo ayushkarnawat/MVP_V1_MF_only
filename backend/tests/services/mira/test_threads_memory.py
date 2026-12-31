@@ -1,6 +1,8 @@
 import logging
 from datetime import datetime, timedelta, timezone
 
+from uuid import UUID
+
 import pytest
 from sqlalchemy import select
 
@@ -207,8 +209,8 @@ def test_person_aliases(db_session):
     now = datetime.now(timezone.utc)
     meera = HouseholdMember(user_id=user.id, name='Meera', relationship=Relationship.SPOUSE, created_at=now)
     suresh = HouseholdMember(user_id=user.id, name='Suresh', relationship=Relationship.PARENT, created_at=now)
-    amit1 = HouseholdMember(user_id=user.id, name='Amit', relationship=Relationship.OTHER, created_at=now)
-    amit2 = HouseholdMember(user_id=user.id, name='Amit', relationship=Relationship.OTHER, created_at=now)
+    amit1 = HouseholdMember(user_id=user.id, name='Amit', relationship=Relationship.OTHER, relationship_other_label='Cousin', created_at=now)
+    amit2 = HouseholdMember(user_id=user.id, name='Amit', relationship=Relationship.OTHER, relationship_other_label='Friend', created_at=now)
     db_session.add_all([meera, suresh, amit1, amit2])
     db_session.flush()
 
@@ -223,6 +225,19 @@ def test_person_aliases(db_session):
         'papa': suresh.id,
         'चाचा': suresh.id,
     }
+
+
+@pytest.mark.parametrize('text,word', [
+    ('Wife is Priya', 'wife'), ('My wife is Priya', 'wife'), ('Papa ka naam Priya hai', 'papa'), ('मम्मी का नाम Priya Sharma है', 'मम्मी'),
+    ('call my mother Priya', 'mother'), ('meri behen Priya hai', 'behen'), ("My sister's name is Priya", 'sister'),
+])
+def test_an_alias_that_is_offered_also_works(db_session, text, word):
+    user = _make_user(db_session, '+919000000109')
+    priya = HouseholdMember(user_id=user.id, name='Priya Sharma', relationship=Relationship.SPOUSE, created_at=datetime.now(timezone.utc))
+    db_session.add(priya)
+    db_session.flush()
+    create_memory(db_session, user, kind='alias', text=text)
+    assert person_aliases(db_session, user) == {word: priya.id}
 
 
 def test_memory_offer_requires_turn_id_and_expires_after_24h(db_session):
@@ -246,7 +261,7 @@ def test_memory_offer_requires_turn_id_and_expires_after_24h(db_session):
     db_session.flush()
 
     button = offer_memory('Papa is Suresh', 'en', db=db_session, user=user, turn_id=turn.id)
-    offer_id = button.do.id
+    offer_id = UUID(button.do.id)
 
     # Next night (6 hours later): still kept.
     run_nightly(datetime(2026, 12, 30, 1, 45, tzinfo=IST), session_factory=lambda: _SessionBox(db_session))

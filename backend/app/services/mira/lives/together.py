@@ -1,16 +1,15 @@
 """All goals together: shared pot, priority by date, and best single nudge (B6)."""
-import math
 from datetime import date
 from decimal import Decimal
 
-from app.services.mira.goals import cost_by_then, is_movable
+from app.services.mira.goals import add_months, cost_by_then, is_movable, months_until, years_until
 from app.services.mira.lives.returns import Months
 from app.services.mira.lives.shape import (
-    INFLATION,
     NUM_LIVES,
     build_prefix,
     draw_blocks,
     drawdown_stats,
+    fall_line,
     make_columns,
     make_slider,
     missing_block,
@@ -37,26 +36,29 @@ def _goal_spec(
     g: Goal,
     moves: dict[str, int],
     today: date,
-    extra_years: int = 0,
 ) -> tuple[str, str, int, float, bool, int]:
     """Return (id, name, eff_months, eff_cost, movable, max_move_years)."""
     target_dt = date.fromisoformat(g.target_date)  # type: ignore[arg-type]
-    base_months = max(1, (target_dt.year - today.year) * 12 + (target_dt.month - today.month))
+    base_months = max(1, months_until(target_dt, today))
     base_years = max(1, round((target_dt - today).days / 365.25))
     max_move_years = max(10, base_years)
     movable = is_movable(g.kind)
     move_by = moves.get(g.id, 0) if movable else 0
-    extra = extra_years if movable else 0
-    if move_by == 0 and extra == 0:
+    if move_by == 0:
         eff_months = base_months
-        eff_years_dec = Decimal(eff_months) / Decimal('12')
+        eff_years_dec = years_until(target_dt, today)
     else:
-        eff_years = max(1, min(max_move_years, base_years + move_by + extra))
+        eff_years = max(1, min(max_move_years, base_years + move_by))
         eff_months = eff_years * 12
         eff_years_dec = Decimal(eff_years)
     amt = Decimal(g.amount_today or '0')
     eff_cost = float(cost_by_then(amt, eff_years_dec))
     return g.id, g.name, eff_months, eff_cost, movable, max_move_years
+
+
+def _eligible(goals: list[Goal], today: date) -> list[Goal]:
+    return [g for g in goals if g.kind != 'retirement' and g.amount_today is not None and g.target_date is not None
+            and date.fromisoformat(g.target_date) > today]
 
 
 def _eval_pots(
@@ -131,10 +133,10 @@ def run_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, *,
             months_of_history=months.months_of_history,
         )
 
-    eligible = [g for g in goals if g.kind != 'retirement' and g.amount_today is not None and g.target_date is not None]
+    eligible = _eligible(goals, today)
     on_set = set(body.goal_ids)
     specs = sorted((_goal_spec(g, moves, today) for g in eligible), key=lambda s: s[2])
-    max_months = max((s[2] for s in specs), default=12) + 12  # one more year: "try that" moves a goal by one
+    max_months = max((s[2] for s in specs), default=12) + 24  # "try that" moves a goal by one year, counted in whole years
     paths = draw_blocks(months.values, seed, max_months)
     prefixes = [build_prefix(p) for p in paths]
 
@@ -195,11 +197,10 @@ def run_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, *,
         for gid, name, eff_m, _, movable, max_move_yrs in specs:
             if gid not in on_set or not movable or (eff_m / 12.0) >= max_move_yrs:
                 continue
+            # Exactly what the button does, or the promised number would not be the one that appears.
+            pressed = {**moves, gid: moves.get(gid, 0) + 1}
             cand_specs = sorted(
-                (
-                    (g_id, g_m + 12 if g_id == gid else g_m, g_cost * INFLATION if g_id == gid else g_cost)
-                    for g_id, _, g_m, g_cost, _, _ in specs if g_id in on_set
-                ),
+                ((s[0], s[2], s[3]) for s in (_goal_spec(g, pressed, today) for g in eligible if g.id in on_set)),
                 key=lambda x: x[1],
             )
             c = _count_ok(prefixes, cand_specs, pot, monthly)
@@ -256,7 +257,7 @@ def one_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, li
     moves = body.moves or {}
     pot = float(body.pot)
     monthly = float(body.monthly)
-    eligible = [g for g in goals if g.kind != 'retirement' and g.amount_today is not None and g.target_date is not None]
+    eligible = _eligible(goals, today)
     on_set = set(body.goal_ids)
     specs = sorted((_goal_spec(g, moves, today) for g in eligible if g.id in on_set), key=lambda s: s[2])
     max_months = max((s[2] for s in specs), default=12)
@@ -281,7 +282,7 @@ def one_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, li
     ok = sh == 0.0
     dd, at = drawdown_stats(path)
     dd_pct = round(-dd * 100)
-    fall_year = today.year + math.ceil(at / 12)
+    fall_year = add_months(today, at).year
     points = [Point(x=str(i), y=str(round(val, 2))) for i, val in enumerate(series) if i % 3 == 0 or i == len(series) - 1]
     if ok:
         sentence = say('lives.one.reached', language, life=life + 1, left=short_rupees(v, language))
@@ -289,7 +290,7 @@ def one_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, li
     else:
         sentence = say('lives.one.short', language, life=life + 1, short=short_rupees(sh, language))
         big = short_rupees(sh, language)
-    tail = text_or_key('lives.one.drawdown', language, pct=dd_pct, year=fall_year)
+    tail = fall_line(dd_pct, fall_year, language)
     return OneLife(
         life=life,
         reached=ok,

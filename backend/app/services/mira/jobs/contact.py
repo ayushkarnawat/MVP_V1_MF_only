@@ -22,8 +22,8 @@ class ContactRecipe:
     kind = 'contact'
 
     def read(self, ctx: Context, source: Source) -> Draft:
+        reject_pan(ctx, [source.text, source.rows])
         if source.text:
-            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'contact':
                 return parsed

@@ -27,23 +27,34 @@ from app.services.mira.where_map import WHERE, Place
 _WB_START = r"(?<![\w\u0900-\u097f])"
 _WB_END = r"(?![\w\u0900-\u097f])"
 
+# Only sentences that ask for a place. "Where am I losing money", "maine kaha tha" and "if I open a new FD" are
+# ordinary questions, so "open", "add" and "delete" count only as an order: at the start in English, at the end in Hindi.
+_VERB = r"(?:open|find|add(?!\s+up)|delete|remove|erase|update|change|edit|(?:view|see|check)(?!\s+(?:how|what|if|why|whether))|get\s+to|go\s+to|download|import|upload|give|sign|withdraw(?=\s+(?:my\s+)?consent))"
+_THING = r"(?:\s+[\w&'’-]+){1,6}\s*[?.!]*\s*$"
 _INTENT_RE = re.compile(
-    _WB_START
-    + r"(?:"
-    + r"where|open|go\s+to|take\s+me\s+to|navigate\s+to|show\s+me\s+where|"
-    + r"how\s+(?:do\s+i|to|can\s+i)\s+(?:open|find|add|delete|remove|update|change|view|see|check|access|go\s+to|get\s+to|reach|withdraw)|"
-    + r"(?:add|delete|remove)\s+(?:my\s+|a\s+|an\s+|the\s+)?(?:gold|property|house|real\s+estate|account|consent|note|contact)|"
-    + r"kahan|kaha|kidhar|kholo|kholna|jodo|jodna|badlu|badalna|hatana|mitana|"
-    + r"kaise\s+(?:khole|kholu|kholna|jodu|jode|jodna|badlu|badle|badalna|hatau|hataye|hatana|mitau|mitaye|mitana|dekhu|dekhe|dekhna|milega)|"
-    + r"कहाँ|कहा|किधर|खोलो|खोलूँ|खोलें|खोलना|जाऊँ|जोड़ूँ|जोड़ो|जोड़ें|जोड़ना|जोड़|बदलूँ|बदलो|बदलना|हटाऊँ|हटाओ|हटाना|मिटाऊँ|मिटाओ|मिटाना|"
-    + r"कैसे\s+(?:खोल[\w\u0900-\u097f]*|जोड़[\w\u0900-\u097f]*|बदल[\w\u0900-\u097f]*|हटा[\w\u0900-\u097f]*|मिटा[\w\u0900-\u097f]*|देख[\w\u0900-\u097f]*|मिल[\w\u0900-\u097f]*)"
-    + r")"
-    + _WB_END,
+    _WB_START + r"where\s+(?:is|are|can|to|(?:do|should|would|could|must)\s+(?:i|we)\s+" + _VERB + r")" + _WB_END
+    + r"|\bwhere\s*[?.!]*\s*$"
+    + r"|\b(?:show|tell)\s+me\s+where\b|\b(?:take|bring)\s+me\s+to\b"
+    + r"|^\s*(?:please\s+|can\s+you\s+)?(?:open|go\s+to|navigate\s+to|(?:add|delete|remove|erase|update|change)(?:\s+(?:my|a|an|the))?(?!\s+(?:kar|up)))" + _THING
+    + r"|^\s*(?:how\s+(?:do\s+i|to|can\s+i))\s+" + _VERB + _THING
+    + r"|" + _WB_START + r"(?:kahan|kahaan|kidhar)(?!\s+(?:tak|ja|gaya|gayi|gaye)" + _WB_END + r")" + _WB_END
+    + r"|" + _WB_START + r"kaha\s+(?:hai|hain|milega|milegi|milenge|dikhega|dikhegi|jau|jaun|jaau|jodu|dekhu|kholu|se)" + _WB_END
+    + r"|" + _WB_START + r"(?:kholo|khol\s+do|kholna\s+hai|jodo|jodna\s+hai|badalna\s+hai|hatao|hatana\s+hai|mitana\s+hai)\s*[?.!]*\s*$"
+    + r"|" + _WB_START + r"kaise\s+(?:khole|kholu|kholun|jodu|jodun|jode|badlu|badlun|badle|hatau|hataun|hataye|mitau|mitaun|mitaye|dekhu|dekhun|(?:delete|add|change|update|remove)\s+kar(?:u|un|e|en)?)" + _WB_END
+    + r"|" + _WB_START + r"(?:कहाँ|कहां|किधर)(?!\s+(?:तक|जा|गया|गयी|गई|गए)" + _WB_END + r")" + _WB_END
+    + r"|" + _WB_START + r"(?:खोलो|खोलें|खोल\s+दो|खोलना\s+है|जोड़ो|जोड़ें|जोड़ना\s+है|बदलो|बदलना\s+है|हटाओ|हटाना\s+है|मिटाओ|मिटाना\s+है)\s*[?.!।]*\s*$"
+    + r"|" + _WB_START + r"कैसे\s+(?:खोलूँ|खोलूं|खोलें|जोड़ूँ|जोड़ूं|जोड़ें|बदलूँ|बदलूं|बदलें|हटाऊँ|हटाऊं|हटाएँ|हटाएं|मिटाऊँ|मिटाऊं|मिटाएँ|मिटाएं|देखूँ|देखूं|(?:डिलीट|ऐड|अपडेट)\s+कर(?:ूँ|ूं|ें))" + _WB_END,
+    re.IGNORECASE,
+)
+
+# "मेरा खाता कैसे डिलीट करूँ": the two words need not stand side by side.
+_ACCOUNT_RE = re.compile(
+    _WB_START + r"(?:account|khata|अकाउंट|खाता)" + _WB_END + r"[^.?!।]{0,40}?" + _WB_START + r"(?:delete|close|erase|remove|hata\w*|mita\w*|band|डिलीट|बंद|हटा[\u0900-\u097f]*|मिटा[\u0900-\u097f]*)" + _WB_END,
     re.IGNORECASE,
 )
 
 _ADD_RE = re.compile(
-    _WB_START + r"(?:add|new|jodo|jodu|jodna|जोड़ूँ|जोड़ो|जोड़ें|जोड़ना|जोड़)" + _WB_END,
+    _WB_START + r"(?:add|new|jodo|jodu|jodun|jode|jodna|जोड़ूँ|जोड़ो|जोड़ें|जोड़ना|जोड़)" + _WB_END,
     re.IGNORECASE,
 )
 
@@ -75,6 +86,8 @@ def _word(ctx: SkillContext, key: str, **slots) -> str:
 
 
 def _match_place(text: str) -> tuple[str, Place] | None:
+    if _ACCOUNT_RE.search(text):
+        return "data_privacy", WHERE["data_privacy"]
     best: tuple[int, str, Place] | None = None
     for place_key, place, kw, pattern in _KEYWORD_PATTERNS:
         if pattern.search(text):

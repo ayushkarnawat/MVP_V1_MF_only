@@ -1,7 +1,8 @@
 """Goal parsing, storage, and 6% inflation projection (B5)."""
 import calendar
 import re
-from datetime import date, datetime, timezone
+import unicodedata
+from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from uuid import UUID, uuid4
 
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.mira import MiraGoalProfile
 from app.models.user import User
 from app.services.dashboard.member_details import require_member
-from app.services.mira.dates import today_ist
+from app.services.mira.dates import MONTHS, today_ist
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day, rupees
 from app.services.mira.resolve import read_amounts, read_periods
@@ -22,11 +23,13 @@ from app.services.mira.templates import say, sentences
 
 NON_MOVABLE_KINDS: frozenset[str] = frozenset({'college', 'retirement', 'parents'})
 
-_PRIMARY_GOAL_MAP: dict[str, tuple[GoalKind, str]] = {
-    'retirement': ('retirement', 'Retirement'),
-    'childrens_education': ('college', "Children's education"),
-    'buy_home': ('home', 'House'),
+_PRIMARY_GOAL_MAP: dict[str, GoalKind] = {
+    'retirement': 'retirement',
+    'childrens_education': 'college',
+    'buy_home': 'home',
 }
+MAX_AMOUNT = Decimal('1000000000000')     # one lakh crore: beyond this it is a typing error
+MAX_MONTHS = 600                           # the 1,000 lives are 50 years long
 
 _KIND_KEYWORDS: tuple[tuple[GoalKind, tuple[str, ...]], ...] = (
     ('college', ('college', 'university', 'education', 'school', 'degree', 'study', 'studies', 'padhai', 'कॉलेज', 'पढ़ाई', 'स्कूल')),
@@ -34,7 +37,7 @@ _KIND_KEYWORDS: tuple[tuple[GoalKind, tuple[str, ...]], ...] = (
     ('home', ('house', 'home', 'flat', 'apartment', 'ghar', 'makaan', 'घर', 'मकान', 'फ्लैट')),
     ('car', ('car', 'vehicle', 'bike', 'gaadi', 'कार', 'गाड़ी')),
     ('wedding', ('wedding', 'marriage', 'shaadi', 'shadi', 'शादी', 'विवाह')),
-    ('business', ('business', 'startup', 'shop', 'bakery', 'व्यापार', 'बिजनेस')),
+    ('business', ('business', 'startup', 'shop', 'bakery', 'व्यापार', 'बिजनेस', 'बिज़नेस', 'कारोबार', 'दुकान', 'बेकरी')),
     ('career_break', ('career break', 'sabbatical')),
     ('job_loss', ('job loss', 'emergency')),
     ('trip', ('trip', 'travel', 'vacation', 'holiday', 'tour', 'यात्रा', 'घूमने')),
@@ -62,6 +65,16 @@ _NUMBER_WORDS: dict[str, str] = {
     'dedh': '1.5', 'डेढ़': '1.5',
     'dhai': '2.5', 'ढाई': '2.5',
 }
+_YEARS = r'(?:years?|yrs?|saal|साल|वर्ष)'
+_MONTHS = r'(?:months?|mos?|mahine|mahina|महीने|महीना)'
+_MONTH_YEAR_RE = re.compile(
+    r'(?:(?:by|in|before|till|until|on)\s+)?(?<!\w)(?:(\d{1,2})(?:st|nd|rd|th)?\s+)?(' + '|'.join(sorted(MONTHS, key=len, reverse=True))
+    + r')\s+((?:19|20)\d{2})(?!\d)(?:\s*(?:mein|me|tak|में|तक))?', re.I)
+_AGE_RE = re.compile(r'\s*(?:old\b|of\s+age|k[aie]\b|का|की|के)', re.I)
+# "I save ₹2,000 per month" is what is put in, never the cost.
+_EACH_MONTH_RE = re.compile(
+    r'(?:(?:₹|rs\.?|रु\.?)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:lakhs?|k|thousand|hazaa?r|लाख|हज़ार)?\s*(?:rupees|रुपये)?\s*'
+    r'(?:(?:per|a|each|every|/)\s*month|monthly|har\s+mahine|mahine\s+k[ae]|हर\s+महीने|महीने\s+(?:का|के))', re.I)
 _TIME_UNIT_LOOKAHEAD = r'(?=\s+(?:years?|yrs?|saal|साल|वर्ष|months?|mos?|mahine|mahina|महीने|महीना)(?!\w))'
 _WORD_NUM_RE = re.compile(
     r'(?<!\w)(' + '|'.join(re.escape(w) for w in sorted(_NUMBER_WORDS, key=len, reverse=True)) + r')' + _TIME_UNIT_LOOKAHEAD,
@@ -111,7 +124,11 @@ def _text(key: str, language: Lang, **slots) -> str:
     return key
 
 
-def _add_months(base: date, months: int) -> date:
+def goal_label(kind: GoalKind, language: Lang) -> str:
+    return _text(f'goal.kind.{kind}', language)
+
+
+def add_months(base: date, months: int) -> date:
     total_months = base.month - 1 + months
     year = base.year + total_months // 12
     month = total_months % 12 + 1
@@ -122,18 +139,52 @@ def _add_months(base: date, months: int) -> date:
 def _add_years(base: date, years_val: float) -> date:
     whole = int(years_val)
     extra_months = round((years_val - whole) * 12)
-    return _add_months(base, whole * 12 + extra_months)
+    return add_months(base, whole * 12 + extra_months)
 
 
 def _normalize_goal_text(text: str) -> str:
-    norm = text.translate(_HINDI_DIGITS)
-    return _WORD_NUM_RE.sub(lambda m: _NUMBER_WORDS[m.group(1).casefold()], norm)
+    norm = unicodedata.normalize('NFC', text).translate(_HINDI_DIGITS)
+    norm = _WORD_NUM_RE.sub(lambda m: _NUMBER_WORDS[m.group(1).casefold()], norm)
+    norm = re.sub(r'(?<!\w)(?:saade|sadhe|saadhe|sade|साढ़े)\s+(\d+)(?=\s*' + _YEARS + r')', r'\1.5', norm, flags=re.I)
+    # "2 years 6 months" is one length of time
+    return re.sub(r'(\d+)\s*' + _YEARS + r'\s*(?:and|aur|और)?\s*(\d+)\s*' + _MONTHS,
+                  lambda m: f'{int(m.group(1)) * 12 + int(m.group(2))} months', norm, flags=re.I)
+
+
+def years_until(target: date, today: date) -> Decimal:
+    """Real time, not whole years: the goal card, the setup and the lives must all name the same cost."""
+    return max(Decimal('0'), Decimal((target - today).days) / Decimal('365.25'))
+
+
+def months_until(target: date, today: date) -> int:
+    return (target.year - today.year) * 12 + (target.month - today.month)
+
+
+def _month_date(norm: str) -> tuple[date | None, str]:
+    """"by June 2028" or "31 March 2029", and the text without it."""
+    match = _MONTH_YEAR_RE.search(norm)
+    if match is None:
+        return None, norm
+    year, month = int(match.group(3)), MONTHS[match.group(2).casefold()]
+    last = calendar.monthrange(year, month)[1]
+    return date(year, month, min(int(match.group(1) or last), last)), norm[:match.start()] + ' ' + norm[match.end():]
+
+
+def _relative_months(norm: str) -> list[int]:
+    """Every length of time that says when. An age ("3 years old", "3 saal ki hai") does not."""
+    found = []
+    for pattern, months in ((_REL_YEARS_RE, 12), (_REL_MONTHS_RE, 1)):
+        for match in pattern.finditer(norm):
+            if not _AGE_RE.match(norm[match.end():]):
+                strong = bool(re.match(r'(?:in|within|after)\s', match.group(0), re.I) or re.search(r'(?:mein|me|baad|में|बाद)$', match.group(0), re.I))
+                found.append((strong, round(float(match.group(1)) * months)))
+    return sorted({value for strong, value in found if strong or not any(s for s, _ in found)})
 
 
 def _classify_kind(text: str) -> GoalKind:
     lowered = text.casefold()
     for kind, keywords in _KIND_KEYWORDS:
-        if any(re.search(r'(?<!\w)' + re.escape(kw) + r'(?!\w)', lowered) for kw in keywords):
+        if any(re.search(r'(?<![\w\u0900-\u097f])' + re.escape(kw) + r'(?![\w\u0900-\u097f])', lowered) for kw in keywords):
             return kind
     if re.search(r'\bparents\b', lowered) and not re.search(r'\btake\b.*\bparents\b', lowered):
         return 'parents'
@@ -141,15 +192,18 @@ def _classify_kind(text: str) -> GoalKind:
 
 
 def _clean_name(raw: str) -> str:
-    cleaned = _YEAR_RE.sub(' ', raw)
+    cleaned = _EACH_MONTH_RE.sub(' ', _MONTH_YEAR_RE.sub(' ', raw))
+    cleaned = _YEAR_RE.sub(' ', cleaned)
     cleaned = _NEXT_YEAR_RE.sub(' ', cleaned)
     cleaned = _REL_YEARS_RE.sub(' ', cleaned)
     cleaned = _REL_MONTHS_RE.sub(' ', cleaned)
     cleaned = _AMOUNT_SPAN_RE.sub(' ', cleaned)
-    cleaned = re.sub(r'[,.;:!?]+', ' ', cleaned)
+    cleaned = re.sub(r'[,.;:!?₹।]+', ' ', cleaned)
+    cleaned = re.sub(r'(?<![\w\u0900-\u097f])(?:rupees|rupaye|रुपये|रुपए|लगभग|करीब|क़रीब|lagbhag|kareeb|around|about|roughly)(?![\w\u0900-\u097f])', ' ', cleaned, flags=re.I)
     cleaned = re.sub(r'^\s*(?:i|we)?\s*(?:want|need|would like|plan|am saving|are saving|saving|save)?\s*(?:to|for)?\s+', ' ', cleaned, flags=re.I)
     cleaned = re.sub(r'\b(?:around|about|roughly|costs?|costing|by|in|for|worth|money|ke liye|ka|ki|ke|mein|me|के लिए|में)\s*$', ' ', cleaned, flags=re.I)
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+    cleaned = re.sub(r'(?:\s+(?:ke\s+liye|के\s+लिए|for|in|by|में|mein))+$', '', cleaned, flags=re.I)
     if not cleaned:
         return ''
     return cleaned[0].upper() + cleaned[1:48]
@@ -168,7 +222,7 @@ def _parse_amount(raw: str | None, language: Lang) -> Decimal | None:
         val = Decimal(raw)
     except (InvalidOperation, ValueError, TypeError):
         raise MiraError('failed', language) from None
-    if not val.is_finite() or val < 0:
+    if not val.is_finite() or not 0 <= val <= MAX_AMOUNT:
         raise MiraError('failed', language)
     return val
 
@@ -211,54 +265,49 @@ def read_goal(text: str, today: date | None = None, *, draft: GoalDraft | None =
     past_year: int | None = None
 
     norm = _normalize_goal_text(text)
-    amounts = [a.value for a in read_amounts(norm) if a.value > 0]
+    said = _EACH_MONTH_RE.sub(' ', norm)
+    amounts = sorted({a.value for a in read_amounts(said) if a.value > 0})
     if not amounts:
-        bare = _bare_large_amount(norm, expecting_amount=bool(draft and draft.amount_today is None))
+        bare = _bare_large_amount(_MONTH_YEAR_RE.sub(' ', said), expecting_amount=bool(draft and draft.amount_today is None))
         if bare is not None:
             amounts = [bare]
-    if amounts:
-        amount_today = _format_amount(amounts[0])
+    if len(amounts) == 1 and amounts[0] <= MAX_AMOUNT:
+        amount_today = _format_amount(amounts[0])      # "I have 2 lakh, need 10 lakh": two amounts are asked, not guessed
 
     max_date = _add_years(today, 50)
+    year_text = re.sub(r'(?:₹|rs\.?|रु\.?)\s*\d[\d,.]*', ' ', said, flags=re.I)
     periods = read_periods(norm, today)
-    if periods and re.search(r'\b\d{4}-\d{2}-\d{2}\b', norm):
-        candidate = periods[0].end
+    iso = periods and re.search(r'\b\d{4}-\d{2}-\d{2}\b', norm)
+    named, _ = _month_date(year_text)
+    if iso or named:
+        candidate = periods[0].end if iso else named
         if candidate < today:
             past_year = candidate.year
         elif candidate <= max_date:
             target_date = candidate.isoformat()
     else:
-        year_match = _YEAR_RE.search(norm)
+        year_match = _YEAR_RE.search(year_text)
         if year_match:
             year = int(year_match.group(1))
             if year < today.year:
                 past_year = year
-            elif year - today.year <= 50:
+            elif date(year, 12, 31) <= max_date:
                 target_date = date(year, 12, 31).isoformat()
         elif _NEXT_YEAR_RE.search(norm):
             target_date = _add_years(today, 1).isoformat()
         else:
-            rel_match = _REL_YEARS_RE.search(norm)
-            if rel_match:
-                yrs = float(rel_match.group(1))
-                if yrs <= 0:
-                    past_year = today.year
-                elif yrs <= 50:
-                    target_date = _add_years(today, yrs).isoformat()
-            else:
-                rel_m_match = _REL_MONTHS_RE.search(norm)
-                if rel_m_match:
-                    mos = float(rel_m_match.group(1))
-                    if mos <= 0:
-                        past_year = today.year
-                    elif mos <= 600:
-                        target_date = _add_months(today, round(mos)).isoformat()
+            ahead = _relative_months(norm)
+            if ahead and ahead[0] <= 0:
+                past_year = today.year
+            elif len(ahead) == 1 and ahead[0] <= MAX_MONTHS:
+                target_date = add_months(today, ahead[0]).isoformat()
 
     if not name:
         extracted = _clean_name(norm)
         if extracted:
-            name = extracted
             kind = _classify_kind(norm)
+            # A whole story makes a poor name: "my daughter is 3, save for her college" is her education.
+            name = extracted if kind == 'own' or len(extracted.split()) <= 6 else goal_label(kind, language)
 
     if not name:
         return GoalDraft(kind='own', name='', amount_today=amount_today, target_date=target_date, rows=[],
@@ -279,8 +328,7 @@ def read_goal(text: str, today: date | None = None, *, draft: GoalDraft | None =
                          ask=GoalAsk(text=say('goal.ask.by_when', language), options=opts))
 
     target_dt = date.fromisoformat(target_date)
-    years_dec = max(Decimal('0'), Decimal(str((target_dt - today).days)) / Decimal('365.25'))
-    projected = cost_by_then(Decimal(amount_today), years_dec)
+    projected = cost_by_then(Decimal(amount_today), years_until(target_dt, today))
     rows = [
         Row(label=_text('goal.row.cost_today', language), value=rupees(amount_today)),
         Row(label=_text('goal.row.when', language), value=day(target_dt, language)),
@@ -327,14 +375,13 @@ def list_goals(db: Session, user: User, member_id: str | None = None) -> list[Go
         if has_saved is None:
             offers: list[Goal] = []
             for pg in user.primary_goals:
-                mapped = _PRIMARY_GOAL_MAP.get(pg)
-                if mapped is None:
+                kind = _PRIMARY_GOAL_MAP.get(pg)
+                if kind is None:
                     continue
-                kind, label = mapped
                 offers.append(Goal(
                     id=f'new-{kind}',
                     kind=kind,
-                    name=label,
+                    name=goal_label(kind, language),
                     amount_today=None,
                     target_date=None,
                     movable=is_movable(kind),
@@ -360,9 +407,12 @@ def save_goals(db: Session, user: User, goals: list[Goal]) -> list[Goal]:
     kept_ids: set[UUID] = set()
     result_rows: list[MiraGoalProfile] = []
 
-    for item in goals:
+    for position, item in enumerate(goals):
         amount = _parse_amount(item.amount_today, language)
         target_dt = _parse_date(item.target_date, language)
+        if target_dt is not None and months_until(target_dt, today_ist()) > MAX_MONTHS:
+            raise MiraError('failed', language)
+        saved_at = now + timedelta(microseconds=position)      # the list is read back in this order
         movable = is_movable(item.kind)
 
         if item.id.startswith('new-'):
@@ -375,7 +425,7 @@ def save_goals(db: Session, user: User, goals: list[Goal]) -> list[Goal]:
                 target_date=target_dt,
                 movable=movable,
                 included=item.on,
-                updated_at=now,
+                updated_at=saved_at,
             )
             db.add(row)
             result_rows.append(row)
@@ -397,7 +447,7 @@ def save_goals(db: Session, user: User, goals: list[Goal]) -> list[Goal]:
         row.target_date = target_dt
         row.movable = movable
         row.included = item.on
-        row.updated_at = now
+        row.updated_at = saved_at
         result_rows.append(row)
         kept_ids.add(gid)
 

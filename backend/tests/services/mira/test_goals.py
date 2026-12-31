@@ -216,3 +216,54 @@ def test_invalid_goal_amounts_and_dates_raise_failed(db_session):
     for item in bad_items:
         with pytest.raises(MiraError, match='failed'):
             save_goals(db_session, user, [item])
+
+
+@pytest.mark.parametrize('text,amount,when,kind', [
+    ('my daughter is 3 years old, save 20 lakh for her college in 15 years', '2000000', '2041-12-31', 'college'),
+    ('wedding in February 2027, 15 lakh', '1500000', '2027-02-28', 'wedding'),
+    ('Car by June 2028 for 6 lakh', '600000', '2028-06-30', 'car'),
+    ('ghar saade teen saal mein 50 lakh', '5000000', '2030-06-30', 'home'),
+    ('घर साढ़े तीन साल में 50 लाख', '5000000', '2030-06-30', 'home'),
+    ('car in 2 years 6 months, 8 lakh', '800000', '2029-06-30', 'car'),
+    ('कारोबार शुरू करना है 3 साल में, 12 लाख', '1200000', '2029-12-31', 'business'),
+    ('I save ₹2000 per month, car for 6 lakh in 3 years', '600000', '2029-12-31', 'car'),
+    ('कार के लिए 800000 रुपये 3 साल में', '800000', '2029-12-31', 'car'),
+])
+def test_goals_are_read_the_way_they_are_said(text, amount, when, kind):
+    draft = read_goal(text, date(2026, 12, 31))
+    assert (draft.amount_today, draft.target_date, draft.kind, draft.ask) == (amount, when, kind, None)
+
+
+def test_two_amounts_far_dates_and_huge_amounts_are_asked():
+    today = date(2027, 1, 5)
+    assert read_goal('I have 2 lakh, need 10 lakh for a car in 3 years', today).amount_today is None
+    assert read_goal('Car in 2077 for 8 lakh', today).target_date is None
+    assert read_goal('car for 99999999999999999999999999999 in 3 years', today).amount_today is None
+
+
+def test_names_are_clean():
+    today = date(2026, 12, 31)
+    assert read_goal('कार के लिए 800000 रुपये 3 साल में', today, language='hi').name == 'कार'
+    assert 'लगभग' not in read_goal('2029 में माता-पिता को यूरोप ले जाना है, लगभग 8 लाख', today, language='hi').name
+
+
+def test_saved_goals_keep_their_order_and_limits(db_session):
+    user = User(created_at=datetime.now(timezone.utc), phone_number='+919000000876')
+    db_session.add(user)
+    db_session.flush()
+    goals = [Goal(id=f'new-{i}', kind='own', name=f'G{i}', amount_today='100', target_date='2030-12-31', movable=True, on=True) for i in range(6)]
+    save_goals(db_session, user, goals)
+    assert [g.name for g in list_goals(db_session, user)] == [f'G{i}' for i in range(6)]
+    for bad in ({'amount_today': '1e30'}, {'target_date': '2099-12-31'}):
+        with pytest.raises(MiraError, match='failed'):
+            save_goals(db_session, user, [goals[0].model_copy(update=bad)])
+
+
+def test_offered_goals_speak_hindi(db_session, monkeypatch):
+    from types import SimpleNamespace
+    from app.services.mira import goals as goals_mod
+    user = User(created_at=datetime.now(timezone.utc), phone_number='+919000000875', primary_goals=['buy_home'])
+    db_session.add(user)
+    db_session.flush()
+    monkeypatch.setattr(goals_mod, 'load_status', lambda db, u: SimpleNamespace(language='hi'))
+    assert [g.name for g in list_goals(db_session, user)] == ['घर']

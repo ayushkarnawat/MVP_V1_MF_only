@@ -16,10 +16,11 @@ from app.services.mira.jobs.say import (
     fingerprint_hash,
     read_request,
     reject_pan,
+    sector_names,
     text_or_key,
     validate_member,
 )
-from app.services.mira.schemas import Field, Need, Option, Row
+from app.services.mira.schemas import Field, Need, Option, Row, SentenceBlock
 
 _WATCH_KINDS = ('family_value', 'fund_value', 'day_change', 'sector_share', 'exit_load')
 _OPS = ('gt', 'gte', 'lt', 'lte', 'move', 'load_ends')
@@ -29,8 +30,8 @@ class WatchRecipe:
     kind = 'watch'
 
     def read(self, ctx: Context, source: Source) -> Draft:
+        reject_pan(ctx, [source.text, source.rows])
         if source.text:
-            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'watch':
                 return parsed
@@ -65,6 +66,10 @@ class WatchRecipe:
                     updated['op'] = 'move'
                 elif value == 'exit_load':
                     updated['op'] = 'load_ends'
+                elif updated.get('op') in (None, 'move', 'load_ends'):
+                    updated['op'] = 'gt'
+                if value not in ('fund_value', 'exit_load'):
+                    updated['scheme_id'], updated['fund_options'] = None, []
             elif key == 'op':
                 if value not in _OPS:
                     raise MiraError('not_found', ctx.language)
@@ -86,6 +91,7 @@ class WatchRecipe:
 
         watch_kind = draft.get('watch_kind')
         op = draft.get('op') or ('load_ends' if watch_kind == 'exit_load' else 'move' if watch_kind == 'day_change' else 'gt')
+        ops = {'day_change': ('move',), 'exit_load': ('load_ends',)}.get(watch_kind, ('gt', 'gte', 'lt', 'lte'))
         fund_options = [Option(key=o['key'], label=o['label']) for o in (draft.get('fund_options') or [])]
 
         fields = [
@@ -94,7 +100,7 @@ class WatchRecipe:
                 label=text_or_key(ctx, 'job.field.condition'),
                 value=watch_kind,
                 kind='choice',
-                options=[Option(key=k, label=k) for k in _WATCH_KINDS],
+                options=[Option(key=k, label=text_or_key(ctx, f'watch.option.{k}')) for k in _WATCH_KINDS],
                 unsure=watch_kind not in _WATCH_KINDS,
             ),
             Field(
@@ -102,8 +108,8 @@ class WatchRecipe:
                 label=text_or_key(ctx, 'job.field.condition'),
                 value=op,
                 kind='choice',
-                options=[Option(key=o, label=o) for o in _OPS],
-                unsure=op not in _OPS,
+                options=[Option(key=o, label=text_or_key(ctx, f'watch.option.{o}')) for o in ops],
+                unsure=op not in ops,
             ),
             Field(
                 key='value',
@@ -124,14 +130,16 @@ class WatchRecipe:
                     unsure=watch_kind in ('fund_value', 'exit_load') and not draft.get('scheme_id'),
                 )
             )
-        if watch_kind == 'sector_share' or draft.get('sector'):
+        if watch_kind == 'sector_share':
+            sectors = sector_names(ctx.db)
             fields.append(
                 Field(
                     key='sector',
                     label=text_or_key(ctx, 'job.field.name'),
                     value=draft.get('sector'),
-                    kind='text',
-                    unsure=watch_kind == 'sector_share' and not draft.get('sector'),
+                    kind='choice',
+                    options=[Option(key=name, label=name) for name in sectors],
+                    unsure=watch_kind == 'sector_share' and draft.get('sector') not in sectors,
                 )
             )
         fields.append(
@@ -141,7 +149,7 @@ class WatchRecipe:
                 value=member_id,
                 kind='person',
                 options=[Option(key=str(m.id), label=m.name) for m in members],
-                unsure=bool(draft.get('member_unsure')),
+                unsure=bool(draft.get('member_unsure')) or watch_kind == 'exit_load' and not member_id,
             )
         )
 
@@ -156,6 +164,13 @@ class WatchRecipe:
                 )
                 break
 
+        blocks = []
+        if needs is None and not self._possible(ctx, draft):
+            # The same check the save makes. Better said now than after a Yes that can only fail.
+            text = text_or_key(ctx, 'job.watch.cannot')
+            needs = Need(kind='field', key='watch_kind', text=text, options=fields[0].options)
+            blocks.append(SentenceBlock(type='sentence', plain=text, text=text))
+
         fp = fingerprint_hash(
             ctx,
             draft,
@@ -168,13 +183,33 @@ class WatchRecipe:
             steps=[Row(label=text_or_key(ctx, 'say.understood'), mark='ok')],
             fields=fields,
             needs=needs,
+            blocks=blocks,
         )
 
-    def do(self, ctx: Context, preview: Preview) -> list[StepDone]:
-        from app.services.mira.watches import create
+    def _possible(self, ctx: Context, draft: Draft) -> bool:
+        with child_session(ctx.db) as work:
+            try:
+                self._create(ctx, work, draft)
+                return True
+            except (MiraError, HTTPException, ValueError):
+                return False
+            finally:
+                work.rollback()
 
+    def do(self, ctx: Context, preview: Preview) -> list[StepDone]:
         draft = preview.draft
         reject_pan(ctx, draft)
+        with child_session(ctx.db) as work:
+            try:
+                created = self._create(ctx, work, draft)
+                work.commit()
+            except (HTTPException, ValueError):
+                raise MiraError('failed', ctx.language) from None
+            return [StepDone('watch', str(created.id), None)]
+
+    def _create(self, ctx: Context, work, draft: Draft):
+        from app.services.mira.watches import create
+
         member_id = draft.get('member_id')
         if member_id:
             validate_member(ctx, member_id)
@@ -198,30 +233,21 @@ class WatchRecipe:
             if not draft.get('scheme_id'):
                 raise MiraError('failed', ctx.language)
             inputs['fund'] = str(draft['scheme_id'])
-        elif watch_kind == 'day_change' and draft.get('scheme_id'):
-            inputs['fund'] = str(draft['scheme_id'])
         elif watch_kind == 'sector_share':
             if not draft.get('sector'):
                 raise MiraError('failed', ctx.language)
             inputs['sector'] = str(draft['sector'])
 
-        with child_session(ctx.db) as work:
-            try:
-                created = create(
-                    work,
-                    user_id=ctx.user.id,
-                    member_id=UUID(member_id) if member_id else None,
-                    kind=watch_kind,
-                    inputs=inputs,
-                    value=val,
-                    op=op,
-                    now=datetime.now(timezone.utc),
-                )
-                work.commit()
-            except (HTTPException, ValueError):
-                raise MiraError('failed', ctx.language) from None
-            wid = getattr(created, 'id', created.get('id') if isinstance(created, dict) else created)
-            return [StepDone('watch', str(wid), None)]
+        return create(
+            work,
+            user_id=ctx.user.id,
+            member_id=UUID(member_id) if member_id else None,
+            kind=watch_kind,
+            inputs=inputs,
+            value=val,
+            op=op,
+            now=datetime.now(timezone.utc),
+        )
 
     def undo(self, ctx: Context, step: StepDone) -> None:
         from app.services.mira.watches import remove
@@ -234,6 +260,9 @@ class WatchRecipe:
             try:
                 remove(work, user_id=ctx.user.id, watch_id=wid)
                 work.commit()
+            except MiraError as error:
+                if error.code != 'not_found':     # deleted in Settings meanwhile: nothing left to take back
+                    raise
             except (HTTPException, ValueError):
                 raise MiraError('failed', ctx.language) from None
 

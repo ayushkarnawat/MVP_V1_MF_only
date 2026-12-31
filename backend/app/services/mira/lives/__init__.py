@@ -1,5 +1,4 @@
 """1,000 lives simulator: setup, batch simulation, and single-life drilldown (B6)."""
-import math
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
@@ -13,7 +12,7 @@ from app.services.dashboard.member_details import require_member
 from app.services.dashboard.sip import compute_active_sips
 from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
-from app.services.mira.goals import cost_by_then, list_goals
+from app.services.mira.goals import MAX_AMOUNT, MAX_MONTHS, cost_by_then, list_goals, months_until, years_until
 from app.services.mira.lives.returns import Months, adult_member_ids, monthly_returns
 from app.services.mira.lives.save import one_save, run_save
 from app.services.mira.lives.shape import make_slider, missing_block, seed_for, short_rupees, text_or_key
@@ -46,11 +45,11 @@ def _active_sip_monthly(db: Session, adult_ids: list[UUID], today: date) -> Deci
     return sum((Decimal(s.sip_amount) for s in sips), Decimal('0'))
 
 
-def _goal_ask(goal: Goal, language: Lang) -> GoalAsk | None:
+def _goal_ask(goal: Goal, language: Lang, today: date) -> GoalAsk | None:
     if goal.amount_today is None:
         opts = ['5 लाख', '10 लाख', '25 लाख'] if language == 'hi' else ['5 lakh', '10 lakh', '25 lakh']
         return GoalAsk(text=say('goal.ask.how_much', language), options=opts)
-    if goal.target_date is None:
+    if goal.target_date is None or date.fromisoformat(goal.target_date) <= today:
         opts = ['2 साल में', '4 साल में', '7 साल में'] if language == 'hi' else ['in 2 years', 'in 4 years', 'in 7 years']
         return GoalAsk(text=say('goal.ask.by_when', language), options=opts)
     return None
@@ -75,7 +74,7 @@ def setup_lives(db: Session, user: User, member_id: str | None = None, today: da
     lives_goals: list[LivesGoal] = []
     ready_save_count = 0
     for g in goals:
-        ask = _goal_ask(g, language)
+        ask = _goal_ask(g, language, today)
         mode = 'spend' if g.kind == 'retirement' else 'save'
         if mode == 'save' and ask is None:
             ready_save_count += 1
@@ -89,7 +88,7 @@ def setup_lives(db: Session, user: User, member_id: str | None = None, today: da
             ]
         else:
             years = max(1, round((date.fromisoformat(g.target_date) - today).days / 365.25)) if g.target_date else 3
-            amt_dec = cost_by_then(Decimal(g.amount_today), years) if g.amount_today else Decimal('1000000')
+            amt_dec = cost_by_then(Decimal(g.amount_today), years_until(date.fromisoformat(g.target_date), today) if g.target_date else years) if g.amount_today else Decimal('1000000')
             min_tgt = max(50000, int(amt_dec * Decimal('0.4')))
             max_tgt = max(int(amt_dec * 2), 1000000)
             sliders = [
@@ -162,7 +161,7 @@ def _check_non_neg_decimal(raw: str | None, language: Lang, *, required: bool = 
         val = Decimal(raw)
     except (InvalidOperation, ValueError, TypeError):
         raise MiraError('failed', language) from None
-    if not val.is_finite() or val < 0 or not math.isfinite(float(val)):
+    if not val.is_finite() or not 0 <= val <= MAX_AMOUNT:
         raise MiraError('failed', language)
 
 
@@ -173,9 +172,11 @@ def validate_lives_input(body: LivesIn, language: Lang) -> None:
     _check_non_neg_decimal(body.spend_monthly, language)
     if body.target_date is not None:
         try:
-            date.fromisoformat(body.target_date)
+            target = date.fromisoformat(body.target_date)
         except ValueError:
             raise MiraError('failed', language) from None
+        if months_until(target, today_ist()) > MAX_MONTHS:
+            raise MiraError('failed', language)
     if body.years is not None and not (1 <= body.years <= 50):
         raise MiraError('failed', language)
     if body.moves is not None:

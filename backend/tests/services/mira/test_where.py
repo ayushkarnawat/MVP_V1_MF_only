@@ -270,3 +270,25 @@ def test_whole_word_matching_and_non_place_matrix(where_ctx):
         else:
             assert turn is not None, f'Expected {expected_href} for {query!r}'
             assert turn.blocks[2].items[0].do.href == expected_href, f'Wrong href for {query!r}'
+
+
+@pytest.mark.parametrize('text', [
+    'आपने कहा था कि टैक्स बढ़ेगा', 'maine kaha tha ki gold lena hai', 'मेरे फंड जोड़ो तो कुल कितना होता है', 'टैक्स कैसे बदलेगा',
+    'Where am I losing money in my funds?', 'How much tax will I pay if I open a new FD?', 'Is it good to add property now?',
+    'When did I open my mutual fund folio?', 'What if I add 5000 to my portfolio', 'mera portfolio ka paisa kahan ja raha hai',
+    'gold aur fund jodo to total kitna', 'returns kaha tak pahunche', 'tax kaise badlega', 'Should I add more gold?',
+    'Is my mutual fund open ended?', 'Where does my portfolio stand?',
+])
+def test_ordinary_questions_get_no_page(where_ctx, text):
+    assert where(where_ctx, text, PageContext(route='/home', member_id=None)) is None
+
+
+@pytest.mark.parametrize('text,href', [
+    ('मेरा अकाउंट कैसे हटाऊँ', '/profile/data-privacy'), ('अपना खाता कैसे डिलीट करूँ', '/profile/data-privacy'),
+    ('mera khata kaise delete karu', '/profile/data-privacy'), ('sona kahan hai', '/portfolio/gold'),
+    ('ghar kahan jodu', '/portfolio/real-estate/add'), ('how do I change my email', '/profile/personal'),
+    ('add gold where', '/portfolio/gold/add'), ('delete my account', '/profile/data-privacy'),
+])
+def test_more_ways_to_ask_for_a_place(where_ctx, text, href):
+    turn = where(where_ctx, text, PageContext(route='/home', member_id=None))
+    assert turn is not None and href in turn.model_dump_json()

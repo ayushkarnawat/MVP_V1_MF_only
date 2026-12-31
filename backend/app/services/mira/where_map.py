@@ -132,7 +132,7 @@ WHERE: dict[str, Place] = {
         card=None,
         label="Gold",
         steps=(("portfolio_nav", "/portfolio"), ("gold_nav", "/portfolio/gold")),
-        keywords=("gold", "sgb", "सोना"),
+        keywords=("gold", "sona", "sgb", "सोना"),
     ),
     "gold_add": Place(
         href="/portfolio/gold/add",
@@ -146,7 +146,7 @@ WHERE: dict[str, Place] = {
         card=None,
         label="Real Estate",
         steps=(("portfolio_nav", "/portfolio"), ("re_nav", "/portfolio/real-estate")),
-        keywords=("real estate", "property", "house", "प्रॉपर्टी", "मकान"),
+        keywords=("real estate", "property", "house", "ghar", "makaan", "प्रॉपर्टी", "मकान", "घर"),
     ),
     "real_estate_add": Place(
         href="/portfolio/real-estate/add",

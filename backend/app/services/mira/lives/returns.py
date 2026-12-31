@@ -2,7 +2,7 @@
 import asyncio
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from statistics import median
 from uuid import UUID
@@ -130,7 +130,10 @@ def monthly_returns(db: Session, member_ids: list[UUID], today: date) -> Months:
                 .where(
                     Scheme.sebi_category == cat,
                     Scheme.id.notin_(held_ids),
-                    exists(select(NavHistory.id).where(NavHistory.scheme_id == Scheme.id, NavHistory.date < cat_before)),
+                    # Prices right before the gap: a fund that closed long ago cannot fill it.
+                    exists(select(NavHistory.scheme_id).where(
+                        NavHistory.scheme_id == Scheme.id, NavHistory.date < cat_before,
+                        NavHistory.date >= cat_before - timedelta(days=62))),
                 )
                 .order_by(Scheme.id)
                 .limit(30)

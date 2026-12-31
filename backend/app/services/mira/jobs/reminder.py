@@ -16,6 +16,7 @@ from app.services.mira.jobs.say import (
     read_request,
     reject_pan,
     text_or_key,
+    today_ist,
     validate_member,
 )
 from app.services.mira.schemas import Field, Need, Option, Row
@@ -23,12 +24,20 @@ from app.services.mira.schemas import Field, Need, Option, Row
 _REPEATS = ('none', 'weekly', 'monthly', 'yearly')
 
 
+def _is_ahead(value, today) -> bool:
+    """Reminders go out at night, so the first day that can still be reached is tomorrow."""
+    try:
+        return date.fromisoformat(str(value)) > today
+    except ValueError:
+        return False
+
+
 class ReminderRecipe:
     kind = 'reminder'
 
     def read(self, ctx: Context, source: Source) -> Draft:
+        reject_pan(ctx, [source.text, source.rows])
         if source.text:
-            reject_pan(ctx, source.text)
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'reminder':
                 return parsed
@@ -57,7 +66,7 @@ class ReminderRecipe:
                 rep = 'none' if value is None else value
                 if rep not in _REPEATS:
                     raise MiraError('not_found', ctx.language)
-                updated['repeat'] = rep
+                updated['repeat'], updated['repeat_unsure'] = rep, False
             elif key in ('title', 'next_on', 'link'):
                 updated[key] = value
                 if key == 'next_on':
@@ -88,7 +97,7 @@ class ReminderRecipe:
                 label=text_or_key(ctx, 'job.field.date'),
                 value=draft.get('next_on'),
                 kind='date',
-                unsure=bool(draft.get('date_unsure')) or not draft.get('next_on'),
+                unsure=bool(draft.get('date_unsure')) or not _is_ahead(draft.get('next_on'), today_ist(ctx)),
             ),
             Field(
                 key='repeat',
@@ -96,7 +105,7 @@ class ReminderRecipe:
                 value=draft.get('repeat') or 'none',
                 kind='choice',
                 options=[Option(key=r, label=text_or_key(ctx, f'reminder.option.{r}')) for r in _REPEATS],
-                unsure=False,
+                unsure=bool(draft.get('repeat_unsure')),
             ),
             Field(
                 key='member_id',
@@ -176,6 +185,9 @@ class ReminderRecipe:
             try:
                 remove(work, user_id=ctx.user.id, reminder_id=rid)
                 work.commit()
+            except MiraError as error:
+                if error.code != 'not_found':     # deleted in Settings meanwhile: nothing left to take back
+                    raise
             except (HTTPException, ValueError):
                 raise MiraError('failed', ctx.language) from None
 

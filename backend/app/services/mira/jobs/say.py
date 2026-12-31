@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from calendar import monthrange
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.models.user import HouseholdMember
 from app.services.dashboard.member_details import require_member
 from app.services.import_.preview_store import serialize
+from app.services.mira.dates import MONTHS
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft
 from app.services.mira.resolve import find_funds, read_amounts, read_periods
@@ -26,7 +28,8 @@ from app.services.mira.templates.doing import TEXTS
 
 _IST = ZoneInfo('Asia/Kolkata')
 
-_PAN_RE = re.compile(r'(?<![A-Za-z0-9])[A-Za-z](?:\s*[A-Za-z]){4}\s*(?:\d\s*){4}[A-Za-z](?![A-Za-z0-9])')
+# With spaces only in capitals: "I paid 5000 a month" is no PAN.
+_PAN_RE = re.compile(r'(?<![A-Za-z0-9])(?:[A-Za-z]{5}\d{4}[A-Za-z]|[A-Z](?:\s*[A-Z]){4}\s*(?:\d\s*){4}[A-Z])(?![A-Za-z0-9])')
 
 _HINDI_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 _NUMBER_WORDS: dict[str, str] = {
@@ -70,7 +73,7 @@ _QUESTION_RE = re.compile(
     r'\?\s*$|？\s*$|'
     r'^\s*(?:how\s+(?:much|many|to|do|can)|what|when|where|which|who|whose|why|'
     r'is\s+(?:there|it)|do\s+i|does|did|can\s+(?:i|you)|could\s+(?:i|you)|'
-    r'should\s+i|shall\s+i|would\s+i|may\s+i|have\s+i|tell\s+me|show\s+me|'
+    r'should\s+i|shall\s+i|would\s+i|may\s+i|have\s+i|tell\s+me(?!\s+when)|show\s+me|'
     r'kitna|kitne|kitni|kya|kab|kahan|kaun|kiska|kiski|kiske|kaise|kyun|'
     r'कितना|कितने|कितनी|क्या|कब|कहाँ|कौन|किस|कैसे|क्यों)\b|'
     r'\b(?:how\s+much|how\s+many|kitna|kitne|kitni|kiya\s+kya|kya\s+maine)\b|'
@@ -85,11 +88,26 @@ _NEGATION_RE = re.compile(
     re.I,
 )
 
-_REMOVE_WATCHLIST_RE = re.compile(
-    r'\b(?:remove|delete|drop|hatao|hatana)\b.*\b(?:watchlist|watch\s+list)\b|'
-    r'(?:वॉचलिस्ट\s*से\s*(?:हटाओ|निकालो))',
+# An order to take something away. Mira never does that from a sentence; notes and reminders may still speak of it.
+_REMOVE_RE = re.compile(
+    r'^\s*(?:please\s+)?(?:remove|delete|cancel|stop|clear|erase|drop|turn\s+off|switch\s+off)\b|'
+    r'\b(?:hatao|hatana|hata\s+do|mitao|mita\s+do|band\s+kar(?:o|\s+do|na)?|(?:delete|cancel|remove|stop)\s+kar(?:o|\s+do|na)?)'
+    r'(?:\s+hai)?\s*[.!]*$|'
+    r'(?:हटाओ|हटाना|हटा\s*दो|मिटाओ|मिटा\s*दो|निकालो|बंद\s*कर(?:ो|\s*दो|ना)|(?:डिलीट|कैंसल)\s*कर(?:ो|\s*दो|ना))(?:\s*है)?\s*[.!।]*$',
     re.I,
 )
+_STARTS_NOTE_RE = re.compile(
+    r'^\s*(?:please\s+)?(?:(?:add|save)\s+(?:a\s+)?note|note\s*:|journal\s+(?:entry|note)|likho|remind\s+me|'
+    r'(?:add|set)\s+(?:a\s+)?reminder\s+to|नोट|लिखो)', re.I)
+
+# Sentences about an action that are no order: "sona kab liya tha", "if I add gold", "later, not now".
+_NO_ORDER_RE = re.compile(
+    r'\b(?:kya|kaise|kab|tarika|tareeka|later|not\s+now|baad\s+mein|abhi\s+nahi)\b|^\s*(?:if|agar|suppose)\s+(?:i|main|mai)\b|'
+    r'(?<![\w\u0900-\u097f])(?:क्या|कैसे|कब|तरीका|तरीक़ा|बाद\s+में|अभी\s+नहीं)(?![\w\u0900-\u097f])', re.I)
+# A watchlist and a report are also things one only looks at, so they need a verb.
+_MAKE_RE = re.compile(
+    r'\b(?:add|put|save|track|create|generate|make|prepare|jodo|jod\s+do|dalo|daalo|daal\s+do|rakho|banao|bana\s+do|nikalo)\b|'
+    r'जोड़ो|जोड़\s*दो|डालो|डाल\s*दो|रखो|बनाओ|बना\s*दो', re.I)
 
 _DISALLOWED_ACTION_RE = re.compile(
     r'\b(?:sell|redeem|withdraw|pay|transfer|send\s+money|send\s+a\s+message|send\s+message|whatsapp|email|sms|becho|bhejo)\b|'
@@ -100,15 +118,15 @@ _DISALLOWED_ACTION_RE = re.compile(
 _OPEN_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\b(?:delete\s+(?:my\s+)?account|close\s+(?:my\s+)?account|account\s+delete)\b|खाता\s+हटा|अकाउंट\s+डिलीट', re.I),
      '/profile/data-privacy'),
-    (re.compile(r'\b(?:change\s+(?:my\s+)?(?:phone|mobile|number|email)|update\s+(?:my\s+)?(?:phone|mobile|email))\b|फोन\s+नंबर\s+बदल', re.I),
+    (re.compile(r'\b(?:change\s+(?:my\s+)?(?:phone|mobile|number|email)|update\s+(?:my\s+)?(?:phone|mobile|email))\b|\b(?:phone|mobile|email)\s+(?:number\s+)?(?:change|badal\w*|update)\b|(?:फ़ोन|फोन|मोबाइल|ईमेल)\s+(?:नंबर\s+)?बदल', re.I),
      '/profile/personal'),
     (re.compile(r'\b(?:sign|consent|permission)\b|अनुमति|सहमति', re.I),
      '/profile/data-privacy'),
 )
 
 _WISH_RE = re.compile(
-    r'\b(?:add|record|save|log|create|put|bought|purchased|note|remind|reminder|watch|alert|notify|watchlist|report|generate|'
-    r'liya|li|liye|kharida|khareeda|kharidi|jodo|likho|yaad|banao|rakho|daalo|dalo|set)\b|'
+    r'\b(?:add|record|save|log|create|put|bought|purchased|note|remind|reminder|watch|alert|notify|tell\s+me\s+when|watchlist|report|generate|'
+    r'liya|li|liye|kharida|khareeda|kharidi|jodo|likho|yaad|banao|rakho|daalo|dalo)\b|'
     r'(?:जोड़ो|लिया|खरीदा|खरीदी|लिखो|याद\s*दिलाना|याद|नोट|रिमाइंडर|वॉचलिस्ट|नज़र\s*रखो|रिपोर्ट|बनाओ|रखो|बताओ|बताना)',
     re.I,
 )
@@ -131,25 +149,11 @@ _REMINDER_RE = re.compile(
 )
 
 _NOTE_RE = re.compile(
-    r'(?:^|\b)(?:add\s+(?:a\s+)?note|save\s+(?:a\s+)?note|note\s*:|journal\s+(?:entry|note)|likho)\b|'
+    r'\b(?:(?:add\s+(?:a\s+)?note|save\s+(?:a\s+)?note|journal\s+(?:entry|note)|likho)\b|note\s*:)|'
     r'(?:नोट\s*(?:लिखो|जोड़ो|:)|लिखो\s*:)',
     re.I,
 )
 
-_MONTH_MAP: dict[str, int] = {
-    'january': 1, 'jan': 1, 'जनवरी': 1,
-    'february': 2, 'feb': 2, 'फ़रवरी': 2, 'फरवरी': 2,
-    'march': 3, 'mar': 3, 'मार्च': 3,
-    'april': 4, 'apr': 4, 'अप्रैल': 4,
-    'may': 5, 'मई': 5,
-    'june': 6, 'jun': 6, 'जून': 6,
-    'july': 7, 'jul': 7, 'जुलाई': 7,
-    'august': 8, 'aug': 8, 'अगस्त': 8,
-    'september': 9, 'sep': 9, 'sept': 9, 'सितंबर': 9, 'सितम्बर': 9,
-    'october': 10, 'oct': 10, 'अक्टूबर': 10, 'अक्तूबर': 10,
-    'november': 11, 'nov': 11, 'नवंबर': 11, 'नवम्बर': 11,
-    'december': 12, 'dec': 12, 'दिसंबर': 12, 'दिसम्बर': 12,
-}
 
 _WATCHLIST_CMD_WORDS = set((
     'add put save track watchlist watch list alerts alert please pls my to into on in me mein '
@@ -160,7 +164,12 @@ _WATCHLIST_CMD_WORDS = set((
 _WATCH_CMD_WORDS = set((
     'watch alert notify tell me when if goes crosses drops falls rises moves above below over under '
     'more than less than portfolio family value worth share price '
-    'नज़र रखो बताओ बताना जब अगर ऊपर नीचे ज़्यादा कम'
+    'my the a an is are has it its of on in at to or least most day one total money investments investment wealth all '
+    'reaches hits becomes crossed drop fall rise gains loses percent rs inr rupees lakh lakhs lac crore crores cr thousand k l '
+    'jab agar cross kare karta ho hota jaye jaaye jata to toh se par ka ki ke ko mein me ek din lagao laga do karo rakho batana '
+    'upar niche neeche zyada kam gire gir giri badhe badh mera meri mere paisa khatam khatm hazar hazaar '
+    'नज़र रखो बताओ बताना जब अगर ऊपर नीचे ज़्यादा कम लाख करोड़ हज़ार हजार रुपये रुपए से तो जाए जाये हो को का की के में एक दिन '
+    'गिरे गिर बढ़े बढ़ पोर्टफोलियो परिवार मेरा मेरी मेरे कुल रकम पैसा अलर्ट लगाओ खत्म ख़त्म पहुँचे'
 ).split())
 
 
@@ -223,10 +232,47 @@ def strip_watchlist_commands(text: str) -> str:
     return ' '.join(kept)
 
 
-def _strip_watch_commands(text: str) -> str:
-    tokens = re.findall(r'[a-zA-Z0-9]+|[\u0900-\u097f]+', text)
-    kept = [t for t in tokens if t.casefold() not in _WATCH_CMD_WORDS]
-    return ' '.join(kept)
+def _watch_subject(text: str, ctx: Context) -> str:
+    """What is left of the sentence when the order, the amounts and the people are taken out: a fund, or nothing."""
+    names = {part.casefold() for name in ctx.db.scalars(
+        select(HouseholdMember.name).where(HouseholdMember.user_id == ctx.user.id)) for part in name.split()}
+    skip = _WATCH_CMD_WORDS | names | _ALL_RELATIVE_WORDS
+    text = re.sub(r'[\d०-९][\d०-९,.]*\s*%?', ' ', re.sub(r"['’]s\b", ' ', text))
+    return ' '.join(t for t in re.findall(r'[a-zA-Z0-9]+|[\u0900-\u097f]+', text) if t.casefold() not in skip)
+
+
+_SECTOR_WORDS = {'it': 'information technology', 'tech': 'information technology', 'software': 'information technology',
+                 'bank': 'financial', 'banks': 'financial', 'banking': 'financial', 'finance': 'financial',
+                 'pharma': 'health', 'healthcare': 'health', 'auto': 'automobile', 'fmcg': 'fast moving',
+                 'metal': 'metals', 'energy': 'oil', 'telecom': 'telecommunication', 'realty': 'realty', 'power': 'power'}
+
+
+def sector_names(db: Session) -> list[str]:
+    from app.models.reference import StockMaster
+    return sorted(set(db.scalars(select(StockMaster.sector).where(StockMaster.sector.is_not(None)).distinct())))
+
+
+def _match_sector(raw: str, known: list[str]) -> str | None:
+    """The sector's name as our own list writes it. A name that is not in the list would be a watch that never fires."""
+    before = re.split(r'\bsector\b|सेक्टर', raw, maxsplit=1, flags=re.I)[0]
+    words = [w for w in re.findall(r'[A-Za-z&]+', before) if w == 'IT' or w.casefold() not in _WATCH_CMD_WORDS]
+    for size in (3, 2, 1):
+        said = ' '.join(words[-size:]).casefold()
+        if not said:
+            continue
+        exact = [name for name in known if name.casefold() == said]
+        if exact:
+            return exact[0]
+        start = _SECTOR_WORDS.get(said, said)
+        near = [name for name in known if name.casefold().startswith(start)]
+        if len(near) == 1:
+            return near[0]
+    return None
+
+
+def _amounts(text: str):
+    """Amounts of an order: "₹80,000 जोड़ो" is ₹80,000, the verb behind it is no unknown unit."""
+    return read_amounts(_WISH_RE.sub(' ', text))
 
 
 def _normalise_numbers(text: str) -> str:
@@ -246,7 +292,9 @@ def _extract_purity_and_strip(text: str) -> tuple[str | None, bool, str]:
     if m:
         cleaned = cleaned[:m.start()] + ' ' + cleaned[m.end():]
         return f'{m.group(1)}k', False, cleaned
-    hallmark = re.search(r'(?<!\w)(916|999|750|585)(?!\w)', cleaned)
+    # 916 is a stamp only when it stands alone: not in ₹74,999, not in "750 rupees" or "999 gram".
+    hallmark = re.search(r'(?<![\w₹])(?<!\d[,.])(?<!₹\s)(?<!rs\s)(?<!rs\.)(?<!rs\.\s)(916|999|750|585)(?![\w%]|[,.]\d)'
+                         r'(?!\s*(?:rs|rupees?|inr|lakhs?|crores?|k|g|gm|grams?|tolas?|रुपये|रुपए|लाख|ग्राम|तोला)(?!\w))', cleaned, re.I)
     if hallmark:
         code_map = {'916': '22k', '999': '24k', '750': '18k', '585': '14k'}
         cleaned = cleaned[:hallmark.start()] + ' ' + cleaned[hallmark.end():]
@@ -256,21 +304,37 @@ def _extract_purity_and_strip(text: str) -> tuple[str | None, bool, str]:
 
 def _extract_weight_and_strip(text: str) -> tuple[Decimal | None, str]:
     norm = _normalise_numbers(text.casefold())
-    match = re.search(r'(\d+(?:\.\d+)?)\s*(grams?|gms?|gm|g|tolas?|tola|ग्राम|तोला|तोले)(?!\w)', norm)
-    if not match:
+    found = list(re.finditer(r'(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(grams?|gms?|gm|g|tolas?|tola|ग्राम|तोला|तोले)(?!\w)', norm))
+    if not found:
         return None, text
-    qty = Decimal(match.group(1))
+    match = found[0]
+    several = re.search(r'(?<!\w)(?:each|per\s+coin|per\s+piece|har\s+ek|हर\s+एक|प्रत्येक)(?!\w)', norm) or any(
+        int(m.group(1)) > 1 for m in re.finditer(r'(?<![\d.,])(\d{1,4})\s+(?:gold\s+|सोने\s+के\s+|sone\s+ke\s+)?(?:coins?|bars?|sikk[ae]|biscuits?|सिक्के|सिक्का|बिस्कुट)(?!\w)', norm))
+    if len(found) > 1 or several:
+        # Two weights, or "two coins of 10 gram each": Mira does not multiply, she asks for the weight.
+        for m in reversed(found):
+            norm = norm[:m.start()] + ' ' + norm[m.end():]
+        return None, norm
+    qty = Decimal(match.group(1).replace(',', ''))
     unit = match.group(2)
     grams = (qty * Decimal('11.6638')).quantize(Decimal('0.0001')) if (unit.startswith('tola') or unit in ('तोला', 'तोले')) else qty
     stripped = norm[:match.start()] + ' ' + norm[match.end():]
     return grams, stripped
 
 
+_UNIT = r'(?:days?|weeks?|months?|years?|din|dino|haft[ae]|hafton|mahin[ae]|mahino|saal|saalon|दिन|दिनों|हफ़्ते|हफ्ते|महीने|महीनों|साल)'
+_ODD_REPEAT_RE = re.compile(
+    rf'(?:every|har|हर)\s*(?:other|alternate|doosre|दूसरे|[2-9]|[1-9]\d+)\s*{_UNIT}(?!\w)|'
+    r'(?<!\w)(?:daily|every\s*day|roz|rozana|har\s+din|हर\s+दिन|रोज़|रोज|quarterly|every\s+quarter|half[\s-]?yearly|fortnightly|har\s+timahi|तिमाही)(?!\w)')
+
+
 def _read_repeat(text: str) -> str | None:
-    low = text.casefold()
+    low = re.sub(rf'(every|har|हर)\s*1\s*(?={_UNIT})', r'\1 ', text.casefold())
+    if _ODD_REPEAT_RE.search(low):
+        return None
     if re.search(r'\b(?:every\s+week|weekly|har\s+hafte|har\s+week)\b|हर\s*हफ़्ते|हर\s*हफ्ते', low):
         return 'weekly'
-    if re.search(r'\b(?:every\s+month|monthly|har\s+mahine)\b|हर\s*महीने|(?:every|har|हर)\s*\d{1,2}(?:st|nd|rd|th)?\b|(?:on\s+the\s+)\d{1,2}(?:st|nd|rd|th)\s+of\s+every\s+month', low):
+    if re.search(r'\b(?:every\s+month|monthly|har\s+mahine)\b|हर\s*महीने|(?:every|har|हर)\s*\d{1,2}(?:st|nd|rd|th)?\b(?!\s*' + _UNIT + r')|(?:on\s+the\s+)\d{1,2}(?:st|nd|rd|th)\s+of\s+every\s+month', low):
         return 'monthly'
     if re.search(r'\b(?:every\s+year|yearly|annually|har\s+saal)\b|हर\s*साल', low):
         return 'yearly'
@@ -282,12 +346,12 @@ def _read_date(text: str, today: date, *, prefer_future: bool = False) -> tuple[
     norm = _normalise_numbers(text.casefold())
     repeat = _read_repeat(norm)
 
-    day_match = re.search(r'(?:every|har|हर)\s*(\d{1,2})(?:st|nd|rd|th)?\b|(?:on\s+the\s+)(\d{1,2})(?:st|nd|rd|th)\s+of\s+every\s+month', norm)
+    day_match = re.search(r'(?:every|har|हर)\s*(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*' + _UNIT + r')|(?:on\s+the\s+)(\d{1,2})(?:st|nd|rd|th)\s+of\s+every\s+month', norm)
     if day_match:
         day_num = int(day_match.group(1) or day_match.group(2))
         if 1 <= day_num <= 31:
             year, month = today.year, today.month
-            if today.day > day_num:
+            if today.day >= min(day_num, monthrange(year, month)[1]):
                 month += 1
                 if month > 12:
                     month = 1
@@ -318,11 +382,11 @@ def _read_date(text: str, today: date, *, prefer_future: bool = False) -> tuple[
             pass
 
     # DD Month [YYYY] (English or Hindi)
-    month_pat = '|'.join(sorted(_MONTH_MAP.keys(), key=len, reverse=True))
+    month_pat = '|'.join(sorted(MONTHS.keys(), key=len, reverse=True))
     dm = re.search(rf'(?<!\w)(\d{{1,2}})(?:st|nd|rd|th)?\s+({month_pat})(?:\s+(\d{{4}}))?(?!\w)', norm)
     if dm:
         d_num = int(dm.group(1))
-        m_num = _MONTH_MAP[dm.group(2)]
+        m_num = MONTHS[dm.group(2)]
         y_str = dm.group(3)
         try:
             if y_str:
@@ -339,7 +403,7 @@ def _read_date(text: str, today: date, *, prefer_future: bool = False) -> tuple[
     # Month YYYY (e.g. "in March 2026", "मार्च 2026")
     my = re.search(rf'(?<!\w)({month_pat})\s+(\d{{4}})(?!\w)', norm)
     if my:
-        m_num = _MONTH_MAP[my.group(1)]
+        m_num = MONTHS[my.group(1)]
         y_num = int(my.group(2))
         if 1 <= y_num <= 9999:
             return date(y_num, m_num, 1), False, repeat, 'month'
@@ -440,7 +504,7 @@ def _detect_kind(text: str) -> str | None:
         return 'watchlist'
     if _REMINDER_RE.search(text):
         return 'reminder'
-    if re.search(r'\b(?:gold|sona|soona|sgb|jewellery|jewelry)\b|सोना|गोल्ड', low):
+    if re.search(r'\b(?:gold|sona|soona|sgb|jewellery|jewelry)\b|सोना|गोल्ड|एसजीबी', low):
         return 'gold'
     if re.search(r'\b(?:property|flat|house|apartment|plot|land|villa|commercial|office|shop)\b|प्रॉपर्टी|मकान|फ्लैट|ज़मीन', low):
         return 'property'
@@ -448,7 +512,7 @@ def _detect_kind(text: str) -> str | None:
         return 'contact'
     if re.search(r'\b(?:family\s+member|member)\b|सदस्य', low):
         return 'member'
-    if re.search(r'\b(?:watch|alert|notify|tell\s+me\s+when)\b|नज़र\s*रखो', low):
+    if re.search(r'\b(?:watch|alert|notify|tell\s+me\s+when)\b|नज़र\s*रखो|तो\s+बता(?:ओ|ना)', low):
         return 'watch'
     if re.search(r'\b(?:report)\b|रिपोर्ट', low):
         return 'report'
@@ -479,6 +543,13 @@ def _clean_reminder_title(raw: str) -> str:
     return (cleaned or raw)[:200]
 
 
+def _open_watch(base: Draft, match) -> Draft:
+    """Something was named that this watch cannot be set for: ask, never fall back to the whole portfolio."""
+    return {**base, 'watch_kind': None, 'op': 'gt', 'value': None, 'sector': None,
+            'scheme_id': match.options[0].key if match.kind == 'one' else None,
+            'fund_options': [{'key': o.key, 'label': o.label} for o in match.options]}
+
+
 def _parse_watch(raw: str, ctx: Context, base: Draft) -> Draft | None:
     low = raw.casefold()
     op = 'gt'
@@ -491,7 +562,7 @@ def _parse_watch(raw: str, ctx: Context, base: Draft) -> Draft | None:
 
     # 1. exit_load {fund} (op load_ends)
     if re.search(r'\bexit\s+load\b|एग्ज़िट\s*लोड', low):
-        query = _strip_watch_commands(re.sub(r'\bexit\s+load\b|एग्ज़िट\s*लोड|ends?|over|finish\w*', ' ', raw, flags=re.I))
+        query = _watch_subject(re.sub(r'\bexit\s+load\b|एग्ज़िट\s*लोड|\bends?\b|\bover\b|\bfinish\w*', ' ', raw, flags=re.I), ctx)
         match = find_funds(ctx.db, ctx.user, query) if query else None
         scheme_id = match.options[0].key if (match and match.kind == 'one') else None
         fund_options = [{'key': o.key, 'label': o.label} for o in match.options] if match else []
@@ -509,10 +580,7 @@ def _parse_watch(raw: str, ctx: Context, base: Draft) -> Draft | None:
 
     # 2. sector_share {sector}
     if re.search(r'\bsector\b|सेक्टर', low) and pct_match:
-        sec_match = re.search(r'\b([A-Za-z&/]+(?:\s+[A-Za-z&/]+)?)\s+sector\b', raw, re.I)
-        sector = sec_match.group(1).strip() if sec_match else None
-        if sector and sector.casefold() in _WATCH_CMD_WORDS:
-            sector = None
+        sector = _match_sector(raw, sector_names(ctx.db))
         return {
             **base,
             'watch_kind': 'sector_share',
@@ -524,28 +592,30 @@ def _parse_watch(raw: str, ctx: Context, base: Draft) -> Draft | None:
         }
 
     # 3. day_change (op move)
-    if pct_match and re.search(r'\b(?:drop|drops|fall|falls|rise|rises|gain|gains|move|moves|change|day|badle)\b|गिर|बढ़|बदलाव|एक\s+दिन', low):
-        query = _strip_watch_commands(re.sub(r'\d+(?:\.\d+)?\s*%', ' ', raw))
-        match = find_funds(ctx.db, ctx.user, query) if query else None
-        scheme_id = match.options[0].key if (match and match.kind == 'one') else None
-        fund_options = [{'key': o.key, 'label': o.label} for o in match.options] if match else []
+    if pct_match and re.search(r'\b(?:drops?|falls?|rises?|gains?|moves?|change|day|badle|gir\w*|badh\w*)\b|गिर|बढ़|बदलाव|एक\s+दिन', low):
+        subject = _watch_subject(raw, ctx)
+        if subject:
+            # Only the whole portfolio can be watched for a change in one day. A fund was named, so Mira asks what to watch.
+            return _open_watch(base, find_funds(ctx.db, ctx.user, subject))
         return {
             **base,
             'watch_kind': 'day_change',
             'op': 'move',
             'value': pct_match.group(1),
-            'scheme_id': scheme_id,
-            'fund_options': fund_options,
+            'scheme_id': None,
+            'fund_options': [],
             'sector': None,
         }
 
     # 4. fund_value / family_value
-    amounts = read_amounts(raw)
+    amounts = _amounts(raw)
     if amounts or re.search(r'\b(?:value|worth|crosses|above|below|portfolio|family)\b|रकम|पोर्टफोलियो', low):
         val = str(amounts[0].value) if len(amounts) == 1 else None
-        query = _strip_watch_commands(raw)
-        match = find_funds(ctx.db, ctx.user, query) if query else None
-        if match and match.kind != 'none':
+        subject = _watch_subject(raw, ctx)
+        match = find_funds(ctx.db, ctx.user, subject) if subject else None
+        if match and match.kind == 'none':
+            return _open_watch(base, match)
+        if match:
             return {
                 **base,
                 'watch_kind': 'fund_value',
@@ -570,16 +640,20 @@ def _parse_watch(raw: str, ctx: Context, base: Draft) -> Draft | None:
 
 
 def read_request(text: str, ctx: Context) -> Draft | None:
-    raw = (text or '').strip()
+    # One spelling for "ड़" and "फ़", whichever keyboard typed them.
+    raw = unicodedata.normalize('NFC', text or '').strip()
     if not raw:
         return None
 
     reject_pan(ctx, raw)
 
-    if _QUESTION_RE.search(raw) or _NEGATION_RE.search(raw) or _REMOVE_WATCHLIST_RE.search(raw):
+    if _QUESTION_RE.search(raw) or _NEGATION_RE.search(raw):
         return None
 
     today = today_ist(ctx)
+    if _REMOVE_RE.search(raw) and not _STARTS_NOTE_RE.search(raw):
+        return next(({'kind': 'open', 'href': href, 'sentence_key': 'job.opens_page'}
+                     for pattern, href in _OPEN_RULES if pattern.search(raw)), None)
 
     # Point 5: reminder or note is recognised first, before open rules and disallowed-action checks.
     if _REMINDER_RE.search(raw):
@@ -597,6 +671,7 @@ def read_request(text: str, ctx: Context) -> Draft | None:
             'next_on': parsed_date.isoformat() if parsed_date else None,
             'date_unsure': date_unsure,
             'repeat': repeat or 'none',
+            'repeat_unsure': bool(_ODD_REPEAT_RE.search(_normalise_numbers(raw.casefold()))),
         }
 
     if _NOTE_RE.search(raw):
@@ -612,11 +687,13 @@ def read_request(text: str, ctx: Context) -> Draft | None:
             'body': cleaned or None,
         }
 
-    for pattern, href in _OPEN_RULES:
-        if pattern.search(raw):
-            return {'kind': 'open', 'href': href, 'sentence_key': 'job.opens_page'}
-
     kind = _detect_kind(raw)
+    if kind is None:      # "add contact Ramesh, needs my permission to call" is about the contact
+        for pattern, href in _OPEN_RULES:
+            if pattern.search(raw):
+                return {'kind': 'open', 'href': href, 'sentence_key': 'job.opens_page'}
+    if _NO_ORDER_RE.search(raw) or kind in ('watchlist', 'report') and not _MAKE_RE.search(raw):
+        return None
 
     # Buying/selling/paying/sending money or a message is not a job, except recording gold/property purchases.
     if _DISALLOWED_ACTION_RE.search(raw):
@@ -642,7 +719,7 @@ def read_request(text: str, ctx: Context) -> Draft | None:
     if kind == 'gold':
         purity_found, purity_unsure, after_purity = _extract_purity_and_strip(raw)
         grams, after_weight = _extract_weight_and_strip(after_purity)
-        amounts = read_amounts(after_weight)
+        amounts = _amounts(after_weight)
         amount_str = str(amounts[0].value) if len(amounts) == 1 else None
         amount_unsure = len(amounts) > 1
         amount_options = [str(a.value) for a in amounts] if len(amounts) > 1 else []
@@ -692,7 +769,7 @@ def read_request(text: str, ctx: Context) -> Draft | None:
         }
 
     if kind == 'property':
-        amounts = read_amounts(raw)
+        amounts = _amounts(raw)
         amount_str = str(amounts[0].value) if len(amounts) == 1 else None
         amount_unsure = len(amounts) > 1
         parsed_date, date_unsure, _, precision = _read_date(raw, today, prefer_future=False)

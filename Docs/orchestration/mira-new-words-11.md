@@ -223,3 +223,30 @@ Written on 30 December 2026, for goals and the 1,000 lives, “just say it”, r
 | 217 | a reminder setting | रिमाइंडर में बदलाव |
 | 218 | a record for {who} | {who} का कोई रिकॉर्ड |
 | 219 | a newer statement | एक नया स्टेटमेंट |
+| 220 | Value of all investments | सभी निवेश की रकम |
+| 221 | Value of one fund | एक फंड की रकम |
+| 222 | Change in one day | एक दिन का बदलाव |
+| 223 | Share of one sector | एक सेक्टर का हिस्सा |
+| 224 | Exit load of one fund | एक फंड का एग्ज़िट लोड |
+| 225 | above | से ऊपर |
+| 226 | this much or more | इतना या ज़्यादा |
+| 227 | below | से नीचे |
+| 228 | this much or less | इतना या कम |
+| 229 | up or down by more than | इससे ज़्यादा ऊपर या नीचे |
+| 230 | when none is left | जब कुछ न बचे |
+| 231 | Tax report | टैक्स रिपोर्ट |
+| 232 | Journal report | जर्नल रिपोर्ट |
+| 233 | {fund} is on your watchlist. | {fund} आपकी वॉचलिस्ट में है। |
+| 234 | I can’t watch this. Either you don’t hold the fund, or I don’t have its exit load. | मैं इस पर नज़र नहीं रख सकती। या तो यह फंड आपके पास नहीं है, या मेरे पास इसका एग्ज़िट लोड नहीं है। |
+| 235 | Retirement | रिटायरमेंट |
+| 236 | Children’s education | बच्चों की पढ़ाई |
+| 237 | House | घर |
+| 238 | Car | कार |
+| 239 | Wedding | शादी |
+| 240 | Business | कारोबार |
+| 241 | Trip | यात्रा |
+| 242 | Career break | काम से ब्रेक |
+| 243 | Emergency money | मुश्किल समय का पैसा |
+| 244 | Parents | माता-पिता |
+| 245 | My goal | मेरा लक्ष्य |
+| 246 | It never fell on the way. | रास्ते में यह कभी नहीं गिरा। |

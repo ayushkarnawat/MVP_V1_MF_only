@@ -121,6 +121,7 @@ CATALOG: tuple[JobSpec, ...] = (
     _job("news-refresh", "15 7,10,13,16,19,22 * * *", "scripts/jobs/refresh_news.py", "--hours", "5"),
     _job("news-refresh-catchup", "30 23 * * *", "scripts/jobs/refresh_news.py", "--hours", "26"),
     _job("mira-world", "35 7,10,13,16,19,22 * * *", "-m", "app.scripts.mira_world"),
+    _job("mira-nightly", "45 1 * * *", "-m", "app.scripts.mira_nightly"),
     _job("mira-world-night", "0 2 * * *", "-m", "app.scripts.mira_world"),
     _job("mira-jobs-expire", "*/15 * * * *", "-m", "app.scripts.mira_jobs_expire", expected=1, late=20),
     _job("watch-missed-runs", "*/15 * * * *", "scripts/jobs/watch_missed_runs.py", expected=5, late=20, display="Missed-run watcher"),

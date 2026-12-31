@@ -139,7 +139,7 @@ def test_nightly_cutoff_inside_long_part(db_session, monkeypatch):
     # 10 ticks at 02:00 IST (9 parts + 1st watch), then 05:30 IST before 2nd watch.
     ticks = iter([datetime(2026, 12, 30, 2, 0, tzinfo=IST)] * 10 + [datetime(2026, 12, 30, 5, 30, tzinfo=IST)])
     res = run_nightly(start, session_factory=lambda: _SessionBox(db_session), clock=lambda: next(ticks))
-    assert seen == [w1.id]
+    assert seen == [min(w1.id, w2.id)]      # they are taken by id, and ids are random
     assert res['left'] == ['watches', 'reminders']
 
 

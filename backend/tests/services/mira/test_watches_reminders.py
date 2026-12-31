@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.models.enums import ImportStatus, Relationship, TransactionType
 from app.models.folio import Folio
@@ -167,14 +167,12 @@ def test_day_change_and_exit_load_watches(db_session, monkeypatch):
     scheme = _add_holding(db_session, member, 'Invented Exit Fund')
     now = datetime(2026, 12, 30, 1, 45, tzinfo=IST)
 
-    # day_change compares abs(portfolio_period_pct) with period='1D'.
+    # day_change is Home's change over one day, up or down, and needs no benchmark history.
+    db_session.add(NavHistory(scheme_id=scheme.id, date=date(2026, 12, 28), nav=Decimal('124')))
+    db_session.flush()
     w_day = watches.create(db_session, user_id=user.id, member_id=None, kind='day_change', inputs={}, value='2', op='move', now=now)
-    monkeypatch.setattr(
-        watches,
-        'run_plan',
-        lambda ctx, steps: [SkillResult((Figure('portfolio_period_pct', Decimal('-2.5'), 'pct', 'your family', '1D', ctx.today),), {}, (), 'portfolio.benchmark_gap', {}, 'home-wealth')],
-    )
-    assert watches.evaluate_watch(db_session, w_day, now) is True
+    assert watches.evaluate_watch(db_session, w_day, now) is True       # 124 to 120 is 3.2% down
+    assert watches.evaluate_watch(db_session, w_day, now) is False
 
     # exit_load fires when exit_load_today returns 0.
     from app.services.tax.whatif_exit_load import ExitLoadRule
@@ -195,7 +193,7 @@ def test_broken_watch_and_reminder_are_isolated(db_session, monkeypatch):
     now = datetime(2026, 12, 30, 1, 45, tzinfo=IST)
 
     w1 = watches.create(db_session, user_id=user.id, member_id=None, kind='family_value', inputs={}, value='100', op='gt', now=now)
-    w2 = watches.create(db_session, user_id=user.id, member_id=None, kind='family_value', inputs={}, value='100', op='gt', now=now)
+    watches.create(db_session, user_id=user.id, member_id=None, kind='family_value', inputs={}, value='100', op='gt', now=now)
     recorded = []
     monkeypatch.setattr(watches, 'record_degraded', lambda *args: recorded.append(args))
 
@@ -330,8 +328,35 @@ def test_reminder_on_31st_feb29_new_year_and_past_advance(db_session, monkeypatc
 
     # Time shortly after midnight in India (18:35 UTC = 00:05 IST next day).
     midnight_ist_reminder = create_reminder(db_session, user_id=user.id, member_id=member.id, title='Midnight IST', next_on=date(2026, 12, 31), repeat=None, now=datetime(2026, 12, 30, 10, 0, tzinfo=IST))
-    assert run_due_reminders(db_session, datetime(2026, 12, 30, 18, 35, tzinfo=timezone.utc)) == 1
+    assert run_due_reminders(db_session, datetime(2026, 12, 30, 18, 35, tzinfo=timezone.utc)) == 3      # with the two monthly ones above
     assert midnight_ist_reminder.active is False
+
+
+def test_a_reminder_due_today_is_not_moved_by_switching_it_on_again(db_session, monkeypatch):
+    from app.services.mira.dates import today_ist
+    _seed_kinds(db_session)
+    _allow_mira(monkeypatch)
+    user, member = _make_user_with_member(db_session, '+919000000131')
+    today = today_ist()
+    row = create_reminder(db_session, user_id=user.id, member_id=member.id, title='Today', next_on=today, repeat='monthly', now=datetime.now(IST))
+    watches.patch_item(db_session, user, f'r-{row.id}', active=True)
+    assert row.next_on == today
+
+
+def test_below_watch_waits_while_a_fund_has_no_price(db_session, monkeypatch):
+    _seed_kinds(db_session)
+    _allow_mira(monkeypatch)
+    monkeypatch.setattr('app.services.mira.run.load_status', lambda db, user: _active_status())
+    now = datetime(2026, 12, 30, 1, 45, tzinfo=IST)
+    for phone, priced in (('+919000000132', True), ('+919000000133', False)):
+        user, member = _make_user_with_member(db_session, phone)
+        _add_holding(db_session, member, 'Priced Fund', nav_date=date(2026, 12, 29))
+        other = _add_holding(db_session, member, 'Other Fund', nav_date=date(2026, 12, 29))
+        if not priced:
+            db_session.execute(delete(NavHistory).where(NavHistory.scheme_id == other.id))
+            db_session.flush()
+        below = watches.create(db_session, user_id=user.id, member_id=None, kind='family_value', inputs=None, value='99,00,00,000', op='lt', now=now)
+        assert watches.evaluate_watch(db_session, below, now) is priced
 
 
 def test_fund_value_watch_evaluates_stored_holdings(db_session, monkeypatch):

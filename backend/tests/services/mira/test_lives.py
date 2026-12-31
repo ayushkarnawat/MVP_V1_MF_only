@@ -393,8 +393,8 @@ def test_monthly_returns_excludes_present_month_and_requires_80_percent(db_sessi
     db_session.flush()
 
     months = monthly_returns(db_session, [adult.id], date(2026, 12, 30))
-    # Big fund has 38 months of NAVs before 2026-12 -> 37 monthly returns (months after the <80% gap).
-    assert months.months_of_history == 37
+    # Big fund has 39 month-end prices before 2026-12, so 38 monthly returns (months after the <80% gap).
+    assert months.months_of_history == 38
 
 
 def test_young_fund_borrows_from_at_most_30_same_category_peers_deterministically(db_session):
@@ -439,3 +439,86 @@ def test_young_fund_borrows_from_at_most_30_same_category_peers_deterministicall
     o1 = run_lives(body, m1, seed, today=date(2026, 12, 30))
     o2 = run_lives(body, m2, seed, today=date(2026, 12, 30))
     assert [c.life_ids for c in o1.columns] == [c.life_ids for c in o2.columns]
+
+
+def test_what_helps_most_names_the_number_the_button_gives():
+    today = date(2026, 12, 31)
+    goals = [Goal(id='g-home', kind='home', name='House', amount_today='1300000', target_date='2029-05-31', movable=True, on=True)]
+    body = LivesIn(mode='all', goal_ids=['g-home'], pot='680000', monthly='20000', member_id=None)
+    first = run_lives(body, _varied_months(), 7, goals=goals, today=today)
+    assert first.try_that is not None
+    change = {'moves': {first.try_that.move: 1}} if first.try_that.move else {'monthly': first.try_that.monthly}
+    pressed = run_lives(body.model_copy(update=change), _varied_months(), 7, goals=goals, today=today)
+    assert str(pressed.reached) in first.help
+
+
+def test_years_are_calendar_years_and_falls_have_a_percent():
+    today = date(2027, 1, 15)
+    body = LivesIn(mode='spend', goal_ids=[], pot='120000', monthly='0', spend_monthly='25000', years=10, member_id=None)
+    one = one_life(body, _flat_months(), 1, 0, today=today)
+    assert one.big == '2027' and 'never fell' in one.tail
+    fell = one_life(body.model_copy(update={'pot': '99999999'}), _varied_months(), 1, 0, today=today)
+    assert '%' in fell.tail
+
+
+def test_dates_beyond_the_fifty_years_and_huge_amounts_are_refused():
+    body = LivesIn(mode='save', goal_ids=['g'], pot='1', monthly='1', amount='1', target_date='2090-12-31', member_id=None)
+    with pytest.raises(MiraError, match='failed'):
+        run_lives(body, _flat_months(), 1, today=date(2027, 1, 5))
+    for field in ('pot', 'monthly', 'amount'):
+        with pytest.raises(MiraError, match='failed'):
+            run_lives(body.model_copy(update={'target_date': '2030-12-31', field: '1e30'}), _flat_months(), 1)
+
+
+def test_one_cost_for_a_goal_everywhere(db_session, monkeypatch):
+    from app.services.mira import goals as goals_mod
+    from app.services.mira.goals import read_goal, save_goals
+    today = date(2026, 12, 31)
+    user = User(created_at=datetime.now(timezone.utc), phone_number='+919000000877')
+    db_session.add(user)
+    db_session.flush()
+    monkeypatch.setattr(goals_mod, 'today_ist', lambda: today)
+    draft = read_goal('Car for 8 lakh by November 2027', today)
+    save_goals(db_session, user, [Goal(id='new-1', kind='car', name='Car', amount_today='800000', target_date=draft.target_date, movable=True, on=True)])
+    setup = setup_lives(db_session, user, today=today)
+    slider = next(s for s in setup.goals[0].sliders if s.key == 'amount')
+    card = goals_mod.cost_by_then(Decimal('800000'), goals_mod.years_until(date(2027, 11, 30), today))
+    assert abs(Decimal(slider.value) - card) < 1
+
+
+def test_a_saved_date_that_has_passed_is_asked_again(db_session):
+    user = User(created_at=datetime.now(timezone.utc), phone_number='+919000000878')
+    db_session.add(user)
+    db_session.flush()
+    db_session.add(MiraGoalProfile(user_id=user.id, goal='car', name='Car', amount=Decimal('800000'), target_date=date(2025, 12, 31),
+                                   movable=True, included=True, updated_at=datetime.now(timezone.utc)))
+    db_session.flush()
+    assert setup_lives(db_session, user, today=date(2026, 12, 31)).goals[0].ask is not None
+
+
+def test_closed_funds_do_not_take_the_place_of_a_living_peer(db_session):
+    from uuid import UUID
+    now = datetime.now(timezone.utc)
+    user = User(created_at=datetime.now(timezone.utc), phone_number='+919000000879')
+    db_session.add(user)
+    db_session.flush()
+    member = HouseholdMember(user_id=user.id, name='Asha', relationship=Relationship.SELF, created_at=now)
+    young = Scheme(name='Young Fund', amc_name='A', sebi_category='Flexi Cap', is_active=True)
+    dead = [Scheme(id=UUID(int=i + 1), name=f'Dead {i}', amc_name='A', sebi_category='Flexi Cap', is_active=False) for i in range(30)]
+    peer = Scheme(id=UUID(int=2 ** 100), name='Living', amc_name='A', sebi_category='Flexi Cap', is_active=True)
+    db_session.add_all([member, young, peer, *dead])
+    db_session.flush()
+    folio = Folio(household_member_id=member.id, scheme_id=young.id, folio_number='F1', last_seen_as_of=date(2026, 12, 1))
+    imported = Import(household_member_id=member.id, status=ImportStatus.IMPORT_SUCCESSFUL, uploaded_at=now)
+    db_session.add_all([folio, imported])
+    db_session.flush()
+    db_session.add(Transaction(folio_id=folio.id, import_id=imported.id, type=TransactionType.PURCHASE, date=date(2026, 3, 1),
+                               amount=Decimal('1000'), units=Decimal('100'), nav=Decimal('10')))
+    db_session.add_all(NavHistory(scheme_id=d.id, date=date(2015, 1, 31), nav=Decimal('10')) for d in dead)
+    for n in range(60):
+        year, month = divmod(2022 * 12 + n, 12)
+        db_session.add(NavHistory(scheme_id=peer.id, date=date(year, month + 1, 28), nav=Decimal(10 + n)))
+        if (year, month + 1) >= (2026, 3):
+            db_session.add(NavHistory(scheme_id=young.id, date=date(year, month + 1, 28), nav=Decimal(10 + n)))
+    db_session.flush()
+    assert monthly_returns(db_session, [member.id], date(2026, 12, 30)).months_of_history >= 36
