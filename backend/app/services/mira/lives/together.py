@@ -33,14 +33,30 @@ from app.services.mira.schemas import (
 from app.services.mira.templates import say
 
 
-def _goal_spec(g: Goal, moves: dict[str, int], today: date, extra_years: int = 0) -> tuple[str, str, int, float, bool]:
-    base_years = max(1, round((date.fromisoformat(g.target_date) - today).days / 365.25)) if g.target_date else 3
+def _goal_spec(
+    g: Goal,
+    moves: dict[str, int],
+    today: date,
+    extra_years: int = 0,
+) -> tuple[str, str, int, float, bool, int]:
+    """Return (id, name, eff_months, eff_cost, movable, max_move_years)."""
+    target_dt = date.fromisoformat(g.target_date)  # type: ignore[arg-type]
+    base_months = max(1, (target_dt.year - today.year) * 12 + (target_dt.month - today.month))
+    base_years = max(1, round((target_dt - today).days / 365.25))
+    max_move_years = max(10, base_years)
     movable = is_movable(g.kind)
     move_by = moves.get(g.id, 0) if movable else 0
-    eff_years = max(1, min(10, base_years + move_by + (extra_years if movable else 0)))
+    extra = extra_years if movable else 0
+    if move_by == 0 and extra == 0:
+        eff_months = base_months
+        eff_years_dec = Decimal(eff_months) / Decimal('12')
+    else:
+        eff_years = max(1, min(max_move_years, base_years + move_by + extra))
+        eff_months = eff_years * 12
+        eff_years_dec = Decimal(eff_years)
     amt = Decimal(g.amount_today or '0')
-    eff_cost = float(cost_by_then(amt, eff_years))
-    return g.id, g.name, eff_years, eff_cost, movable
+    eff_cost = float(cost_by_then(amt, eff_years_dec))
+    return g.id, g.name, eff_months, eff_cost, movable, max_move_years
 
 
 def _eval_pots(
@@ -79,7 +95,7 @@ def _all_sliders(body: LivesIn, language: Lang) -> list:
     pot_val = Decimal(body.pot)
     monthly_val = Decimal(body.monthly)
     return [
-        make_slider('monthly', text_or_key('lives.slider.monthly', language), 0, max(100000, int(monthly_val) * 2), 1000, monthly_val, 'inr', language),
+        make_slider('monthly', text_or_key('lives.slider.monthly_all', language), 0, max(100000, int(monthly_val) * 2), 1000, monthly_val, 'inr', language),
         make_slider('pot', text_or_key('lives.slider.pot', language), 0, max(int(pot_val * 2), 1000000), 50000, pot_val, 'inr', language),
     ]
 
@@ -115,13 +131,14 @@ def run_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, *,
             months_of_history=months.months_of_history,
         )
 
+    eligible = [g for g in goals if g.kind != 'retirement' and g.amount_today is not None and g.target_date is not None]
     on_set = set(body.goal_ids)
-    specs = sorted((_goal_spec(g, moves, today) for g in goals), key=lambda s: s[2])
-    max_months = max((s[2] * 12 for s in specs), default=12) + 12  # one more year: "try that" moves a goal by one
+    specs = sorted((_goal_spec(g, moves, today) for g in eligible), key=lambda s: s[2])
+    max_months = max((s[2] for s in specs), default=12) + 12  # one more year: "try that" moves a goal by one
     paths = draw_blocks(months.values, seed, max_months)
     prefixes = [build_prefix(p) for p in paths]
 
-    on_specs = [(gid, yrs * 12, cost) for gid, _, yrs, cost, _ in specs if gid in on_set]
+    on_specs = [(gid, eff_m, cost) for gid, _, eff_m, cost, _, _ in specs if gid in on_set]
     outcomes = _eval_pots(prefixes, on_specs, pot, monthly)
     reached = sum(1 for _, sh, _ in outcomes if sh == 0.0)
 
@@ -136,19 +153,24 @@ def run_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, *,
         (k, z * (1.0 - sh / a_val) if sh > 0 else z + (1.0 - z) * (v / c_val), sh == 0.0)
         for k, (v, sh, _) in enumerate(outcomes)
     ]
-    columns = make_columns(entries, lo=0.0, hi=1.0, align_frac=z)
+    from_label = say('lives.edge.short', language, amount=short_rupees(a_val, language))
+    to_label = say('lives.value.left', language, amount=short_rupees(c_val, language)) if c_val > 0 else say('lives.edge.over', language)
+    columns = make_columns(entries, lo=0.0, hi=1.0, align_frac=z, from_label=from_label, to_label=to_label)
 
     on_index = {gid: idx for idx, (gid, _, _) in enumerate(on_specs)}
     per_goal: list[PerGoal] = []
-    for gid, name, yrs, cost, movable in specs:
+    for gid, name, eff_m, cost, movable, max_move_yrs in specs:
         is_on = gid in on_set
-        alone = _count_ok(prefixes, [(gid, yrs * 12, cost)], pot, monthly)
+        alone = _count_ok(prefixes, [(gid, eff_m, cost)], pot, monthly)
         tg = sum(1 for _, _, hit in outcomes if hit[on_index[gid]]) if is_on else 0
-        when_str = f'{yrs} साल' if language == 'hi' else f'{yrs} {"year" if yrs == 1 else "years"}'
-        note_str = (
-            text_or_key('lives.per_goal.status', language, alone=alone, together=tg)
-            if is_on else text_or_key('lives.per_goal.off', language)
-        )
+        yrs_disp = eff_m // 12 if eff_m % 12 == 0 else round(eff_m / 12, 1)
+        when_str = f'{yrs_disp} साल' if language == 'hi' else f'{yrs_disp} {"year" if yrs_disp == 1 else "years"}'
+        if is_on:
+            note_str = text_or_key('lives.per_goal.status', language, alone=alone, together=tg)
+            if not movable:
+                note_str = f"{note_str} {say('lives.per_goal.fixed', language)}"
+        else:
+            note_str = text_or_key('lives.per_goal.off', language)
         per_goal.append(PerGoal(
             goal_id=gid,
             name=f'{name}, {short_rupees(cost, language)}',
@@ -158,8 +180,8 @@ def run_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, *,
             together=tg,
             on=is_on,
             movable=movable,
-            can_sooner=movable and yrs > 1,
-            can_later=movable and yrs < 10,
+            can_sooner=movable and eff_m > 12,
+            can_later=movable and (eff_m / 12.0) < max_move_yrs,
         ))
 
     help_text: str | None = None
@@ -170,13 +192,13 @@ def run_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, *,
         best_goal_id: str | None = None
         best_goal_name: str = ''
 
-        for gid, name, yrs, _, movable in specs:
-            if gid not in on_set or not movable or yrs >= 10:
+        for gid, name, eff_m, _, movable, max_move_yrs in specs:
+            if gid not in on_set or not movable or (eff_m / 12.0) >= max_move_yrs:
                 continue
             cand_specs = sorted(
                 (
-                    (g_id, (yrs + 1) * 12 if g_id == gid else g_yrs * 12, g_cost * INFLATION if g_id == gid else g_cost)
-                    for g_id, _, g_yrs, g_cost, _ in specs if g_id in on_set
+                    (g_id, g_m + 12 if g_id == gid else g_m, g_cost * INFLATION if g_id == gid else g_cost)
+                    for g_id, _, g_m, g_cost, _, _ in specs if g_id in on_set
                 ),
                 key=lambda x: x[1],
             )
@@ -199,13 +221,17 @@ def run_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, *,
         elif best_kind == 'more':
             help_text = say('lives.help.more', language, reached=best_count)
             try_that = TryThat(monthly=str(int(round(monthly + 5000))))
+        else:
+            help_text = say('lives.help.none', language)
 
     def _say_row(item: tuple[int, float, float, float]) -> str:
         _, v, sh, _ = item
-        return short_rupees(sh, language) if sh > 0 else short_rupees(v, language)
+        if sh > 0:
+            return say('lives.value.short', language, amount=short_rupees(sh, language))
+        return say('lives.value.left', language, amount=short_rupees(v, language))
 
     tiles = [
-        Row(label=text_or_key('lives.tile.all', language), value=f'{reached} / 1,000'),
+        Row(label=text_or_key('lives.tile.all', language), value=say('lives.tile.of', language, n=reached)),
         Row(label=text_or_key('lives.tile.middle', language), value=_say_row(so[500])),
         Row(label=text_or_key('lives.tile.p10', language), value=_say_row(so[100])),
     ]
@@ -230,17 +256,17 @@ def one_together(body: LivesIn, months: Months, goals: list[Goal], seed: int, li
     moves = body.moves or {}
     pot = float(body.pot)
     monthly = float(body.monthly)
+    eligible = [g for g in goals if g.kind != 'retirement' and g.amount_today is not None and g.target_date is not None]
     on_set = set(body.goal_ids)
-    specs = sorted((_goal_spec(g, moves, today) for g in goals if g.id in on_set), key=lambda s: s[2])
-    max_months = max((s[2] * 12 for s in specs), default=12)
+    specs = sorted((_goal_spec(g, moves, today) for g in eligible if g.id in on_set), key=lambda s: s[2])
+    max_months = max((s[2] for s in specs), default=12)
 
-    path = draw_blocks(months.values, seed, max_months)[life]
+    path = draw_blocks(months.values, seed, max_months, n_lives=life + 1)[life]
     v = pot
     m = 0
     sh = 0.0
     series = [v]
-    for _, _, yrs, cost, _ in specs:
-        end_m = yrs * 12
+    for _, _, end_m, cost, _, _ in specs:
         while m < end_m:
             v = (v + monthly) * max(1e-9, 1.0 + path[m])
             series.append(v)

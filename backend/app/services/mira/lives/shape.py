@@ -11,6 +11,7 @@ from app.services.mira.templates import say, sentences
 
 NUM_LIVES = 1000
 NUM_COLS = 44
+FIXED_YEARS = 50
 INFLATION = 1.06
 
 
@@ -20,26 +21,27 @@ def text_or_key(key: str, language: Lang, **slots) -> str:
     return key
 
 
-def seed_for(user_id: UUID | str, mode: str, goal_ids: list[str] | tuple[str, ...]) -> int:
-    """Deterministic seed across server restarts; independent of slider positions."""
-    raw = f'{user_id}:{mode}:{",".join(sorted(goal_ids))}'.encode('utf-8')
+def seed_for(user_id: UUID | str, mode: str, goal_ids: list[str] | tuple[str, ...] = ()) -> int:
+    """Deterministic seed across server restarts; independent of slider positions and ticked goals."""
+    raw = f'{user_id}:{mode}'.encode('utf-8')
     return int.from_bytes(sha256(raw).digest(), 'big')
 
 
 def draw_blocks(values: tuple[float, ...], seed: int, months_needed: int, n_lives: int = NUM_LIVES) -> list[list[float]]:
-    """Draw `n_lives` paths of `months_needed` returns using 12-month contiguous blocks."""
+    """Draw `n_lives` paths of fixed 50-year length from `seed`, then slice to `months_needed`."""
     m = len(values)
     if m < 12:
         raise ValueError('Need at least 12 months of returns')
     rng = random.Random(seed)
     max_start = m - 12
-    blocks_needed = math.ceil(months_needed / 12)
+    blocks = [values[i:i + 12] for i in range(max_start + 1)]
+    randint = rng.randint
     lives: list[list[float]] = []
     for _ in range(n_lives):
         path: list[float] = []
-        for _ in range(blocks_needed):
-            start = rng.randint(0, max_start) if max_start > 0 else 0
-            path.extend(values[start:start + 12])
+        for _ in range(FIXED_YEARS):
+            start = randint(0, max_start) if max_start > 0 else 0
+            path.extend(blocks[start])
         lives.append(path[:months_needed])
     return lives
 
@@ -96,14 +98,25 @@ def make_columns(
     lo: float,
     hi: float,
     align_frac: float | None = None,
+    from_label: str = '',
+    to_label: str = '',
 ) -> list[LifeColumn]:
-    """Bin 1,000 lives into 44 columns, pulling 1% tails into edge columns."""
+    """Bin 1,000 lives into 44 columns, ordered worst-to-best within and across columns."""
     span = max(1e-9, hi - lo)
     buckets: list[list[int]] = [[] for _ in range(NUM_COLS)]
     col_ok: list[bool] = [False] * NUM_COLS
-    edge = round(align_frac * NUM_COLS) if align_frac is not None else None
+    has_ok = any(ok for _, _, ok in entries)
+    has_not_ok = any(not ok for _, _, ok in entries)
+    edge: int | None = None
+    if align_frac is not None:
+        if not has_not_ok:
+            edge = 0
+        elif not has_ok:
+            edge = NUM_COLS
+        else:
+            edge = max(1, min(NUM_COLS - 1, round(align_frac * NUM_COLS)))
 
-    for life_id, val, ok in entries:
+    for life_id, val, ok in sorted(entries, key=lambda e: (e[2], e[1], e[0])):
         frac = (val - lo) / span
         col = max(0, min(NUM_COLS - 1, math.floor(frac * NUM_COLS)))
         if edge is not None:
@@ -118,9 +131,11 @@ def make_columns(
         col_from = lo + idx * step
         col_to = lo + (idx + 1) * step
         ok_flag = col_ok[idx] if edge is None else (idx >= edge)
+        from_str = from_label if (idx == 0 and from_label) else ('' if from_label else str(round(col_from)))
+        to_str = to_label if (idx == NUM_COLS - 1 and to_label) else ('' if to_label else str(round(col_to)))
         columns.append(LifeColumn(**{
-            'from': str(round(col_from)),
-            'to': str(round(col_to)),
+            'from': from_str,
+            'to': to_str,
             'ok': ok_flag,
             'life_ids': buckets[idx],
         }))

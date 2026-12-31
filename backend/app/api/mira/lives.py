@@ -16,6 +16,7 @@ from app.services.mira.lives import (
     run_lives,
     seed_for,
     setup_lives,
+    validate_lives_input,
 )
 from app.services.mira.schemas import LivesIn, LivesOut, LivesSetup, OneLife
 from app.services.mira.status import load_status
@@ -38,6 +39,7 @@ def post_lives(body: LivesIn, db: Session = Depends(get_db),
                user: User = Depends(consented_user)):
     today = today_ist()
     language = load_status(db, user).language
+    validate_lives_input(body, language)
     member_ids = _resolve_member_ids(db, user, body.member_id, language)
     months = monthly_returns(db, member_ids, today)
     goals = list_goals(db, user)
@@ -50,6 +52,7 @@ def post_one_life(body: OneLifeIn, db: Session = Depends(get_db),
                   user: User = Depends(consented_user)):
     today = today_ist()
     language = load_status(db, user).language
+    validate_lives_input(body, language)
     member_ids = _resolve_member_ids(db, user, body.member_id, language)
     months = monthly_returns(db, member_ids, today)
     goals = list_goals(db, user)
