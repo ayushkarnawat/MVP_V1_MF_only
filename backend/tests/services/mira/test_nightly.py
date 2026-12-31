@@ -117,3 +117,35 @@ def test_nightly_stays_inside_0130_to_0530(db_session):
         'watches',
         'reminders',
     ]
+
+
+def test_nightly_cutoff_inside_long_part(db_session, monkeypatch):
+    from app.models.mira import MiraWatch
+    import app.services.mira.watches as watches_mod
+
+    u1 = _make_user(db_session, '+919000000121')
+    u2 = _make_user(db_session, '+919000000122')
+    w1 = MiraWatch(user_id=u1.id, member_id=None, skill_key='portfolio.total_value',
+                   inputs={}, condition={'key': 'total', 'op': 'gt', 'value': '1000'}, active=True)
+    w2 = MiraWatch(user_id=u2.id, member_id=None, skill_key='portfolio.total_value',
+                   inputs={}, condition={'key': 'total', 'op': 'gt', 'value': '1000'}, active=True)
+    db_session.add_all([w1, w2])
+    db_session.flush()
+
+    seen = []
+    monkeypatch.setattr(watches_mod, 'evaluate_watch', lambda db, watch, now: seen.append(watch.id) or False)
+
+    start = datetime(2026, 12, 30, 1, 45, tzinfo=IST)
+    # 10 ticks at 02:00 IST (9 parts + 1st watch), then 05:30 IST before 2nd watch.
+    ticks = iter([datetime(2026, 12, 30, 2, 0, tzinfo=IST)] * 10 + [datetime(2026, 12, 30, 5, 30, tzinfo=IST)])
+    res = run_nightly(start, session_factory=lambda: _SessionBox(db_session), clock=lambda: next(ticks))
+    assert seen == [w1.id]
+    assert res['left'] == ['watches', 'reminders']
+
+
+def test_nightly_just_after_midnight_ist(db_session):
+    # 18:35 UTC on 30 Dec = 00:05 IST on 31 Dec.
+    now_utc = datetime(2026, 12, 30, 18, 35, tzinfo=timezone.utc)
+    res = run_nightly(now_utc, session_factory=lambda: _SessionBox(db_session))
+    assert res['failed'] == []
+    assert res['left'] == []

@@ -7,7 +7,7 @@ from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.api.mira import MiraRoute
-from app.api.mira.status import consented_user
+from app.api.mira.status import consented_user, signed_in_user
 from app.db.session import get_db
 from app.models.user import User
 from app.services.mira.schemas import Strict
@@ -26,15 +26,16 @@ class Watch(Strict):
 
 
 class WatchConditionIn(Strict):
-    key: str = Field(min_length=1, max_length=64)
-    op: Literal['gt', 'gte', 'lt', 'lte', 'eq']
-    value: str = Field(min_length=1, max_length=64)
+    key: str | None = Field(default=None, min_length=1, max_length=64)
+    op: Literal['gt', 'gte', 'lt', 'lte', 'move', 'load_ends']
+    value: str | None = Field(default=None, max_length=64)
 
 
 class WatchIn(Strict):
-    skill_key: str
+    kind: str
     inputs: dict = Field(default_factory=dict)
-    condition: WatchConditionIn
+    value: str | None = None
+    op: Literal['gt', 'gte', 'lt', 'lte', 'move', 'load_ends'] = 'gt'
     member_id: UUID | None = None
 
 
@@ -49,7 +50,7 @@ def _out(item) -> Watch:
 
 
 @router.get('/watches', response_model=list[Watch])
-def get_watches(db: Session = Depends(get_db), user: User = Depends(consented_user)):
+def get_watches(db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
     return [_out(item) for item in list_all(db, user)]
 
 
@@ -59,13 +60,14 @@ def post_watch(body: WatchIn, db: Session = Depends(get_db), user: User = Depend
         db,
         user_id=user.id,
         member_id=body.member_id,
-        skill_key=body.skill_key,
+        kind=body.kind,
         inputs=body.inputs,
-        condition=body.condition.model_dump(),
+        value=body.value,
+        op=body.op,
         now=datetime.now(timezone.utc),
     )
     db.commit()
-    return _out(_format_watch(row, load_status(db, user).language))
+    return _out(_format_watch(db, row, load_status(db, user).language))
 
 
 @router.patch('/watches/{item_id}', response_model=Watch)
@@ -83,7 +85,7 @@ def patch_watch(item_id: str, body: WatchPatchIn, db: Session = Depends(get_db),
 
 
 @router.delete('/watches/{item_id}', status_code=204)
-def remove_watch(item_id: str, db: Session = Depends(get_db), user: User = Depends(consented_user)):
+def remove_watch(item_id: str, db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
     delete_item(db, user, item_id)
     db.commit()
     return Response(status_code=204)

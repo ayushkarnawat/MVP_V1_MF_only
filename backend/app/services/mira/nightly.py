@@ -61,12 +61,14 @@ def _purge_unsaved_threads(db, now_utc: datetime) -> int:
     return _delete_threads_by_ids(db, ids)
 
 
-def _purge_saved_threads(db, now_utc: datetime) -> int:
+def _purge_saved_threads(db, now_utc: datetime, *, stop_check=None) -> int:
     prefs = db.scalars(
         select(MiraPreference).where(MiraPreference.saved_chats_days.is_not(None))
     ).all()
     total = 0
     for pref in prefs:
+        if stop_check is not None and stop_check():
+            break
         cutoff = now_utc - timedelta(days=pref.saved_chats_days)
         ts = func.coalesce(MiraThread.last_turn_at, MiraThread.created_at)
         ids = list(
@@ -134,6 +136,8 @@ def _purge_suggestions(db, now_utc: datetime) -> int:
     return res.rowcount or 0
 
 
+_LONG_PARTS = frozenset({'saved_threads', 'watches', 'reminders'})
+
 _PARTS: tuple[tuple[str, Callable], ...] = (
     ('unsaved_threads', _purge_unsaved_threads),
     ('saved_threads', _purge_saved_threads),
@@ -170,11 +174,23 @@ def run_nightly(now: datetime | None = None, *, session_factory=SessionLocal,
         if _past_cutoff(_ist(now_fn()), deadline_ist):
             left = [part_name for part_name, _ in _PARTS[index:]]
             break
+        cut = False
+
+        def _stop_check() -> bool:
+            nonlocal cut
+            if _past_cutoff(_ist(now_fn()), deadline_ist):
+                cut = True
+                return True
+            return False
+
         try:
             with session_factory() as db:
-                count = fn(db, now_utc)
+                count = fn(db, now_utc, stop_check=_stop_check) if name in _LONG_PARTS else fn(db, now_utc)
                 db.commit()
             counts[name] = int(count)
+            if cut:
+                left = [part_name for part_name, _ in _PARTS[index:]]
+                break
         except Exception as exc:  # noqa: BLE001 - one part failing must not stop the rest
             failed.append(name)
             record_degraded('mira', 'nightly_part_failed', name, type(exc).__name__)
