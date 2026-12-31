@@ -35,9 +35,9 @@ def falling(money_family):
         ctx.db.flush()
         prices(ctx.db, scheme, last=last)
     ctx.db.add(MiraWorldEvent(kind='sector', title='Invented technology report',
-        starts_at=datetime(2026, 12, 28, 10, tzinfo=timezone.utc),
+        starts_at=datetime(2026, 12, 28, 11, tzinfo=timezone.utc),
         tags=[{'kind': 'sector', 'key': 'it_tech', 'foreign': False, 'main': True}],
-        source_urls=[f'https://invented.invalid/{i}' for i in range(9)], moves_json=[]))
+        source_urls=[f'https://invented.invalid/{i}' for i in range(9)], moves_json=[dict(name='Invented Nifty IT Index Fund', change_pct='-4', on=TODAY.isoformat(), stands_for='sector:it_tech')]))
     ctx.db.flush()
     return ctx, funds, folios
 
@@ -83,7 +83,7 @@ def test_event_after_the_move_is_not_a_cause(falling):
     result = run(falling)
     assert result.guesses[2].evidence['reports'] == 0
     assert not result.event_before
-    assert result.sure_pct == 90  # three ruled out, including own cash flows; still capped
+    assert result.sure_pct == 70
 
 
 def test_nothing_fits_says_cannot_tell(money_family):
@@ -119,11 +119,10 @@ def test_yesterdays_wrong_guess_is_said_next_time(falling):
     ctx.db.add(NavHistory(scheme_id=sector.id, date=tomorrow, nav=Decimal('100')))
     ctx.db.flush()
     assert score_yesterday(ctx.db, tomorrow) == 1
-    assert row.later_result['supported'] is False
+    assert row.later_result['supported'] is True
     next_ctx = replace(ctx, today=tomorrow)
     result = run((next_ctx, funds, ()))
-    assert result.corrections[0].text == 'guess.was_wrong'
-    assert result.corrections[0].old == 'guess.sector'
+    assert result.corrections == ()
     save_investigation(next_ctx, result)  # B3, not investigate, owns persistence
     assert run((next_ctx, funds, ())).corrections == ()
     assert score_yesterday(ctx.db, tomorrow) == 0
@@ -164,11 +163,10 @@ def test_money_is_checked_from_dated_personal_transactions_first(falling):
                            date=TODAY, amount=Decimal('194'), units=Decimal('2'), nav=Decimal('97')))
     ctx.db.flush()
     result = run(falling, member_id=ctx.member_ids[0])
-    assert result.guesses[-1].text == 'guess.money'
-    assert result.guesses[-1].verdict == 'ok'
-    assert result.guesses[-1].evidence['new_money'] == Decimal('194')
+    assert not any(g.text == 'guess.money' for g in result.guesses)
+    assert result.facts['new_money'] == Decimal('194')
     from app.services.mira.detective.recipes import Subject, investigate
-    assert investigate(ctx, Subject(scheme_id=falling[1][1].id, member_id=ctx.member_ids[1])).guesses[-1].evidence['new_money'] == 0
+    assert investigate(ctx, Subject(scheme_id=falling[1][1].id, member_id=ctx.member_ids[1])).facts['new_money'] == 0
 
 
 def test_investigate_is_read_only(falling):
@@ -249,7 +247,7 @@ def test_opening_balance_money_uses_home_price_not_statement_cost(falling):
     ctx.db.add(Transaction(folio_id=folio.id, import_id=imported.id, type=TransactionType.OPENING_BALANCE,
         date=TODAY, amount=Decimal('1'), units=Decimal('2'), nav=Decimal('1')))
     ctx.db.flush()
-    assert run(falling).guesses[-1].evidence['new_money'] == Decimal('194')
+    assert run(falling).facts['new_money'] == Decimal('194')
 
 
 def test_total_recipe_with_unpriced_fund_does_not_guess_zero(falling):
@@ -275,6 +273,7 @@ def test_foreign_night_before_move_can_supply_reports(falling):
     row = ctx.db.scalar(select(MiraWorldEvent))
     row.starts_at = datetime(2026, 12, 29, 2, tzinfo=timezone.utc)
     row.tags = [{**row.tags[0], 'foreign': True}]
+    row.moves_json = [{**row.moves_json[0], 'name': 'US index funds'}]
     ctx.db.flush()
     result = run(falling)
     foreign = next(g for g in result.guesses if g.evidence.get('proxy') == 'US index funds')

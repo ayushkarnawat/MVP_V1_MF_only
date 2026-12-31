@@ -9,7 +9,8 @@ from decimal import Decimal
                                                      (2, True, 90), (4, True, 90), (4, False, 90)])
 def test_never_100(ruled_out, event_before, want):
     from app.services.mira.detective.confidence import confidence
-    guesses = [SimpleNamespace(verdict='x')] * ruled_out + [SimpleNamespace(verdict='ok'), SimpleNamespace(verdict='q')]
+    keys = ['guess.fund', 'guess.market', 'guess.sector', 'guess.sector']
+    guesses = [SimpleNamespace(text=k, verdict='x') for k in keys[:ruled_out]] + [SimpleNamespace(text='guess.sector', verdict='ok'), SimpleNamespace(text='guess.money', verdict='q')]
     assert confidence(guesses, event_before=event_before) == want
 
 
@@ -17,13 +18,13 @@ def test_event_after_the_move_is_not_a_cause():
     from app.services.mira.detective.checks import event_precedes_move
     move_on = date(2026, 12, 29)
     for stamp, expected in ((datetime(2026, 12, 28, 12, tzinfo=timezone.utc), True),
-                            (datetime(2026, 12, 28, 22, tzinfo=timezone.utc), False),
+                            (datetime(2026, 12, 28, 22, tzinfo=timezone.utc), True),
                             (datetime(2026, 12, 29, 12, tzinfo=timezone.utc), False),
                             (datetime(2026, 12, 30, 12, tzinfo=timezone.utc), False)):
         assert event_precedes_move(SimpleNamespace(starts_at=stamp), move_on) is expected
 
 
-@pytest.mark.parametrize('similar,want', [('-3.49', 'x'), ('-3.5', 'ok')])
+@pytest.mark.parametrize('similar,want', [('-3.49', 'x'), ('-3.5', 'x'), ('-2.5', 'ok')])
 def test_fund_gap_limit(similar, want):
     from app.services.mira.detective.checks import fund_verdict
     assert fund_verdict(Decimal('-3'), Decimal(similar)) == want

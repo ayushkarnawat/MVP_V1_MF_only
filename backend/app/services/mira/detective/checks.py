@@ -11,6 +11,7 @@ SECTOR_MIN_WEIGHT_PCT = Decimal('20')
 MIN_SIMILAR_FUNDS = 5
 SIP_WINDOW_DAYS = 7
 INDIAN_MARKET_OPENS = time(9, 15)
+INDIAN_MARKET_CLOSES = time(15, 30)
 Verdict = Literal['x', 'ok', 'q']
 
 
@@ -18,19 +19,31 @@ class DatedEvent(Protocol):
     starts_at: datetime
 
 
-def event_precedes_move(event: DatedEvent, on: date) -> bool:
+def event_precedes_move(event: DatedEvent, on: date, *, since: date | None = None) -> bool:
     stamp = event.starts_at
     if stamp.tzinfo is None:
         stamp = stamp.replace(tzinfo=timezone.utc)
     local = stamp.astimezone(IST)
     foreign = any(tag.get('foreign') for tag in getattr(event, 'main_tags', ()))
-    return local.date() < on or (foreign and local.date() == on and local.time() < INDIAN_MARKET_OPENS)
+    start = datetime.combine(since or on - timedelta(days=1), INDIAN_MARKET_CLOSES, IST)
+    end = datetime.combine(on, INDIAN_MARKET_OPENS if foreign else INDIAN_MARKET_CLOSES, IST)
+    return start < local < end if foreign else start < local <= end
+
+
+def event_after_move(event: DatedEvent, on: date) -> bool:
+    stamp = event.starts_at
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    foreign = any(tag.get('foreign') for tag in getattr(event, 'main_tags', ()))
+    cutoff = datetime.combine(on, INDIAN_MARKET_OPENS if foreign else INDIAN_MARKET_CLOSES, IST)
+    return stamp.astimezone(IST) >= cutoff if foreign else stamp.astimezone(IST) > cutoff
 
 
 def fund_verdict(moved: Decimal, similar: Decimal | None) -> Verdict:
     if similar is None:
         return 'q'
-    return 'x' if abs(moved - similar) < FUND_SIMILAR_GAP_PCT else 'ok'
+    sign = (moved > 0) - (moved < 0)
+    return 'ok' if (moved - similar) * sign >= FUND_SIMILAR_GAP_PCT else 'x'
 
 
 def market_verdict(moved: Decimal, market: Decimal | None) -> Verdict:

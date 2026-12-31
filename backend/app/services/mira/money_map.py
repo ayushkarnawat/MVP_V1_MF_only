@@ -34,11 +34,22 @@ EQUITY = {AssetType.EQUITY_DOMESTIC, AssetType.EQUITY_INTERNATIONAL}
 
 
 @dataclass(frozen=True)
+class Position:
+    fund: str
+    key: str
+    amount: Decimal
+    foreign: bool
+    tags: frozenset[tuple[str, str]]
+
+
+@dataclass(frozen=True)
 class Part:
     owner: str
     amount: Decimal
     through: tuple[str, ...]
     foreign_amount: Decimal = ZERO
+    positions: tuple[Position, ...] = ()
+    member_id: str = ''
 
 
 @dataclass(frozen=True)
@@ -66,6 +77,7 @@ class MoneyMap:
     excluded_share: Decimal
     nav_as_of: date | None
     holdings_as_of: date | None
+    total_value: Decimal = ZERO
 
     @property
     def entities(self) -> tuple[Exposure, ...]:
@@ -100,11 +112,15 @@ def _amounts(db, holdings, table, allocation, today):
     valued = [(row, Decimal(row.current_value)) for row in holdings]
     result = {}
     def add(kind, key, name, amount, share, through=(), foreign=ZERO):
+        previous = result.get((kind, key))
+        if previous:
+            amount += previous[1]
+            share = share + previous[2] if share is not None and previous[2] is not None else None
+            through = sorted(set(through) | set(previous[3]))
+            foreign += previous[4]
         result[(kind, key)] = (name, amount, share, tuple(through), foreign)
     for row, amount in valued:
-        key = ('fund', row.scheme_id)
-        previous = result.get(key, ('', ZERO, None, (), ZERO))[1]
-        add('fund', row.scheme_id, row.scheme_name, amount + previous, _pct(amount + previous, total), (row.scheme_name,))
+        add('fund', row.scheme_id, row.scheme_name, amount, _pct(amount, total), (row.scheme_name,))
     for entity in [*_group_by_fund_house(valued, total), *_group_by_fund_category(valued, total)]:
         ids = {sid for sid, _ in entity.funds}
         amount = sum((v for row, v in valued if row.scheme_id in ids), ZERO)
@@ -138,7 +154,50 @@ def _amounts(db, holdings, table, allocation, today):
     for key, (amount, funds) in sectors.items():
         add('sector', key, SECTOR_LABELS.get(key, key), amount, None if table.hide_headlines else _pct(amount, total),
             sorted(funds), foreign_sectors.get(key, ZERO))
-    return result
+    positions = _positions(valued, table, weights, stock_sectors, result)
+    return {key: (*entry, tuple(p for p in positions if key in p.tags)) for key, entry in result.items()}
+
+
+def _positions(valued, table, weights, stock_sectors, amounts):
+    """Partition each fund into disjoint stock, sector remainder and undisclosed rupees."""
+    positions = []
+    funds = {}
+    for row, value in valued:
+        old = funds.get(row.scheme_id, (row.scheme_name, ZERO))
+        funds[row.scheme_id] = (row.scheme_name, old[1] + value)
+    for sid, (name, value) in funds.items():
+        common = {key for key, entry in amounts.items() if key[0] not in {'stock', 'sector'} and name in entry[3]}
+        remaining = value
+        sectors = {}
+        for i, row in enumerate(table.rows):
+            if row.asset_type not in EQUITY:
+                continue
+            contribution = next((f for f in row.contributing_funds if str(f.scheme_id) == sid), None)
+            if contribution is None:
+                continue
+            amount = min(remaining, max(ZERO, value * contribution.stock_weight_pct / 100))
+            remaining -= amount
+            foreign = row.asset_type == AssetType.EQUITY_INTERNATIONAL
+            stock = normalise_title(row.instrument_name) if foreign else row.isin or f'name:{normalise_title(row.instrument_name)}'
+            sector = sector_key(stock_sectors.get(row.isin) or row.sector_raw or '')
+            tags = common | {('stock', stock)}
+            if sector:
+                tags.add(('sector', sector))
+                sectors[sector] = sectors.get(sector, ZERO) + amount
+            positions.append(Position(sid, f'stock:{i}', amount, foreign, frozenset(tags)))
+        for raw, weight in weights.get(UUID(sid), {}).items():
+            key = sector_key(raw)
+            if key:
+                amount = min(remaining, max(ZERO, value * weight / 100 - sectors.get(key, ZERO)))
+                remaining -= amount
+                positions.append(Position(sid, f'sector:{key}', amount, False, frozenset(common | {('sector', key)})))
+        positions.append(Position(sid, 'rest', remaining, False, frozenset(common)))
+    for key, entry in amounts.items():
+        matched = sum((p.amount for p in positions if key in p.tags), ZERO)
+        remaining = max(ZERO, entry[1] - matched)
+        if remaining and (key[0] in {'asset_class', 'rates_macro'} or matched == 0):
+            positions.append(Position(f'{key[0]}:{key[1]}', 'rest', remaining, False, frozenset({key})))
+    return positions
 
 
 def build_map(db: Session, user: User, member_id: UUID | None, today: date) -> MoneyMap:
@@ -156,10 +215,10 @@ def build_map(db: Session, user: User, member_id: UUID | None, today: date) -> M
             values = (holdings, table, allocation) if len(scope.member_ids) == 1 else asyncio.run(_read(db, user, (mid,), today))
             by_member[mid] = _amounts(db, *values, today)
         exposures = []
-        for (kind, key), (name, amount, share, through, _) in all_amounts.items():
+        for (kind, key), (name, amount, share, through, _, _) in all_amounts.items():
             if amount <= 0:
                 continue
-            parts = tuple(Part(db.get(HouseholdMember, mid).name, entry[1], entry[3], entry[4])
+            parts = tuple(Part(db.get(HouseholdMember, mid).name, entry[1], entry[3], entry[4], entry[5], str(mid))
                           for mid, amounts in by_member.items()
                           if (entry := amounts.get((kind, key))) and entry[1] > 0)
             exposures.append(Exposure(name, amount, share, tuple(p.owner for p in parts), through, kind, key, parts))
@@ -168,7 +227,7 @@ def build_map(db: Session, user: User, member_id: UUID | None, today: date) -> M
                         tuple(e for e in exposures if e.kind == 'stock'),
                         tuple(e for e in exposures if e.kind not in {'sector', 'stock'}),
                         goals, loans, dates, table.coverage, table.excluded_share,
-                        table.nav_as_of, table.holdings_as_of)
+                        table.nav_as_of, table.holdings_as_of, allocation.total_value or ZERO)
 
 
 def _goals_and_loans(db, user, ids, today, aggregate):
@@ -201,28 +260,32 @@ def _goals_and_loans(db, user, ids, today, aggregate):
 
 
 def touches(event: WorldEvent, money_map: MoneyMap) -> Touch | None:
-    amounts, changes, owners, funds, shares = [], [], set(), set(), []
+    selected, owners, funds = {}, set(), set()
     missing_move = False
+    hidden_share = False
     for tag in event.main_tags:
         foreign = bool(tag.get('foreign'))
         for exposure in money_map.entities:
             if (exposure.kind, exposure.key) != (tag['kind'], tag['key']):
                 continue
-            parts = [(p, p.foreign_amount if foreign else p.amount) for p in exposure.parts]
-            amount = sum((amount for _, amount in parts), ZERO)
-            if amount <= 0:
-                continue
-            amounts.append(amount)
-            shares.append(None if exposure.share_pct is None else
-                          exposure.share_pct * amount / exposure.amount)
-            owners.update(p.owner for p, value in parts if value > 0)
-            funds.update(f for p, value in parts if value > 0 for f in p.through)
-            move = next((m for m in event.moves if m.stands_for == f'{exposure.kind}:{exposure.key}'), None)
-            missing_move |= move is None
-            if move:
-                changes.append(amount * move.change_pct / 100)
-    if not amounts:
+            move = next((m for m in event.moves if m.stands_for == f'{exposure.kind}:{exposure.key}'
+                         and (m.name == 'US index funds') == foreign), None)
+            for part in exposure.parts:
+                for position in part.positions:
+                    if position.amount <= 0 or (exposure.kind in {'stock', 'sector'} and position.foreign != foreign):
+                        continue
+                    key = (part.member_id or part.owner, position.fund, position.key)
+                    if key in selected:
+                        continue
+                    selected[key] = (position.amount, position.amount * move.change_pct / 100 if move else None)
+                    missing_move |= move is None
+                    hidden_share |= exposure.share_pct is None
+                    owners.add(part.owner)
+                    funds.update(part.through)
+    if not selected:
         return None
-    return Touch(sum(amounts, ZERO), None if any(s is None for s in shares) else sum(shares, ZERO),
-                 tuple(sorted(owners)), tuple(sorted(funds)), None if missing_move else sum(changes, ZERO),
+    amount = sum((v[0] for v in selected.values()), ZERO)
+    share = amount / money_map.total_value * 100 if money_map.total_value and not hidden_share else None
+    return Touch(amount, share, tuple(sorted(owners)), tuple(sorted(funds)),
+                 None if missing_move else sum((v[1] for v in selected.values()), ZERO),
                  money_map.coverage, money_map.excluded_share)

@@ -30,18 +30,20 @@ def corrections(ctx, subject, member_ids):
 
 
 def _chosen(guesses):
-    for key in ('guess.sector', 'guess.fund', 'guess.market', 'guess.money'):
+    for key in ('guess.sector', 'guess.fund', 'guess.market'):
         found = next((g for g in guesses if g['text'] == key and g['verdict'] == 'ok'), None)
         if found:
             return found
     return None
 
 
-def score_yesterday(db, on: date) -> int:
+def score_yesterday(db, on: date, *, user=None) -> int:
     from app.services.mira.detective.recipes import investigate
     scored = 0
-    rows = db.execute(select(MiraInvestigation, MiraBriefing.user_id).join(MiraBriefing)
-                      .where(MiraInvestigation.later_result.is_(None))).all()
+    statement = select(MiraInvestigation, MiraBriefing.user_id).join(MiraBriefing).where(MiraInvestigation.later_result.is_(None))
+    if user is not None:
+        statement = statement.where(MiraBriefing.user_id == user.id)
+    rows = db.execute(statement).all()
     for row, user_id in rows:
         try:
             check = row.checks_json[0] if row.checks_json else {}
@@ -53,8 +55,11 @@ def score_yesterday(db, on: date) -> int:
             subject = Subject.model_validate(check['subject'])
             ids = [UUID(mid) for mid in check['member_ids']]
             ctx = SkillContext(db, db.get(User, user_id), ids, '', on, 'en')
-            result = investigate(ctx, subject)
-            if result.as_of is None or result.as_of <= date.fromisoformat(check['as_of']):
+            if not check.get('since'):
+                record_degraded('mira', 'investigation_unscorable', 'detective', 'Stored investigation has no start date')
+                continue
+            result = investigate(ctx, subject, since=date.fromisoformat(check['since']), as_of=date.fromisoformat(check['as_of']))
+            if result.as_of != date.fromisoformat(check['as_of']):
                 continue
             evidence = chosen.get('evidence', {})
             found = next((g for g in result.guesses if g.text == chosen['text']
