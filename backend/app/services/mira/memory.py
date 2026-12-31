@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.mira import MiraMemory, MiraPreference, MiraTurn
+from app.models.user import HouseholdMember
 from app.services.import_.crypto import decrypt_bytes, encrypt_bytes
 from app.services.mira.dates import day_ist
 from app.services.mira.errors import MiraError
@@ -45,6 +46,8 @@ _ALIAS_RE = re.compile(
     r')',
     re.IGNORECASE,
 )
+_ALIAS_IS_RE = re.compile(r'^\s*([^\s]+)\s+is\s+(.+?)\s*[.।!]?\s*$', re.IGNORECASE)
+_ALIAS_HAI_RE = re.compile(r'^\s*([^\s]+)\s+(.+?)\s+(?:hai|hain|हैं|है)\s*[.।!]?\s*$', re.IGNORECASE)
 _LIMIT_RE = re.compile(
     r'(?:'
     r'(?:never\s+want|no\s+fund|don\'?t\s+want|keep\s+at\s+least|max(?:imum)?|at\s+most|not\s+more\s+than|above|below|under)\b.*?(?:\d+\s*%|months?|lakh|crore|₹|rs\.?)'
@@ -132,6 +135,41 @@ def confirmed_memory_texts(db: Session, user) -> list[tuple[MemoryKind, str]]:
         .order_by(MiraMemory.confirmed_at.asc(), MiraMemory.id.asc())
     ).all()
     return [(_FROM_DB_KIND.get(row.kind, 'other'), decrypt_bytes(row.text_encrypted).decode()) for row in rows]
+
+
+def person_aliases(db: Session, user) -> dict[str, UUID]:
+    """Map confirmed alias words to unique `HouseholdMember.id` values for `user`."""
+    if not _remember_enabled(db, user.id):
+        return {}
+    members = db.scalars(select(HouseholdMember).where(HouseholdMember.user_id == user.id)).all()
+    by_name: dict[str, list[UUID]] = {}
+    for member in members:
+        key = member.name.strip().casefold()
+        if key:
+            by_name.setdefault(key, []).append(member.id)
+
+    rows = db.scalars(
+        select(MiraMemory)
+        .where(
+            MiraMemory.user_id == user.id,
+            MiraMemory.kind == _TO_DB_KIND['alias'],
+            MiraMemory.confirmed_at.is_not(None),
+        )
+        .order_by(MiraMemory.confirmed_at.asc(), MiraMemory.id.asc())
+    ).all()
+
+    aliases: dict[str, UUID] = {}
+    for row in rows:
+        text = decrypt_bytes(row.text_encrypted).decode().strip()
+        match = _ALIAS_IS_RE.match(text) or _ALIAS_HAI_RE.match(text)
+        if not match:
+            continue
+        word = match.group(1).strip().casefold()
+        name = match.group(2).strip().casefold()
+        ids = by_name.get(name, [])
+        if word and len(ids) == 1:
+            aliases[word] = ids[0]
+    return aliases
 
 
 def create_memory(db: Session, user, *, kind: MemoryKind, text: str,
@@ -230,6 +268,8 @@ def offer_memory(turn_text: str, language: Lang, *, db: Session | None = None, u
     cleaned = turn_text.strip()[:MAX_MEMORY_LENGTH]
     memory_id = ''
     if db is not None and user is not None:
+        if turn_id is None:
+            raise MiraError('failed', language)
         row = MiraMemory(
             user_id=user.id,
             kind=_TO_DB_KIND[kind],
@@ -260,13 +300,14 @@ def confirm_memory(db: Session, user, memory_id: str | UUID, *, now: datetime | 
         raise MiraError('not_found', language)
     if row.confirmed_at is not None:
         return row
+    if row.source_turn_id is None:
+        raise MiraError('expired', language)
     moment = now or datetime.now(timezone.utc)
-    if row.source_turn_id is not None:
-        turn = db.get(MiraTurn, row.source_turn_id)
-        if turn is not None:
-            created = turn.created_at if turn.created_at.tzinfo else turn.created_at.replace(tzinfo=timezone.utc)
-            if created < moment - timedelta(hours=24):
-                raise MiraError('expired', language)
+    turn = db.get(MiraTurn, row.source_turn_id)
+    if turn is not None:
+        created = turn.created_at if turn.created_at.tzinfo else turn.created_at.replace(tzinfo=timezone.utc)
+        if created < moment - timedelta(hours=24):
+            raise MiraError('expired', language)
     if _confirmed_count(db, user.id) >= MAX_MEMORIES:
         raise MiraError('limit_reached', language)
     row.confirmed_at = moment

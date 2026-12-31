@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.mira.status import consented_user
+from app.api.mira.status import consented_user, signed_in_user
 from app.db.session import get_db
 from app.main import app
 from app.models.mira import MiraTurn
@@ -21,6 +21,7 @@ def client_user(db_session):
     db_session.add(user)
     db_session.flush()
     app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[signed_in_user] = lambda: user
     app.dependency_overrides[consented_user] = lambda: user
     yield user, TestClient(app)
     app.dependency_overrides.clear()
@@ -80,14 +81,16 @@ def test_watches_and_reminders_routes(client_user, db_session):
     created = client.post(
         '/mira/watches',
         json={
-            'skill_key': 'portfolio.total_value',
+            'kind': 'family_value',
             'inputs': {},
-            'condition': {'key': 'total', 'op': 'gt', 'value': '100000'},
+            'value': '1,00,000',
+            'op': 'gt',
         },
     )
     assert created.status_code == 200
     watch_id = created.json()['id']
     assert watch_id.startswith('w-')
+    assert '₹1,00,000' in created.json()['condition']
 
     listed = client.get('/mira/watches')
     assert listed.status_code == 200
@@ -100,3 +103,36 @@ def test_watches_and_reminders_routes(client_user, db_session):
     assert toggled.json()['active'] is False
 
     assert client.delete(f'/mira/watches/{watch_id}').status_code == 204
+
+
+def test_watches_list_and_delete_work_without_consent(db_session):
+    from app.services.auth.session import get_data_user
+    from app.services.mira.watches import create as create_watch
+
+    user = User(phone_number='+919000000131', created_at=datetime.now(timezone.utc))
+    db_session.add(user)
+    db_session.flush()
+    watch = create_watch(
+        db_session,
+        user_id=user.id,
+        member_id=None,
+        kind='family_value',
+        inputs={},
+        value='100000',
+        op='gt',
+        now=datetime(2026, 12, 30, 10, 0, tzinfo=IST),
+    )
+    watch_id = f'w-{watch.id}'
+
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_data_user] = lambda: user
+    try:
+        client = TestClient(app)
+        assert client.get('/mira/watches').status_code == 200
+        assert len(client.get('/mira/watches').json()) == 1
+        assert client.post('/mira/watches', json={'kind': 'family_value', 'inputs': {}, 'value': '100000'}).status_code == 404
+        assert client.patch(f'/mira/watches/{watch_id}', json={'active': False}).status_code == 404
+        assert client.delete(f'/mira/watches/{watch_id}').status_code == 204
+        assert client.get('/mira/watches').json() == []
+    finally:
+        app.dependency_overrides.clear()

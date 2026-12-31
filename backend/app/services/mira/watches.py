@@ -1,4 +1,5 @@
 """Mira watches: user-defined alerts evaluated via existing skills."""
+import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -10,25 +11,73 @@ from sqlalchemy.orm import Session
 
 from app.models.enums import Relationship
 from app.models.mira import MiraWatch, UserReminder
+from app.models.reference import Scheme
 from app.models.user import HouseholdMember, User
+from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
-from app.services.mira.dates import day_ist
+from app.services.mira.dates import day_ist, today_ist
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day, show
 from app.services.mira.run import run_plan
 from app.services.mira.schemas import Lang
-from app.services.mira.skills.base import SkillContext
+from app.services.mira.skills.base import MemberIn, SkillContext
+from app.services.mira.skills.portfolio import pack_scope
+from app.services.mira.skills.shared import stored_holdings
 from app.services.mira.status import load_status
 from app.services.mira.templates import say, sentences
 from app.services.notifications.service import notify
+from app.services.reminders_personal import advance as advance_reminder
+from app.services.tax.whatif_exit_load import exit_load_for
 
-WATCHABLE_SKILLS = frozenset({
-    'portfolio.total_value',
-    'portfolio.change_explained',
-    'overlap.sector',
-    'costs.exit_load_today',
-})
-ALLOWED_OPS = frozenset({'gt', 'gte', 'lt', 'lte', 'eq'})
+WATCH_KINDS: dict[str, dict] = {
+    'family_value': {
+        'skill_key': 'portfolio.total_value',
+        'figure_key': 'total',
+        'unit': 'inr',
+        'ops': frozenset({'gt', 'gte', 'lt', 'lte'}),
+        'needs_member': False,
+        'needs_fund': False,
+        'needs_sector': False,
+    },
+    'fund_value': {
+        'skill_key': 'portfolio.holdings',
+        'figure_key': 'holding_value',
+        'unit': 'inr',
+        'ops': frozenset({'gt', 'gte', 'lt', 'lte'}),
+        'needs_member': False,
+        'needs_fund': True,
+        'needs_sector': False,
+    },
+    'day_change': {
+        'skill_key': 'portfolio.benchmark_gap',
+        'figure_key': 'portfolio_period_pct',
+        'unit': 'pct',
+        'ops': frozenset({'move'}),
+        'needs_member': False,
+        'needs_fund': False,
+        'needs_sector': False,
+    },
+    'sector_share': {
+        'skill_key': 'overlap.sector',
+        'figure_key': 'sector_share',
+        'unit': 'pct',
+        'ops': frozenset({'gt', 'gte', 'lt', 'lte'}),
+        'needs_member': False,
+        'needs_fund': False,
+        'needs_sector': True,
+    },
+    'exit_load': {
+        'skill_key': 'costs.exit_load_today',
+        'figure_key': 'exit_load',
+        'unit': 'inr',
+        'ops': frozenset({'load_ends'}),
+        'needs_member': True,
+        'needs_fund': True,
+        'needs_sector': False,
+    },
+}
+
+_SKILL_TO_KIND: dict[str, str] = {spec['skill_key']: kind for kind, spec in WATCH_KINDS.items()}
 
 
 @dataclass(frozen=True)
@@ -47,34 +96,102 @@ def _template(key: str, language: Lang, **slots) -> str:
     return key
 
 
-def _validate_condition(condition: dict, language: Lang = 'en') -> dict:
-    if not isinstance(condition, dict):
+def _begin_nested(db: Session):
+    connection = db.connection()
+    if connection.dialect.name == 'sqlite':
+        driver = connection.connection.driver_connection
+        if isinstance(driver, sqlite3.Connection) and not driver.in_transaction:
+            connection.exec_driver_sql('BEGIN')
+    return db.begin_nested()
+
+
+def _parse_value(value, unit: str, language: Lang = 'en') -> str:
+    if isinstance(value, (bool, float)) or value is None:
         raise MiraError('failed', language)
-    key = condition.get('key')
+    if isinstance(value, str):
+        cleaned = value.strip().replace(',', '').replace(' ', '')
+        if cleaned.startswith('₹'):
+            cleaned = cleaned[1:]
+        if unit == 'pct' and cleaned.endswith('%'):
+            cleaned = cleaned[:-1]
+    else:
+        cleaned = str(value)
+    if not cleaned:
+        raise MiraError('failed', language)
+    try:
+        parsed = Decimal(cleaned)
+    except (InvalidOperation, ValueError):
+        raise MiraError('failed', language) from None
+    if not parsed.is_finite() or parsed <= 0:
+        raise MiraError('failed', language)
+    if unit == 'pct' and parsed > Decimal('100'):
+        raise MiraError('failed', language)
+    return str(parsed)
+
+
+def _validate_condition_for_kind(kind: str, condition: dict, language: Lang = 'en') -> dict:
+    if not isinstance(condition, dict) or kind not in WATCH_KINDS:
+        raise MiraError('failed', language)
+    spec = WATCH_KINDS[kind]
     op = condition.get('op')
-    value = condition.get('value')
-    if not isinstance(key, str) or not key or op not in ALLOWED_OPS or value is None:
+    if op not in spec['ops']:
         raise MiraError('failed', language)
-    return {'key': key, 'op': op, 'value': str(value)}
+    val_str = '0' if op == 'load_ends' else _parse_value(condition.get('value'), spec['unit'], language)
+    return {'key': spec['figure_key'], 'op': op, 'value': val_str}
 
 
-def create(db: Session, *, user_id: UUID, member_id: UUID | None, skill_key: str,
-           inputs: dict, condition: dict, now: datetime) -> MiraWatch:
+def create(db: Session, *, user_id: UUID, member_id: UUID | None, kind: str,
+           inputs: dict | None, value, op: str = 'gt', now: datetime) -> MiraWatch:
     """Create a watch without committing."""
+    if kind not in WATCH_KINDS:
+        raise MiraError('failed')
+    spec = WATCH_KINDS[kind]
+    if op not in spec['ops']:
+        raise MiraError('failed')
+    user = db.get(User, user_id)
+    if user is None:
+        raise MiraError('not_found')
     if member_id is not None:
         try:
-            require_member(db, user_id, member_id)
+            member = require_member(db, user_id, member_id)
         except (HTTPException, ValueError):
             raise MiraError('not_found') from None
-    if skill_key not in WATCHABLE_SKILLS:
-        raise MiraError('not_found')
-    clean_cond = _validate_condition(condition)
+        if member.relationship == Relationship.CHILD:
+            raise MiraError('not_found')
+    elif spec['needs_member']:
+        raise MiraError('failed')
+
+    raw_inputs = dict(inputs or {})
+    clean_inputs: dict = {}
+    if spec['needs_fund']:
+        try:
+            fund_uuid = UUID(str(raw_inputs.get('fund', '')))
+        except (ValueError, TypeError):
+            raise MiraError('failed') from None
+        scheme = db.get(Scheme, fund_uuid)
+        if scheme is None:
+            raise MiraError('not_found')
+        ctx = _skill_context(db, user, member_id, now)
+        scope = pack_scope(ctx, MemberIn(member_id=member_id))
+        holdings = stored_holdings(ctx, scope)
+        if not any(h.scheme_id == str(scheme.id) for h in holdings):
+            raise MiraError('not_found')
+        if kind == 'exit_load' and exit_load_for(db, scheme.id, day_ist(now)) is None:
+            raise MiraError('failed')
+        clean_inputs = {'fund': str(scheme.id)}
+    elif spec['needs_sector']:
+        sector = raw_inputs.get('sector')
+        if not isinstance(sector, str) or not sector.strip():
+            raise MiraError('failed')
+        clean_inputs = {'sector': sector.strip()}
+
+    val_str = '0' if op == 'load_ends' else _parse_value(value, spec['unit'])
     row = MiraWatch(
         user_id=user_id,
         member_id=member_id,
-        skill_key=skill_key,
-        inputs=dict(inputs or {}),
-        condition=clean_cond,
+        skill_key=spec['skill_key'],
+        inputs=clean_inputs,
+        condition={'key': spec['figure_key'], 'op': op, 'value': val_str},
         active=True,
     )
     db.add(row)
@@ -95,12 +212,34 @@ def remove(db: Session, *, user_id: UUID, watch_id: str | UUID) -> None:
     db.flush()
 
 
-def _format_watch(row: MiraWatch, language: Lang) -> WatchItem:
-    label = _template(f'watch.label.{row.skill_key}', language,
-                      sector=row.inputs.get('sector', ''), fund=row.inputs.get('fund', ''))
-    op = row.condition.get('op', 'eq')
-    val = str(row.condition.get('value', ''))
-    cond_text = _template(f'watch.condition.{op}', language, value=val)
+def _scheme_name(db: Session, fund_id: str | None) -> str:
+    if not fund_id:
+        return ''
+    try:
+        scheme = db.get(Scheme, UUID(str(fund_id)))
+        return scheme.name if scheme is not None else ''
+    except (ValueError, TypeError):
+        return ''
+
+
+def _format_watch(db: Session, row: MiraWatch, language: Lang) -> WatchItem:
+    kind = _SKILL_TO_KIND.get(row.skill_key, row.skill_key)
+    spec = WATCH_KINDS.get(kind, {})
+    fund_name = _scheme_name(db, (row.inputs or {}).get('fund')) if spec.get('needs_fund') else ''
+    sector_name = str((row.inputs or {}).get('sector', ''))
+    label = _template(f'watch.label.{kind}', language, fund=fund_name, sector=sector_name)
+
+    op = row.condition.get('op', 'gt')
+    if op == 'load_ends':
+        cond_text = _template('watch.condition.load_ends', language)
+    else:
+        unit = spec.get('unit', 'inr')
+        raw_val = str(row.condition.get('value', '0'))
+        try:
+            shown_val = show(Decimal(raw_val), unit, language)
+        except (InvalidOperation, ValueError):
+            shown_val = raw_val
+        cond_text = _template(f'watch.condition.{op}', language, value=shown_val)
     return WatchItem(
         id=f'w-{row.id}',
         label=label,
@@ -116,7 +255,7 @@ def _format_reminder(row: UserReminder, language: Lang) -> WatchItem:
         base = row.repeat.split(':', 1)[0]
         cond_text = _template(f'reminder.repeat.{base}', language, date=when)
     else:
-        cond_text = when
+        cond_text = _template('reminder.repeat.none', language, date=when)
     return WatchItem(
         id=f'r-{row.id}',
         label=row.title,
@@ -133,7 +272,7 @@ def list_all(db: Session, user) -> list[WatchItem]:
     reminders = db.scalars(
         select(UserReminder).where(UserReminder.user_id == user.id).order_by(UserReminder.next_on.asc(), UserReminder.id.asc())
     ).all()
-    return [*(_format_watch(w, language) for w in watches), *(_format_reminder(r, language) for r in reminders)]
+    return [*(_format_watch(db, w, language) for w in watches), *(_format_reminder(r, language) for r in reminders)]
 
 
 def _parse_prefixed_id(item_id: str, language: Lang) -> tuple[str, UUID]:
@@ -157,14 +296,25 @@ def patch_item(db: Session, user, item_id: str, *, active: bool | None = None,
         if active is not None:
             row.active = active
         if condition is not None:
-            row.condition = _validate_condition(condition, language)
+            watch_kind = _SKILL_TO_KIND.get(row.skill_key, '')
+            row.condition = _validate_condition_for_kind(watch_kind, condition, language)
+            row.last_fired_at = None
         db.flush()
-        return _format_watch(row, language)
+        return _format_watch(db, row, language)
     row = db.scalar(select(UserReminder).where(UserReminder.id == key, UserReminder.user_id == user.id))
     if row is None:
         raise MiraError('not_found', language)
-    if active is not None:
-        row.active = active
+    if active is True:
+        today = today_ist()
+        if row.repeat is None and row.next_on < today:
+            row.active = False
+            db.flush()
+            raise MiraError('failed', language)
+        if row.repeat is not None and row.next_on <= today:
+            advance_reminder(row, today)
+        row.active = True
+    elif active is False:
+        row.active = False
     db.flush()
     return _format_reminder(row, language)
 
@@ -181,7 +331,7 @@ def delete_item(db: Session, user, item_id: str) -> None:
 
 
 def _compare(actual: Decimal, op: str, target: Decimal) -> bool:
-    if op == 'gt':
+    if op in ('gt', 'move'):
         return actual > target
     if op == 'gte':
         return actual >= target
@@ -218,35 +368,85 @@ def _extract_figure(result, key: str):
 
 
 def evaluate_watch(db: Session, watch: MiraWatch, now: datetime) -> bool:
-    """Check one watch via `run_plan`, fire at most once until condition clears. Returns True if notified."""
+    """Check one watch, fire at most once until condition clears. Returns True if notified."""
     user = db.get(User, watch.user_id)
     if user is None:
         return False
+    status = load_status(db, user)
+    if not status.enabled or status.consent['mira'] is None:
+        return False
+
     ctx = _skill_context(db, user, watch.member_id, now)
-    params = dict(watch.inputs or {})
-    if watch.member_id is not None:
-        params.setdefault('member_id', str(watch.member_id))
-    results = run_plan(ctx, [(watch.skill_key, params)])
-    watch.last_checked_at = now
-    if not results:
-        return False
-    fig = _extract_figure(results[0], watch.condition.get('key', ''))
-    if fig is None:
-        return False
-    try:
+    kind = _SKILL_TO_KIND.get(watch.skill_key, '')
+
+    if kind == 'fund_value':
+        scope = pack_scope(ctx, MemberIn(member_id=watch.member_id))
+        fund_id = str((watch.inputs or {}).get('fund', ''))
+        holdings = [h for h in stored_holdings(ctx, scope) if h.scheme_id == fund_id and h.current_value is not None]
+        watch.last_checked_at = now
+        if not holdings:
+            return False
+        actual = sum((Decimal(h.current_value) for h in holdings), Decimal('0'))
+        unit = 'inr'
+    elif kind == 'exit_load':
+        scope = pack_scope(ctx, MemberIn(member_id=watch.member_id))
+        fund_id = str((watch.inputs or {}).get('fund', ''))
+        holdings = [h for h in stored_holdings(ctx, scope) if h.scheme_id == fund_id]
+        watch.last_checked_at = now
+        if not holdings or any(h.current_value is None for h in holdings):
+            return False
+        total_value = sum((Decimal(h.current_value) for h in holdings), Decimal('0'))
+        if total_value <= 0:
+            return False
+        params = {'fund': fund_id, 'amount': str(total_value)}
+        if watch.member_id is not None:
+            params['member_id'] = str(watch.member_id)
+        results = run_plan(ctx, [('costs.exit_load_today', params)])
+        fig = _extract_figure(results[0], 'exit_load') if results else None
+        if fig is None:
+            return False
         actual = Decimal(str(fig.value))
-        target = Decimal(str(watch.condition.get('value', '')))
-    except (InvalidOperation, ValueError):
-        return False
-    matched = _compare(actual, watch.condition.get('op', 'eq'), target)
+        unit = 'inr'
+    else:
+        params = dict(watch.inputs or {})
+        if kind == 'day_change':
+            params['period'] = '1D'
+        if watch.member_id is not None:
+            params.setdefault('member_id', str(watch.member_id))
+        results = run_plan(ctx, [(watch.skill_key, params)])
+        watch.last_checked_at = now
+        if not results:
+            return False
+        fig = _extract_figure(results[0], watch.condition.get('key', ''))
+        if fig is None:
+            return False
+        try:
+            actual = Decimal(str(fig.value))
+        except (InvalidOperation, ValueError):
+            return False
+        if kind == 'day_change':
+            actual = abs(actual)
+        unit = fig.unit
+
+    op = watch.condition.get('op', 'gt')
+    if op == 'load_ends':
+        matched = actual == Decimal('0')
+    else:
+        try:
+            target = Decimal(str(watch.condition.get('value', '')))
+        except (InvalidOperation, ValueError):
+            return False
+        matched = _compare(actual, op, target)
+
     if not matched:
         watch.last_fired_at = None
         return False
     if watch.last_fired_at is not None:
         return False
-    formatted_item = _format_watch(watch, ctx.language)
+
+    formatted_item = _format_watch(db, watch, ctx.language)
     text = say('watch.fired', ctx.language, condition=formatted_item.condition,
-               value=show(fig.value, fig.unit, ctx.language))
+               value=show(actual, unit, ctx.language))
     today = day_ist(now)
     created = notify(
         db,
@@ -262,15 +462,19 @@ def evaluate_watch(db: Session, watch: MiraWatch, now: datetime) -> bool:
     return False
 
 
-def run_due_watches(db: Session, now: datetime) -> int:
+def run_due_watches(db: Session, now: datetime, *, stop_check=None) -> int:
     """Evaluate all active watches and return the count of notifications sent."""
     rows = db.scalars(select(MiraWatch).where(MiraWatch.active.is_(True)).order_by(MiraWatch.id.asc())).all()
     fired = 0
     for row in rows:
+        if stop_check is not None and stop_check():
+            break
+        kind = _SKILL_TO_KIND.get(row.skill_key, row.skill_key)
         try:
-            if evaluate_watch(db, row, now):
-                fired += 1
-        except MiraError:
-            row.last_checked_at = now
+            with _begin_nested(db):
+                if evaluate_watch(db, row, now):
+                    fired += 1
+        except Exception as exc:  # noqa: BLE001 - one broken watch must not stop the rest
+            record_degraded('mira', 'watch_failed', kind, type(exc).__name__)
     db.flush()
     return fired

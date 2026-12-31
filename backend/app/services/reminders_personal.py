@@ -1,5 +1,6 @@
 """Personal reminders set by the user."""
 import calendar
+import sqlite3
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
@@ -8,17 +9,29 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.mira import UserReminder
+from app.models.user import User
+from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.mira.dates import day_ist
 from app.services.mira.errors import MiraError
+from app.services.mira.status import load_status
 from app.services.notifications.service import notify
 
 _MAX_TITLE_LENGTH = 200
 _ALLOWED_REPEATS = frozenset({'weekly', 'monthly', 'yearly'})
 
 
+def _begin_nested(db: Session):
+    connection = db.connection()
+    if connection.dialect.name == 'sqlite':
+        driver = connection.connection.driver_connection
+        if isinstance(driver, sqlite3.Connection) and not driver.in_transaction:
+            connection.exec_driver_sql('BEGIN')
+    return db.begin_nested()
+
+
 def _encode_repeat(repeat: str | None, next_on: date) -> str | None:
-    if repeat is None:
+    if repeat is None or repeat == 'none':
         return None
     if repeat == 'monthly':
         return f'monthly:{next_on.day}'
@@ -93,11 +106,7 @@ def due(db: Session, today: date) -> list[UserReminder]:
     )
 
 
-def advance(reminder: UserReminder) -> None:
-    """Advance a reminder's `next_on` or deactivate a one-off reminder."""
-    if reminder.repeat is None:
-        reminder.active = False
-        return
+def _step_next(reminder: UserReminder) -> None:
     if reminder.repeat == 'weekly':
         reminder.next_on = reminder.next_on + timedelta(days=7)
         return
@@ -117,22 +126,45 @@ def advance(reminder: UserReminder) -> None:
         reminder.next_on = date(year, month, min(wished_day, last_day))
 
 
-def run_due_reminders(db: Session, now: datetime) -> int:
+def advance(reminder: UserReminder, today: date | None = None) -> None:
+    """Advance a reminder's `next_on` past `today`, or deactivate a one-off reminder."""
+    if reminder.repeat is None:
+        reminder.active = False
+        return
+    _step_next(reminder)
+    if today is not None:
+        while reminder.next_on <= today:
+            _step_next(reminder)
+
+
+def run_due_reminders(db: Session, now: datetime, *, stop_check=None) -> int:
     """Send notifications for all due personal reminders and advance them."""
     today = day_ist(now)
     sent = 0
     for row in due(db, today):
-        dedupe_key = f'personal_reminder:{row.id}:{row.next_on.isoformat()}'
-        created = notify(
-            db,
-            account_id=row.user_id,
-            kind='personal_reminder',
-            facts={'text': row.title, 'link': row.link or '/mira'},
-            dedupe_key=dedupe_key,
-            now=now,
-        )
-        if created is not None:
-            sent += 1
-        advance(row)
+        if stop_check is not None and stop_check():
+            break
+        try:
+            with _begin_nested(db):
+                user = db.get(User, row.user_id)
+                if user is None:
+                    continue
+                status = load_status(db, user)
+                if not status.enabled or status.consent['mira'] is None:
+                    continue
+                dedupe_key = f'personal_reminder:{row.id}:{row.next_on.isoformat()}'
+                created = notify(
+                    db,
+                    account_id=row.user_id,
+                    kind='personal_reminder',
+                    facts={'text': row.title, 'link': row.link or '/mira'},
+                    dedupe_key=dedupe_key,
+                    now=now,
+                )
+                if created is not None:
+                    sent += 1
+                advance(row, today)
+        except Exception as exc:  # noqa: BLE001 - one broken reminder must not stop the rest
+            record_degraded('mira', 'reminder_failed', 'personal_reminder', type(exc).__name__)
     db.flush()
     return sent

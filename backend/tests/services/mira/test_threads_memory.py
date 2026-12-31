@@ -4,9 +4,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import select
 
+from app.models.enums import Relationship
 from app.models.mira import MiraFeedback, MiraMemory, MiraReceipt, MiraThread, MiraTurn
-from app.models.user import User
+from app.models.user import HouseholdMember, User
 from app.services.import_.crypto import encrypt_bytes
+from app.services.mira.dates import IST
 from app.services.mira.errors import MiraError
 from app.services.mira.memory import (
     confirm_memory,
@@ -15,6 +17,7 @@ from app.services.mira.memory import (
     delete_memory,
     list_memories,
     offer_memory,
+    person_aliases,
     update_memory,
 )
 from app.services.mira.status import load_status, set_preferences
@@ -197,3 +200,58 @@ def test_delete_memory_changes_the_next_answer(db_session):
     delete_memory(db_session, user, item.id)
     assert confirmed_memory_texts(db_session, user) == []
     assert list_memories(db_session, user) == []
+
+
+def test_person_aliases(db_session):
+    user = _make_user(db_session, '+919000000108')
+    now = datetime.now(timezone.utc)
+    meera = HouseholdMember(user_id=user.id, name='Meera', relationship=Relationship.SPOUSE, created_at=now)
+    suresh = HouseholdMember(user_id=user.id, name='Suresh', relationship=Relationship.PARENT, created_at=now)
+    amit1 = HouseholdMember(user_id=user.id, name='Amit', relationship=Relationship.OTHER, created_at=now)
+    amit2 = HouseholdMember(user_id=user.id, name='Amit', relationship=Relationship.OTHER, created_at=now)
+    db_session.add_all([meera, suresh, amit1, amit2])
+    db_session.flush()
+
+    create_memory(db_session, user, kind='alias', text='Mummy is Meera')
+    create_memory(db_session, user, kind='alias', text='Papa Suresh hai')
+    create_memory(db_session, user, kind='alias', text='चाचा Suresh हैं')
+    create_memory(db_session, user, kind='alias', text='Bhai is Amit')
+    create_memory(db_session, user, kind='alias', text='Sister is Unknown')
+
+    assert person_aliases(db_session, user) == {
+        'mummy': meera.id,
+        'papa': suresh.id,
+        'चाचा': suresh.id,
+    }
+
+
+def test_memory_offer_requires_turn_id_and_expires_after_24h(db_session):
+    from app.services.mira.nightly import run_nightly
+
+    user = _make_user(db_session, '+919000000109')
+    with pytest.raises(MiraError, match='failed'):
+        offer_memory('Papa is Suresh', 'en', db=db_session, user=user, turn_id=None)
+
+    t0 = datetime(2026, 12, 29, 20, 0, tzinfo=IST)
+    thread = create_thread(db_session, user, now=t0)
+    turn = MiraTurn(
+        user_id=user.id,
+        thread_id=thread.id,
+        question_encrypted=encrypt_bytes(b'Papa is Suresh'),
+        language='en',
+        route_step='pattern',
+        created_at=t0.astimezone(timezone.utc),
+    )
+    db_session.add(turn)
+    db_session.flush()
+
+    button = offer_memory('Papa is Suresh', 'en', db=db_session, user=user, turn_id=turn.id)
+    offer_id = button.do.id
+
+    # Next night (6 hours later): still kept.
+    run_nightly(datetime(2026, 12, 30, 1, 45, tzinfo=IST), session_factory=lambda: _SessionBox(db_session))
+    assert db_session.get(MiraMemory, offer_id) is not None
+
+    # After 24 hours: deleted.
+    run_nightly(datetime(2026, 12, 31, 1, 45, tzinfo=IST), session_factory=lambda: _SessionBox(db_session))
+    assert db_session.get(MiraMemory, offer_id) is None
