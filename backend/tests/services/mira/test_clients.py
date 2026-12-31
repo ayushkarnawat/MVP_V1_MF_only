@@ -148,3 +148,32 @@ def test_warm_uses_both_slots_with_active_sha(db_session, monkeypatch):
             return 'A'
     monkeypatch.setattr(mira_warm, 'ModelClient', Model)
     assert mira_warm.main() == 0 and sorted(slots) == [0, 1]
+
+
+def test_repeated_checker_skill_is_invalid_and_opens_breaker(clients):
+    checker, _, _, _, _, _, _, degraded = clients
+    calls = []
+    def repeated(request):
+        calls.append(request)
+        return httpx.Response(200, json={'top3': [['portfolio.total_value', .99],
+                                               ['portfolio.total_value', .01]]})
+    with httpx.Client(transport=httpx.MockTransport(repeated)) as http:
+        client = checker.CheckerClient(http=http)
+        for _ in range(4):
+            assert client.top3('Show total value') is None
+    assert len(calls) == 3
+    assert any(row[1] == 'checker_invalid' for row in degraded)
+
+
+@pytest.mark.parametrize('page,expected', [('/portfolio/mutual-funds', 'mutual-funds'),
+                                         ('/portfolio/mutual-funds/funds/private-id', 'fund'),
+                                         ('/portfolio/mutual-funds/tax-and-gains', 'tax'),
+                                         ('/portfolio/mutual-funds/vault/private-id', 'vault'),
+                                         ('/portfolio/gold/holdings/private-id', 'gold'),
+                                         ('/portfolio/real-estate/properties/private-id', 'real-estate'),
+                                         ('/explore/funds/private-id?name=Invented', 'fund')])
+def test_classifier_receives_nested_page_name_without_route_ids(clients, page, expected):
+    checker, _, _, _, _, http, requests, _ = clients
+    checker.CheckerClient(http=http, page=page).top3('Show this page')
+    assert requests[0]['page'] == expected
+    assert 'private-id' not in json.dumps(requests) and 'Invented' not in json.dumps(requests)

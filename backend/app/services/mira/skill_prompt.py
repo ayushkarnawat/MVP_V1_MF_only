@@ -33,8 +33,15 @@ def request(text, page='', *, keys=None, names=()):
     vocabulary = {word.casefold() for entry in all_skills() for word in re.findall(r'[^\W\d_]+', entry.covers)}
     words = [w.casefold() for w in re.findall(r'[^\W\d_]+', text) if w.casefold() in vocabulary]
     # A page name, never an app URL containing a fund, person, or document id.
-    root = page.strip('/').split('/')[0]
-    page_name = root if root in {'home', 'mutual-funds', 'fund', 'explore', 'planning', 'tax', 'journal',
+    path = page.split('?', 1)[0].strip('/').split('/')
+    root = path[0]
+    if root == 'portfolio' and len(path) > 1:
+        root = path[1]
+        if root == 'mutual-funds' and len(path) > 2:
+            root = {'funds': 'fund', 'tax-and-gains': 'tax', 'journal': 'journal', 'vault': 'vault'}.get(path[2], root)
+    elif path[:2] == ['explore', 'funds']:
+        root = 'fund'
+    page_name = root if root in {'home', 'portfolio', 'mutual-funds', 'fund', 'explore', 'planning', 'tax', 'journal',
                                  'vault', 'profile', 'gold', 'real-estate', 'goals'} else ''
     return {'text': ' '.join(words), 'page': page_name,
             'skills': [{'key': s.key, 'covers': s.covers, 'examples': list(s.examples)} for s in entries]}

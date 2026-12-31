@@ -56,18 +56,37 @@ def _buttons(items):
 
 def _examples(page, language):
     record_degraded('mira', 'fallback', 'turns', 'unrecognised')
-    root = page.route.strip('/').split('/')[0]
-    pack = {'fund': 'fund', 'explore': 'explore', 'tax': 'tax', 'journal': 'journal', 'vault': 'vault'}.get(root, 'portfolio')
-    entries = sorted(all_skills(), key=lambda s: (s.card != page.card if page.card else s.pack != pack, s.key))
-    examples = []
+    path = page.route.split('?', 1)[0].strip('/').split('/')
+    section = path[0]
+    if path[:2] == ['portfolio', 'mutual-funds'] and len(path) > 2:
+        section = path[2]
+    elif path[0] == 'portfolio' and len(path) > 1:
+        section = path[1]
+    elif path[:2] == ['explore', 'funds']:
+        section = 'funds'
+    pack = {'fund': 'fund', 'funds': 'fund', 'explore': 'explore', 'tax': 'tax', 'tax-and-gains': 'tax',
+            'overlap': 'overlap', 'journal': 'journal', 'vault': 'vault', 'profile': 'records'}.get(section, 'portfolio')
+    entries = all_skills()
+    asset = {'gold': 'assets.gold', 'real-estate': 'assets.property'}.get(section)
+    if asset:
+        entries = tuple(entry for entry in entries if entry.key == asset)
+    entries = sorted(entries, key=lambda s: (s.card != page.card if page.card else False, s.pack != pack, s.key))
+    examples, more = [], []
     for entry in entries:
-        text = next((text for lang, text in entry.examples if lang == language), None)
-        if text is None and language == 'hi':
-            text = next((text for lang, text in entry.examples if lang == 'hi-en'), None)
+        texts = [text for lang, text in entry.examples if lang == language]
+        if not texts and language == 'hi':
+            texts = [text for lang, text in entry.examples if lang == 'hi-en']
+        more.extend(texts)
+        text = texts[0] if texts else None
         if text and text not in examples:
             examples.append(text)
         if len(examples) == 3:
             break
+    for text in more:
+        if len(examples) == 3:
+            break
+        if text not in examples:
+            examples.append(text)
     return [_sentence('talk.fallback', language), _buttons([Next(label=t, do=Ask(kind='ask', text=t)) for t in examples])]
 
 

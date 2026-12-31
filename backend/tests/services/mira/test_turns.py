@@ -430,3 +430,30 @@ def test_sliders_cannot_replace_final_fund_or_period(lane, key, slider, expected
     slots = Slots(fund_id=str(lane.scheme.id), period=Period(date(2026, 4, 1), date(2027, 3, 31), 'FY 2026-27'))
     field = next(iter(slider))
     assert lane.mod._params(skills[key], slots, slider)[field] == (expected or str(lane.scheme.id))
+
+
+@pytest.mark.parametrize('route,pack', [('/portfolio/mutual-funds/tax-and-gains', 'tax'),
+                                       ('/portfolio/mutual-funds/funds/synthetic', 'fund'),
+                                       ('/explore/funds/synthetic', 'fund'),
+                                       ('/portfolio/mutual-funds/overlap', 'overlap'),
+                                       ('/profile', 'records')])
+@pytest.mark.parametrize('card', [None, 'unknown-card'])
+def test_nested_page_fallback_uses_relevant_registry_examples(lane, route, pack, card):
+    from app.services.mira.registry import all_skills
+    examples = {text for entry in all_skills() if entry.pack == pack
+                for language, text in entry.examples if language == 'en'}
+    blocks = lane.mod._examples(PageContext(route=route, member_id=None, card=card), 'en')
+    items = next(block for block in blocks if block.type == 'next').items
+    assert len(items) == 3 and all(item.do.text in examples for item in items)
+
+
+@pytest.mark.parametrize('route,key', [('/portfolio/gold', 'assets.gold'),
+                                     ('/portfolio/real-estate', 'assets.property')])
+def test_asset_page_fallback_can_use_three_examples_of_one_skill(lane, route, key):
+    from app.services.mira.registry import all_skills
+    examples = {text for entry in all_skills() if entry.key == key
+                for language, text in entry.examples if language == 'en'}
+    blocks = lane.mod._examples(PageContext(route=route, member_id=None), 'en')
+    items = next(block for block in blocks if block.type == 'next').items
+    assert len(items) == 3 and len({item.do.text for item in items}) == 3
+    assert all(item.do.text in examples for item in items)

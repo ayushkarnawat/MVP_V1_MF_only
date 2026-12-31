@@ -90,7 +90,8 @@ class CheckerClient(InternalClient):
                 raise ValueError()
             choices = []
             for key, score in rows:
-                if key not in known or isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 1:
+                if (key not in known or key in {choice[0] for choice in choices} or isinstance(score, bool)
+                        or not isinstance(score, (int, float)) or not 0 <= score <= 1):
                     raise ValueError()
                 choices.append((key, score))
             self.succeeded()
