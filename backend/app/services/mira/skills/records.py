@@ -16,7 +16,6 @@ from sqlalchemy import func, select
 from app.models.folio import Folio
 from app.models.journal import JournalNoteLink
 from app.models.reference import NavHistory
-from app.models.user import HouseholdMember
 from app.services.folio_health.view import health_view
 from app.services.freshness import family_freshness
 from app.services.journal import notes, search
@@ -64,7 +63,8 @@ def folio_health(ctx, q):
         rows.append({key: Figure(key, str(row[key]), 'text', row['member_name'], None, page.as_of)
                      for key in ('folio_id', 'fund_name', 'check', 'label', 'detail')})
     gap_rows = [r for r in scoped_rows if r.get('severity') != 'info' and not str(r.get('check', '')).endswith('_unknown')]
-    unknown_rows = [r for r in scoped_rows if r not in gap_rows]
+    # An unknown mobile number is normal in an ordinary statement: only the nominee and KYC belong in the sentence.
+    unknown_rows = [r for r in scoped_rows if r.get('check') in ('nominee_unknown', 'kyc_unknown')]
     folio_count = len({r['folio_id'] for r in gap_rows})
     missing = list(missing_lines(ctx, scope))
     member_names = {f['member_name'] for f in scoped_folios}

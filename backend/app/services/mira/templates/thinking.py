@@ -68,6 +68,8 @@ TEXTS = {
     "suggest.none_fit": {"en": ("No fund fits your limits and dates, so I name none.",), "hi": ("आपकी सीमा और तारीख़ों पर कोई फंड नहीं बैठता, इसलिए मैं कोई नाम नहीं देती।",)},
     "suggest.simple_rules": {"en": ("There is no score for this kind of fund. These are ordered by cost, then size, then smaller swings.",), "hi": ("इस तरह के फंड का स्कोर नहीं है। क्रम ख़र्च, फिर आकार, फिर कम उतार-चढ़ाव से है।",)},
     "suggest.no_cost_data": {"en": ("This month's costs are not loaded yet, so I can't suggest anything today.",), "hi": ("इस महीने के ख़र्च अभी नहीं आए हैं, इसलिए आज कोई सुझाव नहीं दे सकती।",)},
+    "suggest.tax_only": {"en": ("Doing this would cost {tax} in tax.",), "hi": ("ऐसा करने पर {tax} टैक्स लगेगा।",)},
+    "suggest.exit_load_only": {"en": ("Doing this would cost {load} in exit load.",), "hi": ("ऐसा करने पर {load} एग्ज़िट लोड लगेगा।",)},
     "suggest.price": {"en": ("Doing this would cost {tax} in tax and {load} in exit load.",), "hi": ("ऐसा करने पर {tax} टैक्स और {load} एग्ज़िट लोड लगेगा।",)},
     # Approved answers when the language model is off or fails its check (screen k3).
     "talk.scale": {"en": ("For scale: {sector} is {share} of {who:s} money, and this move changed {fund} by {change}.",), "hi": ("अंदाज़े के लिए: {who:ke} पैसे का {share} {sector} में है, और इससे {fund} में {change} का फ़र्क आया।",)},

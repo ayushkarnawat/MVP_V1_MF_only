@@ -299,7 +299,7 @@ def test_month_sheet_matches_j11_shape_and_groups_by_day(payments):
         next_date=date(2027, 2, 10), member_id=ctx.member_ids[0], confirmed=True,
     ))
     sheet = month_sheet(ctx.db, ctx.user, month='2027-02')
-    assert sheet.subtitle == 'your family'
+    assert sheet.subtitle == 'The whole family'
     assert sheet.left[0].type == 'figure' and sheet.left[0].value == '₹3,000'
     assert sheet.left[1].type == 'chart' and sheet.left[1].chart == 'month'
     assert len(sheet.left[1].points) == 28
@@ -323,8 +323,9 @@ def test_month_sheet_matches_j11_shape_and_groups_by_day(payments):
 
     next_block = sheet.right[2]
     assert next_block.type == 'next' and next_block.style == 'foot'
-    assert next_block.items[0].do.kind == 'focus'
-    assert next_block.items[1].do.kind == 'sheet' and next_block.items[1].do.id == '2027-03'
+    assert [item.label for item in next_block.items][-2:] == ['Add a payment', 'See March']
+    assert next_block.items[-2].do.kind == 'focus'
+    assert next_block.items[-1].do.kind == 'sheet' and next_block.items[-1].do.id == '2027-03'
 
     member_sheet = month_sheet(ctx.db, ctx.user, month='2027-02', member_id=ctx.member_ids[0])
     assert member_sheet.subtitle == 'Invented Member 0'

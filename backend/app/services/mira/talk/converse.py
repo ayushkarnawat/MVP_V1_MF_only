@@ -20,17 +20,16 @@ from app.services.mira.redact import redact
 from app.services.mira.registry import all_skills
 from app.services.mira.resolve import Slots, read_amounts
 from app.services.mira.run import run_plan
-from app.services.mira.schemas import Block, Lang, QuoteBlock, SentenceBlock, TurnIn
+from app.services.mira.schemas import Block, Lang, QuoteBlock, Row, RowsBlock, SentenceBlock, TurnIn
 from app.services.mira.skills.base import SkillResult
 from app.services.mira.status import load_status
 from app.services.mira.talk.check import (
     MAX_WORDS,
     _KIND_PATTERNS,
-    _figure_meta,
     _owner_mentions,
     check_reply,
 )
-from app.services.mira.talk.facts import FactSheet
+from app.services.mira.talk.facts import Fact, FactSheet
 from app.services.mira.talk.prompt import build_prompt
 from app.services.mira.templates import say
 from app.services.mira.understand import Understood, understand
@@ -47,6 +46,9 @@ _FALL_NOTE_RE = re.compile(
     r'गिरावट|गिरा|मंदी|घटा',
     re.I,
 )
+# Lines of the sheet about one fund or one sector, not about a person's whole money.
+_ABOUT_ONE_THING = {'portfolio.holdings', 'portfolio.movers', 'overlap.sector', 'sips.list'}
+_MINE_RE = re.compile(r'(?<![\w\u0900-\u097f])(?:i|my|mine|mera|mere|meri|mujhe|मेरा|मेरे|मेरी|मुझे)(?![\w\u0900-\u097f])', re.I)
 _PCT_RE = re.compile(r'(?<!\w)(\d+(?:\.\d+)?)\s*%')
 _CONFIRM_TAG_RE = re.compile(r'(?:right|isn\'?t\s+it|isnt\s+it|correct|true|na)\s*\?$|है\s*न\s*[?？]?$|सही\s*है\s*न\s*[?？]?$', re.I)
 _TARGET_OR_INTENT_RE = re.compile(
@@ -130,6 +132,26 @@ def _parse_money(text: str) -> Decimal | None:
         return None
 
 
+def _named_in(fact: Fact) -> str:
+    """The fund or sector a line of the sheet is about: "Nalin · Nova Flexi Cap (Change): …"."""
+    return fact.text.split('·', 1)[-1].split('(', 1)[0].split(':', 1)[0].strip()
+
+
+def _has_fallen(sheet: FactSheet) -> bool:
+    return any(sign == -1 for fact in sheet.facts if fact.key in ('portfolio.movers', 'portfolio.change_explained') for sign in fact.signs)
+
+
+def _totals(sheet: FactSheet, question: str) -> RowsBlock | None:
+    """The total of the person asked about, or everyone's: something to read when the words did not work out."""
+    facts = [fact for fact in sheet.facts if fact.key == 'portfolio.total_value' and fact.figures]
+    asked = {owner for _, owner in _owner_mentions(question, sheet, {fact.owner for fact in sheet.facts})}
+    facts = [fact for fact in facts if fact.owner in asked] or facts
+    if not facts:
+        return None
+    rows = [Row(label=fact.owner, value=fact.figures[0], sub=fact.figures[-1]) for fact in facts]
+    return RowsBlock(type='rows', style='facts', rows=rows, plain='; '.join(f'{row.label}: {row.value} ({row.sub})' for row in rows))
+
+
 def _scale_slots(sheet: FactSheet, question: str) -> dict[str, str] | None:
     if not sheet.events:
         return None
@@ -146,7 +168,7 @@ def _scale_slots(sheet: FactSheet, question: str) -> dict[str, str] | None:
             continue
         if fact.owner not in allowed_sector_owners and not (fact.owner in family_owners and asked_owner is None):
             continue
-        sector_name = fact.text.split('·', 1)[-1].split('(', 1)[0].split(':', 1)[0].strip()
+        sector_name = _named_in(fact)
         if sector_name and re.search(r'(?<!\w)' + re.escape(sector_name.casefold()) + r'(?!\w)', events_lower):
             sector_fact = fact
             break
@@ -158,7 +180,10 @@ def _scale_slots(sheet: FactSheet, question: str) -> dict[str, str] | None:
     worst_fig = None
     worst_abs = Decimal('-1')
     for fact in sheet.facts:
-        if fact.key != 'portfolio.movers' or not fact.figures:
+        if fact.key != 'portfolio.movers' or not fact.figures or (asked_owner and fact.owner != asked_owner):
+            continue
+        # Only a fund that really holds this sector: otherwise the line would claim a link that is not there.
+        if not any(sector == sector_name and fund.startswith(_named_in(fact).rstrip('…')) for fund, sector in sheet.fund_sectors):
             continue
         for idx, fig in enumerate(fact.figures):
             is_neg = (fact.signs[idx] == -1) if idx < len(fact.signs) else fig.startswith(('−', '-'))
@@ -175,8 +200,7 @@ def _scale_slots(sheet: FactSheet, question: str) -> dict[str, str] | None:
     sector_share = next((fig for fig in sector_fact.figures if fig.endswith('%')), None)
     if sector_share is None:
         return None
-    sector_body = sector_fact.text.split('·', 1)[-1].split('(', 1)[0].split(':', 1)[0].strip()
-    fund_body = worst_fact.text.split('·', 1)[-1].split('(', 1)[0].split(':', 1)[0].strip()
+    sector_body, fund_body = _named_in(sector_fact), _named_in(worst_fact)
     if not sector_body or not fund_body:
         return None
     return {
@@ -205,7 +229,9 @@ def _check_user_figure(question: str, sheet: FactSheet) -> str | None:
     all_owners = {f.owner for f in sheet.facts} | set(sheet.members)
     mentions = _owner_mentions(question, sheet, all_owners)
     distinct_owners = {o for _, o in mentions}
-    if len(distinct_owners) == 1:
+    if not distinct_owners and sheet.self_owner and _MINE_RE.search(question):
+        target_owner = sheet.self_owner
+    elif len(distinct_owners) == 1:
         target_owner = next(iter(distinct_owners))
     elif not distinct_owners and len(all_owners) == 1:
         target_owner = next(iter(all_owners))
@@ -219,43 +245,19 @@ def _check_user_figure(question: str, sheet: FactSheet) -> str | None:
         return None
     target_kind = next(iter(kinds_mentioned))
 
-    _, _, figure_kinds, _ = _figure_meta(sheet)
-
-    if amounts:
-        user_val = amounts[0].value
-        for fact in sheet.facts:
-            if fact.owner != target_owner:
-                continue
-            for idx, fig in enumerate(fact.figures):
-                if '₹' not in fig:
-                    continue
-                f_kind = fact.kinds[idx] if idx < len(fact.kinds) else next(iter(figure_kinds.get(fig, {'value'})), 'value')
-                if f_kind != target_kind:
-                    continue
-                sheet_val = _parse_money(fig)
-                if sheet_val is not None and sheet_val != 0:
-                    if abs(user_val - sheet_val) / abs(sheet_val) > Decimal('0.01'):
-                        return fig
-                    return None
+    # A claim about a named fund or sector is held against that one only; any other claim never against one of them.
+    names = {_named_in(fact) for fact in sheet.facts if fact.key in _ABOUT_ONE_THING}
+    asked_names = {name for name in names if name and name.casefold() in question.casefold()}
+    facts = [fact for fact in sheet.facts if fact.owner == target_owner and fact.key != 'goal'
+             and (_named_in(fact) in asked_names if asked_names else fact.key not in _ABOUT_ONE_THING)]
+    unit = '₹' if amounts else '%'
+    claimed = amounts[0].value if amounts else Decimal(pct_match.group(1))
+    found = {fig for fact in facts for fig, kind in zip(fact.figures, fact.kinds) if unit in fig and kind == target_kind}
+    values = {fig: _parse_money(fig.rstrip('%')) for fig in found}
+    if any(value and abs(claimed - value) / abs(value) <= Decimal('0.01') for value in values.values()):
         return None
-
-    if pct_match:
-        user_pct = Decimal(pct_match.group(1))
-        for fact in sheet.facts:
-            if fact.owner != target_owner:
-                continue
-            for idx, fig in enumerate(fact.figures):
-                if not fig.endswith('%'):
-                    continue
-                f_kind = fact.kinds[idx] if idx < len(fact.kinds) else next(iter(figure_kinds.get(fig, {'return'})), 'return')
-                if f_kind != target_kind:
-                    continue
-                sheet_pct = Decimal(fig.rstrip('%').replace('−', '-'))
-                if sheet_pct != 0:
-                    if abs(user_pct - sheet_pct) / abs(sheet_pct) > Decimal('0.01'):
-                        return fig
-                    return None
-    return None
+    # With two possible figures Mira does not know which one is meant, so it does not contradict.
+    return next(iter(found)) if len(found) == 1 and next(iter(values.values())) else None
 
 
 def _skill_params(entry, slots: Slots, sliders: dict[str, str] | None) -> tuple[dict, str | None]:
@@ -365,13 +367,23 @@ def converse(
     *,
     writer: Writer | None = None,
 ) -> list[Block]:
-    """Answer `turn_in` safely: guards first, figures first, checked model prose after."""
+    """Answer `turn_in` safely: guards first, figures first, checked model prose after.
+
+    The model may take 20 seconds. The caller must end its own database transaction first (as `turns.py` does):
+    a connection that is already in use when this starts stays in use while the model writes."""
     db = getattr(ctx, 'db', None)
     opened_tx = db is not None and not db.in_transaction()
 
     question = redact(turn_in.text)
     language: Lang = turn_in.language
     asked_in = 'hi-en' if language == 'en' and _is_hinglish_input(turn_in.text) else None
+
+    def fallen_back(blocks: list[Block]) -> list[Block]:
+        """The approved sentence promises figures, so there must be some."""
+        if any(b.type in ('figure', 'rows', 'chart') for b in blocks):
+            return [*blocks, _sentence(say('talk.fallback', language)), *closing]
+        totals = _totals(sheet, question)
+        return [*blocks, _sentence(say('talk.fallback', language)), totals] if totals else [*blocks, _sentence(say('error.failed', language))]
 
     understood = understand(ctx, turn_in, Slots(), classifier=None)
     if understood.distress:
@@ -383,7 +395,7 @@ def converse(
 
     all_skill_blocks: list[Block] = []
     figure_blocks: list[Block] = []
-    missing_blocks: list[Block] = []
+    closing: list[Block] = []
 
     if understood.route == 'pattern' and understood.skill_key:
         skills = {entry.key: entry for entry in all_skills()}
@@ -398,13 +410,18 @@ def converse(
                 raise
             except Exception as exc:  # noqa: BLE001
                 record_degraded('mira', 'talk_skill_failed', entry.key, type(exc).__name__)
-                return [_sentence(say('talk.fallback', language))]
+                return fallen_back([])
             all_skill_blocks = compose(ctx, understood, results)
-            figure_blocks = [b for b in all_skill_blocks if b.type in ('figure', 'rows')]
-            missing_blocks = [b for b in all_skill_blocks if b.type == 'missing']
+            # The model writes the sentences, the rest of the answer stays as the skill gave it.
+            figure_blocks = [b for b in all_skill_blocks if b.type not in ('sentence', 'next')]
+            figure_blocks.sort(key=lambda b: b.type == 'missing')       # what is not known comes after what is
+            closing = [b for b in all_skill_blocks if b.type == 'next']
+            if not any(b.type in ('figure', 'rows', 'chart') for b in figure_blocks):
+                # An explanation, or nothing to show: the approved words are the whole answer.
+                return all_skill_blocks
 
     # Read everything from the database before the writer runs.
-    worry = _is_worry(question)
+    worry = _is_worry(question) and _has_fallen(sheet)      # its words speak of "a week like this"
     scope_ids = (
         {str(understood.slots.member_id)}
         if understood.slots.member_id is not None
@@ -418,9 +435,9 @@ def converse(
     if writer is None:
         if all_skill_blocks:
             return all_skill_blocks
-        return [_sentence(say('talk.fallback', language))]
+        return fallen_back([])
 
-    blocks: list[Block] = list(figure_blocks) + list(missing_blocks)
+    blocks: list[Block] = list(figure_blocks)
 
     if worry:
         blocks.append(_sentence(say('talk.worry', language)))
@@ -452,42 +469,34 @@ def converse(
         reply_text, timed_out = _stream_with_deadline(writer, messages, fact_lines, deadline)
     except Exception as exc:  # noqa: BLE001
         record_degraded('mira', 'talk_writer_failed', 'converse', type(exc).__name__)
-        blocks.append(_sentence(say('talk.fallback', language)))
-        return blocks
+        return fallen_back(blocks)
 
     if timed_out or reply_text is None:
         record_degraded('mira', 'talk_timeout', 'converse', 'Model reply timed out')
-        blocks.append(_sentence(say('talk.fallback', language)))
-        return blocks
+        return fallen_back(blocks)
 
     problems = check_reply(reply_text, sheet, language, disagreed_value=disagreed_value, asked_in=asked_in)
     if not problems:
-        blocks.append(_sentence(reply_text))
-        return blocks
+        return [*blocks, _sentence(reply_text), *closing]
 
     if time.monotonic() > deadline:
         record_degraded('mira', 'talk_timeout', 'converse', 'Model retry deadline exceeded')
-        blocks.append(_sentence(say('talk.fallback', language)))
-        return blocks
+        return fallen_back(blocks)
 
     retry_messages, retry_facts = build_prompt(question, sheet, language, retry_problem=problems[0].code)
     try:
         retry_text, timed_out = _stream_with_deadline(writer, retry_messages, retry_facts, deadline)
     except Exception as exc:  # noqa: BLE001
         record_degraded('mira', 'talk_writer_failed', 'converse', type(exc).__name__)
-        blocks.append(_sentence(say('talk.fallback', language)))
-        return blocks
+        return fallen_back(blocks)
 
     if timed_out or retry_text is None:
         record_degraded('mira', 'talk_timeout', 'converse', 'Model retry timed out')
-        blocks.append(_sentence(say('talk.fallback', language)))
-        return blocks
+        return fallen_back(blocks)
 
     retry_problems = check_reply(retry_text, sheet, language, disagreed_value=disagreed_value, asked_in=asked_in)
     if not retry_problems:
-        blocks.append(_sentence(retry_text))
-        return blocks
+        return [*blocks, _sentence(retry_text), *closing]
 
     record_degraded('mira', 'talk_check_failed', 'converse', retry_problems[0].code)
-    blocks.append(_sentence(say('talk.fallback', language)))
-    return blocks
+    return fallen_back(blocks)

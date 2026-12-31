@@ -51,13 +51,14 @@ from app.services.mira.suggest_record import (
     record_suggestion,
 )
 from app.services.mira.templates import say, sentences
-from app.services.mira.worth_a_look import own_limits
+from app.services.mira.own_limits import limit_names_fund, own_limits
 from app.services.news.normalise import sector_key
 from app.services.real_estate.loans import current_balance
 from app.services.real_estate.ownership import LoanOwnership, load as load_ownership, selected_loan_share
 from app.services.settings import flag_enabled
 
 _ZERO = Decimal('0')
+_MAX_EXTRA_CHECKS = 20
 _MIN_AUM_LAKH = Decimal('50000')  # ₹500 crore in lakh
 _IST = ZoneInfo('Asia/Kolkata')
 
@@ -130,7 +131,7 @@ def _batch_scores(
     today: date,
 ) -> tuple[dict[UUID, tuple[Decimal, date]], set[UUID]]:
     """Return ({scheme_id: (score, score_as_of)}, held_scheme_ids) in one score query."""
-    if not candidates or not score_visible(db, today):
+    if not candidates:
         return {}, set()
     by_id: dict[UUID, tuple[ExploreFundMetrics, Scheme]] = {}
     for row, scheme in candidates:
@@ -188,8 +189,6 @@ def _breaks_own_limit(
 ) -> bool:
     if not limits:
         return False
-    from app.services.mira.worth_a_look import limit_names_fund
-
     new_total = total_value + amount
     for limit in limits:
         if limit.kind == 'fund':
@@ -210,6 +209,12 @@ def _breaks_own_limit(
                 if new_total > _ZERO and ((existing_amt + added_amt) / new_total * Decimal('100')) > limit.pct:
                     return True
     return False
+
+
+def _penalty(overlap_pct: Decimal | None) -> Decimal:
+    if overlap_pct is None or overlap_pct <= Decimal('30'):
+        return _ZERO
+    return Decimal(int((overlap_pct - Decimal('30')) // Decimal('10')))
 
 
 def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...]) -> list[tuple[Pick, UUID]]:
@@ -270,6 +275,7 @@ def pick_three_with_counts(
         'own_limit': 0,
         'limit_unknown': 0,
         'score_on_hold': 0,
+        'no_score': 0,
     }
     if not flag_enabled(ctx.db, 'mira_suggestions', account_id=ctx.user.id):
         msg = _text('guard.no_advice', ctx.language)
@@ -428,8 +434,9 @@ def pick_three_with_counts(
         limit_ok_rows.append((row, scheme, ter_val))
 
     # 8. Scores in one query, then first ordering, then portfolio_fit for top 10 only, then order again.
+    scores_on = score_visible(ctx.db, ctx.today)
     scores_by_id, on_hold_ids = _batch_scores(
-        ctx.db, [(row, scheme) for row, scheme, _ in limit_ok_rows], ctx.today
+        ctx.db, [(row, scheme) for row, scheme, _ in limit_ok_rows] if scores_on else [], ctx.today
     )
 
     first_scored: list[tuple[Decimal, Decimal, ExploreFundMetrics, Scheme, date]] = []
@@ -440,9 +447,11 @@ def pick_three_with_counts(
             counts['score_on_hold'] += 1
             continue
         cat = canonical_category(scheme.sebi_category)
-        if cat in CATEGORY_BENCHMARK and not row.is_index_fund:
+        # With scores switched off no kind of fund has one, so the simple rules hold for all.
+        if scores_on and cat in CATEGORY_BENCHMARK and not row.is_index_fund:
             score_info = scores_by_id.get(row.scheme_id)
             if score_info is None:
+                counts['no_score'] += 1
                 continue
             base_score, score_as_of = score_info
             first_scored.append((base_score, ter_val, row, scheme, score_as_of))
@@ -461,8 +470,9 @@ def pick_three_with_counts(
     now_dt = datetime.combine(ctx.today, time.min, _IST)
     can_fit, page_scope = can_use_portfolio_fit(ctx.db, ctx.user.id, scope.member_ids)
     overlap_by_id: dict[UUID, Decimal] = {}
-    if can_fit and holdings and top_ids:
-        for sid in top_ids:
+    def check(ids: list[UUID]) -> bool:
+        for sid in ids:
+            checked.add(sid)
             try:
                 fit = portfolio_fit(ctx.db, ctx.user.id, sid, page_scope, now=now_dt)
             except HTTPException:
@@ -470,6 +480,16 @@ def pick_three_with_counts(
             if isinstance(fit, FitResult):
                 overlap_by_id[sid] = Decimal(str(fit.overlap_pct))
             elif isinstance(fit, FitUnavailable) and fit.reason in ('consent_required', 'no_portfolio', 'no_lookthrough'):
+                return False
+        return True
+
+    checked: set[UUID] = set()
+    if can_fit and holdings and top_ids and check(top_ids):
+        # A fund that moves up only because the ones above it were marked down has to be checked too.
+        for _ in range(_MAX_EXTRA_CHECKS):
+            best = sorted(first_scored, key=lambda item: (-(item[0] - _penalty(overlap_by_id.get(item[2].scheme_id))), item[1]))[:3]
+            unseen = [item[2].scheme_id for item in best if item[2].scheme_id not in checked]
+            if not unseen or not check(unseen[:1]):
                 break
 
     scored_candidates: list[tuple[Decimal, bool, Decimal, ExploreFundMetrics, Pick]] = []
@@ -478,9 +498,8 @@ def pick_three_with_counts(
         risks: list[Reason] = []
         if overlap_pct is not None and overlap_pct > Decimal('30'):
             risks.append(Reason('suggest.risk.overlap', {'share': percent(overlap_pct)}))
-        penalty = int((overlap_pct - Decimal('30')) // Decimal('10')) if overlap_pct is not None and overlap_pct > Decimal('30') else 0
-        adj_score = base_score - Decimal(penalty)
-        reasons = [Reason('suggest.reason.score', {'score': str(adj_score)})]
+        adj_score = base_score - _penalty(overlap_pct)       # only for the order: the person sees the fund's real score
+        reasons = [Reason('suggest.reason.score', {'score': str(base_score)})]
         if overlap_pct is not None:
             reasons.append(Reason('suggest.reason.overlap', {'share': percent(overlap_pct)}))
         pick = Pick(
@@ -491,7 +510,7 @@ def pick_three_with_counts(
             risks=tuple(risks),
             tax=None,
             exit_load=None,
-            score=adj_score,
+            score=base_score,
             score_as_of=score_as_of,
         )
         scored_candidates.append((adj_score, overlap_pct is None, ter_val, row, pick))

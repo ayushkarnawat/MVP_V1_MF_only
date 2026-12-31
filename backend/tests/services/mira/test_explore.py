@@ -242,7 +242,7 @@ def test_explore_category_uses_display_name_not_key(funds):
     ctx, _ = funds
     for language in ('en', 'hi'):
         res = explore.category(replace(ctx, language=language), explore.CategoryIn(category='flexi_cap'))
-        assert {f.key: f.value for f in res.figures}['category'] == 'Flexi Cap'
+        assert {f.key: f.value for f in res.figures}['category'] == 'Flexi Cap Fund'
         blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', 'explore.category', Slots(), language=language), [res])
         assert any(b.type == 'sentence' and 'Flexi Cap' in b.text and 'flexi_cap' not in b.text for b in blocks)
 

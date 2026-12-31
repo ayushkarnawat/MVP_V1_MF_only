@@ -22,6 +22,7 @@ from app.services.mira import dates, sheet
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import MONTHS, day, rupees
 from app.services.mira.schemas import (
+    Ask,
     ChartBlock,
     FigureBlock,
     Focus,
@@ -37,7 +38,6 @@ from app.services.mira.schemas import (
     WideSheet,
 )
 from app.services.mira.status import load_status
-from app.services.mira.templates import PersonWords
 from app.services.mira.templates.doing import TEXTS
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.real_estate.ownership import LoanOwnership, load, selected_loan_share
@@ -259,9 +259,9 @@ def month_sheet(db, user, *, month=None, member_id=None, **params):
     title = TEXTS['month.total'][language][0].format(month=label)
     if member_id is not None:
         member = _members(db, user, member_id, language)[0]
-        subtitle = str(PersonWords(member.name, language))
+        subtitle = member.name
     else:
-        subtitle = str(PersonWords('your family', language))
+        subtitle = TEXTS['month.family'][language][0]
 
     total_val = rupees(result.total)
     count_caption = TEXTS['month.count'][language][0].format(count=len(result.items))
@@ -291,7 +291,8 @@ def month_sheet(db, user, *, month=None, member_id=None, **params):
         heavy = result.heavy_day
         heavy_title = TEXTS['month.heavy_day'][language][0].format(date=day(heavy.on, language, year=False))
         heavy_people = ', '.join(heavy.people)
-        heavy_text = f'{rupees(heavy.total)} · {heavy_people}' if heavy_people else rupees(heavy.total)
+        heavy_text = (TEXTS['month.heavy_text'][language][0].format(amount=rupees(heavy.total), people=heavy_people)
+                      if heavy_people else rupees(heavy.total))
         right.append(MissingBlock(type='missing', title=heavy_title, text=heavy_text,
                                   plain=f'{heavy_title} {heavy_text}'))
 
@@ -334,13 +335,19 @@ def month_sheet(db, user, *, month=None, member_id=None, **params):
     next_year = target.year + (1 if target.month == 12 else 0)
     next_m = 1 if target.month == 12 else target.month + 1
     next_ym = f'{next_year}-{next_m:02d}'
-    add_label = TEXTS['job.later.asset_cash_flows'][language][0]
-    next_label = f'{MONTHS[language][next_m - 1]} {next_year}'
+    add_label = TEXTS['month.add'][language][0]
+    next_label = TEXTS['month.see_next'][language][0].format(month=MONTHS[language][next_m - 1])
+    remind = []
+    if result.heavy_day and (before := result.heavy_day.on - timedelta(days=2)) > dates.today_ist():
+        remind = [Next(label=TEXTS['month.remind'][language][0], primary=True, do=Ask(
+            kind='ask', text=TEXTS['month.remind_text'][language][0].format(
+                date=day(before, language), day=day(result.heavy_day.on, language), amount=rupees(result.heavy_day.total))))]
     right.append(NextBlock(
         type='next',
         style='foot',
-        plain=f'{add_label} {next_label}',
+        plain=' '.join([*(item.label for item in remind), add_label, next_label]),
         items=[
+            *remind,
             Next(label=add_label, do=Focus(kind='focus')),
             Next(label=next_label, do=SheetAction(kind='sheet', sheet='month', id=next_ym)),
         ],

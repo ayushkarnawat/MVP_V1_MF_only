@@ -171,7 +171,7 @@ def test_maturity_includes_owned_sgb(family, monkeypatch):
         blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', 'assets.maturity', Slots(), language=language), [result])
         assert any(b.type == 'sentence' and '—' not in b.text for b in blocks)
     quote = RateQuote(Decimal('8000'), ctx.today, 'test', 'Synthetic price', False, 0)
-    holding = GoldHolding(ctx.member_ids[0], 'sgb', Decimal('2'), quote, id=asset.id)
+    holding = GoldHolding(asset.id, 'sgb', Decimal('2'), quote)
     monkeypatch.setattr(assets, 'load_holdings', lambda *args: [holding])
     valued = assets.maturity(ctx, MemberIn())
     assert valued.rows['maturities'][0]['current_value'].value == view(holding, quote, ctx.today).value
@@ -307,7 +307,7 @@ def test_debt_unpriced_fund_counted_partly_and_all_unpriced_no_figures(family, m
         assert any(holdings[1].scheme_name in m for m in res.missing)
     holdings[0].nav_unavailable = True
     none_priced = assets.debt(ctx, MemberIn())
-    assert not none_priced.figures and len(none_priced.missing) == 2
+    assert not none_priced.figures and len(none_priced.missing) == len({h.scheme_name for h in holdings})
 
 
 def test_property_ignores_loan_on_unvalued_property(family, monkeypatch):

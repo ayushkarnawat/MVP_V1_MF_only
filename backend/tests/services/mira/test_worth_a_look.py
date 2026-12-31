@@ -2,6 +2,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import event
 
 from app.config import settings
@@ -15,11 +16,9 @@ from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.import_.crypto import encrypt_bytes
 from app.services.mira.skills.base import SkillContext
+from app.services.mira.own_limits import Limit, limit_names_fund, own_limits
 from app.services.mira.worth_a_look import (
-    Limit,
     category_middle_return,
-    limit_names_fund,
-    own_limits,
     sort_list,
     worth_a_look,
 )
@@ -118,6 +117,30 @@ def test_own_limits_parses_24_english_hindi_and_hinglish_texts():
     ]
 
 
+@pytest.mark.parametrize(('text', 'kind', 'name', 'pct'), [
+    ('Not more than 20% of my money in any mid cap fund', 'fund', 'mid cap', '20'),
+    ('not more than 20% in Invented Banking and PSU Fund', 'fund', 'Invented Banking and PSU', '20'),
+    ('I do not want more than 20% in a mid cap fund', 'fund', 'mid cap', '20'),
+    ('Keep each fund under 20%', 'fund', None, '20'),
+    ('kisi bhi ek fund me 20% se zyada nahi', 'fund', None, '20'),
+    ('किसी एक फंड में 20% से ज़्यादा पैसा नहीं रखना', 'fund', None, '20'),
+    ('ek fund me 20% se zyada paisa nahi rakhna', 'fund', None, '20'),
+    ('20% se zyada kisi bhi ek fund me nahi', 'fund', None, '20'),
+    ('no more than 15% in pharma', 'sector', 'pharma_health', '15'),
+    ('I may not put more than 10% in one fund', 'fund', None, '10'),
+    ('Maximum 10% in HDFC Flexi Cap', 'fund', 'HDFC Flexi Cap', '10'),
+    ('बैंकिंग सेक्टर में 25% से ज़्यादा नहीं', 'sector', 'banks_financials', '25'),
+])
+def test_own_limit_says_what_it_is_about(text, kind, name, pct):
+    assert own_limits([('limit', text)]) == [Limit(kind, name, Decimal(pct))]
+
+
+@pytest.mark.parametrize('text', ['it should not cross 20%', 'no more than 20% risk', 'my SIP should not be more than 20% of salary',
+                                  'I bought at 20% below', 'max 5% in gold'])
+def test_a_limit_we_cannot_place_is_left_out(text):
+    assert own_limits([('limit', text)]) == []
+
+
 def test_limit_names_fund_matches_whole_words_case_insensitive():
     named = Limit(kind='fund', name='Invented Flexi Cap', pct=Decimal('25'))
     assert limit_names_fund(named, 'Invented Flexi Cap Fund - Direct - Growth') is True
@@ -193,8 +216,7 @@ def test_worth_a_look_excludes_child_from_scope_money(db_session):
     child_m = HouseholdMember(
         user_id=user.id,
         name='Child',
-        relationship=Relationship.OTHER,
-        relationship_other_label='Child',
+        relationship=Relationship.CHILD,
         created_at=now,
     )
     db_session.add(child_m)
@@ -226,7 +248,7 @@ def test_worth_a_look_excludes_child_from_scope_money(db_session):
     db_session.add_all([fa, fb, fc])
     db_session.flush()
 
-    # Adult holds 15% in s_a and 85% in s_b (under 20% limit). Child holds huge s_a that would push family over 20%.
+    # The adult holds 15% in Alpha, below the limit of 20%. With the child's money it would be far above it.
     db_session.add_all([
         Transaction(
             folio_id=fa.id, import_id=imp_adult.id, type=TransactionType.PURCHASE,
@@ -243,7 +265,7 @@ def test_worth_a_look_excludes_child_from_scope_money(db_session):
         MiraMemory(
             user_id=user.id,
             kind='limit',
-            text_encrypted=encrypt_bytes(b'No fund above 20%'),
+            text_encrypted=encrypt_bytes(b'No Alpha Fund above 20%'),
             confirmed_at=now,
         ),
     ])

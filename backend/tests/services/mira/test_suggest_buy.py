@@ -311,7 +311,7 @@ def test_past_goal_does_not_block_share_fund(db_session):
 
 def test_partial_scope_excludes_child_and_treats_overlap_as_unknown(db_session, monkeypatch):
     from app.models.enums import ConsentAction, ConsentDocumentType, ConsentPurpose
-    from app.models.legal import ConsentRecord
+    from app.models.consent import ConsentRecord
     from app.models.reference import DisclosureBatch, SchemeHolding, StockMaster
     from app.models.enums import AssetType, DisclosureBatchStatus
     import app.services.mira.suggest_buy as suggest_buy_mod
@@ -341,15 +341,15 @@ def test_partial_scope_excludes_child_and_treats_overlap_as_unknown(db_session, 
         folio_id=folio.id, import_id=imp.id, type=TransactionType.PURCHASE,
         date=date(2024, 1, 1), amount=Decimal('50000'), units=Decimal('500'), nav=Decimal('100'),
     ))
-    db_session.add(StockMaster(isin='INE009A01021', name='Infosys', sector='Information Technology'))
+    db_session.add(StockMaster(isin='INE009A01021', name='Infosys', sector='Information Technology', as_of_date=date(2026, 11, 30), source='test'))
     batch = DisclosureBatch(
-        scheme_id=child_fund.id, as_of_date=date(2026, 11, 30), status=DisclosureBatchStatus.WRITTEN,
+        scheme_id=child_fund.id, as_of_date=date(2026, 11, 30), amc_name='Test AMC', status=DisclosureBatchStatus.WRITTEN,
     )
     db_session.add(batch)
     db_session.flush()
     db_session.add(SchemeHolding(
         batch_id=batch.id, isin='INE009A01021', instrument_name='Infosys',
-        asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('50'),
+        asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('50'), market_value=Decimal('1'),
     ))
 
     # Give adults a fit fund; ensure portfolio_fit is NOT called because child was left out.
@@ -369,10 +369,7 @@ def test_partial_scope_excludes_child_and_treats_overlap_as_unknown(db_session, 
     assert all(all(r.key != 'suggest.reason.overlap' for r in p.reasons) for p in res.picks)
 
 
-def test_fund_limit_naming_one_fund_only_blocks_that_fund(db_session, monkeypatch):
-    import app.services.mira.worth_a_look as worth_a_look_mod
-    from app.services.mira.worth_a_look import Limit
-
+def test_fund_limit_naming_one_fund_only_blocks_that_fund(db_session):
     _enable_flags(db_session)
     user, self_m = _make_family(db_session, '+919000000212')
     now = datetime.now(timezone.utc)
@@ -396,13 +393,6 @@ def test_fund_limit_naming_one_fund_only_blocks_that_fund(db_session, monkeypatc
         user_id=user.id, kind='limit', text_encrypted=encrypt_bytes(b'No Alpha Bluechip above 20%'), confirmed_at=now,
     ))
     db_session.flush()
-    monkeypatch.setattr(worth_a_look_mod, 'own_limits', lambda texts: [Limit('fund', 'Alpha Bluechip', Decimal('20'))])
-    monkeypatch.setattr(
-        worth_a_look_mod,
-        'limit_names_fund',
-        lambda lim, fname: lim.name is None or lim.name.casefold() in fname.casefold(),
-        raising=False,
-    )
 
     ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
     res, counts = pick_three_with_counts(ctx, Decimal('10000'))
@@ -450,14 +440,14 @@ def test_missing_or_stale_sector_weights_counted_as_limit_unknown(db_session):
     stale_weights = _add_fund(db_session, code='200025', name='Stale Disclosure Fund - Direct - Growth', score=Decimal('91.0'))
     fresh_weights = _add_fund(db_session, code='200026', name='Fresh Disclosure Fund - Direct - Growth', score=Decimal('85.0'))
 
-    db_session.add(StockMaster(isin='INE001A01036', name='RIL', sector='Energy'))
-    stale_b = DisclosureBatch(scheme_id=stale_weights.id, as_of_date=date(2026, 7, 31), status=DisclosureBatchStatus.WRITTEN)
-    fresh_b = DisclosureBatch(scheme_id=fresh_weights.id, as_of_date=date(2026, 11, 30), status=DisclosureBatchStatus.WRITTEN)
+    db_session.add(StockMaster(isin='INE001A01036', name='RIL', sector='Energy', as_of_date=date(2026, 11, 30), source='test'))
+    stale_b = DisclosureBatch(scheme_id=stale_weights.id, as_of_date=date(2026, 7, 31), amc_name='Test AMC', status=DisclosureBatchStatus.WRITTEN)
+    fresh_b = DisclosureBatch(scheme_id=fresh_weights.id, as_of_date=date(2026, 11, 30), amc_name='Test AMC', status=DisclosureBatchStatus.WRITTEN)
     db_session.add_all([stale_b, fresh_b])
     db_session.flush()
     db_session.add_all([
-        SchemeHolding(batch_id=stale_b.id, isin='INE001A01036', instrument_name='RIL', asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('10')),
-        SchemeHolding(batch_id=fresh_b.id, isin='INE001A01036', instrument_name='RIL', asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('10')),
+        SchemeHolding(batch_id=stale_b.id, isin='INE001A01036', instrument_name='RIL', asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('10'), market_value=Decimal('1')),
+        SchemeHolding(batch_id=fresh_b.id, isin='INE001A01036', instrument_name='RIL', asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('10'), market_value=Decimal('1')),
     ])
     db_session.add(MiraMemory(
         user_id=user.id, kind='limit', text_encrypted=encrypt_bytes(b'Not more than 20% in one sector'), confirmed_at=now,
@@ -494,6 +484,7 @@ def test_unknown_overlap_ordered_after_known_overlap_with_same_score(db_session,
         folio_id=folio.id, import_id=imp.id, type=TransactionType.PURCHASE,
         date=date(2024, 1, 1), amount=Decimal('10000'), units=Decimal('100'), nav=Decimal('100'),
     ))
+    db_session.flush()
 
     def fake_fit(db, uid, sid, scope, *, now=None):
         if sid == f_known.id:
@@ -566,6 +557,7 @@ def test_query_count_constant_for_10_and_40_funds_and_below_40(db_session):
         _add_fund(db_session, code=f'2100{i:02d}', name=f'Fund {i} - Direct - Growth', score=Decimal(80 + (i % 10)))
 
     ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    pick_three(ctx, Decimal('10000'))      # the first run also saves the picks
     engine = db_session.get_bind()
     q_10: list[str] = []
 
@@ -581,6 +573,7 @@ def test_query_count_constant_for_10_and_40_funds_and_below_40(db_session):
     for i in range(10, 40):
         _add_fund(db_session, code=f'2100{i:02d}', name=f'Fund {i} - Direct - Growth', score=Decimal(80 + (i % 10)))
 
+    pick_three(ctx, Decimal('10000'))      # the new picks are saved here
     q_40: list[str] = []
 
     def count_40(conn, cursor, statement, parameters, context, executemany):
@@ -594,3 +587,49 @@ def test_query_count_constant_for_10_and_40_funds_and_below_40(db_session):
 
     assert len(q_10) == len(q_40)
     assert len(q_40) < 40
+
+
+def _hold_one(db, member, fund):
+    imp = Import(household_member_id=member.id, status=ImportStatus.CONFIRMED, uploaded_at=datetime.now(timezone.utc))
+    folio = Folio(household_member_id=member.id, scheme_id=fund.id, folio_number='HOLD1', plan_type=PlanType.DIRECT)
+    db.add_all([imp, folio, NavHistory(scheme_id=fund.id, date=TODAY, nav=Decimal('100'))])
+    db.flush()
+    db.add(Transaction(folio_id=folio.id, import_id=imp.id, type=TransactionType.PURCHASE, date=date(2024, 1, 1),
+                       amount=Decimal('10000'), units=Decimal('100'), nav=Decimal('100')))
+    db.flush()
+
+
+def test_a_fund_never_wins_because_its_overlap_was_not_checked(db_session, monkeypatch):
+    from app.services.explore.fit import FitResult
+    import app.services.mira.suggest_buy as suggest_buy_mod
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000231')
+    funds = [_add_fund(db_session, code=f'2310{i:02d}', name=f'Same {i:02d} - Direct - Growth', score=Decimal('80') - Decimal(i) / 10)
+             for i in range(12)]
+    _hold_one(db_session, self_m, funds[0])
+    asked = []
+
+    def fit(db, uid, sid, scope, *, now=None):
+        asked.append(sid)
+        return FitResult(overlap_pct=Decimal('95'), basis='test', shared_stocks=[], as_of=TODAY,
+                         computed_at=datetime.now(timezone.utc), caveats=[])
+    monkeypatch.setattr(suggest_buy_mod, 'portfolio_fit', fit)
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    picks = pick_three(ctx, Decimal('10000')).picks
+    assert [p.scheme_id for p in picks] == [f.id for f in funds[:3]]
+    assert {p.scheme_id for p in picks} <= set(asked)
+    # The person reads the fund's own score, not the one used for the order.
+    assert picks[0].score == Decimal('80')
+    assert next(r for r in picks[0].reasons if r.key == 'suggest.reason.score').slots['score'].startswith('80')
+
+
+def test_scores_switched_off_uses_the_simple_rules_and_says_so(db_session, monkeypatch):
+    import app.services.mira.suggest_buy as suggest_buy_mod
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000232')
+    _add_fund(db_session, code='232001', name='Any Flexi - Direct - Growth', score=Decimal('90'))
+    monkeypatch.setattr(suggest_buy_mod, 'score_visible', lambda *a, **k: False)
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res = pick_three(ctx, Decimal('10000'))
+    assert [p.name for p in res.picks] == ['Any Flexi - Direct - Growth'] and res.picks[0].score is None
+    assert any('no score for this kind of fund' in b.plain.lower() for b in res.blocks if hasattr(b, 'plain'))

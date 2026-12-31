@@ -538,6 +538,8 @@ def _clean_reminder_title(raw: str) -> str:
         raw,
         flags=re.I,
     ).strip()
+    # "on 3 January 2027 that ₹65,300 leaves": the day is kept beside the title already.
+    cleaned = re.sub(r'^(?:on\s+\d{1,2}\s+\w+(?:\s+\d{4})?\s+that\s+|\d{1,2}\s+\S+(?:\s+\d{4})?\s+को\s+याद\s+दिला\S*\s+कि\s+)', '', cleaned, flags=re.I).strip()
     cleaned = re.sub(r'\s+(?:on\s+every\s+\d+(?:st|nd|rd|th)?|every\s+\w+(?:\s+on\s+\d+\s+\w+)?|har\s+\w+|हर\s+\S+)\s*$', '', cleaned, flags=re.I).strip()
     cleaned = re.sub(r'^(?:on\s+every\s+\d+(?:st|nd|rd|th)?\s+to\s+|to\s+)', '', cleaned, flags=re.I).strip()
     return (cleaned or raw)[:200]

@@ -148,13 +148,13 @@ def test_holds_shares_categories_and_holdings(db_session):
     assert holds_shares(db_session, cons, None) is False
 
     batch = DisclosureBatch(
-        scheme_id=cons.id, as_of_date=date(2026, 11, 30), status=DisclosureBatchStatus.WRITTEN,
+        scheme_id=cons.id, as_of_date=date(2026, 11, 30), amc_name='Test AMC', status=DisclosureBatchStatus.WRITTEN,
     )
     db_session.add(batch)
     db_session.flush()
     db_session.add(SchemeHolding(
         batch_id=batch.id, isin='INE009A01021', instrument_name='Infosys',
-        asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('36'),
+        asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('36'), market_value=Decimal('1'),
     ))
     db_session.flush()
     assert holds_shares(db_session, cons, None) is True
@@ -264,7 +264,8 @@ def test_check_later_skips_stale_price_over_10_days(db_session):
         reasons=[], risks=[], created_at=datetime(2026, 11, 15, 10, 0, tzinfo=timezone.utc),
     )
     assert check_later(db_session, now) == 0
-    assert row.later_result_json is None
+    # No result, but looked at: without the date it would stand first in the queue every month.
+    assert row.later_result_json == {'checked_on': '2026-12-31'}
 
 
 def test_check_later_caps_at_200_oldest_first_and_batches_category_prices(db_session):
@@ -362,3 +363,12 @@ def test_category_middle_since_excludes_self_closed_and_other_plan(db_session):
     ])
     db_session.flush()
     assert _category_middle_since(db_session, target, start, end) == Decimal('6')
+
+
+def test_two_loans_with_the_same_amount_keep_a_row_each(db_session):
+    user = User(phone_number='+919000000477', created_at=datetime.now(timezone.utc))
+    db_session.add(user)
+    db_session.flush()
+    rows = [record_suggestion(db_session, user.id, kind='buy', scheme_id=None, amount=Decimal('10000'), reasons=[],
+                              risks=[{'key': 'loan', 'slots': {'liability_id': loan}}]) for loan in ('A', 'B', 'A')]
+    assert rows[0].id == rows[2].id and rows[0].id != rows[1].id

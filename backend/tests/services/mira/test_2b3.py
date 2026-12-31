@@ -336,3 +336,22 @@ def test_redacts_identifiers_preserving_financial_data(text):
     assert '[removed]' in clean
     assert not any(s in clean for s in ('1234567', '98765', 'abcde1234f'))
     assert '₹50,000 in 2024 HDFC Flexi Cap' in clean
+
+
+def test_a_held_fund_is_found_by_its_full_name_among_other_words(monkeypatch):
+    from types import SimpleNamespace as N
+    from app.services.mira import resolve as module
+    held = [N(id='1', name='Nova Flexi Cap Fund - Direct - Growth'), N(id='2', name='Nova Small Cap Fund - Direct - Growth')]
+    monkeypatch.setattr(module, '_held_funds', lambda db, user: held)
+    for text in ('Past performance of the scheme Nova Flexi Cap over 3 years', 'Is my old Nova Flexi Cap Fund doing okay these days?'):
+        match = module.find_funds(None, None, text)
+        assert match.kind == 'one' and match.options[0].key == '1'
+
+
+def test_other_ways_to_say_the_last_years():
+    from datetime import date
+    from app.services.mira.resolve import read_periods
+    today = date(2026, 12, 29)
+    for text in ('returns over 3 years', '3 year return', '3-year returns', '3Y', '3 साल का रिटर्न', '3 saal ka return'):
+        assert [(p.start, p.end) for p in read_periods(text, today)] == [(date(2023, 12, 29), today)], text
+    assert read_periods('I need the money in 3 years', today) == []

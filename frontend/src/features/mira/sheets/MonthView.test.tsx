@@ -76,7 +76,7 @@ describe("MonthView", () => {
 
   it("renders gallery case j11 in staticMode with no delete buttons", () => {
     const { container } = render(
-      <MonthView sheet={j11.sheet} staticMode onClose={vi.fn()} />,
+      <MonthView sheet={j11.sheet!} staticMode onClose={vi.fn()} />,
     );
     expect(container.querySelector("section.mira-ws.mira-nw")).not.toBeNull();
     expect(container.querySelector(".mira-calx")).not.toBeNull();

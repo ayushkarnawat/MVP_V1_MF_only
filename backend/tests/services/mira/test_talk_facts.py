@@ -17,7 +17,8 @@ from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.config import settings
 from app.services.import_.crypto import encrypt_bytes
-from app.services.legal.consent import ConsentEvidence, set_consent
+from app.services.legal.consent import ConsentEvidence
+from app.services.mira.status import set_consent
 from app.services.mira.status import set_preferences
 from app.services.mira.talk.facts import MAX_FACTS, MAX_LINE_LENGTH, facts_at_login, fresh
 
@@ -311,7 +312,7 @@ def test_fresh_sees_per_fund_nav_txn_folio_limit_event_lang_pack_and_day(db_sess
     sheet = facts_at_login(db_session, user)
 
     # Today's date change invalidates
-    monkeypatch.setattr(facts_module, 'today_ist', lambda: date(2026, 12, 31))
+    monkeypatch.setattr(facts_module, 'today_ist', lambda: date(2031, 1, 5))
     assert fresh(db_session, user, sheet) is False
 
 

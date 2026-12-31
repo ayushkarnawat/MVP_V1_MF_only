@@ -24,8 +24,10 @@ from app.models.user import HouseholdMember, User
 from app.services.legal.consent import ConsentEvidence
 from app.services.mira.skills.base import SkillContext
 from app.services.mira.status import set_consent
+from app.services.mira import suggest_stop as suggest_stop_module
 from app.services.mira.suggest_stop import should_stop
 from app.services.settings import clear_settings_cache
+from app.services.tax.rules import NoTaxRule
 
 TODAY = date(2026, 12, 31)
 EVIDENCE = ConsentEvidence(None, None, None, None)
@@ -135,6 +137,9 @@ def _make_holding(db, phone, *, buy_date: date, ter: Decimal, ret_3y: Decimal):
         SchemeTer(scheme_id=scheme.id, reference_period=date(2026, 12, 1), ter_value=ter),
         NavHistory(scheme_id=scheme.id, date=buy_date, nav=Decimal('100')),
         NavHistory(scheme_id=scheme.id, date=TODAY, nav=Decimal('120')),
+        # Similar funds: about 16% a year over three years.
+        *(NavHistory(scheme_id=fund.id, date=on, nav=nav) for fund in (peer, second)
+          for on, nav in ((date(2023, 12, 22), Decimal('100')), (TODAY, Decimal('156')))),
     ])
     folio = Folio(household_member_id=self_m.id, scheme_id=scheme.id, folio_number='FN1', plan_type=PlanType.DIRECT)
     db.add(folio)
@@ -296,12 +301,11 @@ def test_past_goal_ignored_and_nearest_future_goal_named(db_session):
     assert goal_reasons[0].slots['date'] == '2027-06-01'
 
 
-def test_stop_sector_limit_requires_at_least_10_pct_in_sector(db_session, monkeypatch):
+def test_stop_sector_limit_requires_at_least_10_pct_in_sector(db_session):
     from app.models.enums import AssetType, DisclosureBatchStatus
     from app.models.mira import MiraMemory
     from app.models.reference import DisclosureBatch, SchemeHolding, StockMaster
     from app.services.import_.crypto import encrypt_bytes
-    import app.services.mira.worth_a_look as worth_a_look_mod
 
     _enable_suggestions(db_session)
     _seed_tax_rule(db_session)
@@ -312,22 +316,16 @@ def test_stop_sector_limit_requires_at_least_10_pct_in_sector(db_session, monkey
     db_session.add(MiraMemory(
         user_id=user.id, kind='limit', text_encrypted=encrypt_bytes(b'IT 15% se zyada nahi'), confirmed_at=now,
     ))
-    db_session.add(StockMaster(isin='INE009A01021', name='Infosys', sector='Information Technology'))
-    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=date(2026, 11, 30), status=DisclosureBatchStatus.WRITTEN)
+    db_session.add(StockMaster(isin='INE009A01021', name='Infosys', sector='Information Technology', as_of_date=date(2026, 11, 30), source='test'))
+    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=date(2026, 11, 30), amc_name='Nova AMC', status=DisclosureBatchStatus.WRITTEN)
     db_session.add(batch)
     db_session.flush()
     holding_row = SchemeHolding(
         batch_id=batch.id, isin='INE009A01021', instrument_name='Infosys',
-        asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('5'),
+        asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('5'), market_value=Decimal('1'),
     )
     db_session.add(holding_row)
     db_session.flush()
-    monkeypatch.setattr(
-        worth_a_look_mod,
-        'limit_names_fund',
-        lambda lim, fname: lim.name is None or lim.name.casefold() in fname.casefold(),
-        raising=False,
-    )
 
     ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Rohan', today=TODAY, language='en')
     # Only 5% in IT -> sector limit must NOT trigger (only 1 reason: high_cost -> no stop pick).
@@ -342,15 +340,16 @@ def test_stop_sector_limit_requires_at_least_10_pct_in_sector(db_session, monkey
     assert any(r.key == 'suggest.reason.own_limit' for r in res_high.picks[0].reasons)
 
 
-def test_tax_and_exit_load_each_stand_alone_and_fresh_cost_required(db_session):
+def test_tax_and_exit_load_each_stand_alone_and_fresh_cost_required(db_session, monkeypatch):
     _enable_suggestions(db_session)
     _seed_tax_rule(db_session)
     user, self_m, scheme = _make_holding(
         db_session, '+919000000309', buy_date=date(2023, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('10.0'),
     )
-    # Remove member tax profile so tax fails with NoTaxRule, while exit load is known (1%).
-    profile = db_session.scalar(select(MemberTaxProfile).where(MemberTaxProfile.member_id == self_m.id))
-    db_session.delete(profile)
+    # The tax cannot be worked out here (no rule for the year), while the exit load is known (1%).
+    def no_rule(*args, **kwargs):
+        raise NoTaxRule('2026-27')
+    monkeypatch.setattr(suggest_stop_module, 'run_whatif', no_rule)
     db_session.add(SchemeFacts(
         scheme_id=scheme.id,
         exit_load=[{'pct': '1.0', 'days_max': 9999}],
@@ -365,7 +364,7 @@ def test_tax_and_exit_load_each_stand_alone_and_fresh_cost_required(db_session):
     assert res.picks[0].exit_load is not None and res.picks[0].exit_load > Decimal('0')
     assert any(r.key == 'suggest.risk.tax_unknown' for r in res.picks[0].risks)
     assert not any(r.key == 'suggest.risk.exit_load_unknown' for r in res.picks[0].risks)
-    assert any(getattr(b, 'plain', '') == 'suggest.exit_load_only' for b in res.blocks)
+    assert any(getattr(b, 'plain', '') == 'Doing this would cost ₹600 in exit load.' for b in res.blocks)
 
     # Stale category TER (> 2 months old) must not trigger high_cost reason.
     for m in db_session.scalars(select(ExploreFundMetrics).where(ExploreFundMetrics.scheme_id != scheme.id)).all():
@@ -396,7 +395,10 @@ def test_nothing_sold_for_one_person_returns_unknown_not_zero(db_session):
     db_session.flush()
     # Spouse has a locked-in purchase (only 0 sellable lots if we mark folio/units or lock-in; use ELSS lock-in < 3y).
     elss = scheme
-    elss.sebi_category = 'Equity Scheme - ELSS'
+    for fund in db_session.scalars(select(Scheme)).all():
+        fund.sebi_category = 'Equity Scheme - ELSS'
+    for row in db_session.scalars(select(ExploreFundMetrics)).all():
+        row.category_raw = 'Equity Scheme - ELSS'
     folio_sp = Folio(household_member_id=spouse.id, scheme_id=elss.id, folio_number='FN2', plan_type=PlanType.DIRECT)
     db_session.add(folio_sp)
     db_session.flush()

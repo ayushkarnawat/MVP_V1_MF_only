@@ -40,7 +40,8 @@ from app.services.mira.suggest_record import (
     record_suggestion,
 )
 from app.services.mira.templates import say, sentences
-from app.services.mira.worth_a_look import category_middle_return, own_limits
+from app.services.mira.own_limits import limit_names_fund, own_limits
+from app.services.mira.worth_a_look import category_middle_return
 from app.services.news.normalise import sector_key
 from app.services.settings import flag_enabled
 from app.services.tax.rules import NoTaxRule
@@ -153,7 +154,7 @@ def _tax_and_exit_load(
                 )
                 if selection.lots and all(lot.load is not None for lot in selection.lots):
                     person_load = sum((lot.load for lot in selection.lots), _ZERO)
-            except (WhatIfInputError, HTTPException):
+            except (NoTaxRule, WhatIfInputError, HTTPException):
                 pass
 
         if person_tax is None:
@@ -197,7 +198,8 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
         val = Decimal(h.current_value)
         if val > _ZERO:
             holding_value += val
-            member_amounts[h.household_member_id] = member_amounts.get(h.household_member_id, _ZERO) + val
+            person = UUID(str(h.household_member_id))
+            member_amounts[person] = member_amounts.get(person, _ZERO) + val
 
     if holding_value <= _ZERO:
         raise MiraError('not_found', ctx.language)
@@ -242,8 +244,6 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
     # 3. Own limit crossed or within 2 points.
     limits = own_limits(confirmed_memory_texts(ctx.db, ctx.user))
     if limits:
-        from app.services.mira.worth_a_look import limit_names_fund
-
         sm = scope_money(ctx, scope)
         limit_hit = False
         for limit in limits:
@@ -353,7 +353,7 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
     score_date: date | None = None
     try:
         card = score_card(ctx.db, scheme.id, now=now_dt)
-        if isinstance(card, ScoreCard) and card.score is not None:
+        if isinstance(card, ScoreCard) and card.score is not None and card.state != 'held':
             score_val = Decimal(card.score)
             score_date = card.score_as_of
     except HTTPException:

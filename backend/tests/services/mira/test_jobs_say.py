@@ -708,3 +708,9 @@ def test_a_watch_that_cannot_work_is_said_before_the_yes(funds):
     job = engine.change(db, user, job.id, {'fields': {'member_id': str(arjun.id)}})
     assert job.status == 'needs' and job.needs.text == TEXTS['job.watch.cannot']['en'][0]
     assert db.scalar(select(func.count()).select_from(MiraWatch)) == 0
+
+
+def test_the_bank_day_button_is_understood_as_a_reminder():
+    from app.services.mira.jobs.say import _clean_reminder_title
+    assert _clean_reminder_title('Remind me on 3 January 2027 that ₹65,300 leaves on 5 January 2027') == '₹65,300 leaves on 5 January 2027'
+    assert _clean_reminder_title('3 जनवरी 2027 को याद दिलाना कि 5 जनवरी 2027 को ₹65,300 जाएँगे') == '5 जनवरी 2027 को ₹65,300 जाएँगे'

@@ -556,3 +556,11 @@ def test_point15_lowercase_and_hindi_fund_house_names():
     assert check_reply('Nalin can look at sbi flexi fund.', sheet, 'en') != []
     assert check_reply('Nalin को एसबीआई फंड देखना चाहिए।', _sheet('hi'), 'hi') != []
     assert check_reply('Right now, Nalin has ₹30,00,000.', sheet, 'en') == []
+
+
+def test_a_moment_is_no_cause_but_an_event_we_do_not_know_is():
+    from app.services.mira.talk.speech import after_something
+    for text in ('It fell after the central bank raised rates', 'It is down following the election result', 'RBI ke faisle ke baad gira hai'):
+        assert after_something(text), text
+    for text in ('That stings after a hard week', 'What is left after tax', 'It fell after this month', 'iske baad gira hai', 'उस हफ़्ते के बाद'):
+        assert not after_something(text), text

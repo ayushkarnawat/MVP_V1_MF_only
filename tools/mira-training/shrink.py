@@ -17,6 +17,7 @@ def shrink(model_dir, out, *, transformers_module=None, torch_module=None, onnx_
     tokenizer = transformers_module.AutoTokenizer.from_pretrained(str(model_dir), local_files_only=True)
     model = transformers_module.AutoModelForSequenceClassification.from_pretrained(str(model_dir), local_files_only=True).eval()
     inputs = tokenizer('Explain units', return_tensors='pt', truncation=True, max_length=128)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
     original = Path(out).with_suffix('.fp32.onnx')
     torch_module.onnx.export(model, (inputs['input_ids'], inputs['attention_mask']), str(original),
         input_names=['input_ids', 'attention_mask'], output_names=['logits'], opset_version=17, dynamo=False,

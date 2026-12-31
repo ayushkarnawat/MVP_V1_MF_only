@@ -125,7 +125,7 @@ def debt(ctx, q):
     if not debt_holdings:
         return SkillResult((), {}, (line(ctx, TEXTS, 'assets.debt.none', who=scope.member_name), *missing_lines(ctx, scope)),
                            'assets.debt', {}, None)
-    notes = [line(ctx, TEXTS, 'assets.debt.partly', item=h.scheme_name) for h in debt_holdings if h.nav_unavailable]
+    notes = [line(ctx, TEXTS, 'assets.debt.partly', item=h.scheme_name) for h in holdings if h.nav_unavailable]
     priced_debt = [h for h in debt_holdings if not h.nav_unavailable]
     missing_notes = tuple(dict.fromkeys([*notes, *missing_lines(ctx, scope)]))
     if not priced_debt:

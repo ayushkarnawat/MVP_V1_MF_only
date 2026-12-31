@@ -19,6 +19,7 @@ from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.admin.degraded import record_degraded
+from app.services.home.movers import load_sector_weights
 from app.services.mira.compose import all_figures, result_sentences
 from app.services.mira.dates import today_ist
 from app.services.mira.goals import list_goals
@@ -90,6 +91,7 @@ class FactSheet:
     owner_aliases: tuple[tuple[str, str], ...] = ()
     child_names: tuple[str, ...] = ()
     surnames: tuple[str, ...] = ()
+    fund_sectors: tuple[tuple[str, str], ...] = ()      # (held fund, a sector that is at least a tenth of it)
 
 
 def _first_name(name: str) -> str:
@@ -217,6 +219,8 @@ def _owner_display(owner: str, adults: list[HouseholdMember], display_names: dic
 def _figure_kind(skill_key: str, fig_key: str, unit: str) -> str:
     if unit == 'date':
         return 'date'
+    if unit == 'count' and not skill_key.startswith('sips.'):
+        return 'count'
     if fig_key in ('total', 'holding_value', 'allocation_total', 'allocation_value', 'sector_amount', 'stock_amount', 'amount', 'size'):
         return 'value'
     if fig_key in ('put_in', 'lot_cost', 'sip_invested'):
@@ -245,9 +249,17 @@ def _figure_kind(skill_key: str, fig_key: str, unit: str) -> str:
     return 'value'
 
 
-def _figure_sign(fig: Figure) -> int:
+# A figure said without its sign ("down ₹10,000") takes the direction of the figure it was made from.
+_SIGNED_BY = {'change_magnitude': 'total_change', 'gap_magnitude': 'gap'}
+
+
+def _figure_sign(fig: Figure, figures: Sequence[Figure] = ()) -> int:
     if fig.unit in ('date', 'text', 'count'):
         return 0
+    if source := _SIGNED_BY.get(fig.key):
+        fig = next((other for other in figures if other.key == source and other.owner == fig.owner), None)
+        if fig is None:
+            return 0
     if isinstance(fig.value, Decimal):
         if fig.value > 0:
             return 1
@@ -271,7 +283,7 @@ def _collect_meta(
         rendered = show(fig.value, fig.unit, language)
         if rendered in text and rendered not in figs:
             figs.append(rendered)
-            signs.append(_figure_sign(fig))
+            signs.append(_figure_sign(fig, figures))
             kinds.append(_figure_kind(skill_key, fig.key, fig.unit))
     return tuple(figs), tuple(signs), tuple(kinds)
 
@@ -467,6 +479,14 @@ def _load_amc_houses(db: Session) -> tuple[str, ...]:
     return tuple(words)
 
 
+def _fund_sectors(db: Session, member_ids: list[UUID], today: date) -> tuple[tuple[str, str], ...]:
+    names = dict(db.execute(
+        select(Scheme.id, Scheme.name).join(Folio, Folio.scheme_id == Scheme.id).where(Folio.household_member_id.in_(member_ids))
+    ).all())
+    weights = load_sector_weights(db, list(names), today)
+    return tuple(sorted((names[sid], sector) for sid, parts in weights.items() for sector, share in parts.items() if share >= 10))
+
+
 def facts_at_login(db: Session, user: User) -> FactSheet:
     """Build a bounded FactSheet (<= 40 lines, <= 160 chars each) from stored data only."""
     status = load_status(db, user)
@@ -614,4 +634,5 @@ def facts_at_login(db: Session, user: User) -> FactSheet:
         owner_aliases=tuple(owner_aliases),
         child_names=child_names,
         surnames=surnames,
+        fund_sectors=_fund_sectors(db, adult_ids, today),
     )

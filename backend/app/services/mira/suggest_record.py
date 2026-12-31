@@ -37,6 +37,7 @@ _CHECK_LATER_LIMIT = 200
 _CLOSED_ELIGIBILITY = ('closed', 'matured', 'side_pocket', 'segregated')
 _SHARE_HYBRID_KEYWORDS = (
     'aggressive hybrid',
+    'balanced hybrid',
     'balanced advantage',
     'dynamic asset allocation',
     'multi asset',
@@ -184,6 +185,10 @@ def _serialize_reasons(items: Iterable[Reason | dict]) -> list[dict]:
     return serialized
 
 
+def _loan_of(risks: list[dict] | None) -> str | None:
+    return next((item['slots'].get('liability_id') for item in risks or [] if item.get('key') == 'loan'), None)
+
+
 def record_suggestion(
     db: Session,
     user_id: UUID,
@@ -204,7 +209,9 @@ def record_suggestion(
     day_start = datetime(ref_dt.year, ref_dt.month, ref_dt.day, tzinfo=timezone.utc)
     day_end = day_start + timedelta(days=1)
 
-    existing = db.scalar(
+    ser_reasons = _serialize_reasons(reasons)
+    ser_risks = _serialize_reasons(risks)
+    same_day = db.scalars(
         select(MiraSuggestion).where(
             MiraSuggestion.user_id == user_id,
             MiraSuggestion.kind == kind,
@@ -212,10 +219,10 @@ def record_suggestion(
             MiraSuggestion.amount == amount if amount is not None else MiraSuggestion.amount.is_(None),
             MiraSuggestion.created_at >= day_start,
             MiraSuggestion.created_at < day_end,
-        ).order_by(MiraSuggestion.created_at.desc()).limit(1)
-    )
-    ser_reasons = _serialize_reasons(reasons)
-    ser_risks = _serialize_reasons(risks)
+        ).order_by(MiraSuggestion.created_at.desc())
+    ).all()
+    # Two loans have no fund and may share the amount: the loan itself tells them apart.
+    existing = next((row for row in same_day if _loan_of(row.risks_json) == _loan_of(ser_risks)), None)
     if existing is not None:
         existing.reasons_json = ser_reasons
         existing.risks_json = ser_risks
@@ -433,7 +440,7 @@ def check_later(db: Session, now: datetime) -> int:
     target_end_navs = _latest_navs_in_window(db, set(schemes.keys()), today)
     target_start_navs_by_day: dict[date, dict[UUID, Decimal]] = {}
 
-    updated = 0
+    updated, stamped = 0, False
     for row in batch:
         scheme = schemes.get(row.scheme_id)
         if scheme is None:
@@ -471,6 +478,9 @@ def check_later(db: Session, now: datetime) -> int:
         v1 = target_end_navs.get(scheme.id)
         fund_ret = _simple_return_from_navs(v0, v1)
         if fund_ret is None:
+            # Looked at, no price: the date moves it to the end of the queue, so it never blocks the others.
+            row.later_result_json = {**(row.later_result_json or {}), 'checked_on': today.isoformat()}
+            stamped = True
             continue
 
         s_navs = start_navs_by_cat_day[cat_day_key]
@@ -491,6 +501,6 @@ def check_later(db: Session, now: datetime) -> int:
             ),
         }
         updated += 1
-    if updated:
+    if updated or stamped:
         db.flush()
     return updated

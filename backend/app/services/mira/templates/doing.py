@@ -309,5 +309,11 @@ TEXTS = {
     "job.watchlist.added": {"en": ("{fund} is on your watchlist.",), "hi": ("{fund} आपकी वॉचलिस्ट में है।",)},
     "job.watch.cannot": {"en": ("I can’t watch this. Either you don’t hold the fund, or I don’t have its exit load.",), "hi": ("मैं इस पर नज़र नहीं रख सकती। या तो यह फंड आपके पास नहीं है, या मेरे पास इसका एग्ज़िट लोड नहीं है।",)},
     "month.delete": {"en": ("Delete",), "hi": ("हटाइए",)},
+    "month.family": {"en": ("The whole family",), "hi": ("पूरा परिवार",)},
+    "month.heavy_text": {"en": ("{amount} leaves on one day, for {people}.",), "hi": ("एक ही दिन में {amount} जाएँगे: {people}।",)},
+    "month.add": {"en": ("Add a payment",), "hi": ("भुगतान जोड़िए",)},
+    "month.see_next": {"en": ("See {month}",), "hi": ("{month} देखिए",)},
+    "month.remind": {"en": ("Remind me 2 days before",), "hi": ("दो दिन पहले याद दिलाइए",)},
+    "month.remind_text": {"en": ("Remind me on {date} that {amount} leaves on {day}",), "hi": ("{date} को याद दिलाना कि {day} को {amount} जाएँगे",)},
     "month.delete_item": {"en": ("Delete {item}",), "hi": ("{item} हटाइए",)},
 }

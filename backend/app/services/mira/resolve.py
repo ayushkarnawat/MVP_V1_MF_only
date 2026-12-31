@@ -256,6 +256,11 @@ def read_periods(text: str, today: date) -> list[Period]:
         return [Period(start, today, f'{start.isoformat()} to {today.isoformat()}')]
     if re.search(r'this month|is mahine|इस महीने', text):
         return [Period(today.replace(day=1), today, today.strftime('%Y-%m'))]
+    # "over 3 years", "3 year return", "3Y", "3 साल का" say the same as "last 3 years". "In 3 years" may be the future.
+    text = re.sub(r'\bover (?=\d{1,3} (?:years?|months?))', 'last ', text)
+    text = re.sub(r'(?<!last )(?<!past )(?<![\w.,])(\d{1,2})(?:[ -]?(year|month)s?(?=(?:\'s)? returns?\b)|(y)\b)',
+                  lambda m: f'last {m[1]} {m[2] or "year"}s', text)
+    text = re.sub(r'(?<!last )(?<!pichle )(?<!pichhle )(?<!पिछले )(?<![\w.,])(\d{1,2}) (?:saal|साल) (?:ka|ke|का|के)(?!\w)', r'last \1 years', text)
     rolling = re.search(r'(?:last|past|pichh?l[ei]|पिछले|पिछली|बीते)\s+(\d{1,3})\s+(?:(?P<m>months?|mahin[ae]|महीन[ाे])|(?P<y>years?|saal|साल)|(?P<w>weeks?|haft[ae]|हफ्त[ाे])|(?P<d>days?|din|दिन))', text)
     if rolling:
         count = int(rolling[1])
@@ -460,8 +465,25 @@ def _ranked(text: str, candidates: list[FundOption]) -> list[FundOption]:
     return [c for _, c in scores]
 
 
+def _named_in_full(text: str, held: list[FundOption]) -> list[FundOption]:
+    """Held funds whose whole name, without plan and option, stands in the sentence, whatever other words it has."""
+    raw = ' '.join(re.findall(r'[a-z0-9]+', text.casefold()))
+    plan = next((p for p in ('regular', 'direct') if _mentioned(raw, p)), None)
+    found: dict[str, list[FundOption]] = {}
+    for option in held:
+        name = ' '.join(word for word in re.findall(r'[a-z0-9]+', option.label.casefold())
+                        if word not in ('direct', 'regular', 'growth', 'plan', 'option', 'idcw', 'fund'))
+        if len(name.split()) >= 2 and set(name.split()) - _GENERIC_FUND and _mentioned(raw.replace(' fund', ''), name):
+            if not plan or _mentioned(option.label.casefold(), plan):
+                found.setdefault(name, []).append(option)
+    # "Nova Flexi Cap" is not also "Nova Flexi".
+    names = [name for name in found if not any(name != other and name in other for other in found)]
+    return found[names[0]] if len(names) == 1 else []
+
+
 def find_funds(db: Session, user: User, text: str) -> FundMatch:
-    options = _ranked(text, [FundOption(str(s.id), s.name) for s in _held_funds(db, user)])
+    held = [FundOption(str(s.id), s.name) for s in _held_funds(db, user)]
+    options = _named_in_full(text, held) or _ranked(text, held)
     if not options:
         query = ' '.join(_query_tokens(text))
         result = search_funds(db, user.id, query, 8)
