@@ -42,5 +42,8 @@ TEXTS = {
     "portfolio.missing": {"en": ("Folio {folio} is counted only up to {date}. A newer statement will fill the gap.",), "hi": ("फ़ोलियो {folio} का हिसाब सिर्फ़ {date} तक का है। नया स्टेटमेंट यह कमी पूरी कर देगा।",)},
     "portfolio.benchmark_gap.period_ahead": {"en": ("{who:S} money did better than {benchmark} by **{gap}** over {period}.",), "hi": ("{period} में {who:ka} पैसा {benchmark} से **{gap}** आगे रहा।",)},
     "portfolio.benchmark_gap.period_behind": {"en": ("{who:S} money did less well than {benchmark}, by **{gap}** over {period}.",), "hi": ("{period} में {who:ka} पैसा {benchmark} से **{gap}** पीछे रहा।",)},
+    "portfolio.second_you.behind": {"en": ("Your decisions so far have cost **{difference}**, compared with doing nothing.",), "hi": ("कुछ न बदलने के मुक़ाबले, अब तक के फ़ैसलों की कीमत **{difference}** रही।",)},
+    "portfolio.second_you.ahead": {"en": ("Your decisions so far have earned **{difference}** more than doing nothing.",), "hi": ("कुछ न बदलने के मुक़ाबले, अब तक के फ़ैसलों से **{difference}** ज़्यादा बने।",)},
+    "portfolio.second_you.flat": {"en": ("Your decisions so far made no difference, compared with doing nothing.",), "hi": ("कुछ न बदलने के मुक़ाबले, अब तक के फ़ैसलों से कोई फ़र्क नहीं पड़ा।",)},
     "portfolio.money_in_out.month": {"en": ("In {period}, **{put_in}** went in and **{taken_out}** came out.",), "hi": ("{period} में **{put_in}** लगाए और **{taken_out}** निकाले।",)},
 }

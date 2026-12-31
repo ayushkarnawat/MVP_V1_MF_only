@@ -71,7 +71,8 @@ def test_independent_wording(key, language, question):
 
 def test_covers_every_key_four_times_per_language():
     from app.services.mira.patterns import KEYS
-    assert {key for key, *_ in ROWS} == KEYS
+    # The later skill has its own sentences in test_question_reader.py.
+    assert {key for key, *_ in ROWS} == KEYS - {'portfolio.second_you'}
     assert len(CASES) == 636
     assert all(len(group.split(';')) == 4 for _, *groups in ROWS for group in groups)
 

@@ -38,6 +38,7 @@ async def events(user_id, body):
     async def work():
         try:
             turn = await answer(user_id, body, step)
+            await asyncio.sleep(0)      # the last step was queued with call_soon: let it go out before the answer
             await queue.put(('turn', turn.model_dump(mode='json')))
         except MiraError as error:
             await queue.put(('failed', {'code': error.code, 'message': error.message}))

@@ -17,6 +17,7 @@ from app.models.user import HouseholdMember, User
 from app.services.explore.held import held_scheme_ids
 from app.services.explore.search import search_funds
 from app.services.mira.errors import MiraError
+from app.services.mira.numbers import counts_to_digits, words_to_digits
 
 
 @dataclass(frozen=True)
@@ -68,20 +69,17 @@ class Facts:
 
 _MULTIPLIERS = {**dict.fromkeys(('l', 'lakh', 'lakhs', 'lac', 'lacs', 'लाख'), Decimal('100000')),
                 **dict.fromkeys(('cr', 'crore', 'crores', 'करोड़'), Decimal('10000000')),
-                **dict.fromkeys(('k', 'thousand', 'hazaar', 'hazar', 'हज़ार', 'हजार'), Decimal('1000'))}
+                **dict.fromkeys(('k', 'thousand', 'hazaar', 'hazar', 'हज़ार', 'हजार'), Decimal('1000')),
+                **dict.fromkeys(('hundred', 'sau', 'सौ'), Decimal('100'))}
 _AMOUNT = re.compile(r'(?<![\w.])(?P<sign>[-−])?\s*(?P<currency>₹|rs\.?|inr|रु\.?)?\s*'
                      r'(?P<number>\d+(?:,\d+)*(?:\.\d+)?)\s*'
-                     r'(?P<unit>lakhs?|lacs?|crores?|cr|thousand|haza?ar|k|l|लाख|करोड़|हज़ार|हजार)?'
+                     r'(?P<unit>lakhs?|lacs?|crores?|cr|thousand|haza?ar|hundred|sau|सौ|k|l|लाख|करोड़|हज़ार|हजार)?'
                      r'(?P<suffix>\s*(?:rupees|रुपये))?(?![\w.])', re.I)
 
 
 def read_amounts(text: str) -> list[Amount]:
     text = ' '.join(text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789')).split())
-    for word, value in [('sadhe teen', '3.5'), ('साढ़े तीन', '3.5'), ('dhai', '2.5'), ('ढाई', '2.5'),
-                        ('sava', '1.25'), ('सवा', '1.25'), ('dedh', '1.5'), ('डेढ़', '1.5'),
-                        ('pachas', '50'), ('पचास', '50'), ('two', '2'), ('do', '2'), ('दो', '2')]:
-        text = re.sub(r'(?<!\w)' + word + r'(?=\s+(?:lakh|लाख|crore|करोड़|hazaar|हजार|thousand))' if word in ('two', 'do', 'दो')
-                      else r'(?<!\w)' + word + r'(?!\w)', value, text)
+    text = words_to_digits(text)
     amounts: list[Amount] = []
     last_end = -1
     last_unit = Decimal('0')
@@ -114,7 +112,7 @@ def read_amounts(text: str) -> list[Amount]:
 
 def unread_amount_number(text: str) -> str | None:
     """Every number in an amount request must have an understood unit."""
-    text = text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789'))
+    text = words_to_digits(' '.join(text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789')).split()))
     text = re.sub(r'\b(?:fy\s*\d{2,4}|\d{4}-\d{2,4}|80c)\b', '', text)
     text = re.sub(r'\b(?:in|during|year)\s+\d{4}\b', '', text)
     spans = []
@@ -129,79 +127,158 @@ def unread_amount_number(text: str) -> str | None:
     return None
 
 
+_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
+           'september', 'october', 'november', 'december')
+_MONTH_NUMBER = {**{name: n for n, name in enumerate(_MONTHS, 1)}, **{name[:3]: n for n, name in enumerate(_MONTHS, 1)}, 'sept': 9,
+                 **{name: n for n, name in enumerate(('जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त',
+                                                     'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'), 1)}}
+_MONTH_WORD = '|'.join(sorted(_MONTH_NUMBER, key=len, reverse=True))
+_END = r'(?![\w\u0900-\u097f])'
+_POINT = re.compile(r'(?<![\w\u0900-\u097f])(?:(?P<day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?)?(?P<month>' + _MONTH_WORD + r')' + _END
+                    + r'(?:\s+(?P<after>\d{1,2})(?:st|nd|rd|th)?' + _END + r'(?!\s*(?:lakh|crore|thousand|लाख|करोड़|हजार|%)))?(?:,?\s+(?P<year>\d{4})' + _END + ')?')
+_BEFORE_OPEN = re.compile(r'(?:since|from|after|starting)\s*$')
+_AFTER_OPEN = re.compile(r'\s*(?:se|से|onwards?)' + _END)
+_UNTIL = re.compile(r'(?:till|until|upto|up to|before|by)\s*$')
+_AFTER_UNTIL = re.compile(r'\s*(?:tak|तक)' + _END)
+_AFTER_IN = re.compile(r'\s*(?:mein|me|main|में|ka|ki|ke|का|की|के)' + _END)
+
+
+def _financial_year(start: int, today: date) -> list[Period]:
+    if not 1 <= start <= 9998:
+        return []
+    return [Period(date(start, 4, 1), date(start + 1, 3, 31), f'FY {start}-{str(start + 1)[2:]}')]
+
+
+def _named_months(text: str, today: date) -> list[Period] | None:
+    """None: no month was named. An empty list: one was named, but not clearly enough to use."""
+    points = []
+    for match in _POINT.finditer(text):
+        month = _MONTH_NUMBER[match['month']]
+        day = match['day'] or match['after']
+        before, after = text[:match.start()], text[match.end():]
+        in_time = (re.search(r'(?:\bin|\bduring|since|from|to|till|until|-|between|and)\s*$', before)
+                   or _AFTER_OPEN.match(after) or _AFTER_UNTIL.match(after) or _AFTER_IN.match(after))
+        # "may", "mar" and "dec" are also ordinary words or parts of names.
+        if not match['year'] and not (day and (in_time or month != 5)) and not (in_time and len(match['month']) > 3) and not (in_time and match['month'] in ('मई', 'जून')):
+            continue
+        points.append((match, month, int(day) if day else None, int(match['year']) if match['year'] else None))
+    if not points:
+        return None
+    try:
+        def span(month, day, year):
+            if day:
+                return date(year, month, day), date(year, month, day)
+            return date(year, month, 1), date(year, month, monthrange(year, month)[1])
+
+        def recent(month, day):
+            year = today.year
+            return year if span(month, day, year)[0] <= today else year - 1
+        if len(points) == 2:
+            (first, month, day, year), (second, month2, day2, year2) = points
+            between = text[first.end():second.start()].strip()
+            if not re.fullmatch(r'to|till|until|upto|up to|through|and|-|–|se|से', between):
+                return []
+            year2 = year2 or (year if year and (month2, day2 or 31) >= (month, day or 1) else year + 1 if year else recent(month2, day2))
+            year = year or (year2 if (month, day or 1) <= (month2, day2 or 31) else year2 - 1)
+            start, end = span(month, day, year)[0], span(month2, day2, year2)[1]
+        elif len(points) == 1:
+            match, month, day, year = points[0]
+            before, after = text[:match.start()], text[match.end():]
+            if _UNTIL.search(before) or _AFTER_UNTIL.match(after):
+                return []
+            year = year or recent(month, day)
+            start, end = span(month, day, year)
+            if _BEFORE_OPEN.search(before) or _AFTER_OPEN.match(after):
+                end = today
+            elif not day:
+                return [Period(start, min(end, today), f'{year}-{month:02}')] if start <= today else []
+        else:
+            return []
+    except ValueError:
+        return []
+    end = min(end, today)
+    return [Period(start, end, start.isoformat() if start == end else f'{start.isoformat()} to {end.isoformat()}')] if start <= end else []
+
+
+def _back(today: date, months: int) -> date | None:
+    year, month = divmod(today.year * 12 + today.month - 1 - months, 12)
+    return date(year, month + 1, min(today.day, monthrange(year, month + 1)[1])) if 1 <= year <= 9999 else None
+
+
 def read_periods(text: str, today: date) -> list[Period]:
     text = ' '.join(text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789')).split())
-    if re.search(r'(?<!\w)(?:yesterday|बीता हुआ कल)(?!\w)|(?<!\w)kal(?!\w).{0,40}(?:gira|hua|tha)', text):
+    text = counts_to_digits(text)
+    if re.search(r'day before yesterday', text):
+        day = today - timedelta(days=2)
+        return [Period(day, day, day.isoformat())]
+    if re.search(r'(?<!\w)(?:yesterday|बीता हुआ कल)(?!\w)|(?<!\w)kal(?!\w).{0,40}(?:gir[aei]|hua|tha|thi|badh[aei])'
+                 r'|(?<![\w\u0900-\u097f])कल(?![\w\u0900-\u097f]).{0,40}(?:गिर[ाीे]|हुआ|हुई|था|थी|बढ़[ाीे])', text):
         yesterday = today - timedelta(days=1)
         return [Period(yesterday, yesterday, yesterday.isoformat())]
     if text.strip() in ('1d', '1w', '1m', '1y'):
         code = text.strip()
-        if code in ('1d', '1w'):
-            start = today - timedelta(days=1 if code == '1d' else 7)
-        else:
-            year = today.year - (code == '1y' or today.month == 1)
-            month = today.month if code == '1y' else today.month - 1 or 12
-            start = date(year, month, min(today.day, monthrange(year, month)[1]))
+        start = today - timedelta(days=1 if code == '1d' else 7) if code in ('1d', '1w') else _back(today, 1 if code == '1m' else 12)
         return [Period(start, today, code.upper())]
     dates = re.findall(r'\b\d{4}-\d{2}-\d{2}\b', text)
-    if dates:
+    numeric = re.findall(r'(?<![\d/.-])(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?![\d/-])', text)
+    if dates or numeric:
         try:
-            parsed = [date.fromisoformat(value) for value in dates]
+            parsed = [date.fromisoformat(value) for value in dates] or [date(int(y), int(m), int(d)) for d, m, y in numeric]
         except ValueError:
             return []
         if len(parsed) in (1, 2) and parsed[0] <= parsed[-1]:
-            return [Period(parsed[0], parsed[-1], ' to '.join(dates))]
+            end = parsed[-1]
+            if len(parsed) == 1 and re.search(r'\b(?:since|from)\b|(?<!\w)(?:se|से)(?!\w)', text) and end <= today:
+                end = today
+            return [Period(parsed[0], end, ' to '.join(dict.fromkeys((parsed[0].isoformat(), end.isoformat()))))]
         return []
-    financial = re.search(r'(?<!\d)(?:fy\s*)?(\d{4})[-/](\d{2}|\d{4})(?!\d)', text)
-    if financial:
-        year = int(financial[1])
-        following = int(financial[2])
-        if not 1 <= year <= 9998 or following not in (year + 1, (year + 1) % 100):
+    # An assessment year is the year after the financial year it is about.
+    financial = re.search(r'(?<![\d-])(?P<kind>fy|ay|assessment year|financial year|वित्त वर्ष)?\s*(?P<a>\d{4}|\d{2})[-/–](?P<b>\d{4}|\d{2})(?![\d-])', text)
+    if financial and (financial['kind'] or len(financial['a']) == 4):
+        year = int(financial['a']) + (2000 if len(financial['a']) == 2 else 0)
+        if int(financial['b']) not in (year + 1, (year + 1) % 100):
             return []
-        return [Period(date(year, 4, 1), date(year + 1, 3, 31), f'FY {year}-{str(year + 1)[2:]}')]
-    short_fy = re.search(r'\bfy\s*(\d{2}|\d{4})\b', text)
+        return _financial_year(year - (financial['kind'] in ('ay', 'assessment year')), today)
+    short_fy = re.search(r'\b(fy|ay)\s*(\d{4}|\d{2})\b', text)
     if short_fy:
-        ending = int(short_fy[1]) + (2000 if len(short_fy[1]) == 2 else 0)
-        if 2 <= ending <= 9999:
-            return [Period(date(ending - 1, 4, 1), date(ending, 3, 31), f'FY {ending - 1}-{str(ending)[2:]}')]
-    months = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
-              'september', 'october', 'november', 'december')
-    for hindi, english in zip(('जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त',
-                              'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'), months):
-        text = re.sub(r'(?<!\w)' + hindi + r'(?!\w)', english, text)
-    for number, month in enumerate(months, 1):
-        named = re.search(r'\b' + month + r'\s+(\d{4})\b', text)
-        if named and 1 <= int(named[1]) <= 9999:
-            year = int(named[1])
-            end = today if re.search(r'(?<!\w)(?:since|से)(?!\w)', text) else date(year, number, monthrange(year, number)[1])
-            return [Period(date(year, number, 1), end, f'{year}-{number:02}')]
-    calendar = re.search(r'\bin (\d{4})\b|(?<!\w)(\d{4})\s+(?:mein|में)(?!\w)', text)
+        ending = int(short_fy[2]) + (2000 if len(short_fy[2]) == 2 else 0) - (short_fy[1] == 'ay')
+        return _financial_year(ending - 1, today)
+    named = _named_months(text, today)
+    if named is not None:
+        return named
+    calendar = re.search(r'\bin (\d{4})\b|(?<!\w)(\d{4})\s+(?:mein|me|में)(?!\w)', text)
     if calendar and 1 <= int(calendar[1] or calendar[2]) <= 9999:
         year = int(calendar[1] or calendar[2])
         return [Period(date(year, 1, 1), date(year, 12, 31), str(year))]
+    since = re.search(r'\bsince (\d{4})\b|(?<!\w)(\d{4})\s+(?:se|से)(?!\w)', text)
+    if since and 1 <= int(since[1] or since[2]) <= today.year:
+        start = date(int(since[1] or since[2]), 1, 1)
+        return [Period(start, today, f'{start.isoformat()} to {today.isoformat()}')]
     if re.search(r'this month|is mahine|इस महीने', text):
         return [Period(today.replace(day=1), today, today.strftime('%Y-%m'))]
-    rolling = re.search(r'last (\d+) months|पिछले (\d+) महीने|pichh?le (\d+) mahine', text)
+    rolling = re.search(r'(?:last|past|pichh?l[ei]|पिछले|पिछली|बीते)\s+(\d{1,3})\s+(?:(?P<m>months?|mahin[ae]|महीन[ाे])|(?P<y>years?|saal|साल)|(?P<w>weeks?|haft[ae]|हफ्त[ाे])|(?P<d>days?|din|दिन))', text)
     if rolling:
-        count = int(rolling[1] or rolling[2] or rolling[3])
-        absolute = today.year * 12 + today.month - 1 - count
-        year, month = divmod(absolute, 12)
-        if 1 <= year <= 9999 and count > 0:
-            start = date(year, month + 1, min(today.day, monthrange(year, month + 1)[1]))
-            return [Period(start, today, f'{count} months')]
-        return []
-    if re.search(r'last (?:financial )?year|पिछले वित्त वर्ष|pichh?le? saal|pichle saal|पिछले साल|पिछला साल', text):
-        year = today.year - (today.month < 4) - 1
-        return [Period(date(year, 4, 1), date(year + 1, 3, 31), f'FY {year}-{str(year + 1)[2:]}')]
+        count = int(rolling[1])
+        if not count:
+            return []
+        if rolling['m'] or rolling['y']:
+            start = _back(today, count * (12 if rolling['y'] else 1))
+        else:
+            start = today - timedelta(days=count * (7 if rolling['w'] else 1))
+        unit = 'months' if rolling['m'] else 'years' if rolling['y'] else 'weeks' if rolling['w'] else 'days'
+        return [Period(start, today, f'{count} {unit}')] if start else []
+    if re.search(r'last (?:financial )?year|पिछले वित्त वर्ष|pichh?le? saal|pichhle saal|पिछले साल|पिछला साल', text):
+        return _financial_year(today.year - (today.month < 4) - 1, today)
     if re.search(r'this (?:financial )?year|is saal|इस साल', text):
         year = today.year - (today.month < 4)
         return [Period(date(year, 4, 1), today, f'FY {year}-{str(year + 1)[2:]}')]
-    if re.search(r'last 12 months|पिछले 12 महीने', text):
-        return [Period(today - timedelta(days=365), today, '12 months' if 'months' in text else '12 महीने')]
-    if re.search(r'last month|pichhle mahine|pichle mahine|पिछले महीने', text):
+    if re.search(r'last month|pichhl[ei] mahin|pichl[ei] mahin|पिछले महीने', text):
         end = today.replace(day=1) - timedelta(days=1)
         return [Period(end.replace(day=1), end, end.strftime('%Y-%m'))]
-    if re.search(r'\btoday\b|\baaj\b|आज', text):
+    if re.search(r'last week|pichh?l[ei] haft|पिछले हफ्ते', text):
+        start = today - timedelta(days=today.weekday() + 7)
+        return [Period(start, start + timedelta(days=6), f'{start.isoformat()} to {(start + timedelta(days=6)).isoformat()}')]
+    if re.search(r'\btoday\b|\baaj\b|(?<![\w\u0900-\u097f])आज', text):
         return [Period(today, today, today.isoformat())]
     return []
 
@@ -241,12 +318,40 @@ _NOT_NAMES.update(('अपलोड अवधि आंकड़े आयात
                    'निवेश पर पास पूंजी पैसे पोर्टफोलियो प्रबंधन प्लान प्लॉट फैसलों फोलियो बाजार बाहर '
                    'बीते बेचने बैच भरी भुगतान मकानों मिलाजुला योजना योजनाओं रकम रिडेम्पशन रुपये रेगुलर '
                    'लाभ लॉट शब्द शेयर श्रेणी संख्या समूह सी सीएजीआर स्कीम स्क्रीन स्टेटमेंट हाल हुई').split())
-_NOT_NAMES.update(('sabhi wale sa do har saare se anusar between dono doosre journal सिप कर').split())
+_NOT_NAMES.update(('sabhi wale sa do har saare se anusar between dono doosre journal सिप').split())
+# A word like these before "ka", "funds" or "return" is about money or time, never a person.
+_NOT_NAMES.update(('midcap smallcap largecap multicap flexicap microcap hybrid liquid overnight arbitrage elss nfo sgb etf fof '
+                   'bharat nps ppf epf vpf fd rd insurance retirement emergency education marriage shaadi house car holiday savings '
+                   'saving income salary bonus profit loss nuksan fayda faayda munafa kamai kamaayi paisa paiso wealth networth '
+                   'goal goals target risk risky safe tech technology pharma banking auto infra energy consumption international '
+                   'foreign us global gilt bond bonds corporate dynamic balanced focused value contra thematic sectoral passive active '
+                   'market markets stock stocks unit nav amc fund-house lumpsum lump old older recent quarterly weekly daily yearly '
+                   'january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec '
+                   'i we you he she they me us how\'s ltcg stcg stt tds tcs gst kyc cas nav ter aum xirr cagr rsu epfo '
+                   'pura poora puri poori sirf bas zyada jyada kam accha acha bura itna itni itne utna thoda bahut naya naye nayi baaki baki kaunse kaunsa konsa konse '
+                   'har ghar family household joint combined client customer agent broker advisor bank').split())
+_NOT_NAMES.update(('अप्रैल जनवरी फरवरी मार्च मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर कमाई नुकसान फायदा फायदे मुनाफा मुनाफे '
+                   'शादी पढ़ाई पढ़ाई घर गाड़ी गाड़ी छुट्टी रिटायरमेंट इमरजेंसी इक्विटी डेट डेब्ट हाइब्रिड लिक्विड मिडकैप स्मॉलकैप लार्जकैप '
+                   'बाजार बाज़ार बाज़ार शेयरों फंडों खर्च खर्चे ब्याज बचत आमदनी वेतन बोनस लक्ष्य जोखिम सोना चांदी मकान जमीन बीमा पेंशन '
+                   'बच्चों बुढ़ापे बुढ़ापे हफ्ते तिमाही नए नई नया पुराने अच्छे बाकी सिर्फ बस देखकर जान मरने मन हाल काम बात वजह कारण '
+                   'एसआईपी म्यूचुअल यूनिट यूनिटों एनएवी एएमसी बैंकों एजेंट ब्रोकर सलाहकार जॉइंट संयुक्त कर इतना इतनी इतने उतना थोड़ा थोड़ा ज्यादा ज़्यादा बहुत').split())
 _NON_PEOPLE = re.compile(r'\b(?:hdfc(?: mutual fund)?|sbi(?: mutual fund)?|icici prudential|'
                          r'aditya birla sun life|nippon india|parag parikh|motilal oswal|tata motors|larsen\s*&\s*toubro|'
                          r'dawn|axis|kotak|uti|dsp|tata|reliance)\b', re.I)
 _SKILL_WORDS = (r'portfolio|holdings|returns|sips?|gold|property|funds?|tax|vault|journal|allocation|'
-                r'debt|costs|transactions|wealth|folio|पोर्टफोलियो|रिटर्न|सोना|हिसाब|टैक्स|कर|वॉल्ट|डायरी|सिप')
+                r'debt|costs|transactions|wealth|folio|पोर्टफोलियो|रिटर्न|सोना|हिसाब|टैक्स|वॉल्ट|डायरी|सिप')
+
+
+# First names that are also money words need a capital letter or "ki/ka/ke" to mean the person.
+_ALSO_WORDS = {'sona', 'sone', 'swarna', 'सोना', 'chandi', 'asha', 'आशा', 'nidhi', 'निधि', 'laabh', 'labh', 'लाभ', 'may', 'april', 'june'}
+
+
+def _means_person(text: str, name: str) -> bool:
+    if name.casefold() not in _ALSO_WORDS:
+        return True
+    word = re.escape(name)
+    return bool(re.search(r'(?<![\w\u0900-\u097f])' + word + r"(?:['’]s\b|\s+(?:ka|ki|ke|का|की|के)(?![\w\u0900-\u097f]))", text, re.I)
+                or (name[0].isupper() and re.search(r'(?<!\w)' + word + r'(?!\w)', text) and not re.match(word, text)))
 
 
 def _mentioned(text: str, name: str) -> bool:
@@ -259,7 +364,9 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
     found: dict[UUID, Person] = {}
     full_names = [member for member in members if _mentioned(text, member.name)]
     for member in members:
-        if member in full_names or (_mentioned(text, member.name.split()[0]) and not any(
+        if member in full_names and ' ' not in member.name.strip() and not _means_person(original, member.name):
+            continue
+        if member in full_names or (_mentioned(text, member.name.split()[0]) and _means_person(original, member.name.split()[0]) and not any(
                 other.name.split()[0].casefold() == member.name.split()[0].casefold() for other in full_names)):
             found[member.id] = Person(member.id, member.name)
     for relationship, aliases in _RELATIVES.items():
@@ -279,7 +386,7 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
                 raise MiraError('not_found')
             found[member.id] = Person(member.id, member.name)
     self_word = r'(?:my|mine|mera|meri|mere|मेरा|मेरी|मेरे)'
-    conjunction = r'(?:and|aur|और|&)'
+    conjunction = r'(?:and|aur|और|&|vs\.?|versus|or|ya|या|compared (?:to|with)|बनाम)'
     if found and re.search(r'(?<![\w\u0900-\u097f])(?:' + self_word + r'\s+' + conjunction +
                            r'|' + conjunction + r'\s+' + self_word + r')(?![\w\u0900-\u097f])', text):
         own = next((m for m in members if getattr(m.relationship, 'value', m.relationship) == 'self'), None)
@@ -288,6 +395,12 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
     candidates = re.findall(r"(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)['’]s\b", original)
     possible = re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:ka|ke|ki|का|के|की|' + _SKILL_WORDS + r')(?![\w\u0900-\u097f])', original, re.I)
     candidates += [word for word in possible if word[0].isupper() or re.search(r'[\u0900-\u097f]', word)]
+    if found:
+        # "Rahul and Nalin": leaving Nalin out in silence would answer another question.
+        names = '|'.join(re.escape(m.name.split()[0]) for m in found.values())
+        pair = r'(?:and|aur|और|&)'
+        for left, right in re.findall(r'(?<!\w)(?:(?:' + names + r')\s+' + pair + r'\s+([A-Z]\w+)|([A-Z]\w+)\s+' + pair + r'\s+(?:' + names + r'))(?!\w)', original):
+            candidates.append(left or right)
     known = {part.casefold() for m in members for part in m.name.split()} | {alias.casefold() for alias in memories}
     relations = {a for aliases in _RELATIVES.values() for a in aliases}
     for name in candidates:
@@ -311,6 +424,10 @@ _QUERY_WORDS.update(('please did perform worth give details manages purani kamai
                      'portfolio family everyone mine own mera meri mere parivar sabka '
                      'list holdings entire all household '
                      'दिखाओ कितना कितनी है हैं पुराना कौन चलाता बारे में बताओ मुझे जोखिम परिवार मेरा मेरी मेरे').split())
+_QUERY_WORDS.update(('i if sell selling sold buy bought redeem redeemed withdraw withdrew invest invested own much many too did do does was '
+                     'were have has had been am an any all left tax taxes ltcg stcg exemption load exit rate paying pay paid hate '
+                     'worth agar bechu bechun beche nikalu nikala par pe se tak hoga hua lagega lagta '
+                     'अगर मैं मैंने बेचूं बेचूँ बेचे निकालूं निकालूँ निकाला पर से तक होगा हुआ लगेगा लगता टैक्स').split())
 _QUERY_WORDS.update(('managers managed runs is this that can you help hi namaste zara bataiye janna ye '
                      'monthly active yearly total investment investments sips sip gold '
                      'यह कौन चलाता प्रबंधक मैनेजर नमस्ते कृपया जानना बताइए').split())

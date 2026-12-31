@@ -156,8 +156,8 @@ def test_skill_returns_figures_and_sheet_action(replay):
     tx(replay,T.PURCHASE,date(2026,12,1),'10000','100')
     price(replay,date(2026,12,1),'100');price(replay,TODAY,'110')
     result=compare(replay[0],MemberIn(member_id=replay[0].member_ids[0]))
-    assert {f.key:f.value for f in result.figures}=={'you':D('11000'),'other_you':D('11000'),'difference':D('0')}
-    assert result.blocks[-1].items[0].do.sheet=='second_you'
+    assert {f.key:f.value for f in result.figures}=={'you':D('11000'),'other_you':D('11000'),'difference':D('0'),'gap_magnitude':D('0')}
+    assert result.next[-1].items[0].do.sheet=='second_you'
 
 
 def test_family_adds_up_only_visible_members(replay):

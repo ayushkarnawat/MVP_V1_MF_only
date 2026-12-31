@@ -18,6 +18,7 @@ RUN=/opt/unifolio/deploy/leapswitch/scripts/run-job.sh
 30 17 * * 5 $RUN reg-watch-weekly scripts/jobs/reg_watch_poll.py --weekly
 CHECK_MEM=/opt/unifolio/deploy/leapswitch/scripts/check-memory.sh
 BACKUP=/opt/unifolio/deploy/leapswitch/scripts/backup.sh
+MIRA_MODEL=/opt/unifolio/deploy/leapswitch/scripts/mira-model.sh
 RECORD_WRAP=/opt/unifolio/deploy/leapswitch/scripts/record-wrap.sh
 HOST_STATS=/opt/unifolio/deploy/leapswitch/scripts/host-stats.sh
 SNAPSHOT=/opt/unifolio/deploy/leapswitch/scripts/snapshot-crontab.sh
@@ -105,6 +106,15 @@ NAV_DIGEST=/opt/unifolio-redesign/deploy/leapswitch/scripts/nav-digest.sh
 35 7,10,13,16,19,22 *  *  * $RUN mira-world            -m app.scripts.mira_world
 45 1 *  *  *                 $RUN mira-nightly          -m app.scripts.mira_nightly
 0  2 *  *  *                 $RUN mira-world-night      -m app.scripts.mira_world
+
+# "Since you were away": at night after the news board, and again when the morning's prices are in.
+20 2 *  *  *                 $RUN mira-briefings        -m app.scripts.mira_briefings
+40 7 *  *  *                 $RUN mira-briefings-prices -m app.scripts.mira_briefings
+
+# Mira's model makes room for the morning jobs, then starts again and reads its fixed text once.
+30 5 *  *  *                 $RECORD_WRAP mira-model-stop $MIRA_MODEL stop
+0  7 *  *  *                 $RECORD_WRAP mira-model-start $MIRA_MODEL start
+10 7 *  *  *                 $RUN mira-warm             -m app.scripts.mira_warm
 
 # Papers and drafts that waited for a Yes for more than 24 hours are deleted, also while Mira is off.
 */15 * *  *  *               $RUN mira-jobs-expire      -m app.scripts.mira_jobs_expire

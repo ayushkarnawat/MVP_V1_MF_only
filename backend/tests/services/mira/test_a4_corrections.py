@@ -265,7 +265,8 @@ def test_ready_results_agree_with_page_and_have_their_own_sentence(ready_family,
 def test_ready_agreement_walks_every_unblocked_a4_registry_entry():
     from app.services.mira.registry import all_skills
     packs = {'portfolio', 'fund', 'sips', 'overlap', 'costs', 'tax'}
-    assert {s.key for s in all_skills() if s.pack in packs} - {'portfolio.money_in_out', 'costs.regular_vs_direct', 'circle.points'} == set(READY_KEYS)
+    assert {s.key for s in all_skills() if s.pack in packs} - {'portfolio.money_in_out', 'costs.regular_vs_direct', 'circle.points',
+        'portfolio.second_you'} == set(READY_KEYS)
 
 
 def test_money_in_out_matches_page_when_payment_is_reversed(sample_family):

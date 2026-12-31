@@ -71,7 +71,8 @@ def test_unseen_paraphrase(key, language, text):
 
 def test_all_fixed_keys_have_twelve_independent_questions():
     from app.services.mira.patterns import KEYS
-    assert {key for key, *_ in ROWS} == KEYS
+    # The later skill has its own sentences in test_question_reader.py.
+    assert {key for key, *_ in ROWS} == KEYS - {'portfolio.second_you'}
     assert len(EXAMPLES) == 636
 
 
@@ -80,5 +81,5 @@ def test_eight_groups_per_key_and_language():
     from app.services.mira.patterns_hi import PHRASES_HI, PHRASES_ROMAN
     from app.services.mira.patterns import KEYS
     for groups in (PHRASES, PHRASES_HI, PHRASES_ROMAN):
-        assert set(groups) == KEYS
+        assert set(groups) == KEYS - {'portfolio.second_you'}
         assert all(len(set(phrases)) >= 8 for phrases in groups.values())

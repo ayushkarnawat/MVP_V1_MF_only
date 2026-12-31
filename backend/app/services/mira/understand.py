@@ -15,7 +15,7 @@ from app.services.mira.followups import carry_over
 from app.services.mira.guards import distress, pressure
 from app.services.mira.patterns import KEYS, matching_keys
 from app.services.mira.redact import redact
-from app.services.mira.resolve import Facts, Slots, find_funds, read_amounts, read_people, read_periods, unread_amount_number
+from app.services.mira.resolve import _ALSO_WORDS, Facts, Slots, find_funds, read_amounts, read_people, read_periods, unread_amount_number
 from app.services.mira.schemas import Ask, Lang, Option, TurnIn
 from app.services.mira.templates.common import TEXTS
 
@@ -114,13 +114,19 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
             r'\bsince\b(?! the previous price)|\d{4}-\d{2}|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b|'
             r'\bfy\w*|\bin \d|pichh?le?.{0,30}(?:saal|mahine)|पिछले.{0,30}(?:महीने|साल|वर्ष)|'
             r'\brecent\b.{0,30}\b(?:months?|years?|weeks?)\b|\bduring\b|'
-            r'(?<!\w)(?:yesterday|kal|कल)(?!\w)|\d{4}\s*(?:mein|में)|'
+            r'(?<![₹\d,.])\b(?:19|20)\d{2}\b(?!\s*(?:lakh|crore|rupees|लाख|करोड़|रुपये))|\b(?:till|until)\b|\bay\s*\d|'
+            r'(?<!\w)(?:yesterday|kal|कल|parso\w*|परसों)(?!\w)|\d{4}\s*(?:mein|में)|'
             r'(?:जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)\s*\d|'
             r'\b(?:is|agli?|pichhli?)\s+(?:timahi|saal|mahine)\b|'
             r'(?:अगले|अगली|पिछली|इस)\s*(?:साल|वर्ष|महीने|तिमाही)', text, re.I):
         slots = replace(slots, period=None)
         return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.year'][language][0]))
-    keys = matching_keys(text)
+    # A member called Sona is not a question about gold.
+    match_text = text
+    for person in people:
+        if person.name.split()[0].casefold() in _ALSO_WORDS:
+            match_text = re.sub(r'(?<!\w)' + re.escape(person.name.split()[0]) + r"(?:['’]s)?(?!\w)", ' ', match_text, flags=re.I)
+    keys = matching_keys(' '.join(match_text.split()))
     if len(keys) > 1:
         slots = replace(slots, skill_key=None)
         return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.which'][language][0]))
@@ -153,7 +159,7 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
             if not key and not followup:
                 key = 'fund.returns' if re.search(r'(?<!\w)(?:returns?|रिटर्न)(?!\w)', text, re.I) else 'fund.facts'
                 fund_skill = True
-        elif named or (fund_skill and not slots.fund_id and not turn_in.page.scheme_id):
+        elif (named and (fund_skill or followup or _NON_PEOPLE.search(query_text) or (fund and fund.kind == 'choose'))) or (fund_skill and not slots.fund_id and not turn_in.page.scheme_id):
             return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.which_fund'][language][0]),
                           options=tuple(Option(key=o.key, label=o.label) for o in fund.options) if fund else ())
     if key and not fund_skill and not followup_fund and not fund_chips:

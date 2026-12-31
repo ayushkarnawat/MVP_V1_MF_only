@@ -24,6 +24,9 @@ mira-world 90
 mira-world-night 90
 mira-jobs-expire 3
 mira-nightly 240
+mira-briefings 90
+mira-briefings-prices 60
+mira-warm 15
 monthly-reminders 30
 nav-daily 90
 nav-daily-retry-1 90

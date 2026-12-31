@@ -4,6 +4,7 @@ PATTERNS = {
  'portfolio.change_explained': r'fund value kyun badli|market se kitna change|naya paisa aur return|family transfer se total|pichle price ke baad|फंड की रकम क्यों बदली',
  'portfolio.returns': r'portfolio ka return|पोर्टफोलियो का रिटर्न',
  'portfolio.allocation': r'paisa kahan banta|पैसा कहाँ बँटा',
+ 'portfolio.second_you': r'(?:agar )?(?:maine|main) (?:kuch|fund|sip|kabhi)?.{0,12}(?:nahi|na) (?:badla|badli|becha|bechi|roki) hota|purani sip rakht[aei] to.{0,20}|mere faisl(?:on|e) (?:se|ne|ka|ki).{0,25}|(?:mera )?d(?:oo|u)sra (?:raasta|rasta|main)|(?:अगर )?मैंने.{0,15}(?:नहीं|न) (?:बदला|बदली|बेचा|बेची|रोकी) (?:होता|होती)|पुरानी (?:SIP|सिप) रखत[ाी] तो.{0,20}|मेरे फ़?ैसल(?:ों|े) (?:से|ने|का|की).{0,25}|(?:मेरा )?दूसरा (?:रास्ता|मैं)',
  'portfolio.holdings': r'saare funds dikhao|सारे फंड दिखाओ',
  'portfolio.movers': r'sabse zyada kaunsa fund badla|कौन सा फंड सबसे ज़्यादा बदला',
  'portfolio.money_in_out': r'paisa aaya aur gaya|पैसा आया और गया',

@@ -1,7 +1,7 @@
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Request, UploadFile
 from pydantic import Field, SecretStr
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from app.api.mira import MiraRoute
 from app.api.mira.status import consented_user
 from app.db.session import get_db
 from app.models.user import User
+from app.services.legal.consent import evidence_from_request
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs import engine
 from app.services.mira.jobs.recipe import Source, Upload
@@ -63,11 +64,11 @@ def job(job_id: str, db: Session = Depends(get_db), user: User = Depends(consent
 
 
 @router.patch('/jobs/{job_id}', response_model=Job)
-def change_job(job_id: str, patch: Patch, db: Session = Depends(get_db), user: User = Depends(consented_user)):
+def change_job(job_id: str, patch: Patch, request: Request, db: Session = Depends(get_db), user: User = Depends(consented_user)):
     changes = patch.model_dump(exclude_none=True, exclude={'password'})
     if patch.password is not None:
         changes['password'] = patch.password.get_secret_value()
-    return engine.change(db, user, job_id, changes)
+    return engine.change(db, user, job_id, changes, evidence=evidence_from_request(request))
 
 
 @router.post('/jobs/{job_id}/confirm', response_model=Job)

@@ -12,7 +12,7 @@ from app.models.user import HouseholdMember, User
 from app.services.dashboard.member_details import require_member
 from app.services.home.context import ScopeContext
 from app.services.mira.errors import MiraError
-from app.services.mira.schemas import Lang, Strict
+from app.services.mira.schemas import Lang, NextBlock, Strict
 
 
 @dataclass(frozen=True)
@@ -43,6 +43,7 @@ class SkillResult:
     data_dates: Mapping[str, date]
     card: str | None
     quotes: tuple[Quote, ...] = field(default=(), kw_only=True)   # by name only, so a skill may add fields of its own
+    next: tuple[NextBlock, ...] = field(default=(), kw_only=True)   # buttons under the answer, such as "open the wide sheet"
 
 
 @dataclass(frozen=True)

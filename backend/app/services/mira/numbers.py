@@ -1,0 +1,55 @@
+"""Amounts and counts written in words: "paune do lakh", "एक लाख पचास हजार", "last three months"."""
+import re
+
+_EN = ('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen '
+       'seventeen eighteen nineteen twenty').split()
+_WORDS = {word: n for n, word in enumerate(_EN, 1)}
+_WORDS.update({'thirty': 30, 'forty': 40, 'fifty': 50, 'sixty': 60, 'seventy': 70, 'eighty': 80, 'ninety': 90})
+_WORDS.update({f'{ten}{gap}{one}': _WORDS[ten] + _WORDS[one] for ten in
+               ('twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety')
+               for one in _EN[:9] for gap in (' ', '-')})
+_HI = ('एक दो तीन चार पांच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस '
+       'इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस '
+       'सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चौवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास '
+       'इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ '
+       'उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उन्यासी अस्सी इक्यासी बयासी '
+       'तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे '
+       'सत्तानवे अट्ठानवे निन्यानवे').split()
+_WORDS.update({word: n for n, word in enumerate(_HI, 1)})
+_WORDS.update({'पाँच': 5, 'छः': 6, 'छ': 6, 'पन्द्रह': 15, 'पचीस': 25, 'ek': 1, 'do': 2, 'teen': 3, 'char': 4, 'chaar': 4,
+               'paanch': 5, 'panch': 5, 'chhe': 6, 'chhah': 6, 'chah': 6, 'che': 6, 'saat': 7, 'sat': 7, 'aath': 8, 'nau': 9,
+               'das': 10, 'dus': 10, 'gyarah': 11, 'barah': 12, 'baarah': 12, 'terah': 13, 'chaudah': 14, 'pandrah': 15,
+               'solah': 16, 'satrah': 17, 'atharah': 18, 'unnis': 19, 'bees': 20, 'bis': 20, 'pachees': 25, 'pachis': 25,
+               'pachchis': 25, 'tees': 30, 'tis': 30, 'paintis': 35, 'chalis': 40, 'chaalis': 40, 'paintalis': 45,
+               'pachas': 50, 'pachaas': 50, 'saath': 60, 'sattar': 70, 'pachhattar': 75, 'pachattar': 75, 'assi': 80, 'nabbe': 90})
+_SCALE = (r'(?:lakhs?|lacs?|crores?|cr|thousand|hazaa?r|hundred|sau|लाख|करोड़|करोड़|हज़ार|हज़ार|हजार|सौ)(?![\w\u0900-\u097f])')
+_NUMBER = '|'.join(sorted(map(re.escape, _WORDS), key=len, reverse=True))
+_EDGE = r'(?<![\w\u0900-\u097f])'
+_FRACTION = re.compile(_EDGE + r'(?P<f>sava|sawa|सवा|sadhe|saadhe|साढ़े|साढ़े|साढे|paune|पौने)\s+(?:(?P<n>\d{1,2}|' + _NUMBER + r')\s+)?(?=' + _SCALE + ')')
+_HALF = re.compile(_EDGE + r'(?P<n>\d{1,2}|' + _NUMBER + r')\s+and\s+a\s+half\s+(?=' + _SCALE + ')')
+_FIXED = {'dedh': '1.5', 'derh': '1.5', 'डेढ़': '1.5', 'डेढ़': '1.5', 'डेढ': '1.5', 'dhai': '2.5', 'dhaai': '2.5', 'ढाई': '2.5',
+          'aadha': '0.5', 'adha': '0.5', 'आधा': '0.5', 'half a': '0.5', 'paun': '0.75', 'पौन': '0.75', 'a': '1'}
+_ALONE = re.compile(_EDGE + '(?:' + '|'.join(sorted(map(re.escape, _FIXED), key=len, reverse=True)) + r')\s+(?=' + _SCALE + ')')
+_PLAIN = re.compile(_EDGE + '(?:' + _NUMBER + r')\s+(?=' + _SCALE + ')')
+_COUNT = re.compile(_EDGE + '(' + _NUMBER + r')(?=\s+(?:months?|years?|weeks?|days?|mahin[ae]|saal|haft[ae]|din|महीन[ाे]|साल|हफ्त[ाे]|दिन)(?![\w\u0900-\u097f]))')
+
+
+def _digit(word: str) -> int:
+    return int(word) if word.isdigit() else _WORDS[word]
+
+
+def words_to_digits(text: str) -> str:
+    """Only words directly before lakh, crore and so on: "do" and "das" also have other meanings."""
+    def fraction(match):
+        kind = match['f']
+        number = _digit(match['n']) if match['n'] else 1
+        shift = .25 if kind in ('sava', 'sawa', 'सवा') else -.25 if kind in ('paune', 'पौने') else .5
+        return f'{number + shift:g} '
+    text = _FRACTION.sub(fraction, text)
+    text = _HALF.sub(lambda match: f"{_digit(match['n'])}.5 ", text)
+    text = _ALONE.sub(lambda match: _FIXED[match[0].strip()] + ' ', text)
+    return _PLAIN.sub(lambda match: f'{_WORDS[match[0].strip()]} ', text)
+
+
+def counts_to_digits(text: str) -> str:
+    return _COUNT.sub(lambda match: str(_WORDS[match[1]]), text)

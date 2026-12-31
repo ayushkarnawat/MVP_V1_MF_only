@@ -31,6 +31,14 @@ TEXTS = {
     "portfolio.movers.formula": {
         "en": ("Units of each fund times the change between its last two prices.",),
         "hi": ("हर फंड की यूनिट को उसके पिछले दो दामों के फ़र्क़ से गुणा किया।",)},
+    "portfolio.second_you.title": {"en": ("The you who did nothing",), "hi": ("वह आप, जिसने कुछ नहीं बदला",)},
+    "portfolio.second_you.formula": {
+        "en": ("Every SIP goes on at its first amount, and nothing is ever sold or switched. The same money goes in on both sides; money that was not invested is counted as cash without interest.",),
+        "hi": ("हर SIP अपनी पहली रकम पर चलती रहती है, और कुछ भी बेचा या बदला नहीं जाता। दोनों तरफ़ एक जितना पैसा लगता है; जो पैसा नहीं लगाया गया, उसे बिना ब्याज का नकद गिना जाता है।",),
+    },
+    "figure.you": {"en": ("You",), "hi": ("आप",)},
+    "figure.other_you": {"en": ("The you who did nothing",), "hi": ("वह आप, जिसने कुछ नहीं बदला",)},
+    "figure.difference": {"en": ("Difference",), "hi": ("फ़र्क",)},
     "portfolio.money_in_out.title": {"en": ("Money in and out",), "hi": ("लगाया और निकाला गया पैसा",)},
     "portfolio.money_in_out.formula": {
         "en": ("All payments into funds added up, and all money that came out added up. Switches between funds are not counted.",),

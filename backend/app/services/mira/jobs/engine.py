@@ -138,8 +138,9 @@ def start(db, user, source: recipe.Source) -> Job:
     return _output(ctx, row)
 
 
-def change(db, user, job_id, patch: dict) -> Job:
+def change(db, user, job_id, patch: dict, *, evidence=None) -> Job:
     ctx, row = _load(db, user, job_id)
+    ctx.evidence = evidence
     if row.status == 'expired':
         raise MiraError('expired', ctx.language)
     if row.status not in ('ready', 'needs'):

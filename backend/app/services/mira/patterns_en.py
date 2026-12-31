@@ -8,6 +8,7 @@ PATTERNS = {
  'portfolio.movers': r'which fund moved most|biggest movers',
  'portfolio.money_in_out': r'money in and out|deposits and withdrawals',
  'portfolio.benchmark_gap': r'portfolio against benchmark|benchmark gap',
+ 'portfolio.second_you': r'(?:the )?(?:other|second) (?:me|you)\b|(?:me|you) who did nothing|(?:if|had) i (?:had )?(?:never|not) (?:sold|switched|changed|stopped)(?: \w+){0,3}|if i had (?:done nothing|kept (?:my |all )?(?:my )?(?:investments|funds|sips?)|just held)|(?:my|investment) decisions?.{0,30}(?:nothing|cost me|earned me|so far|outcome)|sales change the outcome|chang(?:ing|ed) my sip amount (?:help|hurt|matter)|first sip amount|recorded path with keeping my funds',
  'fund.facts': r'fund basic facts|facts about (?:this |the )?fund',
  'fund.returns': r'fund historical returns|this fund.*returns',
  'fund.risk': r'fund risk|fund.*drawdown',

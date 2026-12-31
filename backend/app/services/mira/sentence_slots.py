@@ -206,10 +206,21 @@ def report(r, language, who):
     return _bind(r, who, r.formula, year='year')
 
 
+def second_you(r, language, who):
+    facts = _facts(r)
+    if 'difference' not in facts:
+        return []
+    value = facts['difference'].value
+    case = 'ahead' if value > 0 else 'behind' if value < 0 else 'flat'
+    # The words say which way it went, so the amount stands without its sign.
+    return _bind(r, who, r.formula + '.' + case, **({} if case == 'flat' else {'difference': 'gap_magnitude'}))
+
+
 SLOTS: dict[str, Callable[[SkillResult, str, str], Sentences]] = {
     'portfolio.total_value': total_value, 'portfolio.change_explained': change_explained,
     'portfolio.returns': portfolio_returns, 'portfolio.allocation': allocation,
     'portfolio.holdings': holdings, 'portfolio.movers': movers, 'portfolio.money_in_out': money_in_out,
+    'portfolio.second_you': second_you,
     'portfolio.benchmark_gap': benchmark_gap, 'fund.facts': fund_facts, 'fund.returns': fund_returns,
     'fund.risk': fund_risk, 'fund.holds': fund_holds, 'fund.manager': fund_manager,
     'fund.costs': fund_costs, 'fund.changes': fund_changes, 'sips.list': sip_list,

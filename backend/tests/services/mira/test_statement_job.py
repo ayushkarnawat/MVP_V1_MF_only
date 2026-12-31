@@ -13,7 +13,8 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from sqlalchemy import select
 
-from app.models.enums import Relationship, ImportStatus
+from app.models.consent import ConsentRecord
+from app.models.enums import ConsentAction, ConsentDocumentType, Relationship, ImportStatus
 from app.models.imports import Import
 from app.models.mira import MiraJob
 from app.models.transaction import Transaction
@@ -21,8 +22,12 @@ from app.models.user import User, HouseholdMember
 from app.services.import_.crypto import encrypt_pan, hash_pan, decrypt_bytes
 from app.services.import_.parser import ParseError
 from app.services.import_.schemas import PersonConfirmation
+from app.services.legal.consent import ConsentEvidence, record_consent
 from app.services.mira.errors import MiraError
 from tests.api.import_helpers import family_result, seed_master_scheme
+
+
+EVIDENCE = ConsentEvidence(None, None, 'pytest', None)
 
 
 def pdf(*lines, password=None):
@@ -39,6 +44,14 @@ def pdf(*lines, password=None):
     data = BytesIO()
     writer.write(data)
     return data.getvalue()
+
+
+def authorise(db, user, statement, **changes):
+    """The one-time answer "I may share statements here", given before."""
+    from app.services.legal.registry import current_document
+    record_consent(db, user_id=user.id, documents=[changes.pop('document', None) or current_document(ConsentDocumentType.PAN_DISCLAIMER)],
+                   action=changes.pop('action', ConsentAction.GIVEN), surface=changes.pop('surface', statement.ONCE),
+                   evidence=EVIDENCE, **changes)
 
 
 @pytest.fixture
@@ -59,6 +72,7 @@ def world(db_session, monkeypatch, tmp_path):
                              pan_lookup_hash=hash_pan('BXQPS5678L'))
     db.add_all([me, meera])
     seed_master_scheme(db)
+    authorise(db, user, statement)
     db.commit()
     parsed = family_result([{'name': me.name, 'pan': 'ABCDE1234K'}])
     monkeypatch.setattr(statement, 'parse_cas_pdf_bytes', lambda *args, **kwargs: copy.deepcopy(parsed))
@@ -661,3 +675,78 @@ def test_stamp_duty_rate_is_read_by_date(world, monkeypatch):
     monkeypatch.setattr(world[4], 'parse_cas_pdf_bytes', parse)
     start(world)
     assert seen and isinstance(seen[0], Decimal)
+
+
+@pytest.fixture
+def unasked(world):
+    """The same person, who has not yet said that they may share statements."""
+    from sqlalchemy import update
+    db, user, *_ = world
+    new = User(phone_number='9000000132', created_at=datetime.now(timezone.utc))
+    db.add(new)
+    db.flush()
+    db.execute(update(HouseholdMember).where(HouseholdMember.user_id == user.id).values(user_id=new.id))
+    db.commit()
+    db.expire_all()
+    return (db, new, *world[2:])
+
+
+def given(db, user):
+    return db.scalars(select(ConsentRecord).where(ConsentRecord.user_id == user.id)).all()
+
+
+def test_permission_is_asked_once_and_before_the_file_is_opened(unasked, monkeypatch):
+    db, user, _, _, statement, engine, _, _, _, _ = unasked
+    opened, read = [], statement.read_document
+    monkeypatch.setattr(statement, 'read_document', lambda *a, **k: opened.append(1) or read(*a, **k))
+    job = start(unasked, count=2)
+    assert job.status == 'needs' and job.needs.key == 'authorised' and [o.key for o in job.needs.options] == ['yes']
+    assert not opened and not job.steps and not given(db, user)
+    with pytest.raises(MiraError):
+        engine.confirm(db, user, job.id)
+    job = engine.change(db, user, job.id, {'fields': {'authorised': 'yes'}}, evidence=EVIDENCE)
+    assert job.needs is None and opened
+    rows = given(db, user)
+    assert {(r.document_type, r.surface, r.action) for r in rows} == {
+        (ConsentDocumentType.PAN_DISCLAIMER, statement.ONCE, ConsentAction.GIVEN)}
+    assert start(unasked).needs is None                      # the next statement is not asked about
+    assert len(given(db, user)) == len(rows)
+
+
+def test_permission_needs_the_exact_yes(unasked):
+    db, user, *_ = unasked
+    engine = unasked[5]
+    job = start(unasked)
+    for fields in ({'authorised': 'no'}, {'authorised': 'yes', 'other': 'x'}):
+        with pytest.raises(MiraError):
+            engine.change(db, user, job.id, {'fields': fields}, evidence=EVIDENCE)
+    assert not given(db, user)
+
+
+def test_a_file_that_cannot_be_read_keeps_the_permission(unasked):
+    db, user, *_ = unasked
+    engine = unasked[5]
+    job = start(unasked, pdf('A shopping list'))
+    with pytest.raises(MiraError, match='bad_file'):
+        engine.change(db, user, job.id, {'fields': {'authorised': 'yes'}}, evidence=EVIDENCE)
+    assert start(unasked).needs is None
+
+
+def test_the_import_pages_tick_or_an_old_text_or_a_withdrawal_asks_again(unasked):
+    from dataclasses import replace
+    from datetime import timedelta
+    from app.services.legal.registry import current_document
+    db, user, _, _, statement, *_ = unasked
+    authorise(db, user, statement, surface='import_upload')
+    authorise(db, user, statement, document=replace(current_document(ConsentDocumentType.PAN_DISCLAIMER), version='older'))
+    db.commit()
+    assert start(unasked).needs.key == 'authorised'
+    authorise(db, user, statement)
+    db.commit()
+    assert start(unasked).needs is None
+    from app.models.enums import ConsentPurpose
+    db.add(ConsentRecord(user_id=user.id, action=ConsentAction.WITHDRAWN, purpose_code=ConsentPurpose.MIRA,
+                         document_type=ConsentDocumentType.MIRA, document_version='1', document_sha256='0' * 64,
+                         recorded_at=datetime.now(timezone.utc) + timedelta(seconds=1), surface='mira'))
+    db.commit()
+    assert start(unasked).needs.key == 'authorised'

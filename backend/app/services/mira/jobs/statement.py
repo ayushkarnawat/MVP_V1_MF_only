@@ -10,7 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from fastapi import BackgroundTasks
 
-from app.models.enums import ImportStatus, Relationship
+from app.models.consent import ConsentRecord
+from app.models.enums import ConsentAction, ConsentDocumentType, ConsentPurpose, ImportStatus, Relationship
 from app.models.folio import Folio, normalise_folio_key
 from app.models.imports import Import
 from app.models.reference import NavHistory, Scheme
@@ -26,6 +27,8 @@ from app.services.import_.name_match import compare_names
 from app.services.import_.parser import STAMP_DUTY_RATE, ParseError, parse_cas_pdf_bytes
 from app.services.import_.people_resolution import plan_people
 from app.services.import_.schemas import PersonConfirmation
+from app.services.legal.consent import record_consent
+from app.services.legal.registry import current_document
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.undo import added_for_person
 from app.services.mira.jobs.recipe import Preview, Source, StepDone, Upload
@@ -38,6 +41,8 @@ from app.services.tax.classes import TaxClass
 from app.services.tax.rules import NoTaxRule, rule_for
 from app.services.vault.matching import match_owner
 from app.services.vault.reading import read_document, safety_check, WrongPassword
+
+ONCE = 'mira_statements_once'     # the surface of the one-time answer; the column holds any short name
 
 # Injection point for the same optional client as the import services; tests always supply a stand-in.
 client = None
@@ -77,6 +82,27 @@ def _stamp_rate(db):
             return STAMP_DUTY_RATE
         return rate if rate is not None else STAMP_DUTY_RATE
     return rate_on
+
+
+def _authorised(ctx) -> bool:
+    """The person said once, to Mira, that they may share statements here. The Import page's tick is for one file
+    only, so it does not count. A new wording, or Mira's own consent taken back and given again, asks once more."""
+    document = current_document(ConsentDocumentType.PAN_DISCLAIMER)
+    given = ctx.db.scalar(select(ConsentRecord.recorded_at).where(
+        ConsentRecord.user_id == ctx.user.id, ConsentRecord.document_type == document.document_type,
+        ConsentRecord.document_version == document.version, ConsentRecord.surface == ONCE,
+        ConsentRecord.action == ConsentAction.GIVEN).order_by(ConsentRecord.recorded_at.desc()).limit(1))
+    taken_back = ctx.db.scalar(select(ConsentRecord.recorded_at).where(
+        ConsentRecord.user_id == ctx.user.id, ConsentRecord.purpose_code == ConsentPurpose.MIRA,
+        ConsentRecord.action == ConsentAction.WITHDRAWN).order_by(ConsentRecord.recorded_at.desc()).limit(1))
+    return given is not None and (taken_back is None or given > taken_back)
+
+
+def _hold(ctx, upload, key):
+    """Kept closed until the person has said that they may share it."""
+    if safety_check(upload.data, upload.name, upload.mime, max_bytes=20 * 1024 * 1024):
+        raise MiraError('bad_file', ctx.language)
+    return {'id': key, 'name': upload.name, 'mime': upload.mime, 'pdf': upload.data, 'mode': 'authorise'}
 
 
 def _read(ctx, upload, key, password=None):
@@ -247,7 +273,8 @@ class Statement:
     def read(self, ctx, source: Source):
         if not source.files or len(source.files) > 20:
             raise MiraError('bad_file', ctx.language)
-        return {'documents': [_read(ctx, upload, uuid4().hex) for upload in source.files]}
+        opened = _read if _authorised(ctx) else _hold
+        return {'documents': [opened(ctx, upload, uuid4().hex) for upload in source.files]}
 
     def unlock(self, ctx, draft, source, password, paper_id):
         documents = list(draft['documents'])
@@ -259,6 +286,16 @@ class Statement:
         return {**draft, 'documents': [replacement if doc['id'] == selected['id'] else doc for doc in documents]}
 
     def change_fields(self, ctx, draft, fields):
+        if fields == {'authorised': 'yes'} and any(doc['mode'] == 'authorise' for doc in draft['documents']):
+            if ctx.evidence is None:
+                raise MiraError('failed', ctx.language)
+            if not _authorised(ctx):     # two open jobs: the second Yes needs no second record
+                record_consent(ctx.db, user_id=ctx.user.id, documents=[current_document(ConsentDocumentType.PAN_DISCLAIMER)],
+                               action=ConsentAction.GIVEN, surface=ONCE, evidence=ctx.evidence)
+                # Kept even when a file then cannot be read, as on the Import page.
+                ctx.db.commit()
+            return {**draft, 'documents': [_read(ctx, Upload(doc['name'], doc['pdf'], doc['mime']), doc['id'])
+                                           if doc['mode'] == 'authorise' else doc for doc in draft['documents']]}
         if set(fields) == {'add_member'} and fields['add_member'] == 'yes':
             pending = self.preview(ctx, draft).needs
             waiting = {plan.person_key for doc in draft['documents'] if doc['mode'] == 'cas' for plan in _plans(ctx, doc['parsed'])
@@ -309,6 +346,12 @@ class Statement:
             paper = Paper(id=doc['id'], name=doc['name'], kind='statement', place='portfolio', person=None,
                           note=_text(ctx, 'job.nothing_saved'))
             preview.papers.append(paper)
+            if doc['mode'] == 'authorise':
+                preview.needs = preview.needs or Need(kind='field', key='authorised', paper_id=doc['id'],
+                    text=_text(ctx, 'statement.authorised'),
+                    options=[Option(key='yes', label=_text(ctx, 'statement.authorised.yes'))])
+                paper.place = 'question'
+                continue
             if doc['mode'] == 'password':
                 preview.needs = Need(kind='password', paper_id=doc['id'], text=_text(ctx,
                     'statement.password.wrong' if doc.get('wrong') else 'statement.password.ask'))
@@ -403,6 +446,8 @@ class Statement:
             del page_state
         preview.person = ', '.join(dict.fromkeys(people)) or None
         preview.draft['member_ids'] = sorted(member_ids)
+        if all(doc['mode'] == 'authorise' for doc in documents):
+            return preview       # nothing was opened, so there is nothing to count
         preview.steps.extend([Row(label=_text(ctx, 'statement.already_here', count=skipped), mark='skip'),
             Row(label=_text(ctx, 'statement.new', count=added,
                            funds=len({scheme.key for doc in documents if doc['mode'] == 'cas' for scheme in doc['parsed'].schemes})), mark='ok')])

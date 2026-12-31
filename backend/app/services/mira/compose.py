@@ -118,6 +118,7 @@ def compose(ctx, understood: Understood, results: list[SkillResult]) -> list[Blo
         for quote in result.quotes:
             blocks.append(QuoteBlock(type='quote', plain=quote.text, kind=quote.kind, text=quote.text,
                                      small=quote.small, href=quote.href))
+        blocks.extend(result.next)
         for text in result.missing:
             blocks.append(MissingBlock(type='missing', plain=text, title=say('missing.title', language), text=text))
         if not figures and not result.missing and not result.quotes:

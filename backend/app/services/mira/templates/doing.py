@@ -13,6 +13,8 @@ TEXTS = {
     "statement.period": {"en": ("{since} to {until}",), "hi": ("{since} से {until}",)},
     "statement.password": {"en": ("Opened with your password",), "hi": ("आपके पासवर्ड से खुला",)},
     "statement.password.note": {"en": ("Typed in a safe box. It never enters the chat.",), "hi": ("इसे अलग सुरक्षित डिब्बे में लिखा गया। यह चैट में नहीं आता।",)},
+    "statement.authorised": {"en": ("Are you authorised to share your statements here, including family members' PANs? Unifolio stores PANs encrypted and only reads your data. I ask this only once.",), "hi": ("क्या आपको अपने स्टेटमेंट यहाँ साझा करने का अधिकार है, परिवार के PAN समेत? Unifolio PAN को एन्क्रिप्ट करके रखता है और आपका डेटा सिर्फ़ पढ़ता है। यह मैं एक ही बार पूछती हूँ।",)},
+    "statement.authorised.yes": {"en": ("Yes, I'm authorised",), "hi": ("हाँ, मुझे अधिकार है",)},
     "statement.password.ask": {"en": ("This file has a password. Please type it in the box.",), "hi": ("इस फ़ाइल पर पासवर्ड है। कृपया डिब्बे में लिखिए।",)},
     "statement.password.wrong": {"en": ("That password didn't open it. Please try again.",), "hi": ("इस पासवर्ड से नहीं खुला। कृपया फिर कोशिश कीजिए।",)},
     "statement.yours": {"en": ("It is yours, {who}",), "hi": ("यह आपका है, {who}",)},

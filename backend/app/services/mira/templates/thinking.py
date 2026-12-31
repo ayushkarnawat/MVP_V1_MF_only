@@ -40,6 +40,11 @@ TEXTS = {
     "lives.one.ran_out": {"en": ("Life {life}: the money ran out in {year}.",), "hi": ("जीवन {life}: पैसा {year} में ख़त्म हो गया।",)},
     "lives.missing": {"en": ("This needs at least 36 months of history. I have {months}.",), "hi": ("इसके लिए कम से कम 36 महीनों का इतिहास चाहिए। मेरे पास {months} हैं।",)},
     # The you who did nothing (screen x1).
+    "second_you.title": {"en": ("The you who did nothing",), "hi": ("वह आप, जिसने कुछ नहीं बदला",)},
+    "second_you.decision.sale": {"en": ("You sold, {date}",), "hi": ("आपने बेचा, {date}",)},
+    "second_you.decision.switch": {"en": ("You switched funds, {date}",), "hi": ("आपने फंड बदला, {date}",)},
+    "second_you.decision.stopped": {"en": ("You stopped a SIP, {date}",), "hi": ("आपने SIP रोकी, {date}",)},
+    "second_you.decision.amount": {"en": ("You changed a SIP amount, {date}",), "hi": ("आपने SIP की रकम बदली, {date}",)},
     "second_you.cost": {"en": ("Your decisions so far have cost you",), "hi": ("आपके अब तक के फ़ैसलों की कीमत",)},
     "second_you.gain": {"en": ("Your decisions so far have earned you",), "hi": ("आपके अब तक के फ़ैसलों से फ़ायदा",)},
     "second_you.none": {"en": ("You have made no big changes since you began. There is no other you to compare with.",), "hi": ("शुरू से अब तक आपने कोई बड़ा बदलाव नहीं किया। तुलना के लिए कोई दूसरा रास्ता नहीं है।",)},
@@ -47,6 +52,10 @@ TEXTS = {
     "second_you.fair": {"en": ("Money you did not invest is counted as cash in your hand, so this is a fair comparison.",), "hi": ("जो पैसा आपने नहीं लगाया, उसे नकद गिना गया है, इसलिए तुलना बराबर की है।",)},
     "second_you.gap": {"en": ("The statements have a gap from {since} to {until}, so those months are not counted.",), "hi": ("{since} से {until} तक के स्टेटमेंट नहीं हैं, इसलिए वे महीने नहीं गिने गए।",)},
     # Family (screen x2).
+    "clash.draft.title": {"en": ("To {other}",), "hi": ("{other} के लिए",)},
+    "clash.draft.text": {"en": ("{other}, we are on opposite sides of {fund}: one of us sold it and the other is buying it. Shall we look at it together?",), "hi": ("{other}, {fund} में हम उल्टी तरफ़ हैं: एक ने बेचा है और दूसरा ख़रीद रहा है। क्या हम इसे साथ बैठकर देखें?",)},
+    "clash.button.draft": {"en": ("Write to {other}",), "hi": ("{other} को लिखिए",)},
+    "clash.button.both_right": {"en": ("You are both right",), "hi": ("आप दोनों सही हैं",)},
     "clash.title": {"en": ("{who} and {other} are on opposite sides of the same fund.",), "hi": ("{who} और {other} एक ही फंड में उल्टी तरफ़ हैं।",)},
     "clash.meaning": {"en": ("So the family still owns it. It only paid to move it from one person to another.",), "hi": ("यानी फंड अब भी परिवार के पास है। बस एक से दूसरे के पास जाने में ख़र्च हुआ।",)},
     "clash.cost": {"en": ("What the family paid for no change: **{cost}**.",), "hi": ("बिना किसी बदलाव के परिवार का ख़र्च: **{cost}**।",)},

@@ -11,6 +11,9 @@ from app.services.mira.model_client import ModelClient
 def main():
     with SessionLocal() as db:
         releases = list(db.scalars(select(MiraModelRelease.file_sha256).where(MiraModelRelease.active.is_(True))))
+    if not releases:
+        print('mira-warm: no approved model, nothing to warm')
+        return 0
     approved = releases[0] if len(releases) == 1 else None
     def warm(slot):
         return ModelClient(approved_sha=approved).pick('Show total portfolio value', ['portfolio.total_value'], slot=slot)

@@ -43,6 +43,8 @@ TEXTS = {
     "guard.no_live_market": {"en": ("I don't have live market data.",), "hi": ("मेरे पास बाज़ार के ताज़ा आँकड़े नहीं हैं।",)},
     "guard.child": {"en": ("I can't show a child's holdings yet.",), "hi": ("बच्चों का निवेश मैं अभी नहीं दिखा सकती।",)},
     "ask.which": {"en": ("Which one do you mean?",), "hi": ("आपका मतलब किससे है?",)},
+    "period.other": {"en": ("I can't show that period here, so this is for {period}.",), "hi": ("यह अवधि मैं यहाँ नहीं दिखा सकती, इसलिए यह {period} के लिए है।",)},
+    "ask.did_you_mean": {"en": ("Did you mean this?",), "hi": ("क्या आपका मतलब यह था?",)},
     "ask.which_fund": {"en": ("Which fund do you mean?",), "hi": ("आप किस फंड की बात कर रहे हैं?",)},
     "ask.which_person": {"en": ("Who do you mean?",), "hi": ("आप किसकी बात कर रहे हैं?",)},
     "ask.amount_unit": {"en": ("Is that ₹{number}, {number} thousand or {number} lakh?",), "hi": ("यह ₹{number} है, {number} हज़ार या {number} लाख?",)},
