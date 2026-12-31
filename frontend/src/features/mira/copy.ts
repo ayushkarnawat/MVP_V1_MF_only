@@ -189,6 +189,10 @@ export const MIRA_COPY: Record<Lang, {
   monthWhat: string;
   monthAmount: string;
   monthDayOfMonth: string;
+  monthFrequency: string;
+  monthFrequencyMonthly: string;
+  monthFrequencyAnnual: string;
+  monthFrequencyOnce: string;
   monthWeekdays: readonly string[];
   pageHome: string;
   pageOverview: string;
@@ -455,6 +459,10 @@ export const MIRA_COPY: Record<Lang, {
     monthWhat: "What",
     monthAmount: "Amount",
     monthDayOfMonth: "Day of month",
+    monthFrequency: "How often",
+    monthFrequencyMonthly: "Every month",
+    monthFrequencyAnnual: "Once a year",
+    monthFrequencyOnce: "Only once",
     monthWeekdays: ["M", "T", "W", "T", "F", "S", "S"],
     pageHome: "Home",
     pageOverview: "Overview",
@@ -717,6 +725,10 @@ export const MIRA_COPY: Record<Lang, {
     monthWhat: "क्या",
     monthAmount: "रक़म",
     monthDayOfMonth: "महीने की तारीख़",
+    monthFrequency: "कितनी बार",
+    monthFrequencyMonthly: "हर महीने",
+    monthFrequencyAnnual: "साल में एक बार",
+    monthFrequencyOnce: "एक ही बार",
     monthWeekdays: ["सो", "मं", "बु", "गु", "शु", "श", "र"],
     pageHome: "होम",
     pageOverview: "ओवरव्यू",

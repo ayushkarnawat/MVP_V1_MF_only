@@ -229,9 +229,10 @@ def test_typed_payment_has_id_and_delete_action_and_dedups_within_minute(family,
     assert second.id == first.id
     assert len(list(ctx.db.scalars(select(MiraOutgoing).where(MiraOutgoing.user_id == ctx.user.id)))) == 1
     sheet = outgoings.month_sheet(ctx.db, ctx.user, month='2027-01')
-    row = sheet.left[0].rows[0]
-    assert row.field == str(first.id)
+    rows_block = next(b for b in sheet.right if b.type == 'rows')
+    row = rows_block.rows[0]
     assert row.actions and row.actions[0].do.id == str(first.id)
+    assert row.actions[0].label == 'Delete Club fee'
     monkeypatch.setattr(outgoings, '_now', lambda: t0 + timedelta(seconds=61))
     third = outgoings.add(ctx.db, ctx.user, body)
     assert third.id != first.id
@@ -282,8 +283,48 @@ def test_a_second_delete_never_brings_months_back(family, monkeypatch):
     remove(ctx.db, ctx.user, row.id)
     # The past month still shows what left, without a delete button.
     past = month_sheet(ctx.db, ctx.user, month='2026-11')
-    assert past.left[0].rows[0].value == '₹500' and past.left[0].rows[0].actions is None
+    past_rows = next(b for b in past.right if b.type == 'rows')
+    assert '₹500' in past_rows.rows[0].label and past_rows.rows[0].actions is None
     monkeypatch.setattr('app.services.mira.dates.today_ist', lambda: date(2027, 3, 10))
     remove(ctx.db, ctx.user, row.id)
     assert [month(ctx.db, ctx.user, m, None).total for m in ('2026-11', '2026-12', '2027-01', '2027-02')] == [
         Decimal('500'), Decimal('0'), Decimal('0'), Decimal('0')]
+
+
+def test_month_sheet_matches_j11_shape_and_groups_by_day(payments):
+    from app.services.mira.outgoings import OutgoingIn, add, month_sheet
+    ctx, _ = payments
+    typed = add(ctx.db, ctx.user, OutgoingIn(
+        label='Club fee', amount='500', frequency='once',
+        next_date=date(2027, 2, 10), member_id=ctx.member_ids[0], confirmed=True,
+    ))
+    sheet = month_sheet(ctx.db, ctx.user, month='2027-02')
+    assert sheet.subtitle == 'your family'
+    assert sheet.left[0].type == 'figure' and sheet.left[0].value == '₹3,000'
+    assert sheet.left[1].type == 'chart' and sheet.left[1].chart == 'month'
+    assert len(sheet.left[1].points) == 28
+    # 1 Feb 2027 is a Monday -> 0 leading blanks.
+    assert sheet.left[1].points[0].y2 == '0'
+    day_10_pt = next(p for p in sheet.left[1].points if p.x == '10')
+    day_28_pt = next(p for p in sheet.left[1].points if p.x == '28')
+    assert day_10_pt.tone == 'up' and day_10_pt.amount == '500'
+    assert day_28_pt.tone == 'warn' and day_28_pt.amount == '2,500'
+
+    assert sheet.right[0].type == 'missing'
+    rows_block = sheet.right[1]
+    assert rows_block.type == 'rows' and rows_block.style == 'checks'
+    # Day 10, Day 28, and Not seen.
+    assert len(rows_block.rows) == 3
+    assert rows_block.rows[0].mark == 'ok' and rows_block.rows[0].mark_text == '1'
+    assert rows_block.rows[0].actions and rows_block.rows[0].actions[0].do.id == str(typed.id)
+    assert rows_block.rows[1].mark == 'ok' and rows_block.rows[1].mark_text == '2'
+    assert rows_block.rows[1].actions is None  # SIPs have no delete button
+    assert rows_block.rows[2].mark == 'nn'
+
+    next_block = sheet.right[2]
+    assert next_block.type == 'next' and next_block.style == 'foot'
+    assert next_block.items[0].do.kind == 'focus'
+    assert next_block.items[1].do.kind == 'sheet' and next_block.items[1].do.id == '2027-03'
+
+    member_sheet = month_sheet(ctx.db, ctx.user, month='2027-02', member_id=ctx.member_ids[0])
+    assert member_sheet.subtitle == 'Invented Member 0'

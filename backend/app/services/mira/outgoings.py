@@ -21,8 +21,23 @@ from app.services.import_.crypto import decrypt_bytes, encrypt_bytes
 from app.services.mira import dates, sheet
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import MONTHS, day, rupees
-from app.services.mira.schemas import Next, Row, RowsBlock, SentenceBlock, SheetAction, Strict, WideSheet
+from app.services.mira.schemas import (
+    ChartBlock,
+    FigureBlock,
+    Focus,
+    MissingBlock,
+    Next,
+    NextBlock,
+    Point,
+    Row,
+    RowsBlock,
+    SentenceBlock,
+    SheetAction,
+    Strict,
+    WideSheet,
+)
 from app.services.mira.status import load_status
+from app.services.mira.templates import PersonWords
 from app.services.mira.templates.doing import TEXTS
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.real_estate.ownership import LoanOwnership, load, selected_loan_share
@@ -239,30 +254,96 @@ def month_sheet(db, user, *, month=None, member_id=None, **params):
     period = month or dates.today_ist().strftime('%Y-%m')
     result = _load_month(db, user, period, member_id)
     language = load_status(db, user).language
-    label = f'{MONTHS[language][int(period[5:]) - 1]} {period[:4]}'
+    target = date.fromisoformat(period + '-01')
+    label = f'{MONTHS[language][target.month - 1]} {target.year}'
     title = TEXTS['month.total'][language][0].format(month=label)
-    delete_label = TEXTS['month.delete'][language][0]
-    rows = [
-        Row(
-            label=i.label,
-            value=rupees(i.amount),
-            sub=f'{day(i.on, language)} · {i.person}' if i.person else day(i.on, language),
-            warn=bool(i.note),
-            field=str(i.outgoing_id) if i.outgoing_id is not None else None,
-            actions=[Next(label=delete_label, do=SheetAction(kind='sheet', sheet='month', id=str(i.outgoing_id)))] if i.outgoing_id is not None else None,
-        )
-        for i in result.items
+    if member_id is not None:
+        member = _members(db, user, member_id, language)[0]
+        subtitle = str(PersonWords(member.name, language))
+    else:
+        subtitle = str(PersonWords('your family', language))
+
+    total_val = rupees(result.total)
+    count_caption = TEXTS['month.count'][language][0].format(count=len(result.items))
+    num_days = calendar.monthrange(target.year, target.month)[1]
+    leading_blanks = str(target.weekday())
+    day_totals = {d.on.day: d.total for d in result.days}
+    heavy_day_num = result.heavy_day.on.day if result.heavy_day else None
+    points = []
+    for d_num in range(1, num_days + 1):
+        amt = day_totals.get(d_num, Decimal('0'))
+        tone = 'warn' if amt > 0 and d_num == heavy_day_num else ('up' if amt > 0 else None)
+        points.append(Point(
+            x=str(d_num),
+            y=str(amt),
+            y2=leading_blanks,
+            tone=tone,
+            amount=rupees(amt).lstrip('₹') if amt > 0 else None,
+        ))
+    left = [
+        FigureBlock(type='figure', value=total_val, tone='plain', caption=count_caption,
+                    plain=f'{total_val} {count_caption}'),
+        ChartBlock(type='chart', chart='month', points=points, plain=label),
     ]
-    left = [RowsBlock(type='rows', plain=title, style='lines', rows=rows)] if rows else [
-        SentenceBlock(type='sentence', plain=TEXTS['month.none'][language][0].format(month=label),
-                      text=TEXTS['month.none'][language][0].format(month=label))]
-    right = [SentenceBlock(type='sentence', plain=result.not_seen, text=result.not_seen)]
+
+    right = []
     if result.heavy_day:
         heavy = result.heavy_day
-        text = TEXTS['month.heavy_day'][language][0].format(date=day(heavy.on, language))
-        right.append(RowsBlock(type='rows', plain=text, style='facts', rows=[
-            Row(label=text, value=rupees(heavy.total), sub=', '.join(heavy.people))]))
-    for note in dict.fromkeys(i.note for i in result.items if i.note):
-        right.append(SentenceBlock(type='sentence', plain=note, text=note))
-    return WideSheet(sheet='month', id=period, title=title,
-        subtitle=f'{rupees(result.total)} · ' + TEXTS['month.count'][language][0].format(count=len(result.items)), left=left, right=right)
+        heavy_title = TEXTS['month.heavy_day'][language][0].format(date=day(heavy.on, language, year=False))
+        heavy_people = ', '.join(heavy.people)
+        heavy_text = f'{rupees(heavy.total)} · {heavy_people}' if heavy_people else rupees(heavy.total)
+        right.append(MissingBlock(type='missing', title=heavy_title, text=heavy_text,
+                                  plain=f'{heavy_title} {heavy_text}'))
+
+    if not result.items:
+        none_text = TEXTS['month.none'][language][0].format(month=label)
+        right.append(SentenceBlock(type='sentence', plain=none_text, text=none_text))
+        right.append(RowsBlock(type='rows', plain=result.not_seen, style='checks',
+                               rows=[Row(label=result.not_seen, mark='nn', mark_text='–')]))
+    else:
+        day_rows = []
+        for d in result.days:
+            day_items = [i for i in result.items if i.on == d.on]
+            row_label = f'{day(d.on, language, year=False)}: {rupees(d.total)}'
+            sub_parts = [
+                f'{i.person} · {i.label} {rupees(i.amount)}' if i.person else f'{i.label} {rupees(i.amount)}'
+                for i in day_items
+            ]
+            holiday_note = next((i.note for i in day_items if i.note), None)
+            if holiday_note:
+                sub_parts.append(holiday_note)
+            actions = [
+                Next(
+                    label=TEXTS['month.delete_item'][language][0].format(item=i.label),
+                    do=SheetAction(kind='sheet', sheet='month', id=str(i.outgoing_id)),
+                )
+                for i in day_items
+                if i.outgoing_id is not None
+            ]
+            day_rows.append(Row(
+                label=row_label,
+                sub='; '.join(sub_parts),
+                mark='ok',
+                mark_text=str(len(day_items)),
+                warn=bool(holiday_note),
+                actions=actions or None,
+            ))
+        day_rows.append(Row(label=result.not_seen, mark='nn', mark_text='–'))
+        right.append(RowsBlock(type='rows', plain=title, style='checks', rows=day_rows))
+
+    next_year = target.year + (1 if target.month == 12 else 0)
+    next_m = 1 if target.month == 12 else target.month + 1
+    next_ym = f'{next_year}-{next_m:02d}'
+    add_label = TEXTS['job.later.asset_cash_flows'][language][0]
+    next_label = f'{MONTHS[language][next_m - 1]} {next_year}'
+    right.append(NextBlock(
+        type='next',
+        style='foot',
+        plain=f'{add_label} {next_label}',
+        items=[
+            Next(label=add_label, do=Focus(kind='focus')),
+            Next(label=next_label, do=SheetAction(kind='sheet', sheet='month', id=next_ym)),
+        ],
+    ))
+
+    return WideSheet(sheet='month', id=period, title=title, subtitle=subtitle, left=left, right=right)
