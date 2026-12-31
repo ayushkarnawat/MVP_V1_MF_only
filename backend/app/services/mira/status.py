@@ -6,7 +6,7 @@ from sqlalchemy import delete, select
 from app.models.enums import ConsentAction, ConsentDocumentType, ConsentPurpose, Relationship
 from app.models.mira import (MiraBriefing, MiraFeedback, MiraInvestigation, MiraJob,
                              MiraJobStep, MiraMemory, MiraPreference, MiraReceipt,
-                             MiraThread, MiraTurn, MiraUsageDaily)
+                             MiraSuggestion, MiraThread, MiraTurn, MiraUsageDaily)
 from app.models.user import HouseholdMember
 from app.services.admin import content
 from app.services.legal.consent import latest_state, record_consent
@@ -113,7 +113,7 @@ def _erase_chats(db, user):
     _erase_threads(db, user)
     db.execute(delete(MiraInvestigation).where(MiraInvestigation.briefing_id.in_(briefings)))
     db.execute(delete(MiraJobStep).where(MiraJobStep.job_id.in_(jobs)))
-    for cls in (MiraMemory, MiraBriefing):
+    for cls in (MiraMemory, MiraBriefing, MiraSuggestion):
         db.execute(delete(cls).where(cls.user_id == user.id))
     db.execute(delete(MiraJob).where(MiraJob.user_id == user.id, MiraJob.status != 'done'))
 

@@ -11,22 +11,20 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.reference import ExploreFundMetrics, NavHistory, Scheme
+from app.models.reference import ExploreFundMetrics, Scheme
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.analytics.ter import _latest_ter_for_scheme
-from app.services.explore.category_groups import group_for
 from app.services.explore.score_card import ScoreCard, score_card
-from app.services.fund_classification import classify_fund, legacy_bucket
 from app.services.fund_page.returns import inception_returns
 from app.services.fund_page.schemas import Unavailable
 from app.services.fund_page.sections import scheme_flows
 from app.services.home.movers import load_sector_weights
 from app.services.mira.errors import MiraError
-from app.services.mira.goals import list_goals, months_until
+from app.services.mira.goals import months_until
 from app.services.mira.memory import confirmed_memory_texts
-from app.services.mira.money_map import build_map
 from app.services.mira.money_text import percent, rupees
 from app.services.mira.schemas import Block, Row, RowsBlock, SentenceBlock
+from app.services.mira.scope_money import scope_money
 from app.services.mira.skills.base import MemberIn, SkillContext
 from app.services.mira.skills.portfolio import pack_scope
 from app.services.mira.skills.shared import stored_holdings
@@ -35,6 +33,9 @@ from app.services.mira.suggest_record import (
     Pick,
     Reason,
     Suggestion,
+    goals_for_scope,
+    holds_shares,
+    is_fresh_ter_date,
     journal_note_for_scheme,
     record_suggestion,
 )
@@ -45,11 +46,12 @@ from app.services.settings import flag_enabled
 from app.services.tax.rules import NoTaxRule
 from app.services.tax.whatif import run_whatif
 from app.services.tax.whatif_exit_load import exit_load_for
-from app.services.tax.whatif_lots import WhatIfInputError
+from app.services.tax.whatif_lots import SellInput, WhatIfInputError, select_lots
 from app.services.tax.whatif_schemas import SellIn, WhatIfRequest
 
 _ZERO = Decimal('0')
 _IST = ZoneInfo('Asia/Kolkata')
+_CLOSED_ELIGIBILITY = ('closed', 'matured', 'side_pocket', 'segregated')
 _GENTLE_STEPS = (
     'suggest.step.next_sip_elsewhere',
     'suggest.step.pause_sip',
@@ -64,28 +66,31 @@ def _text(key: str, language: str, **slots) -> str:
     return key
 
 
-def _is_equity_scheme(db: Session, scheme: Scheme) -> bool:
-    metrics = db.get(ExploreFundMetrics, scheme.id)
-    cat_raw = metrics.category_raw if metrics and metrics.category_raw else scheme.sebi_category
-    bmark = metrics.benchmark_key if metrics else None
-    if legacy_bucket(classify_fund(cat_raw, scheme.name)) == 'Equity':
-        return True
-    return group_for(cat_raw, scheme.name, bmark) in ('equity', 'international')
-
-
-def _category_middle_ter(db: Session, scheme: Scheme) -> Decimal | None:
+def _category_middle_ter(db: Session, scheme: Scheme, today: date) -> Decimal | None:
     category = canonical_category(scheme.sebi_category)
     plan_str = scheme.plan_type.value if scheme.plan_type else None
     rows = [
-        val for val, raw_cat in db.execute(
-            select(ExploreFundMetrics.ter, ExploreFundMetrics.category_raw).where(
+        val for val, raw_cat, ter_period in db.execute(
+            select(
+                ExploreFundMetrics.ter,
+                ExploreFundMetrics.category_raw,
+                ExploreFundMetrics.ter_period,
+            )
+            .join(Scheme, Scheme.id == ExploreFundMetrics.scheme_id)
+            .where(
+                Scheme.is_active.is_(True),
                 ExploreFundMetrics.is_live.is_(True),
                 ExploreFundMetrics.option_kind == 'growth',
+                ExploreFundMetrics.scheme_id != scheme.id,
+                ExploreFundMetrics.eligibility.notin_(_CLOSED_ELIGIBILITY),
                 ExploreFundMetrics.ter.is_not(None),
                 *([ExploreFundMetrics.plan_type == plan_str] if plan_str is not None else []),
             )
         )
-        if raw_cat and canonical_category(raw_cat) == category
+        if raw_cat
+        and 'close ended' not in raw_cat.lower()
+        and canonical_category(raw_cat) == category
+        and is_fresh_ter_date(ter_period, today)
     ]
     if rows:
         return Decimal(str(median(rows)))
@@ -112,11 +117,14 @@ def _tax_and_exit_load(
 ) -> tuple[Decimal | None, Decimal | None]:
     rule = exit_load_for(db, scheme_id, today)
     exit_known = rule is not None
+    tax_known = True
     total_tax = _ZERO
     total_load = _ZERO
     for mid, amt in member_amounts.items():
         if amt <= _ZERO:
             continue
+        person_tax: Decimal | None = None
+        person_load: Decimal | None = None
         try:
             page = run_whatif(
                 db,
@@ -126,15 +134,38 @@ def _tax_and_exit_load(
                     sells=[SellIn(scheme_id=scheme_id, by='amount', value=amt)],
                 ),
             )
+            sold_anything = any(block.lots for block in page.lots)
+            if sold_anything and page.costs is not None:
+                if not page.withheld and page.costs.tax_total is not None:
+                    person_tax = Decimal(page.costs.tax_total)
+                if exit_known and page.costs.exit_load is not None:
+                    person_load = Decimal(page.costs.exit_load)
         except (NoTaxRule, WhatIfInputError, HTTPException):
-            return None, None
-        if page.withheld or page.costs is None or page.costs.tax_total is None:
-            return None, (total_load if exit_known and page.costs and page.costs.exit_load is not None else None)
-        total_tax += Decimal(page.costs.tax_total)
-        if page.costs.exit_load is None or not exit_known:
-            return total_tax, None
-        total_load += Decimal(page.costs.exit_load)
-    return total_tax, (total_load if exit_known else None)
+            pass
+
+        if exit_known and person_load is None:
+            try:
+                selection = select_lots(
+                    db,
+                    member_id=mid,
+                    sell=SellInput(scheme_id=scheme_id, folio_id=None, by='amount', value=amt),
+                    sale_date=today,
+                )
+                if selection.lots and all(lot.load is not None for lot in selection.lots):
+                    person_load = sum((lot.load for lot in selection.lots), _ZERO)
+            except (WhatIfInputError, HTTPException):
+                pass
+
+        if person_tax is None:
+            tax_known = False
+        else:
+            total_tax += person_tax
+        if person_load is None:
+            exit_known = False
+        else:
+            total_load += person_load
+
+    return (total_tax if tax_known else None), (total_load if exit_known else None)
 
 
 def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
@@ -172,6 +203,7 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
         raise MiraError('not_found', ctx.language)
 
     reasons: list[Reason] = []
+    db_reasons: list[Reason] = []
     risks: list[Reason] = []
 
     # 1. Behind similar funds over 3 years (only over full years).
@@ -185,66 +217,88 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
                 ctx.db, scheme, start_3y, ctx.today, years_held=Decimal('3')
             )
             if fund_3y is not None and cat_3y is not None and (cat_3y - fund_3y) >= Decimal('1'):
-                reasons.append(Reason(
+                r = Reason(
                     'suggest.reason.behind_3y',
                     {'fund': scheme.name, 'value': percent(fund_3y), 'category_value': percent(cat_3y)},
-                ))
+                )
+                reasons.append(r)
+                db_reasons.append(r)
 
-    # 2. Costs 0.5 points above category middle.
+    # 2. Costs 0.5 points above category middle (both must be of the last two months).
     latest_ter = _latest_ter_for_scheme(ctx.db, scheme.id)
     metrics = ctx.db.get(ExploreFundMetrics, scheme.id)
-    fund_ter = latest_ter[0] if latest_ter else (metrics.ter if metrics else None)
-    cat_ter = _category_middle_ter(ctx.db, scheme)
+    fund_ter_val = latest_ter[0] if latest_ter else (metrics.ter if metrics else None)
+    fund_ter_date = latest_ter[1] if latest_ter else (metrics.ter_period if metrics else None)
+    fund_ter = fund_ter_val if is_fresh_ter_date(fund_ter_date, ctx.today) else None
+    cat_ter = _category_middle_ter(ctx.db, scheme, ctx.today)
     if fund_ter is not None and cat_ter is not None and (fund_ter - cat_ter) >= Decimal('0.5'):
-        reasons.append(Reason(
+        r = Reason(
             'suggest.reason.high_cost',
             {'cost': percent(fund_ter), 'category_cost': percent(cat_ter)},
-        ))
+        )
+        reasons.append(r)
+        db_reasons.append(r)
 
     # 3. Own limit crossed or within 2 points.
     limits = own_limits(confirmed_memory_texts(ctx.db, ctx.user))
     if limits:
-        money_map = build_map(ctx.db, ctx.user, scope.member_id, ctx.today)
+        from app.services.mira.worth_a_look import limit_names_fund
+
+        sm = scope_money(ctx, scope)
         limit_hit = False
         for limit in limits:
             threshold = limit.pct - Decimal('2')
             if limit.kind == 'fund':
-                for f_exp in money_map.funds:
-                    if f_exp.kind == 'fund' and f_exp.key == str(scheme.id):
-                        if f_exp.share_pct is not None and f_exp.share_pct >= threshold:
-                            reasons.append(Reason(
-                                'suggest.reason.own_limit',
-                                {'name': scheme.name, 'limit': percent(limit.pct), 'share': percent(f_exp.share_pct)},
-                            ))
-                            limit_hit = True
-                            break
+                if not limit_names_fund(limit, scheme.name):
+                    continue
+                f_exp = sm.funds.get(str(scheme.id))
+                if f_exp is not None and f_exp.share_pct is not None and f_exp.share_pct >= threshold:
+                    r = Reason(
+                        'suggest.reason.own_limit',
+                        {'name': scheme.name, 'limit': percent(limit.pct), 'share': percent(f_exp.share_pct)},
+                    )
+                    reasons.append(r)
+                    db_reasons.append(r)
+                    limit_hit = True
             elif limit.kind == 'sector' and not limit_hit:
                 weights = load_sector_weights(ctx.db, {scheme.id}, ctx.today).get(scheme.id, {})
-                touched_keys = {k for raw in weights if (k := sector_key(raw)) is not None}
-                for sec in money_map.sectors:
-                    if sec.key in touched_keys and (limit.name is None or sec.key == limit.name):
+                sector_weights_pct: dict[str, Decimal] = {}
+                for raw, weight in weights.items():
+                    k = sector_key(raw)
+                    if k is not None:
+                        sector_weights_pct[k] = sector_weights_pct.get(k, _ZERO) + weight
+                touched_keys = {k for k, pct in sector_weights_pct.items() if pct >= Decimal('10')}
+                for sec_key, sec in sm.sectors.items():
+                    if sec_key in touched_keys and (limit.name is None or sec_key == limit.name):
                         if sec.share_pct is not None and sec.share_pct >= threshold:
-                            reasons.append(Reason(
+                            r = Reason(
                                 'suggest.reason.own_limit',
                                 {'name': sec.name, 'limit': percent(limit.pct), 'share': percent(sec.share_pct)},
-                            ))
+                            )
+                            reasons.append(r)
+                            db_reasons.append(r)
                             limit_hit = True
                             break
             if limit_hit:
                 break
 
-    # 4. Goal within 2 years (for equity/share funds).
-    if _is_equity_scheme(ctx.db, scheme):
-        goals = list_goals(ctx.db, ctx.user, member_id=str(scope.member_id) if scope.member_id else None)
+    # 4. Goal within 2 years (for share funds, excluding goals in the past).
+    if holds_shares(ctx.db, scheme, metrics):
+        goals = goals_for_scope(ctx.db, ctx.user, scope.member_ids)
         soon_goals = [
             g for g in goals
-            if g.on and g.target_date and months_until(date.fromisoformat(g.target_date), ctx.today) <= 24
+            if g.on and g.target_date
+            and 0 <= months_until(date.fromisoformat(g.target_date), ctx.today) <= 24
         ]
         if soon_goals:
             nearest = min(soon_goals, key=lambda g: g.target_date)
             reasons.append(Reason(
                 'suggest.reason.goal_soon',
                 {'goal': nearest.name, 'date': nearest.target_date},
+            ))
+            db_reasons.append(Reason(
+                'suggest.reason.goal_soon',
+                {'goal_id': nearest.id, 'date': nearest.target_date},
             ))
 
     tax, exit_load = _tax_and_exit_load(ctx.db, member_amounts, scheme.id, ctx.today)
@@ -258,6 +312,12 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
         price_msg = _text('suggest.price', ctx.language, tax=rupees(tax), load=rupees(exit_load))
         blocks.append(SentenceBlock(type='sentence', text=price_msg, plain=price_msg))
     else:
+        if tax is not None:
+            tax_msg = _text('suggest.tax_only', ctx.language, tax=rupees(tax))
+            blocks.append(SentenceBlock(type='sentence', text=tax_msg, plain=tax_msg))
+        if exit_load is not None:
+            load_msg = _text('suggest.exit_load_only', ctx.language, load=rupees(exit_load))
+            blocks.append(SentenceBlock(type='sentence', text=load_msg, plain=load_msg))
         for r in risks:
             msg = _text(r.key, ctx.language, **r.slots)
             blocks.append(SentenceBlock(type='sentence', text=msg, plain=msg))
@@ -311,14 +371,24 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
         score_as_of=score_date,
     )
 
+    db_risks: list[Reason | dict] = list(pick.risks) + [
+        {
+            'key': 'cost',
+            'slots': {
+                'tax': str(tax) if tax is not None else None,
+                'exit_load': str(exit_load) if exit_load is not None else None,
+            },
+        }
+    ]
+
     record_suggestion(
         ctx.db,
         ctx.user.id,
         kind='stop',
         scheme_id=scheme.id,
         amount=holding_value,
-        reasons=pick.reasons,
-        risks=pick.risks,
+        reasons=db_reasons,
+        risks=db_risks,
         rule_version=RULE_VERSION,
         score_as_of=score_date,
     )

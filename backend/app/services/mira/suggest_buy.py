@@ -1,30 +1,40 @@
 """Buy suggestions (screen k7): fixed rules s1, never a model."""
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import date, datetime, time
 from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.models.assets import Asset, AssetLiability
-from app.models.reference import ExploreFundMetrics, Scheme
+from app.models.enums import DisclosureBatchStatus
+from app.models.reference import (
+    DisclosureBatch,
+    ExploreFundMetrics,
+    FundScoreV2,
+    Scheme,
+    SchemeHolding,
+    SchemeTer,
+    StockMaster,
+)
 from app.services.analytics.risk_metrics import years_ago
-from app.services.analytics.ter import _latest_ter_for_scheme
-from app.services.explore.category_groups import group_for
-from app.services.explore.fit import FitResult, portfolio_fit
-from app.services.explore.score_card import ScoreCard, score_card
-from app.services.fund_classification import classify_fund, legacy_bucket
-from app.services.home.movers import load_sector_weights
+from app.services.analytics.scheme_universe import canonical_category
+from app.services.analytics.scorer_v2.visibility import score_visible
+from app.services.explore.benchmarks import CATEGORY_BENCHMARK
+from app.services.explore.fit import FitResult, Unavailable as FitUnavailable, portfolio_fit
+from app.services.fund_classification import look_through_mixes
+from app.services.fund_page.schemas import plain
 from app.services.mira.about_me import about
-from app.services.mira.goals import list_goals, months_until
+from app.services.mira.goals import add_months, months_until
 from app.services.mira.memory import confirmed_memory_texts
-from app.services.mira.money_map import build_map
 from app.services.mira.money_text import percent, rupees
 from app.services.mira.schemas import Block, QuoteBlock, SentenceBlock
+from app.services.mira.scope_money import scope_money
 from app.services.mira.skills.base import MemberIn, SkillContext
 from app.services.mira.skills.portfolio import pack_scope
 from app.services.mira.skills.shared import stored_holdings
@@ -33,6 +43,10 @@ from app.services.mira.suggest_record import (
     Pick,
     Reason,
     Suggestion,
+    can_use_portfolio_fit,
+    goals_for_scope,
+    holds_shares,
+    is_fresh_ter_date,
     journal_note_for_scheme,
     record_suggestion,
 )
@@ -54,52 +68,138 @@ def _text(key: str, language: str, **slots) -> str:
     return key
 
 
-def _previous_month(today: date) -> tuple[int, int]:
-    if today.month == 1:
-        return (today.year - 1, 12)
-    return (today.year, today.month - 1)
+def _latest_ters_for_schemes(db: Session, scheme_ids: Collection[UUID]) -> dict[UUID, tuple[Decimal, date]]:
+    if not scheme_ids:
+        return {}
+    rows = db.execute(
+        select(SchemeTer.scheme_id, SchemeTer.ter_value, SchemeTer.reference_period)
+        .where(SchemeTer.scheme_id.in_(scheme_ids), SchemeTer.ter_value.is_not(None))
+        .order_by(SchemeTer.scheme_id, SchemeTer.reference_period.desc())
+    ).all()
+    latest: dict[UUID, tuple[Decimal, date]] = {}
+    for sid, val, period in rows:
+        if sid not in latest:
+            latest[sid] = (val, period)
+    return latest
 
 
-def _fresh_cost(db: Session, row: ExploreFundMetrics, today: date) -> tuple[Decimal | None, date | None, bool]:
-    latest = _latest_ter_for_scheme(db, row.scheme_id)
-    ter_val = latest[0] if latest else row.ter
-    ter_date = latest[1] if latest else row.ter_period
-    if ter_val is None or ter_date is None:
-        return ter_val, ter_date, False
-    valid_months = {(today.year, today.month), _previous_month(today)}
-    return ter_val, ter_date, (ter_date.year, ter_date.month) in valid_months
+def _load_sector_weights_with_dates(
+    db: Session,
+    scheme_ids: Collection[UUID],
+    as_of: date,
+) -> dict[UUID, tuple[date, dict[str, Decimal]]]:
+    if not scheme_ids:
+        return {}
+    latest = (
+        db.query(
+            DisclosureBatch.scheme_id.label('scheme_id'),
+            func.max(DisclosureBatch.as_of_date).label('as_of_date'),
+        )
+        .filter(
+            DisclosureBatch.scheme_id.in_(scheme_ids),
+            DisclosureBatch.status == DisclosureBatchStatus.WRITTEN,
+            DisclosureBatch.as_of_date <= as_of,
+        )
+        .group_by(DisclosureBatch.scheme_id)
+        .subquery()
+    )
+    rows = (
+        db.query(DisclosureBatch.scheme_id, DisclosureBatch.as_of_date, SchemeHolding.pct_to_nav, StockMaster.sector)
+        .join(latest, and_(
+            latest.c.scheme_id == DisclosureBatch.scheme_id,
+            latest.c.as_of_date == DisclosureBatch.as_of_date,
+        ))
+        .join(SchemeHolding, SchemeHolding.batch_id == DisclosureBatch.id)
+        .outerjoin(StockMaster, StockMaster.isin == SchemeHolding.isin)
+        .filter(DisclosureBatch.status == DisclosureBatchStatus.WRITTEN)
+        .all()
+    )
+    result: dict[UUID, tuple[date, dict[str, Decimal]]] = {}
+    for scheme_id, batch_date, weight, sector in rows:
+        label = sector.strip() if sector and sector.strip() else 'Other'
+        if scheme_id not in result:
+            result[scheme_id] = (batch_date, {})
+        weights = result[scheme_id][1]
+        weights[label] = weights.get(label, _ZERO) + weight
+    return result
 
 
-def _is_equity_fund(row: ExploreFundMetrics) -> bool:
-    bucket = legacy_bucket(classify_fund(row.category_raw, row.name))
-    if bucket == 'Equity':
-        return True
-    return group_for(row.category_raw, row.name, row.benchmark_key) in ('equity', 'international')
+def _batch_scores(
+    db: Session,
+    candidates: list[tuple[ExploreFundMetrics, Scheme]],
+    today: date,
+) -> tuple[dict[UUID, tuple[Decimal, date]], set[UUID]]:
+    """Return ({scheme_id: (score, score_as_of)}, held_scheme_ids) in one score query."""
+    if not candidates or not score_visible(db, today):
+        return {}, set()
+    by_id: dict[UUID, tuple[ExploreFundMetrics, Scheme]] = {}
+    for row, scheme in candidates:
+        cat = canonical_category(scheme.sebi_category)
+        if cat in CATEGORY_BENCHMARK and not row.is_index_fund and scheme.plan_type is not None:
+            by_id[row.scheme_id] = (row, scheme)
+    if not by_id:
+        return {}, set()
+
+    score_rows = db.scalars(
+        select(FundScoreV2)
+        .where(
+            FundScoreV2.scheme_id.in_(by_id.keys()),
+            FundScoreV2.status.in_(('PUBLISHED', 'HELD')),
+            FundScoreV2.as_of <= today,
+        )
+        .order_by(FundScoreV2.scheme_id, FundScoreV2.as_of.desc())
+    ).all()
+
+    published_by_id: dict[UUID, FundScoreV2] = {}
+    held_rows_by_id: dict[UUID, list[FundScoreV2]] = {}
+    for sr in score_rows:
+        _, scheme = by_id[sr.scheme_id]
+        cat = canonical_category(scheme.sebi_category)
+        plan_upper = scheme.plan_type.value.upper()
+        if sr.plan_type.upper() != plan_upper or sr.sebi_category not in {cat, cat.rsplit(' - ', 1)[-1]}:
+            continue
+        if sr.status == 'PUBLISHED' and sr.scheme_id not in published_by_id:
+            published_by_id[sr.scheme_id] = sr
+        elif sr.status == 'HELD':
+            held_rows_by_id.setdefault(sr.scheme_id, []).append(sr)
+
+    scores: dict[UUID, tuple[Decimal, date]] = {}
+    on_hold: set[UUID] = set()
+    for sid, pub in published_by_id.items():
+        held = any(
+            h.as_of > pub.as_of and (h.held_reason is None or h.held_reason != 'owner_kept')
+            for h in held_rows_by_id.get(sid, ())
+        )
+        if held:
+            on_hold.add(sid)
+        elif pub.score is not None:
+            scores[sid] = (Decimal(plain(pub.score, 1)), pub.as_of)
+    return scores, on_hold
 
 
 def _breaks_own_limit(
-    db: Session,
     row: ExploreFundMetrics,
     amount: Decimal,
     total_value: Decimal,
     held_values: dict[UUID, Decimal],
     sector_shares: dict[str, Decimal],
     limits,
-    today: date,
+    sector_weights: dict[str, Decimal] | None,
 ) -> bool:
     if not limits:
         return False
+    from app.services.mira.worth_a_look import limit_names_fund
+
     new_total = total_value + amount
     for limit in limits:
         if limit.kind == 'fund':
-            if limit.name is not None and limit.name.casefold() not in row.name.casefold():
+            if not limit_names_fund(limit, row.name):
                 continue
             current_val = held_values.get(row.scheme_id, _ZERO)
             if new_total > _ZERO and ((current_val + amount) / new_total * Decimal('100')) > limit.pct:
                 return True
-        elif limit.kind == 'sector':
-            weights = load_sector_weights(db, {row.scheme_id}, today).get(row.scheme_id, {})
-            for raw_sec, weight in weights.items():
+        elif limit.kind == 'sector' and sector_weights:
+            for raw_sec, weight in sector_weights.items():
                 s_key = sector_key(raw_sec)
                 if s_key is None:
                     continue
@@ -112,8 +212,8 @@ def _breaks_own_limit(
     return False
 
 
-def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...]) -> list[Pick]:
-    picks: list[Pick] = []
+def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...]) -> list[tuple[Pick, UUID]]:
+    picks: list[tuple[Pick, UUID]] = []
     assets = db.scalars(
         select(Asset).where(
             Asset.user_id == ctx.user.id,
@@ -138,16 +238,19 @@ def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...]) ->
             share = selected_loan_share(ownership, LoanOwnership(loan.borrower_share_pct), list(member_ids))
             if share <= _ZERO:
                 continue
-            picks.append(Pick(
-                kind='repay_loan',
-                scheme_id=None,
-                name=asset.name,
-                reasons=(Reason('suggest.reason.loan_rate', {'rate': percent(loan.rate_pct)}),),
-                risks=(),
-                tax=None,
-                exit_load=None,
-                score=None,
-                score_as_of=None,
+            picks.append((
+                Pick(
+                    kind='repay_loan',
+                    scheme_id=None,
+                    name=asset.name,
+                    reasons=(Reason('suggest.reason.loan_rate', {'rate': percent(loan.rate_pct)}),),
+                    risks=(),
+                    tax=None,
+                    exit_load=None,
+                    score=None,
+                    score_as_of=None,
+                ),
+                loan.id,
             ))
     return picks
 
@@ -165,6 +268,8 @@ def pick_three_with_counts(
         'goal_date_or_emergency': 0,
         'missing_cost': 0,
         'own_limit': 0,
+        'limit_unknown': 0,
+        'score_on_hold': 0,
     }
     if not flag_enabled(ctx.db, 'mira_suggestions', account_id=ctx.user.id):
         msg = _text('guard.no_advice', ctx.language)
@@ -183,9 +288,14 @@ def pick_three_with_counts(
 
     scope = pack_scope(ctx, MemberIn())
     info = about(ctx.db, ctx.user)
-    goals = list_goals(ctx.db, ctx.user, member_id=str(scope.member_id) if scope.member_id else None)
+    goals = goals_for_scope(ctx.db, ctx.user, scope.member_ids)
     nearest_months = min(
-        (months_until(date.fromisoformat(g.target_date), ctx.today) for g in goals if g.on and g.target_date),
+        (
+            m for g in goals
+            if g.on and g.target_date
+            for m in (months_until(date.fromisoformat(g.target_date), ctx.today),)
+            if 0 <= m
+        ),
         default=None,
     )
     no_equity = (nearest_months is not None and nearest_months < 36) or (
@@ -203,12 +313,11 @@ def pick_three_with_counts(
             total_value += val
 
     limits = own_limits(confirmed_memory_texts(ctx.db, ctx.user))
+    has_sector_limit = any(lim.kind == 'sector' for lim in limits)
     sector_amounts: dict[str, Decimal] = {}
-    if limits and any(lim.kind == 'sector' for lim in limits) and total_value > _ZERO:
-        money_map = build_map(ctx.db, ctx.user, scope.member_id, ctx.today)
-        for sec in money_map.sectors:
-            if sec.amount is not None:
-                sector_amounts[sec.key] = sec.amount
+    if has_sector_limit and total_value > _ZERO:
+        sm = scope_money(ctx, scope)
+        sector_amounts = {key: h.amount for key, h in sm.sectors.items()}
 
     raw_rows = ctx.db.execute(
         select(ExploreFundMetrics, Scheme)
@@ -260,17 +369,21 @@ def pick_three_with_counts(
 
     # 5. Goal date (< 3 years) or emergency money (< 3 months): no share/equity funds.
     fit_date_rows: list[tuple[ExploreFundMetrics, Scheme]] = []
+    mixes = look_through_mixes(ctx.db, [r.scheme_id for r, _ in sized_rows], on=ctx.today) if (no_equity and sized_rows) else {}
     for row, scheme in sized_rows:
-        if no_equity and _is_equity_fund(row):
+        if no_equity and holds_shares(ctx.db, scheme, row, mix=mixes.get(row.scheme_id), mix_loaded=True):
             counts['goal_date_or_emergency'] += 1
             continue
         fit_date_rows.append((row, scheme))
 
-    # 6. Check month's cost data.
+    # 6. Check month's cost data (in one query).
+    latest_ters = _latest_ters_for_schemes(ctx.db, [r.scheme_id for r, _ in fit_date_rows])
     costed_rows: list[tuple[ExploreFundMetrics, Scheme, Decimal]] = []
     for row, scheme in fit_date_rows:
-        ter_val, _, fresh = _fresh_cost(ctx.db, row, ctx.today)
-        if not fresh or ter_val is None:
+        latest = latest_ters.get(row.scheme_id)
+        ter_val = latest[0] if latest else row.ter
+        ter_date = latest[1] if latest else row.ter_period
+        if ter_val is None or not is_fresh_ter_date(ter_date, ctx.today):
             counts['missing_cost'] += 1
             continue
         costed_rows.append((row, scheme, ter_val))
@@ -290,93 +403,140 @@ def pick_three_with_counts(
             counts,
         )
 
-    # 7. Own limits.
+    # 7. Own limits (sector weights loaded in one query).
+    sector_data = (
+        _load_sector_weights_with_dates(ctx.db, [r.scheme_id for r, _, _ in costed_rows], ctx.today)
+        if has_sector_limit and costed_rows else {}
+    )
+    cutoff_4m = add_months(ctx.today, -4)
     limit_ok_rows: list[tuple[ExploreFundMetrics, Scheme, Decimal]] = []
+    fund_only_limits = [lim for lim in limits if lim.kind == 'fund']
     for row, scheme, ter_val in costed_rows:
-        if _breaks_own_limit(ctx.db, row, amount, total_value, held_values, sector_amounts, limits, ctx.today):
+        if _breaks_own_limit(row, amount, total_value, held_values, sector_amounts, fund_only_limits, None):
             counts['own_limit'] += 1
             continue
+        sec_weights: dict[str, Decimal] | None = None
+        if has_sector_limit:
+            entry = sector_data.get(row.scheme_id)
+            if entry is None or entry[0] < cutoff_4m or not entry[1]:
+                counts['limit_unknown'] += 1
+                continue
+            sec_weights = entry[1]
+            if _breaks_own_limit(row, amount, total_value, held_values, sector_amounts, limits, sec_weights):
+                counts['own_limit'] += 1
+                continue
         limit_ok_rows.append((row, scheme, ter_val))
 
-    now_dt = datetime.combine(ctx.today, time.min, _IST)
-    page_scope = str(scope.member_id) if scope.member_id else 'family'
+    # 8. Scores in one query, then first ordering, then portfolio_fit for top 10 only, then order again.
+    scores_by_id, on_hold_ids = _batch_scores(
+        ctx.db, [(row, scheme) for row, scheme, _ in limit_ok_rows], ctx.today
+    )
 
-    scored_candidates: list[tuple[Decimal, Decimal, ExploreFundMetrics, Pick]] = []
-    unscored_candidates: list[tuple[Decimal, Decimal, Decimal, ExploreFundMetrics, Pick]] = []
+    first_scored: list[tuple[Decimal, Decimal, ExploreFundMetrics, Scheme, date]] = []
+    first_unscored: list[tuple[Decimal, Decimal, Decimal, ExploreFundMetrics, Scheme]] = []
 
     for row, scheme, ter_val in limit_ok_rows:
-        overlap_pct: Decimal | None = None
-        try:
-            fit = portfolio_fit(ctx.db, ctx.user.id, row.scheme_id, page_scope, now=now_dt)
-            if isinstance(fit, FitResult):
-                overlap_pct = Decimal(str(fit.overlap_pct))
-        except HTTPException:
-            overlap_pct = None
-
-        card = None
-        try:
-            card = score_card(ctx.db, row.scheme_id, now=now_dt)
-        except HTTPException:
-            card = None
-
-        risks: list[Reason] = []
-        if overlap_pct is not None and overlap_pct > Decimal('30'):
-            risks.append(Reason('suggest.risk.overlap', {'share': percent(overlap_pct)}))
-
-        if isinstance(card, ScoreCard) and card.score is not None and card.state in (
-            'ready', 'provisional', 'data_incomplete', 'small_peer_group'
-        ):
-            base_score = Decimal(card.score)
-            penalty = int((overlap_pct - Decimal('30')) // Decimal('10')) if overlap_pct is not None and overlap_pct > Decimal('30') else 0
-            adj_score = base_score - Decimal(penalty)
-            reasons = [Reason('suggest.reason.score', {'score': str(adj_score)})]
-            if overlap_pct is not None:
-                reasons.append(Reason('suggest.reason.overlap', {'share': percent(overlap_pct)}))
-            pick = Pick(
-                kind='fund',
-                scheme_id=row.scheme_id,
-                name=row.name,
-                reasons=tuple(reasons),
-                risks=tuple(risks),
-                tax=None,
-                exit_load=None,
-                score=adj_score,
-                score_as_of=card.score_as_of,
-            )
-            scored_candidates.append((adj_score, ter_val, row, pick))
+        if row.scheme_id in on_hold_ids:
+            counts['score_on_hold'] += 1
+            continue
+        cat = canonical_category(scheme.sebi_category)
+        if cat in CATEGORY_BENCHMARK and not row.is_index_fund:
+            score_info = scores_by_id.get(row.scheme_id)
+            if score_info is None:
+                continue
+            base_score, score_as_of = score_info
+            first_scored.append((base_score, ter_val, row, scheme, score_as_of))
         else:
             vol = row.volatility_3y if row.volatility_3y is not None else Decimal('999')
             aum = row.aum if row.aum is not None else _ZERO
-            reasons = [
-                Reason('suggest.simple_rules', {}),
-                Reason('suggest.reason.cost_size', {'cost': percent(ter_val), 'size': rupees(aum * Decimal('100000'))}),
-            ]
-            pick = Pick(
-                kind='fund',
-                scheme_id=row.scheme_id,
-                name=row.name,
-                reasons=tuple(reasons),
-                risks=tuple(risks),
-                tax=None,
-                exit_load=None,
-                score=None,
-                score_as_of=None,
-            )
-            unscored_candidates.append((ter_val, -aum, vol, row, pick))
+            first_unscored.append((ter_val, -aum, vol, row, scheme))
 
-    scored_candidates.sort(key=lambda item: (-item[0], item[1], str(item[2].scheme_id)))
+    first_scored.sort(key=lambda item: (-item[0], item[1], str(item[2].scheme_id)))
+    first_unscored.sort(key=lambda item: (item[0], item[1], item[2], str(item[3].scheme_id)))
+
+    top_ids = [item[2].scheme_id for item in first_scored[:10]]
+    if len(top_ids) < 10:
+        top_ids.extend(item[3].scheme_id for item in first_unscored[: 10 - len(top_ids)])
+
+    now_dt = datetime.combine(ctx.today, time.min, _IST)
+    can_fit, page_scope = can_use_portfolio_fit(ctx.db, ctx.user.id, scope.member_ids)
+    overlap_by_id: dict[UUID, Decimal] = {}
+    if can_fit and holdings and top_ids:
+        for sid in top_ids:
+            try:
+                fit = portfolio_fit(ctx.db, ctx.user.id, sid, page_scope, now=now_dt)
+            except HTTPException:
+                continue
+            if isinstance(fit, FitResult):
+                overlap_by_id[sid] = Decimal(str(fit.overlap_pct))
+            elif isinstance(fit, FitUnavailable) and fit.reason in ('consent_required', 'no_portfolio', 'no_lookthrough'):
+                break
+
+    scored_candidates: list[tuple[Decimal, bool, Decimal, ExploreFundMetrics, Pick]] = []
+    for base_score, ter_val, row, _scheme, score_as_of in first_scored:
+        overlap_pct = overlap_by_id.get(row.scheme_id)
+        risks: list[Reason] = []
+        if overlap_pct is not None and overlap_pct > Decimal('30'):
+            risks.append(Reason('suggest.risk.overlap', {'share': percent(overlap_pct)}))
+        penalty = int((overlap_pct - Decimal('30')) // Decimal('10')) if overlap_pct is not None and overlap_pct > Decimal('30') else 0
+        adj_score = base_score - Decimal(penalty)
+        reasons = [Reason('suggest.reason.score', {'score': str(adj_score)})]
+        if overlap_pct is not None:
+            reasons.append(Reason('suggest.reason.overlap', {'share': percent(overlap_pct)}))
+        pick = Pick(
+            kind='fund',
+            scheme_id=row.scheme_id,
+            name=row.name,
+            reasons=tuple(reasons),
+            risks=tuple(risks),
+            tax=None,
+            exit_load=None,
+            score=adj_score,
+            score_as_of=score_as_of,
+        )
+        scored_candidates.append((adj_score, overlap_pct is None, ter_val, row, pick))
+
+    unscored_candidates: list[tuple[Decimal, Decimal, Decimal, ExploreFundMetrics, Pick]] = []
+    for ter_val, neg_aum, vol, row, _scheme in first_unscored:
+        overlap_pct = overlap_by_id.get(row.scheme_id)
+        risks = []
+        if overlap_pct is not None and overlap_pct > Decimal('30'):
+            risks.append(Reason('suggest.risk.overlap', {'share': percent(overlap_pct)}))
+        aum = -neg_aum
+        reasons = [
+            Reason('suggest.simple_rules', {}),
+            Reason('suggest.reason.cost_size', {'cost': percent(ter_val), 'size': rupees(aum * Decimal('100000'))}),
+        ]
+        pick = Pick(
+            kind='fund',
+            scheme_id=row.scheme_id,
+            name=row.name,
+            reasons=tuple(reasons),
+            risks=tuple(risks),
+            tax=None,
+            exit_load=None,
+            score=None,
+            score_as_of=None,
+        )
+        unscored_candidates.append((ter_val, neg_aum, vol, row, pick))
+
+    scored_candidates.sort(key=lambda item: (-item[0], item[1], item[2], str(item[3].scheme_id)))
     unscored_candidates.sort(key=lambda item: (item[0], item[1], item[2], str(item[3].scheme_id)))
 
-    fund_picks = [item[3] for item in scored_candidates] + [item[4] for item in unscored_candidates]
-    loan_picks = _loan_picks(ctx.db, ctx, scope.member_ids)
+    fund_picks: list[tuple[Pick, UUID | None]] = (
+        [(item[4], None) for item in scored_candidates] + [(item[4], None) for item in unscored_candidates]
+    )
+    loan_picks: list[tuple[Pick, UUID | None]] = [(p, lid) for p, lid in _loan_picks(ctx.db, ctx, scope.member_ids)]
 
-    combined: list[Pick] = []
+    combined_pairs: list[tuple[Pick, UUID | None]] = []
     if loan_picks and fund_picks:
-        combined = fund_picks[:2] + loan_picks[:1]
+        combined_pairs = fund_picks[:2] + loan_picks[:1]
     elif loan_picks:
-        combined = loan_picks[:3]
+        combined_pairs = loan_picks[:3]
     else:
-        combined = fund_picks[:3]
+        combined_pairs = fund_picks[:3]
+
+    combined = [p for p, _ in combined_pairs]
 
     if not combined:
         msg = _text('suggest.none_fit', ctx.language)
@@ -405,7 +565,9 @@ def pick_three_with_counts(
         )
 
     blocks: list[Block] = []
-    if any(r.key == 'suggest.simple_rules' for p in combined for r in p.reasons):
+    has_scored = any(p.score is not None for p in combined)
+    has_unscored = any(any(r.key == 'suggest.simple_rules' for r in p.reasons) for p in combined)
+    if has_unscored and not has_scored:
         simple_msg = _text('suggest.simple_rules', ctx.language)
         blocks.append(SentenceBlock(type='sentence', text=simple_msg, plain=simple_msg))
 
@@ -416,8 +578,11 @@ def pick_three_with_counts(
         if note_quote is not None:
             blocks.append(note_quote)
 
-    for p in combined:
+    for p, loan_id in combined_pairs:
         if p.kind in ('fund', 'repay_loan'):
+            db_risks: list[Reason | dict] = list(p.risks)
+            if p.kind == 'repay_loan' and loan_id is not None:
+                db_risks.append({'key': 'loan', 'slots': {'liability_id': str(loan_id)}})
             record_suggestion(
                 ctx.db,
                 ctx.user.id,
@@ -425,7 +590,7 @@ def pick_three_with_counts(
                 scheme_id=p.scheme_id,
                 amount=amount,
                 reasons=p.reasons,
-                risks=p.risks,
+                risks=db_risks,
                 rule_version=RULE_VERSION,
                 score_as_of=p.score_as_of,
             )

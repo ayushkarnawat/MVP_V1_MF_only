@@ -274,3 +274,323 @@ def test_filter_counts_and_loan_pick_above_9_pct(db_session):
     assert counts['small_aum'] == 1
     assert any(p.scheme_id == good.id for p in res.picks)
     assert any(p.kind == 'repay_loan' for p in res.picks)
+
+
+def test_account_goal_without_member_blocks_share_fund_for_single_adult(db_session):
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000209')
+    db_session.add(MiraGoalProfile(
+        user_id=user.id, member_id=None, goal='home', name='House',
+        amount=Decimal('2000000'), target_date=date(2027, 8, 1), movable=True, included=True,
+    ))
+    equity = _add_fund(db_session, code='200015', name='Equity Flexi - Direct - Growth', score=Decimal('91.0'))
+    debt = _add_fund(
+        db_session, code='200016', name='Short Term Debt - Direct - Growth',
+        category='Debt Scheme - Short Duration Fund', cat_key='short_duration', cat_raw='Short Duration Fund',
+        score=None, ter=Decimal('0.30'),
+    )
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res = pick_three(ctx, Decimal('10000'))
+    picked_ids = {p.scheme_id for p in res.picks}
+    assert equity.id not in picked_ids
+    assert debt.id in picked_ids
+
+
+def test_past_goal_does_not_block_share_fund(db_session):
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000210')
+    db_session.add(MiraGoalProfile(
+        user_id=user.id, member_id=None, goal='trip', name='Old Trip',
+        amount=Decimal('100000'), target_date=date(2025, 6, 1), movable=True, included=True,
+    ))
+    equity = _add_fund(db_session, code='200017', name='Equity Top - Direct - Growth', score=Decimal('90.0'))
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res = pick_three(ctx, Decimal('10000'))
+    assert any(p.scheme_id == equity.id for p in res.picks)
+
+
+def test_partial_scope_excludes_child_and_treats_overlap_as_unknown(db_session, monkeypatch):
+    from app.models.enums import ConsentAction, ConsentDocumentType, ConsentPurpose
+    from app.models.legal import ConsentRecord
+    from app.models.reference import DisclosureBatch, SchemeHolding, StockMaster
+    from app.models.enums import AssetType, DisclosureBatchStatus
+    import app.services.mira.suggest_buy as suggest_buy_mod
+
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000211')
+    now = datetime.now(timezone.utc)
+    spouse = HouseholdMember(
+        user_id=user.id, name='Amit', relationship=Relationship.SPOUSE, created_at=now,
+    )
+    child = HouseholdMember(
+        user_id=user.id, name='Asha', relationship=Relationship.CHILD, created_at=now,
+    )
+    db_session.add_all([spouse, child])
+    db_session.flush()
+
+    # Child holds 100% IT fund; adults hold nothing. With a 20% IT limit, scope=[self, spouse] must NOT see child.
+    imp = Import(household_member_id=child.id, status=ImportStatus.CONFIRMED, uploaded_at=now)
+    db_session.add(imp)
+    db_session.flush()
+    child_fund = _add_fund(db_session, code='200018', name='Child IT Fund - Direct - Growth', score=Decimal('75.0'))
+    db_session.add(NavHistory(scheme_id=child_fund.id, date=TODAY, nav=Decimal('100')))
+    folio = Folio(household_member_id=child.id, scheme_id=child_fund.id, folio_number='FC1', plan_type=PlanType.DIRECT)
+    db_session.add(folio)
+    db_session.flush()
+    db_session.add(Transaction(
+        folio_id=folio.id, import_id=imp.id, type=TransactionType.PURCHASE,
+        date=date(2024, 1, 1), amount=Decimal('50000'), units=Decimal('500'), nav=Decimal('100'),
+    ))
+    db_session.add(StockMaster(isin='INE009A01021', name='Infosys', sector='Information Technology'))
+    batch = DisclosureBatch(
+        scheme_id=child_fund.id, as_of_date=date(2026, 11, 30), status=DisclosureBatchStatus.WRITTEN,
+    )
+    db_session.add(batch)
+    db_session.flush()
+    db_session.add(SchemeHolding(
+        batch_id=batch.id, isin='INE009A01021', instrument_name='Infosys',
+        asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('50'),
+    ))
+
+    # Give adults a fit fund; ensure portfolio_fit is NOT called because child was left out.
+    fit_calls: list[str] = []
+    monkeypatch.setattr(
+        suggest_buy_mod,
+        'portfolio_fit',
+        lambda *a, **kw: fit_calls.append('called'),
+    )
+    ctx = SkillContext(
+        db=db_session, user=user, member_ids=[self_m.id, spouse.id],
+        member_label='Priya & Amit', today=TODAY, language='en',
+    )
+    res = pick_three(ctx, Decimal('10000'))
+    assert fit_calls == []
+    assert res.picks
+    assert all(all(r.key != 'suggest.reason.overlap' for r in p.reasons) for p in res.picks)
+
+
+def test_fund_limit_naming_one_fund_only_blocks_that_fund(db_session, monkeypatch):
+    import app.services.mira.worth_a_look as worth_a_look_mod
+    from app.services.mira.worth_a_look import Limit
+
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000212')
+    now = datetime.now(timezone.utc)
+    imp = Import(household_member_id=self_m.id, status=ImportStatus.CONFIRMED, uploaded_at=now)
+    db_session.add(imp)
+    db_session.flush()
+
+    f1 = _add_fund(db_session, code='200019', name='Alpha Bluechip - Direct - Growth', score=Decimal('90.0'))
+    f2 = _add_fund(db_session, code='200020', name='Beta Flexi - Direct - Growth', score=Decimal('85.0'))
+    for f in (f1, f2):
+        db_session.add(NavHistory(scheme_id=f.id, date=TODAY, nav=Decimal('100')))
+        folio = Folio(household_member_id=self_m.id, scheme_id=f.id, folio_number=f'FL_{f.amfi_code}', plan_type=PlanType.DIRECT)
+        db_session.add(folio)
+        db_session.flush()
+        db_session.add(Transaction(
+            folio_id=folio.id, import_id=imp.id, type=TransactionType.PURCHASE,
+            date=date(2024, 1, 1), amount=Decimal('25000'), units=Decimal('250'), nav=Decimal('100'),
+        ))
+
+    db_session.add(MiraMemory(
+        user_id=user.id, kind='limit', text_encrypted=encrypt_bytes(b'No Alpha Bluechip above 20%'), confirmed_at=now,
+    ))
+    db_session.flush()
+    monkeypatch.setattr(worth_a_look_mod, 'own_limits', lambda texts: [Limit('fund', 'Alpha Bluechip', Decimal('20'))])
+    monkeypatch.setattr(
+        worth_a_look_mod,
+        'limit_names_fund',
+        lambda lim, fname: lim.name is None or lim.name.casefold() in fname.casefold(),
+        raising=False,
+    )
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res, counts = pick_three_with_counts(ctx, Decimal('10000'))
+    picked_ids = {p.scheme_id for p in res.picks}
+    assert f1.id not in picked_ids
+    assert f2.id in picked_ids
+    assert counts['own_limit'] == 1
+
+
+def test_held_score_excluded_and_counted_as_score_on_hold(db_session):
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000213')
+    held_f = _add_fund(db_session, code='200021', name='Held Score Fund - Direct - Growth', score=Decimal('95.0'))
+    db_session.add(FundScoreV2(
+        scheme_id=held_f.id, as_of=date(2027, 1, 1) if False else date(2026, 12, 31),
+        amfi_code='200021', plan_type='DIRECT', sebi_category='Equity Scheme - Flexi Cap Fund',
+        tier='FULL', score=None, band=None, status='HELD', methodology_version='v2',
+    ))
+    # Replace published date to earlier so HELD as_of > published.as_of
+    pub = db_session.scalar(
+        select(FundScoreV2).where(FundScoreV2.scheme_id == held_f.id, FundScoreV2.status == 'PUBLISHED')
+    )
+    pub.as_of = date(2026, 11, 30)
+    unscored_equity = _add_fund(db_session, code='200022', name='Unpublished Flexi - Direct - Growth', score=None)
+    good_f = _add_fund(db_session, code='200023', name='Good Scored Fund - Direct - Growth', score=Decimal('80.0'))
+    db_session.flush()
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res, counts = pick_three_with_counts(ctx, Decimal('10000'))
+    picked_ids = {p.scheme_id for p in res.picks}
+    assert held_f.id not in picked_ids
+    assert unscored_equity.id not in picked_ids
+    assert good_f.id in picked_ids
+    assert counts['score_on_hold'] == 1
+
+
+def test_missing_or_stale_sector_weights_counted_as_limit_unknown(db_session):
+    from app.models.enums import AssetType, DisclosureBatchStatus
+    from app.models.reference import DisclosureBatch, SchemeHolding, StockMaster
+
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000214')
+    now = datetime.now(timezone.utc)
+    no_weights = _add_fund(db_session, code='200024', name='No Disclosure Fund - Direct - Growth', score=Decimal('92.0'))
+    stale_weights = _add_fund(db_session, code='200025', name='Stale Disclosure Fund - Direct - Growth', score=Decimal('91.0'))
+    fresh_weights = _add_fund(db_session, code='200026', name='Fresh Disclosure Fund - Direct - Growth', score=Decimal('85.0'))
+
+    db_session.add(StockMaster(isin='INE001A01036', name='RIL', sector='Energy'))
+    stale_b = DisclosureBatch(scheme_id=stale_weights.id, as_of_date=date(2026, 7, 31), status=DisclosureBatchStatus.WRITTEN)
+    fresh_b = DisclosureBatch(scheme_id=fresh_weights.id, as_of_date=date(2026, 11, 30), status=DisclosureBatchStatus.WRITTEN)
+    db_session.add_all([stale_b, fresh_b])
+    db_session.flush()
+    db_session.add_all([
+        SchemeHolding(batch_id=stale_b.id, isin='INE001A01036', instrument_name='RIL', asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('10')),
+        SchemeHolding(batch_id=fresh_b.id, isin='INE001A01036', instrument_name='RIL', asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('10')),
+    ])
+    db_session.add(MiraMemory(
+        user_id=user.id, kind='limit', text_encrypted=encrypt_bytes(b'Not more than 20% in one sector'), confirmed_at=now,
+    ))
+    db_session.flush()
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res, counts = pick_three_with_counts(ctx, Decimal('10000'))
+    picked_ids = {p.scheme_id for p in res.picks}
+    assert no_weights.id not in picked_ids
+    assert stale_weights.id not in picked_ids
+    assert fresh_weights.id in picked_ids
+    assert counts['limit_unknown'] == 2
+
+
+def test_unknown_overlap_ordered_after_known_overlap_with_same_score(db_session, monkeypatch):
+    from app.services.explore.fit import FitResult, Unavailable as FitUnavailable
+    import app.services.mira.suggest_buy as suggest_buy_mod
+
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000215')
+    now = datetime.now(timezone.utc)
+    imp = Import(household_member_id=self_m.id, status=ImportStatus.CONFIRMED, uploaded_at=now)
+    db_session.add(imp)
+    db_session.flush()
+
+    f_unknown = _add_fund(db_session, code='200027', name='AAA Unknown Overlap - Direct - Growth', score=Decimal('85.0'), ter=Decimal('0.40'))
+    f_known = _add_fund(db_session, code='200028', name='ZZZ Known Overlap - Direct - Growth', score=Decimal('85.0'), ter=Decimal('0.60'))
+    db_session.add(NavHistory(scheme_id=f_known.id, date=TODAY, nav=Decimal('100')))
+    folio = Folio(household_member_id=self_m.id, scheme_id=f_known.id, folio_number='FK1', plan_type=PlanType.DIRECT)
+    db_session.add(folio)
+    db_session.flush()
+    db_session.add(Transaction(
+        folio_id=folio.id, import_id=imp.id, type=TransactionType.PURCHASE,
+        date=date(2024, 1, 1), amount=Decimal('10000'), units=Decimal('100'), nav=Decimal('100'),
+    ))
+
+    def fake_fit(db, uid, sid, scope, *, now=None):
+        if sid == f_known.id:
+            return FitResult(
+                overlap_pct=Decimal('15.0'), basis='test', shared_stocks=[],
+                as_of=TODAY, computed_at=datetime.now(timezone.utc), caveats=[],
+            )
+        return FitUnavailable(reason='no_disclosure', computed_at=datetime.now(timezone.utc))
+
+    monkeypatch.setattr(suggest_buy_mod, 'portfolio_fit', fake_fit)
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res = pick_three(ctx, Decimal('10000'))
+    assert [p.scheme_id for p in res.picks] == [f_known.id, f_unknown.id]
+
+
+def test_loan_pick_records_liability_id_in_risks_json(db_session):
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000216')
+    asset = Asset(
+        user_id=user.id, asset_class='real_estate', subtype='flat', name='Home Flat',
+        status='active', acquired_on_precision='year', cost_basis_kind='purchase',
+        entry_precision='exact', source='manual',
+    )
+    db_session.add(asset)
+    db_session.flush()
+    db_session.add(AssetOwner(asset_id=asset.id, household_member_id=self_m.id, share_pct=Decimal('100')))
+    loan = AssetLiability(
+        asset_id=asset.id, borrower_share_pct=Decimal('100'), rate_pct=Decimal('10.2'),
+        kind='home_loan', original_amount=Decimal('2000000'),
+    )
+    db_session.add(loan)
+    db_session.flush()
+    db_session.add(LiabilityBalance(
+        liability_id=loan.id, as_on=date(2026, 12, 1), outstanding=Decimal('1000000'), source='manual',
+    ))
+    db_session.flush()
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res = pick_three(ctx, Decimal('10000'))
+    assert any(p.kind == 'repay_loan' for p in res.picks)
+    saved = db_session.scalar(select(MiraSuggestion).where(MiraSuggestion.user_id == user.id, MiraSuggestion.scheme_id.is_(None)))
+    assert saved is not None
+    assert {'key': 'loan', 'slots': {'liability_id': str(loan.id)}} in saved.risks_json
+
+
+def test_simple_rules_not_in_top_blocks_when_mixed_with_scored_picks(db_session):
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000217')
+    _add_fund(db_session, code='200029', name='Scored One - Direct - Growth', score=Decimal('88.0'))
+    _add_fund(db_session, code='200030', name='Scored Two - Direct - Growth', score=Decimal('84.0'))
+    _add_fund(
+        db_session, code='200031', name='Index Three - Direct - Growth',
+        category='Other Schemes - Index Funds', cat_key='index_funds', cat_raw='Index Funds',
+        is_index=True, score=None, ter=Decimal('0.20'),
+    )
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    res = pick_three(ctx, Decimal('10000'))
+    assert len(res.picks) == 3
+    assert not any('no score for this kind of fund' in b.plain.lower() for b in res.blocks if hasattr(b, 'plain'))
+    assert any(r.key == 'suggest.simple_rules' for r in res.picks[2].reasons)
+    assert not any(r.key == 'suggest.simple_rules' for r in res.picks[0].reasons)
+
+
+def test_query_count_constant_for_10_and_40_funds_and_below_40(db_session):
+    from sqlalchemy import event
+
+    _enable_flags(db_session)
+    user, self_m = _make_family(db_session, '+919000000218')
+    for i in range(10):
+        _add_fund(db_session, code=f'2100{i:02d}', name=f'Fund {i} - Direct - Growth', score=Decimal(80 + (i % 10)))
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Priya', today=TODAY, language='en')
+    engine = db_session.get_bind()
+    q_10: list[str] = []
+
+    def count_10(conn, cursor, statement, parameters, context, executemany):
+        q_10.append(statement)
+
+    event.listen(engine, 'before_cursor_execute', count_10)
+    try:
+        pick_three(ctx, Decimal('10000'))
+    finally:
+        event.remove(engine, 'before_cursor_execute', count_10)
+
+    for i in range(10, 40):
+        _add_fund(db_session, code=f'2100{i:02d}', name=f'Fund {i} - Direct - Growth', score=Decimal(80 + (i % 10)))
+
+    q_40: list[str] = []
+
+    def count_40(conn, cursor, statement, parameters, context, executemany):
+        q_40.append(statement)
+
+    event.listen(engine, 'before_cursor_execute', count_40)
+    try:
+        pick_three(ctx, Decimal('10000'))
+    finally:
+        event.remove(engine, 'before_cursor_execute', count_40)
+
+    assert len(q_10) == len(q_40)
+    assert len(q_40) < 40

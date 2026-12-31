@@ -117,19 +117,19 @@ def _make_holding(db, phone, *, buy_date: date, ter: Decimal, ret_3y: Decimal):
         ExploreFundMetrics(
             scheme_id=scheme.id, name=scheme.name, amc_name=scheme.amc_name,
             category_key='flexi_cap', category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct',
-            option_kind='growth', is_live=True, eligibility='ok', ter=ter, ret_3y=ret_3y,
+            option_kind='growth', is_live=True, eligibility='ok', ter=ter, ter_period=date(2026, 12, 1), ret_3y=ret_3y,
             source_nav_date=TODAY, computed_at=now, formula_version='v1',
         ),
         ExploreFundMetrics(
             scheme_id=peer.id, name=peer.name, amc_name=peer.amc_name,
             category_key='flexi_cap', category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct',
-            option_kind='growth', is_live=True, eligibility='ok', ter=Decimal('0.50'), ret_3y=Decimal('16.0'),
+            option_kind='growth', is_live=True, eligibility='ok', ter=Decimal('0.50'), ter_period=date(2026, 12, 1), ret_3y=Decimal('16.0'),
             source_nav_date=TODAY, computed_at=now, formula_version='v1',
         ),
         ExploreFundMetrics(
             scheme_id=second.id, name=second.name, amc_name=second.amc_name,
             category_key='flexi_cap', category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct',
-            option_kind='growth', is_live=True, eligibility='ok', ter=Decimal('0.60'), ret_3y=Decimal('16.0'),
+            option_kind='growth', is_live=True, eligibility='ok', ter=Decimal('0.60'), ter_period=date(2026, 12, 1), ret_3y=Decimal('16.0'),
             source_nav_date=TODAY, computed_at=now, formula_version='v1',
         ),
         SchemeTer(scheme_id=scheme.id, reference_period=date(2026, 12, 1), ter_value=ter),
@@ -245,3 +245,271 @@ def test_two_reasons_gives_gentlest_first_steps(db_session):
     step_blocks = [b for b in res.blocks if b.type == 'rows' and b.style == 'steps']
     assert len(step_blocks) == 1
     assert len(step_blocks[0].rows) == 4
+
+
+def test_account_goal_without_member_counts_for_single_adult(db_session):
+    _enable_suggestions(db_session)
+    _seed_tax_rule(db_session)
+    user, self_m, scheme = _make_holding(
+        db_session, '+919000000306', buy_date=date(2025, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('16.0'),
+    )
+    db_session.add(MiraGoalProfile(
+        user_id=user.id, member_id=None, goal='home', name='House',
+        amount=Decimal('500000'), target_date=date(2027, 12, 1), movable=True, included=True,
+    ))
+    db_session.flush()
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Rohan', today=TODAY, language='en')
+    res = should_stop(ctx, scheme.id)
+    assert res.chosen == 0
+    assert any(r.key == 'suggest.reason.goal_soon' for r in res.picks[0].reasons)
+
+
+def test_past_goal_ignored_and_nearest_future_goal_named(db_session):
+    _enable_suggestions(db_session)
+    _seed_tax_rule(db_session)
+    user, self_m, scheme = _make_holding(
+        db_session, '+919000000307', buy_date=date(2025, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('16.0'),
+    )
+    db_session.add_all([
+        MiraGoalProfile(
+            user_id=user.id, member_id=None, goal='trip', name='Past Trip',
+            amount=Decimal('100000'), target_date=date(2025, 6, 1), movable=True, included=True,
+        ),
+        MiraGoalProfile(
+            user_id=user.id, member_id=None, goal='car', name='Next Car',
+            amount=Decimal('500000'), target_date=date(2027, 6, 1), movable=True, included=True,
+        ),
+        MiraGoalProfile(
+            user_id=user.id, member_id=None, goal='home', name='Later House',
+            amount=Decimal('1500000'), target_date=date(2028, 6, 1), movable=True, included=True,
+        ),
+    ])
+    db_session.flush()
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Rohan', today=TODAY, language='en')
+    res = should_stop(ctx, scheme.id)
+    assert res.chosen == 0
+    goal_reasons = [r for r in res.picks[0].reasons if r.key == 'suggest.reason.goal_soon']
+    assert len(goal_reasons) == 1
+    assert goal_reasons[0].slots['goal'] == 'Next Car'
+    assert goal_reasons[0].slots['date'] == '2027-06-01'
+
+
+def test_stop_sector_limit_requires_at_least_10_pct_in_sector(db_session, monkeypatch):
+    from app.models.enums import AssetType, DisclosureBatchStatus
+    from app.models.mira import MiraMemory
+    from app.models.reference import DisclosureBatch, SchemeHolding, StockMaster
+    from app.services.import_.crypto import encrypt_bytes
+    import app.services.mira.worth_a_look as worth_a_look_mod
+
+    _enable_suggestions(db_session)
+    _seed_tax_rule(db_session)
+    user, self_m, scheme = _make_holding(
+        db_session, '+919000000308', buy_date=date(2025, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('16.0'),
+    )
+    now = datetime.now(timezone.utc)
+    db_session.add(MiraMemory(
+        user_id=user.id, kind='limit', text_encrypted=encrypt_bytes(b'IT 15% se zyada nahi'), confirmed_at=now,
+    ))
+    db_session.add(StockMaster(isin='INE009A01021', name='Infosys', sector='Information Technology'))
+    batch = DisclosureBatch(scheme_id=scheme.id, as_of_date=date(2026, 11, 30), status=DisclosureBatchStatus.WRITTEN)
+    db_session.add(batch)
+    db_session.flush()
+    holding_row = SchemeHolding(
+        batch_id=batch.id, isin='INE009A01021', instrument_name='Infosys',
+        asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('5'),
+    )
+    db_session.add(holding_row)
+    db_session.flush()
+    monkeypatch.setattr(
+        worth_a_look_mod,
+        'limit_names_fund',
+        lambda lim, fname: lim.name is None or lim.name.casefold() in fname.casefold(),
+        raising=False,
+    )
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Rohan', today=TODAY, language='en')
+    # Only 5% in IT -> sector limit must NOT trigger (only 1 reason: high_cost -> no stop pick).
+    res_low = should_stop(ctx, scheme.id)
+    assert res_low.chosen is None
+
+    # Raise fund's IT weight to 15% -> sector limit triggers -> 2 reasons -> stop pick!
+    holding_row.pct_to_nav = Decimal('15')
+    db_session.flush()
+    res_high = should_stop(ctx, scheme.id)
+    assert res_high.chosen == 0
+    assert any(r.key == 'suggest.reason.own_limit' for r in res_high.picks[0].reasons)
+
+
+def test_tax_and_exit_load_each_stand_alone_and_fresh_cost_required(db_session):
+    _enable_suggestions(db_session)
+    _seed_tax_rule(db_session)
+    user, self_m, scheme = _make_holding(
+        db_session, '+919000000309', buy_date=date(2023, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('10.0'),
+    )
+    # Remove member tax profile so tax fails with NoTaxRule, while exit load is known (1%).
+    profile = db_session.scalar(select(MemberTaxProfile).where(MemberTaxProfile.member_id == self_m.id))
+    db_session.delete(profile)
+    db_session.add(SchemeFacts(
+        scheme_id=scheme.id,
+        exit_load=[{'pct': '1.0', 'days_max': 9999}],
+        extraction_status='extracted',
+    ))
+    db_session.flush()
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Rohan', today=TODAY, language='en')
+    res = should_stop(ctx, scheme.id)
+    assert res.chosen == 0
+    assert res.picks[0].tax is None
+    assert res.picks[0].exit_load is not None and res.picks[0].exit_load > Decimal('0')
+    assert any(r.key == 'suggest.risk.tax_unknown' for r in res.picks[0].risks)
+    assert not any(r.key == 'suggest.risk.exit_load_unknown' for r in res.picks[0].risks)
+    assert any(getattr(b, 'plain', '') == 'suggest.exit_load_only' for b in res.blocks)
+
+    # Stale category TER (> 2 months old) must not trigger high_cost reason.
+    for m in db_session.scalars(select(ExploreFundMetrics).where(ExploreFundMetrics.scheme_id != scheme.id)).all():
+        m.ter_period = date(2026, 9, 1)
+    db_session.flush()
+    res_stale = should_stop(ctx, scheme.id)
+    assert res_stale.chosen is None  # only behind_3y remains (< 2 reasons)
+
+
+def test_nothing_sold_for_one_person_returns_unknown_not_zero(db_session):
+    _enable_suggestions(db_session)
+    _seed_tax_rule(db_session)
+    user, self_m, scheme = _make_holding(
+        db_session, '+919000000310', buy_date=date(2023, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('10.0'),
+    )
+    now = datetime.now(timezone.utc)
+    spouse = HouseholdMember(user_id=user.id, name='Meera', relationship=Relationship.SPOUSE, created_at=now)
+    db_session.add(spouse)
+    db_session.flush()
+    db_session.add(MemberTaxProfile(member_id=spouse.id, regime='new', slab_rate=Decimal('0.30'), income_band='up_to_50l', residency='resident'))
+    db_session.add(SchemeFacts(
+        scheme_id=scheme.id,
+        exit_load=[{'pct': '1.0', 'days_max': 9999}],
+        extraction_status='extracted',
+    ))
+    imp = Import(household_member_id=spouse.id, status=ImportStatus.CONFIRMED, uploaded_at=now)
+    db_session.add(imp)
+    db_session.flush()
+    # Spouse has a locked-in purchase (only 0 sellable lots if we mark folio/units or lock-in; use ELSS lock-in < 3y).
+    elss = scheme
+    elss.sebi_category = 'Equity Scheme - ELSS'
+    folio_sp = Folio(household_member_id=spouse.id, scheme_id=elss.id, folio_number='FN2', plan_type=PlanType.DIRECT)
+    db_session.add(folio_sp)
+    db_session.flush()
+    db_session.add(Transaction(
+        folio_id=folio_sp.id, import_id=imp.id, type=TransactionType.PURCHASE,
+        date=date(2026, 6, 1), amount=Decimal('10000'), units=Decimal('100'), nav=Decimal('100'),
+    ))
+    db_session.flush()
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id, spouse.id], member_label='Family', today=TODAY, language='en')
+    res = should_stop(ctx, elss.id)
+    assert res.chosen == 0
+    assert res.picks[0].exit_load is None
+    assert any(r.key == 'suggest.risk.exit_load_unknown' for r in res.picks[0].risks)
+
+
+def test_goal_reason_saves_goal_id_not_name_in_db(db_session):
+    from app.models.mira import MiraSuggestion
+
+    _enable_suggestions(db_session)
+    _seed_tax_rule(db_session)
+    user, self_m, scheme = _make_holding(
+        db_session, '+919000000311', buy_date=date(2025, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('16.0'),
+    )
+    goal = MiraGoalProfile(
+        user_id=user.id, member_id=self_m.id, goal='car', name='Secret Car Name',
+        amount=Decimal('500000'), target_date=date(2027, 6, 1), movable=True, included=True,
+    )
+    db_session.add(goal)
+    db_session.flush()
+
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Rohan', today=TODAY, language='en')
+    res = should_stop(ctx, scheme.id)
+    assert res.chosen == 0
+    goal_r = next(r for r in res.picks[0].reasons if r.key == 'suggest.reason.goal_soon')
+    assert goal_r.slots['goal'] == 'Secret Car Name'
+
+    saved = db_session.scalar(select(MiraSuggestion).where(MiraSuggestion.user_id == user.id))
+    assert saved is not None
+    db_goal_r = next(r for r in saved.reasons_json if r['key'] == 'suggest.reason.goal_soon')
+    assert db_goal_r['slots'] == {'goal_id': str(goal.id), 'date': '2027-06-01'}
+    assert 'goal' not in db_goal_r['slots']
+
+
+def test_stop_records_cost_in_risks_json_with_null_when_unknown(db_session):
+    from app.models.mira import MiraSuggestion
+
+    _enable_suggestions(db_session)
+    _seed_tax_rule(db_session)
+    user, self_m, scheme = _make_holding(
+        db_session, '+919000000312', buy_date=date(2023, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('10.0'),
+    )
+    ctx = SkillContext(db=db_session, user=user, member_ids=[self_m.id], member_label='Rohan', today=TODAY, language='en')
+    res = should_stop(ctx, scheme.id)
+    assert res.chosen == 0
+    saved = db_session.scalar(select(MiraSuggestion).where(MiraSuggestion.user_id == user.id))
+    assert saved is not None
+    cost_entry = next(r for r in saved.risks_json if r['key'] == 'cost')
+    assert cost_entry['slots']['tax'] is None
+    assert cost_entry['slots']['exit_load'] is None
+
+
+def test_category_middle_ter_excludes_self_closed_and_other_plan(db_session):
+    from app.services.mira.suggest_stop import _category_middle_ter
+
+    now = datetime.now(timezone.utc)
+    target = Scheme(
+        amfi_code='390001', name='Target - Direct - Growth', amc_name='A',
+        sebi_category='Equity Scheme - Flexi Cap Fund', plan_type=SchemePlanType.DIRECT,
+        option_kind='growth', is_active=True,
+    )
+    peer_ok = Scheme(
+        amfi_code='390002', name='Peer OK - Direct - Growth', amc_name='B',
+        sebi_category='Equity Scheme - Flexi Cap Fund', plan_type=SchemePlanType.DIRECT,
+        option_kind='growth', is_active=True,
+    )
+    peer_reg = Scheme(
+        amfi_code='390003', name='Peer Reg - Regular - Growth', amc_name='C',
+        sebi_category='Equity Scheme - Flexi Cap Fund', plan_type=SchemePlanType.REGULAR,
+        option_kind='growth', is_active=True,
+    )
+    peer_closed = Scheme(
+        amfi_code='390004', name='Peer Closed - Direct - Growth', amc_name='D',
+        sebi_category='Equity Scheme - Flexi Cap Fund', plan_type=SchemePlanType.DIRECT,
+        option_kind='growth', is_active=False,
+    )
+    db_session.add_all([target, peer_ok, peer_reg, peer_closed])
+    db_session.flush()
+    db_session.add_all([
+        ExploreFundMetrics(
+            scheme_id=target.id, name=target.name, amc_name='A', category_key='flexi_cap',
+            category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct', option_kind='growth',
+            is_live=True, eligibility='ok', ter=Decimal('2.00'), ter_period=date(2026, 12, 1),
+            computed_at=now, formula_version='v1',
+        ),
+        ExploreFundMetrics(
+            scheme_id=peer_ok.id, name=peer_ok.name, amc_name='B', category_key='flexi_cap',
+            category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct', option_kind='growth',
+            is_live=True, eligibility='ok', ter=Decimal('0.50'), ter_period=date(2026, 12, 1),
+            computed_at=now, formula_version='v1',
+        ),
+        ExploreFundMetrics(
+            scheme_id=peer_reg.id, name=peer_reg.name, amc_name='C', category_key='flexi_cap',
+            category_raw='Equity Scheme - Flexi Cap Fund', plan_type='regular', option_kind='growth',
+            is_live=True, eligibility='ok', ter=Decimal('1.80'), ter_period=date(2026, 12, 1),
+            computed_at=now, formula_version='v1',
+        ),
+        ExploreFundMetrics(
+            scheme_id=peer_closed.id, name=peer_closed.name, amc_name='D', category_key='flexi_cap',
+            category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct', option_kind='growth',
+            is_live=True, eligibility='ok', ter=Decimal('3.00'), ter_period=date(2026, 12, 1),
+            computed_at=now, formula_version='v1',
+        ),
+    ])
+    db_session.flush()
+    assert _category_middle_ter(db_session, target, TODAY) == Decimal('0.50')
