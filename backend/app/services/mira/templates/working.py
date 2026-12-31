@@ -307,4 +307,11 @@ TEXTS = {
     "figure.change_magnitude": {"en": ("Change",), "hi": ("बदलाव",)},
     "figure.gap_magnitude": {"en": ("Difference",), "hi": ("फ़र्क़",)},
     "figure.extra": {"en": ("Extra cost a year",), "hi": ("साल का अतिरिक्त ख़र्च",)},
+    "figure.owed": {"en": ("Still owed on loans",), "hi": ("लोन की बाकी रकम",)},
+    "figure.price_date": {"en": ("Price of",), "hi": ("दाम की तारीख़",)},
+    "figure.document": {"en": ("Document",), "hi": ("दस्तावेज़",)},
+    "figure.page": {"en": ("Page",), "hi": ("पेज",)},
+    "figure.date": {"en": ("Date",), "hi": ("तारीख़",)},
+    "figure.count": {"en": ("How many",), "hi": ("कितने",)},
+    "figure.company": {"en": ("Company",), "hi": ("कंपनी",)},
 }

@@ -108,7 +108,7 @@ def _add_fund(
         formula_version='v1',
     ))
     if ter is not None and ter_period is not None:
-        db.add(SchemeTer(scheme_id=scheme.id, reference_period=ter_period, ter_value=ter, source='amfi'))
+        db.add(SchemeTer(scheme_id=scheme.id, reference_period=ter_period, ter_value=ter))
     if score is not None:
         db.add(FundScoreV2(
             scheme_id=scheme.id,

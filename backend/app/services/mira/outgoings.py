@@ -126,7 +126,9 @@ def remove(db, user, row_id):
     row = db.scalar(select(MiraOutgoing).where(MiraOutgoing.id == row_id, MiraOutgoing.user_id == user.id))
     if row is None:
         raise MiraError('not_found', load_status(db, user).language)
-    row.ended_on = dates.today_ist()
+    # A second tap must not move the end: that would bring back the months in between.
+    if row.ended_on is None:
+        row.ended_on = dates.today_ist()
     db.flush()
 
 
@@ -206,7 +208,8 @@ def month(db, user, month: str, member_id) -> Month:
         due = _due(row.next_date, target, row.frequency)
         if due is not None and (row.ended_on is None or due < row.ended_on.replace(day=1)):
             items.append(Item(due, Decimal(decrypt_bytes(row.amount_encrypted).decode()), row.label,
-                              row.member_id, names.get(row.member_id, ''), row.source or 'manual', outgoing_id=row.id))
+                              row.member_id, names.get(row.member_id, ''), row.source or 'manual',
+                              outgoing_id=row.id if row.ended_on is None else None))
     items.sort(key=lambda i: i.on)  # stable: the SIP page's row order survives within a day
     noted = []
     for item in items:
@@ -238,7 +241,7 @@ def month_sheet(db, user, *, month=None, member_id=None, **params):
     language = load_status(db, user).language
     label = f'{MONTHS[language][int(period[5:]) - 1]} {period[:4]}'
     title = TEXTS['month.total'][language][0].format(month=label)
-    delete_label = TEXTS.get('month.delete', {language: ('month.delete',)})[language][0]
+    delete_label = TEXTS['month.delete'][language][0]
     rows = [
         Row(
             label=i.label,

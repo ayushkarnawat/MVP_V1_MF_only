@@ -3,7 +3,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
 
-import app.services.mira.talk.converse as converse_module
+import importlib
 from app.models.enums import ImportStatus, Relationship, TransactionType
 from app.models.folio import Folio
 from app.models.imports import Import
@@ -15,6 +15,8 @@ from app.services.mira.schemas import PageContext, TurnIn
 from app.services.mira.talk.converse import converse
 from app.services.mira.talk.facts import Fact, FactSheet
 from app.services.mira.templates import say
+
+converse_module = importlib.import_module("app.services.mira.talk.converse")   # the package shows the function under this name
 
 
 def _turn(text: str, language: str = 'en') -> TurnIn:

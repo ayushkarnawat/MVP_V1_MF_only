@@ -4,22 +4,9 @@ import json
 from pathlib import Path
 
 from near_copies import close, normalized
+from rows import read_rows, write_rows
 
 SOURCES = {'public', 'tester', 'open_model', 'pattern', 'claude'}
-
-
-def read_rows(path):
-    try:
-        rows = [json.loads(line) for line in Path(path).read_text(encoding='utf-8').splitlines() if line.strip()]
-    except (OSError, UnicodeError, ValueError):
-        raise ValueError('Invalid question file') from None
-    if any(not isinstance(row, dict) or not isinstance(row.get('text'), str) or not row['text'].strip() for row in rows):
-        raise ValueError('Invalid question file')
-    return rows
-
-
-def write_rows(path, rows):
-    Path(path).write_text(''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows), encoding='utf-8', newline='\n')
 
 
 def main(argv=None):
@@ -55,10 +42,16 @@ def main(argv=None):
         if identity not in seen:
             selected.append(clean)
             seen.add(identity)
+    dropped = []
     if exam_texts:
-        selected = [row for row in selected if not any(close(normalized(row['text']), text) for text in exam_texts)]
+        dropped = [number for number, row in enumerate(selected, 1)
+                   if any(close(normalized(row['text']), text) for text in exam_texts)]
+        gone = set(dropped)
+        selected = [row for number, row in enumerate(selected, 1) if number not in gone]
     write_rows(args.out, selected)
     print(len(selected))
+    if dropped:
+        print('dropped rows:', ', '.join(map(str, dropped)))   # numbers only, never the question
 
 
 if __name__ == '__main__':

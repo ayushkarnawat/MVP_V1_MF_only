@@ -367,7 +367,7 @@ def records_family(r, language, who):
 
 
 def explain_term(r, language, who):
-    return []
+    return [(r.formula, {})] if r.rows.get('sections') else []
 
 
 def explain_how_calculated(r, language, who):

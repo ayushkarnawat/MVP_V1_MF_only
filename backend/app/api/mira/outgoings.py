@@ -20,18 +20,18 @@ def get_outgoings(month: str | None = None, member_id: UUID | None = None,
 
 
 @router.post('/outgoings', response_model=WideSheet)
-def post_outgoing(body: OutgoingIn, month: str | None = None, db: Session = Depends(get_db),
+def post_outgoing(body: OutgoingIn, month: str | None = None, member_id: UUID | None = None, db: Session = Depends(get_db),
                   user: User = Depends(consented_user)):
     add(db, user, body)
-    result = month_sheet(db, user, month=month, member_id=body.member_id)
+    result = month_sheet(db, user, month=month, member_id=member_id)
     db.commit()
     return result
 
 
 @router.delete('/outgoings', response_model=WideSheet)
-def delete_outgoing(id: UUID = Query(), month: str | None = None, db: Session = Depends(get_db),
-                    user: User = Depends(consented_user)):
+def delete_outgoing(id: UUID = Query(), month: str | None = None, member_id: UUID | None = None,
+                    db: Session = Depends(get_db), user: User = Depends(consented_user)):
     remove(db, user, id)
-    result = month_sheet(db, user, month=month)
+    result = month_sheet(db, user, month=month, member_id=member_id)
     db.commit()
     return result

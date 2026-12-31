@@ -15,4 +15,5 @@ TEXTS = {
     "records.family.plain": {"en": ("**{count}** people are in this view.",), "hi": ("इसमें **{count}** लोग शामिल हैं।",)},
     "records.freshness.each": {"en": ("The last statement date of each person:",), "hi": ("हर व्यक्ति के स्टेटमेंट की आख़िरी तारीख़:",)},
     "records.freshness.none": {"en": ("There is no statement for {who} yet.",), "hi": ("{who:ka} अभी कोई स्टेटमेंट नहीं है।",)},
+    "records.folio_health.unknown": {"en": ("**{count}** folios came from a summary statement, which does not show the nominee or KYC.",), "hi": ("**{count}** फ़ोलियो समरी स्टेटमेंट से आए हैं, जिसमें नॉमिनी या KYC नहीं दिखता।",)},
 }

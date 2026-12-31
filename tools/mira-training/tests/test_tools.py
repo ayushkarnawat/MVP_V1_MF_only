@@ -37,7 +37,7 @@ def test_near_copy_is_removed_and_a_different_question_stays(tmp_path, capsys):
     practice = write(tmp_path / 'practice.jsonl', [{'text': 'Explain the cost of this invented mutual fund'}, {'text': 'Show my property records'}])
     exam = write(tmp_path / 'exam.jsonl', [{'text': 'Explain the costs of this invented mutual fund'}])
     tool.main(['--practice', str(practice), '--exam', str(exam)])
-    assert capsys.readouterr().out.strip() == '1'
+    assert capsys.readouterr().out.splitlines() == ['1', 'dropped rows: 1']
     assert [r['text'] for r in map(json.loads, practice.read_text().splitlines())] == ['Show my property records']
 
 
@@ -215,7 +215,7 @@ def test_make_set_refuses_exam_as_input_and_drops_near_copies(tmp_path, capsys):
     ])
     tool.main(['--in', str(source), '--rulebook', str(book), '--out', str(out), '--exam', str(exam_outside)])
     captured = capsys.readouterr()
-    assert captured.out.strip().isdigit()
+    assert captured.out.splitlines() == ['2', 'dropped rows: 1']
     assert 'Secret exam question' not in captured.out + captured.err
     texts = [json.loads(line)['text'] for line in out.read_text().splitlines()]
     assert texts == ['Unrelated practice question', 'Explain units']
@@ -226,3 +226,13 @@ def test_near_copies_keeps_hindi_vowel_signs():
     assert tool.normalized('किताब') == 'किताब'
     assert tool.normalized('किताब') != tool.normalized('कताब')
     assert ' ' not in tool.normalized('किताब')
+
+
+def test_every_tool_starts():
+    """The tools import each other; a circle between them stopped all of them once."""
+    import subprocess
+    import sys
+    for name in ('make_set', 'near_copies', 'exam', 'report', 'train_checker', 'shrink'):
+        run = subprocess.run([sys.executable, '-X', 'utf8', str(Path(__file__).parents[1] / f'{name}.py'), '--help'],
+                             capture_output=True, text=True, timeout=30)
+        assert run.returncode == 0, name + run.stderr[-300:]

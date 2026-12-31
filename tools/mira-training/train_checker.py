@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 
-from make_set import read_rows
+from rows import read_rows
 
 
 def train(rows, model_dir, out, seed, *, transformers_module=None):

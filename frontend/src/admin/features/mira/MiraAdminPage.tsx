@@ -72,10 +72,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
   useEffect(() => {
     if (!hasEditedSearch.current) return;
     const seq = ++searchSeq.current;
-    if (phoneQuery.length < 4) {
-      setSearchTesters(null);
-      return;
-    }
+    setSearchTesters(null); // never show the accounts of the digits before
+    if (phoneQuery.length < 4) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       fetchMiraAdmin(controller.signal, phoneQuery)
@@ -116,45 +114,8 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
         setError(err instanceof AdminRequestError ? err.detail || copy.loadError : copy.loadError);
         setLoading(false);
       });
-    const displayedTesters = (() => {
-    if (phoneQuery.length >= 4 && searchTesters !== null) {
-      return searchTesters;
-    }
-    const seen = new Set(normalTesters.map(t => t.id));
-    const extras = selectedTesters
-      .filter(id => !seen.has(id) && knownTesters[id])
-      .map(id => knownTesters[id]);
-    return [...normalTesters, ...extras];
-  })();
-
-  return () => controller.abort();
+    return () => controller.abort();
   }, [initialData]);
-
-  useEffect(() => {
-    if (!hasEditedSearch.current) return;
-    const seq = ++searchSeq.current;
-    if (phoneQuery.length < 4) {
-      setSearchTesters(null);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      fetchMiraAdmin(controller.signal, phoneQuery)
-        .then(res => {
-          if (controller.signal.aborted || seq !== searchSeq.current) return;
-          setSearchTesters(res.testers);
-          rememberTesters(res.testers);
-        })
-        .catch(err => {
-          if (controller.signal.aborted || seq !== searchSeq.current) return;
-          setError(err instanceof AdminRequestError ? err.detail || copy.loadError : copy.loadError);
-        });
-    }, 300);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [phoneQuery]);
 
   useEffect(() => {
     if (tab !== "suggestions") return;
@@ -166,18 +127,7 @@ export function MiraAdminPage({ me, initialData }: MiraAdminPageProps) {
       .catch(() => {
         if (!controller.signal.aborted) setError(copy.loadError);
       });
-    const displayedTesters = (() => {
-    if (phoneQuery.length >= 4 && searchTesters !== null) {
-      return searchTesters;
-    }
-    const seen = new Set(normalTesters.map(t => t.id));
-    const extras = selectedTesters
-      .filter(id => !seen.has(id) && knownTesters[id])
-      .map(id => knownTesters[id]);
-    return [...normalTesters, ...extras];
-  })();
-
-  return () => controller.abort();
+    return () => controller.abort();
   }, [tab]);
 
   const applySwitch = async (sw: MiraAdminSwitch, nextOn: boolean, reason?: string) => {

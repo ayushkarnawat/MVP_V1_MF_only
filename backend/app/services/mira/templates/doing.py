@@ -308,4 +308,6 @@ TEXTS = {
     "job.report.journal": {"en": ("Journal report",), "hi": ("जर्नल रिपोर्ट",)},
     "job.watchlist.added": {"en": ("{fund} is on your watchlist.",), "hi": ("{fund} आपकी वॉचलिस्ट में है।",)},
     "job.watch.cannot": {"en": ("I can’t watch this. Either you don’t hold the fund, or I don’t have its exit load.",), "hi": ("मैं इस पर नज़र नहीं रख सकती। या तो यह फंड आपके पास नहीं है, या मेरे पास इसका एग्ज़िट लोड नहीं है।",)},
+    "month.delete": {"en": ("Delete",), "hi": ("हटाइए",)},
+    "month.delete_item": {"en": ("Delete {item}",), "hi": ("{item} हटाइए",)},
 }

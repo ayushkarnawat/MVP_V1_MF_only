@@ -18,13 +18,10 @@ from app.services.mira.status import load_status
 from app.services.mira.templates.working import TEXTS
 
 if TYPE_CHECKING:
-    from app.services.mira.skills.base import Figure, SkillResult
+    from app.services.mira.skills.base import TECHNICAL, Figure, SkillResult
 
 
 # Ids and app links that a skill needs for its buttons. They say nothing to a person, so no receipt shows them.
-_TECHNICAL = {'scheme_id', 'member_id', 'folio_id', 'href', 'a', 'b'}
-
-
 def _raw(value):
     return value.isoformat() if isinstance(value, date) else str(value)
 
@@ -82,7 +79,7 @@ def _rows(groups: dict, language: str) -> list[Row]:
         for row in rows:
             name = (row.get('name') or row.get('fund_name') or {}).get('value', '')
             result += [_row(figure, language, f'{name}: ' if name else '') for key, figure in row.items()
-                       if key not in ('name', 'fund_name') and figure['key'] not in _TECHNICAL]
+                       if key not in ('name', 'fund_name') and figure['key'] not in TECHNICAL]
     return result
 
 

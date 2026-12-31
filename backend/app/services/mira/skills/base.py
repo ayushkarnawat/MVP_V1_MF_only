@@ -15,6 +15,10 @@ from app.services.mira.errors import MiraError
 from app.services.mira.schemas import Lang, NextBlock, Strict
 
 
+# Ids and links: needed by the app, never shown to a person.
+TECHNICAL = {'scheme_id', 'member_id', 'folio_id', 'href', 'a', 'b'}
+
+
 @dataclass(frozen=True)
 class Figure:
     key: str

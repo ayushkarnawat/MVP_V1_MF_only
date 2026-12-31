@@ -6,7 +6,7 @@ from app.services.admin.degraded import record_degraded
 from app.services.mira.money_text import show
 from app.services.mira.schemas import Block, FigureBlock, MissingBlock, QuoteBlock, SentenceBlock, Row, RowsBlock
 from app.services.mira.sentence_slots import SLOTS
-from app.services.mira.skills.base import Figure, SkillResult
+from app.services.mira.skills.base import TECHNICAL, Figure, SkillResult
 from app.services.mira.templates import say, sentences
 from app.services.mira.templates.working import TEXTS as LABELS
 from app.services.mira.understand import Understood
@@ -62,6 +62,51 @@ def _sentence(text: str) -> SentenceBlock:
     return SentenceBlock(type='sentence', text=text, plain=text.replace('**', ''))
 
 
+# The two columns a table has room for. Everything else is one tap away, in the receipt.
+_COLUMNS = {
+    'explore.find': ('ret_3y', 'ter'), 'explore.filter': ('ret_3y', 'ter'), 'explore.compare': ('ret_3y', 'ter'),
+    'explore.similar': ('ret_3y', 'ter'), 'explore.category': ('ret_3y', 'ter'), 'explore.holds_stock': ('weight', 'ter'),
+    'records.freshness': ('statement_date',), 'records.folio_health': ('detail',),
+}
+_UNIT_ORDER = {'inr': 0, 'pct': 0, 'units': 0, 'count': 0, 'date': 1}
+
+
+def _table(formula: str, group, language: str) -> RowsBlock | None:
+    found = {}
+    for row in group:
+        for key, figure in row.items():
+            if key not in ('name', 'fund_name') and figure.key not in TECHNICAL:
+                found.setdefault(key, figure)
+    if not found:
+        return None
+    wanted = [key for key in _COLUMNS.get(formula, ()) if key in found]
+    keys = (wanted or sorted(found, key=lambda key: _UNIT_ORDER.get(found[key].unit, 2)))[:2]
+    names = [row.get('name') or row.get('fund_name') for row in group]
+    owners = [next(iter(row.values())).owner for row in group]
+    several = len(set(owners)) > 1
+
+    def label(name, owner):
+        text = show(name.value, name.unit, language) if name else owner
+        return text + ' · ' + owner if several and name and text != owner else text
+
+    rows = []
+    for row, name, owner in zip(group, names, owners):
+        cells = [show(row[key].value, row[key].unit, language) if key in row else '—' for key in keys]
+        main = next((row[key] for key in (*keys, *found) if key in row), None)
+        period = main.period if main else None
+        # The last check (verify.py) reads value and owner here; the screen draws only the label and the cells.
+        rows.append(Row(label=label(name, owner), value=show(main.value, main.unit, language) if main else None,
+                        sub=owner + (' · ' + period if period else ''), cells=cells))
+    heads = [LABELS.get('figure.' + found[key].key) for key in keys]
+    plain = '\n'.join(row.label + ': ' + ', '.join(row.cells) for row in rows)
+    if len(keys) == 1:
+        return RowsBlock(type='rows', style='lines', rows=rows, plain=plain)
+    if None in heads:
+        record_degraded('mira', 'figure_label_missing', 'compose', 'Approved figure label unavailable')
+    head = [LABELS['figure.name'][language][0], *(head[language][0] if head else '' for head in heads)]
+    return RowsBlock(type='rows', style='table', head=head, rows=rows, plain=plain)
+
+
 def compose(ctx, understood: Understood, results: list[SkillResult]) -> list[Block]:
     language = understood.language
     turn_id = getattr(ctx, 'turn_id', '')
@@ -101,20 +146,15 @@ def compose(ctx, understood: Understood, results: list[SkillResult]) -> list[Blo
             caption = label[language][0] + '\n' + figure.owner + (' · ' + figure.period if figure.period else '')
             blocks.append(FigureBlock(type='figure', value=value, tone='plain', caption=caption,
                                       plain=caption + ': ' + value))
-        for group in result.rows.values():
-            rows = []
-            for row in group:
-                name = row.get('name')
-                numeric = [f for f in row.values() if f.unit in ('inr', 'pct', 'units', 'count')]
-                for f in numeric[:1] or list(row.values())[:1]:
-                    label = show(name.value, name.unit, language) if name else f.owner
-                    value = show(f.value, f.unit, language)
-                    sub = f.owner + (' · ' + f.period if f.period else '')
-                    rows.append(Row(label=label, value=value, sub=sub,
-                                    cells=[show(item.value, item.unit, language) for item in row.values()]))
-            if rows:
-                blocks.append(RowsBlock(type='rows', style='table', rows=rows,
-                                        plain='\n'.join(row.label + ': ' + (row.value or '') for row in rows)))
+        for name, group in result.rows.items():
+            if name == 'sections':   # an approved explanation: text to read, not a table
+                for row in group:
+                    blocks.append(_sentence('**' + str(row['name'].value) + '**'))
+                    blocks.append(_sentence(str(row['explanation'].value)))
+                continue
+            block = _table(result.formula, group, language)
+            if block is not None:
+                blocks.append(block)
         for quote in result.quotes:
             blocks.append(QuoteBlock(type='quote', plain=quote.text, kind=quote.kind, text=quote.text,
                                      small=quote.small, href=quote.href))

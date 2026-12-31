@@ -229,3 +229,17 @@ def test_foreign_touch_counts_only_foreign_rupees(money_family):
     touch = touches(item, build(money_family))
     assert touch.amount == Decimal('910')
     assert touch.change_rupees == Decimal('-18.2')
+
+
+def test_scope_money_counts_only_the_people_of_the_answer(money_family):
+    from types import SimpleNamespace
+    from app.services.mira.scope_money import scope_money
+    ctx, funds, _ = money_family
+    both = scope_money(ctx, SimpleNamespace(member_ids=tuple(ctx.member_ids)))
+    page = build(money_family)
+    assert both.total == page.total_value == Decimal('10000')
+    assert {k: h.amount for k, h in both.sectors.items()} == {e.key: e.amount for e in page.sectors}
+    assert both.funds[str(funds[0].id)].share_pct == Decimal('91')
+    one = scope_money(ctx, SimpleNamespace(member_ids=(ctx.member_ids[1],)))
+    assert one.total == Decimal('900') and set(one.funds) == {str(funds[1].id)} and not one.sectors
+    assert scope_money(ctx, SimpleNamespace(member_ids=())).total == 0

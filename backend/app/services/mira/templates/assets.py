@@ -17,4 +17,11 @@ TEXTS = {
     "assets.property.value": {"en": ("{who:S} property is estimated at **{value}**. Loans are not taken off.",), "hi": ("{who:ki} प्रॉपर्टी की अनुमानित कीमत **{value}** है। लोन नहीं घटाया है।",)},
     "assets.maturity.value_note": {"en": ("The value is today’s, not what you will get on that date.",), "hi": ("यह आज की रकम है, उस तारीख़ को मिलने वाली नहीं।",)},
     "assets.missing.many": {"en": ("**{count}** things are missing in {who:s} records.",), "hi": ("{who:ke} रिकॉर्ड में **{count}** चीज़ें बाकी हैं।",)},
+    "assets.gold.none": {"en": ("I have no gold saved for {who} yet.",), "hi": ("{who:ka} कोई सोना अभी दर्ज नहीं है।",)},
+    "assets.gold.partly": {"en": ("I have no gold rate for {item}, so it is not counted.",), "hi": ("{item} के लिए सोने का दाम नहीं है, इसलिए उसे नहीं गिना।",)},
+    "assets.property.none": {"en": ("I have no property saved for {who} yet.",), "hi": ("{who:ki} कोई प्रॉपर्टी अभी दर्ज नहीं है।",)},
+    "assets.debt.none": {"en": ("{who:S} money is not in any debt fund.",), "hi": ("{who:ka} पैसा किसी डेट फंड में नहीं है।",)},
+    "assets.debt.partly": {"en": ("{item} has no price yet, so it is not counted.",), "hi": ("{item} का दाम अभी नहीं है, इसलिए उसे नहीं गिना।",)},
+    "assets.missing.nothing_to_check": {"en": ("There is no gold or property saved for {who} yet, so there was nothing to check.",), "hi": ("{who:ka} कोई सोना या प्रॉपर्टी अभी दर्ज नहीं है, इसलिए जाँचने को कुछ नहीं था।",)},
+    "assets.maturity.no_value": {"en": ("Next to mature: {item} on **{date}**. I don’t have its value.",), "hi": ("अगली मैच्योरिटी: {item}, **{date}** को। इसकी कीमत मेरे पास नहीं है।",)},
 }

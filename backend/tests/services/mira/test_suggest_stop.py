@@ -1,7 +1,12 @@
+import importlib.util
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from pathlib import Path
 
 from sqlalchemy import select
+
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 
 from app.config import settings
 from app.models.admin import AdminUser
@@ -13,7 +18,7 @@ from app.models.imports import Import
 from app.models.journal import JournalNote, JournalNoteLink
 from app.models.mira import MiraGoalProfile
 from app.models.reference import ExploreFundMetrics, NavHistory, Scheme, SchemeFacts, SchemeTer
-from app.models.tax import MemberTaxProfile, TaxRuleRow, TaxRuleStatus
+from app.models.tax import MemberTaxProfile
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.legal.consent import ConsentEvidence
@@ -53,24 +58,13 @@ def _publish_consents(db):
 
 
 def _seed_tax_rule(db):
-    db.add(TaxRuleRow(
-        tax_class='equity_oriented',
-        tax_year='2026-27',
-        version_no=1,
-        version_label='fy26',
-        effective_from=date(2020, 1, 1),
-        effective_to=None,
-        long_term_after_months=12,
-        stcg_rate=Decimal('0.20'),
-        ltcg_rate=Decimal('0.125'),
-        exemption_amount=Decimal('125000'),
-        surcharge_cap=Decimal('0.15'),
-        cess=Decimal('0.04'),
-        stt_rate=Decimal('0.00001'),
-        stamp_duty_rate=Decimal('0.00005'),
-        status=TaxRuleStatus.ACTIVE,
-    ))
-    db.flush()
+    # The app's own rules: with a half-filled table the calculator refuses to work.
+    path = Path(__file__).resolve().parents[3] / 'alembic/versions/0067_tax_rules_seed_2026_27.py'
+    spec = importlib.util.spec_from_file_location('stop_tax_seed', path)
+    seed = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(seed)
+    seed.op = Operations(MigrationContext.configure(db.connection()))
+    seed.upgrade()
 
 
 def _make_holding(db, phone, *, buy_date: date, ter: Decimal, ret_3y: Decimal):
@@ -83,7 +77,7 @@ def _make_holding(db, phone, *, buy_date: date, ter: Decimal, ret_3y: Decimal):
     )
     db.add(self_m)
     db.flush()
-    db.add(MemberTaxProfile(member_id=self_m.id, regime='new', slab_rate=Decimal('0.30'), income_band='up_to_50l'))
+    db.add(MemberTaxProfile(member_id=self_m.id, regime='new', slab_rate=Decimal('0.30'), income_band='up_to_50l', residency='resident'))
     imp = Import(household_member_id=self_m.id, status=ImportStatus.CONFIRMED, uploaded_at=now)
     db.add(imp)
     db.flush()
@@ -106,23 +100,39 @@ def _make_holding(db, phone, *, buy_date: date, ter: Decimal, ret_3y: Decimal):
         option_kind='growth',
         is_active=True,
     )
-    db.add_all([scheme, peer])
+    # A third fund: with two, the middle would lie halfway to the fund itself.
+    second = Scheme(
+        amfi_code=f'320{phone[-3:]}',
+        name='Second Peer Flexi Cap - Direct - Growth',
+        amc_name='Peer AMC',
+        sebi_category='Equity Scheme - Flexi Cap Fund',
+        plan_type=SchemePlanType.DIRECT,
+        option_kind='growth',
+        is_active=True,
+    )
+    db.add_all([scheme, peer, second])
     db.flush()
 
     db.add_all([
         ExploreFundMetrics(
             scheme_id=scheme.id, name=scheme.name, amc_name=scheme.amc_name,
-            category_key='flexi_cap', category_raw='Flexi Cap Fund', plan_type='direct',
+            category_key='flexi_cap', category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct',
             option_kind='growth', is_live=True, eligibility='ok', ter=ter, ret_3y=ret_3y,
             source_nav_date=TODAY, computed_at=now, formula_version='v1',
         ),
         ExploreFundMetrics(
             scheme_id=peer.id, name=peer.name, amc_name=peer.amc_name,
-            category_key='flexi_cap', category_raw='Flexi Cap Fund', plan_type='direct',
+            category_key='flexi_cap', category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct',
             option_kind='growth', is_live=True, eligibility='ok', ter=Decimal('0.50'), ret_3y=Decimal('16.0'),
             source_nav_date=TODAY, computed_at=now, formula_version='v1',
         ),
-        SchemeTer(scheme_id=scheme.id, reference_period=date(2026, 12, 1), ter_value=ter, source='amfi'),
+        ExploreFundMetrics(
+            scheme_id=second.id, name=second.name, amc_name=second.amc_name,
+            category_key='flexi_cap', category_raw='Equity Scheme - Flexi Cap Fund', plan_type='direct',
+            option_kind='growth', is_live=True, eligibility='ok', ter=Decimal('0.60'), ret_3y=Decimal('16.0'),
+            source_nav_date=TODAY, computed_at=now, formula_version='v1',
+        ),
+        SchemeTer(scheme_id=scheme.id, reference_period=date(2026, 12, 1), ter_value=ter),
         NavHistory(scheme_id=scheme.id, date=buy_date, nav=Decimal('100')),
         NavHistory(scheme_id=scheme.id, date=TODAY, nav=Decimal('120')),
     ])
@@ -154,7 +164,7 @@ def test_single_bad_day_is_never_stop(db_session):
 
 
 def test_one_reason_is_not_enough(db_session):
-    _enable_flags = _enable_suggestions(db_session)
+    _enable_suggestions(db_session)
     _seed_tax_rule(db_session)
     user, self_m, scheme = _make_holding(
         db_session, '+919000000302', buy_date=date(2025, 1, 1), ter=Decimal('1.30'), ret_3y=Decimal('16.0'),

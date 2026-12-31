@@ -54,3 +54,21 @@ def test_outgoing_delete_unknown_is_not_found(signed_in):
     client, _ = signed_in
     response = client.delete(f'/mira/outgoings?id={uuid4()}')
     assert response.status_code == 404 and response.json()['code'] == 'not_found'
+
+
+def test_adding_for_one_person_answers_with_the_view_that_was_open(signed_in, db_session):
+    from app.models.user import HouseholdMember
+    from datetime import datetime, timezone
+    from app.models.enums import Relationship
+    client, user = signed_in
+    member = HouseholdMember(user_id=user.id, name='Invented Person', relationship=Relationship.SELF,
+                             created_at=datetime.now(timezone.utc))
+    db_session.add(member)
+    db_session.flush()
+    body = {'amount': '500', 'frequency': 'monthly', 'next_date': '2027-01-15', 'confirmed': True}
+    client.post('/mira/outgoings?month=2027-01', json={**body, 'label': 'Rent for all'})
+    family = client.post('/mira/outgoings?month=2027-01', json={**body, 'label': 'Own', 'member_id': str(member.id)}).json()
+    assert sorted(row['label'] for row in family['left'][0]['rows']) == ['Own', 'Rent for all']
+    one = client.post(f'/mira/outgoings?month=2027-01&member_id={member.id}',
+                      json={**body, 'label': 'Own too', 'member_id': str(member.id)}).json()
+    assert sorted(row['label'] for row in one['left'][0]['rows']) == ['Own', 'Own too']

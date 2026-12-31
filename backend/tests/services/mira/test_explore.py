@@ -18,7 +18,7 @@ def funds(family):
         ctx.db.add(scheme)
         ctx.db.flush()
         ids.append(scheme.id)
-        ctx.db.add(ExploreFundMetrics(scheme_id=scheme.id, name=scheme.name, amc_name=scheme.amc_name,
+        ctx.db.add(ExploreFundMetrics(scheme_id=scheme.id, name=scheme.name, amc_name=scheme.amc_name, search_key=f'invented screen {i}',
             plan_type='direct', option_kind='growth', category_key='flexi_cap', category_raw='Equity Scheme - Flexi Cap Fund',
             is_live=True, eligibility='ok', ret_3y=Decimal(ret), ter=Decimal('0.75'), history_days=4200,
             nav=Decimal('12'), nav_date=ctx.today, source_nav_date=ctx.today,
@@ -46,6 +46,7 @@ def test_explore_agrees_with_page(funds, key):
         result = explore.find(ctx, explore.FindIn(text='Invented'))
         page = search.search_funds(ctx.db, ctx.user.id, 'Invented', now=now)
         expected = page.your_funds + page.all_funds
+        assert expected
     elif key == 'compare':
         result = explore.compare(ctx, explore.CompareIn(scheme_ids=ids[:2]))
         expected = page_compare.compare(ctx.db, ctx.user.id, ids[:2], 'family', now=now).rows
@@ -107,12 +108,12 @@ def test_similar_and_holds_stock_with_real_rows(funds):
     ctx, ids = funds
     metrics = ctx.db.get(ExploreFundMetrics, ids[0])
     metrics.similar_ids = [str(ids[1]), str(ids[2])]
-    stock = StockMaster(isin='INE000000009', name='Invented Industries Ltd')
-    batch = DisclosureBatch(scheme_id=ids[1], as_of_date=ctx.today, status=DisclosureBatchStatus.WRITTEN, written_at=datetime.now(timezone.utc))
+    stock = StockMaster(isin='INE000000009', name='Invented Industries Ltd', as_of_date=ctx.today, source='synthetic')
+    batch = DisclosureBatch(scheme_id=ids[1], as_of_date=ctx.today, amc_name='Dawn Mutual Fund', status=DisclosureBatchStatus.WRITTEN, written_at=datetime.now(timezone.utc))
     ctx.db.add_all([stock, batch])
     ctx.db.flush()
     ctx.db.add(SchemeHolding(batch_id=batch.id, isin=stock.isin, instrument_name=stock.name,
-                             asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('5.5')))
+                             asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('5.5'), market_value=Decimal('1000')))
     ctx.db.flush()
     sim = explore.similar_funds(ctx, explore.SimilarIn(scheme_id=ids[0]))
     assert [r['scheme_id'].value for r in sim.rows['funds']] == [str(ids[1]), str(ids[2])]
@@ -198,18 +199,18 @@ def test_explore_sentences_in_both_languages(funds, language):
     from app.services.mira.compose import compose
     from app.services.mira.resolve import Slots
     from app.services.mira.skills import explore
-    from app.services.mira.templates.common import TEXTS as COMMON
+    from app.services.mira.templates import say
     from app.services.mira.understand import Understood
     ctx, ids = funds
     ctx = replace(ctx, language=language)
     metrics = ctx.db.get(ExploreFundMetrics, ids[0])
     metrics.similar_ids = [str(ids[1])]
-    stock = StockMaster(isin='INE000000008', name='Invented Co')
-    batch = DisclosureBatch(scheme_id=ids[1], as_of_date=ctx.today, status=DisclosureBatchStatus.WRITTEN, written_at=datetime.now(timezone.utc))
+    stock = StockMaster(isin='INE000000008', name='Invented Co', as_of_date=ctx.today, source='synthetic')
+    batch = DisclosureBatch(scheme_id=ids[1], as_of_date=ctx.today, amc_name='Dawn Mutual Fund', status=DisclosureBatchStatus.WRITTEN, written_at=datetime.now(timezone.utc))
     ctx.db.add_all([stock, batch])
     ctx.db.flush()
     ctx.db.add(SchemeHolding(batch_id=batch.id, isin=stock.isin, instrument_name=stock.name,
-                             asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('4.0')))
+                             asset_type=AssetType.EQUITY_DOMESTIC, pct_to_nav=Decimal('4.0'), market_value=Decimal('1000')))
     ctx.db.flush()
     results = [
         explore.find(ctx, explore.FindIn(text='Invented')),
@@ -221,4 +222,4 @@ def test_explore_sentences_in_both_languages(funds, language):
     ]
     for res in results:
         blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', res.formula, Slots(), language=language), [res])
-        assert blocks and not any(b.type == 'sentence' and b.text == COMMON['talk.fallback'][language][0] for b in blocks)
+        assert blocks and not any(b.type == 'sentence' and b.text == say('talk.fallback', language) for b in blocks)

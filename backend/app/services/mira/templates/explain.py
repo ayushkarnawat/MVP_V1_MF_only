@@ -43,4 +43,5 @@ TEXTS = {
     "guess.sector.prices_only": {"en": ("Likely. {sector} shares moved {moved}. I found no news report that explains it.",), "hi": ("शायद हाँ। {sector} शेयरों में {moved} का बदलाव हुआ। इसे समझाने वाली कोई ख़बर नहीं मिली।",)},
     "explain.why_moved.money_in": {"en": ("The {amount} put in during these days is not part of this move.",), "hi": ("इन दिनों लगाए गए {amount} इस बदलाव में शामिल नहीं हैं।",)},
     "explain.why_moved.money_out": {"en": ("The {amount} taken out during these days is not part of this move.",), "hi": ("इन दिनों निकाले गए {amount} इस बदलाव में शामिल नहीं हैं।",)},
+    "explain.term": {"en": ("Here is what it means.",), "hi": ("इसका मतलब यह है।",)},
 }

@@ -40,7 +40,7 @@ def test_explain_term_and_how_calculated_show_heading_and_body_in_compose(family
     from app.services.mira.library import load_library_drafts
     from app.services.mira.resolve import Slots
     from app.services.mira.skills.explain import CalculationIn, TermIn, how_calculated, term
-    from app.services.mira.templates.common import TEXTS as COMMON
+    from app.services.mira.templates import say
     from app.services.mira.understand import Understood
     ctx, _ = family
     rows = load_library_drafts(ctx.db, actor)
@@ -54,7 +54,8 @@ def test_explain_term_and_how_calculated_show_heading_and_body_in_compose(family
         h_res = how_calculated(lctx, CalculationIn(topic='xirr'))
         for res in (t_res, h_res):
             blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', res.formula, Slots(), language=language), [res])
-            assert not any(b.type == 'sentence' and b.text == COMMON['talk.fallback'][language][0] for b in blocks)
-            rows_block = next(b for b in blocks if b.type == 'rows')
-            assert rows_block.rows[0].label == res.rows['sections'][0]['name'].value
-            assert rows_block.rows[0].value == res.rows['sections'][0]['explanation'].value
+            assert not any(b.type == 'sentence' and b.text == say('talk.fallback', language) for b in blocks)
+            texts = [b.text for b in blocks]
+            assert all(b.type == 'sentence' for b in blocks)
+            assert texts[-2:] == ['**' + res.rows['sections'][0]['name'].value + '**',
+                                  res.rows['sections'][0]['explanation'].value]

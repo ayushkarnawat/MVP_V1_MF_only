@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from make_set import read_rows
+from rows import read_rows
 
 
 def _counts(pairs):

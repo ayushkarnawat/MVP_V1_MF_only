@@ -1,10 +1,10 @@
-"""Remove practice near-copies, preserving the exam. Standard output is only a count."""
+"""Remove practice near-copies, preserving the exam. Prints a count and the row numbers, never a question."""
 import argparse
 import unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from make_set import read_rows, write_rows
+from rows import read_rows, write_rows
 
 
 def normalized(text):
@@ -29,9 +29,12 @@ def main(argv=None):
         raise ValueError('Practice and exam must differ')
     rows = read_rows(args.practice)
     exam = [normalized(row['text']) for row in read_rows(args.exam)]
-    kept = [row for row in rows if not any(close(normalized(row['text']), text) for text in exam)]
-    write_rows(args.practice, kept)
-    print(len(rows) - len(kept))
+    dropped = {number for number, row in enumerate(rows, 1)
+               if any(close(normalized(row['text']), text) for text in exam)}
+    write_rows(args.practice, [row for number, row in enumerate(rows, 1) if number not in dropped])
+    print(len(dropped))
+    if dropped:
+        print('dropped rows:', ', '.join(map(str, sorted(dropped))))
 
 
 if __name__ == '__main__':

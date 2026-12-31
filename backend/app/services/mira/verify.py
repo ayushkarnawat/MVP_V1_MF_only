@@ -58,7 +58,9 @@ def _row_problem(row, results: list[SkillResult], figures: tuple[Figure, ...]) -
             names = {show(name.value, name.unit, lang) for lang in ('en', 'hi')} if name else {f.owner for f in source.values()}
             subs = {f.owner + (' · ' + f.period if f.period else '') for f in source.values()
                     if row.value in (show(f.value, f.unit, 'en'), show(f.value, f.unit, 'hi'))}
-            if row.label in names and row.value in texts and (row.sub or '') in subs and set(row.cells or ()) <= texts:
+            # With several people in one table the name carries its owner; a dash stands for a figure we don't have.
+            names |= {text + ' · ' + f.owner for text in tuple(names) for f in source.values()}
+            if row.label in names and row.value in texts and (row.sub or '') in subs and set(row.cells or ()) - {'—'} <= texts:
                 return None
     return _figure_problem(row.value, row.label + '\n' + (row.sub or ''), figures)
 

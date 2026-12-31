@@ -271,3 +271,19 @@ def test_property_cost_ending_after_due_day_counts_and_zero_or_closed_loan_has_n
     ctx.db.add(LiabilityBalance(liability_id=zero_loan.id, as_on=date(2027, 1, 1), outstanding=Decimal('0'), source='manual'))
     ctx.db.flush()
     assert month(ctx.db, ctx.user, '2027-01', None).total == Decimal('1200')
+
+
+def test_a_second_delete_never_brings_months_back(family, monkeypatch):
+    from app.services.mira.outgoings import OutgoingIn, add, month, month_sheet, remove
+    ctx, _ = family
+    monkeypatch.setattr('app.services.mira.dates.today_ist', lambda: date(2026, 12, 10))
+    row = add(ctx.db, ctx.user, OutgoingIn(label='Old payment', amount='500', frequency='monthly',
+        next_date=date(2026, 11, 5), member_id=ctx.member_ids[0], confirmed=True))
+    remove(ctx.db, ctx.user, row.id)
+    # The past month still shows what left, without a delete button.
+    past = month_sheet(ctx.db, ctx.user, month='2026-11')
+    assert past.left[0].rows[0].value == '₹500' and past.left[0].rows[0].actions is None
+    monkeypatch.setattr('app.services.mira.dates.today_ist', lambda: date(2027, 3, 10))
+    remove(ctx.db, ctx.user, row.id)
+    assert [month(ctx.db, ctx.user, m, None).total for m in ('2026-11', '2026-12', '2027-01', '2027-02')] == [
+        Decimal('500'), Decimal('0'), Decimal('0'), Decimal('0')]

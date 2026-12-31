@@ -222,7 +222,7 @@ def test_property_loan_unknown_vs_no_loan_and_future_acquired_on(family, monkeyp
     blocks = compose(SimpleNamespace(language='en', turn_id='t1'), Understood('pattern', 'assets.property', Slots(), language='en'), [res_no_loan])
     assert any(b.type == 'sentence' and 'no loan on it' in b.text for b in blocks)
     # Active loan with unknown balance -> owed omitted -> .value sentence
-    loan = AssetLiability(user_id=ctx.user.id, asset_id=flat.id, kind='home_loan')
+    loan = AssetLiability(asset_id=flat.id, kind='home_loan')
     ctx.db.add(loan)
     ctx.db.flush()
     res_unknown = assets.property_value(ctx, MemberIn())
@@ -272,7 +272,7 @@ def test_assets_sentences_in_both_languages(family, monkeypatch, language):
     from app.services.mira.skills import assets
     from app.services.mira.skills.base import MemberIn, scope_for
     from app.services.mira.skills.shared import stored_holdings
-    from app.services.mira.templates.common import TEXTS as COMMON
+    from app.services.mira.templates import say
     from app.services.mira.understand import Understood
     _flags_on(monkeypatch, 'gold', 'real_estate')
     ctx, _ = family
@@ -304,4 +304,4 @@ def test_assets_sentences_in_both_languages(family, monkeypatch, language):
     ]
     for res in results:
         blocks = compose(SimpleNamespace(language=language, turn_id='t1'), Understood('pattern', res.formula, Slots(), language=language), [res])
-        assert blocks and not any(b.type == 'sentence' and b.text == COMMON['talk.fallback'][language][0] for b in blocks)
+        assert blocks and not any(b.type == 'sentence' and b.text == say('talk.fallback', language) for b in blocks)

@@ -96,3 +96,25 @@ def test_a_quote_is_shown_letter_for_letter_and_never_kept():
     assert 'text' in [problem.code for problem in verify(blocks, [result])]
     # What a receipt stores: figures and rows. A quote is in neither.
     assert 'Panicked' not in str([_stored(figure) for figure in result.figures]) + str(result.rows)
+
+
+def test_a_table_never_shows_an_internal_id_and_names_its_columns():
+    from app.services.mira.compose import _table
+    def fig(key, value, unit, owner='Asha'):
+        return Figure(key, value, unit, owner, None, None)
+    rows = ({'scheme_id': fig('scheme_id', '762e743a', 'text'), 'name': fig('name', 'Dawn Fund', 'text'),
+             'ret_3y': fig('ret_3y', Decimal('12.5'), 'pct'), 'ter': fig('ter', Decimal('0.8'), 'pct'),
+             'nav': fig('nav', Decimal('10'), 'inr')},
+            {'scheme_id': fig('scheme_id', '862e743a', 'text'), 'name': fig('name', 'New Fund', 'text')})
+    block = _table('explore.find', rows, 'en')
+    assert block.head == ['Name', 'Return a year, 3 years', 'Expense ratio']
+    assert block.rows[0].cells == ['12.5%', '0.8%'] and block.rows[1].cells == ['—', '—']
+    assert '762e743a' not in block.model_dump_json()
+    folio = ({'folio_id': fig('folio_id', '3e532220', 'text'), 'name': fig('name', 'Dawn Fund', 'text'),
+              'detail': fig('detail', 'Nominee missing', 'text')},
+             {'folio_id': fig('folio_id', '4e532220', 'text', 'Rohan'), 'name': fig('name', 'Dawn Fund', 'text', 'Rohan'),
+              'detail': fig('detail', 'Nominee missing', 'text', 'Rohan')})
+    lines = _table('records.folio_health', folio, 'en')
+    assert lines.style == 'lines' and [r.label for r in lines.rows] == ['Dawn Fund · Asha', 'Dawn Fund · Rohan']
+    assert lines.rows[0].value == 'Nominee missing'
+
