@@ -24,7 +24,8 @@ from app.services.legal.consent import latest_state
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs import store
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone, Upload
-from app.services.mira.picture_rows import mask_sensitive_digits
+from app.services.mira.picture_rows import mask_sensitive_digits, validate_picture_line
+from app.services.mira.numbers import field_number
 from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Option, Paper, Row, SentenceBlock
 from app.services.mira.skills.shared import line
 from app.services.mira.sorter import sort_paper, normalize_indian_digits
@@ -271,6 +272,8 @@ class Papers:
         seen_hashes: set[str] = set()
         documents: list[dict] = []
         total_files = len(source.files)
+        for row in source.rows:
+            validate_picture_line(row, ctx.language)
 
         for idx, upload in enumerate(source.files):
             digest = hashlib.sha256(upload.data).hexdigest()
@@ -370,8 +373,9 @@ class Papers:
                 doc_id = key[len('amount_'):]
                 if doc_id not in by_id:
                     raise MiraError('not_found', ctx.language)
-                by_id[doc_id]['amount'] = value
-                by_id[doc_id]['amount_unsure'] = False
+                parsed = field_number(value)
+                by_id[doc_id]['amount'] = parsed or value
+                by_id[doc_id]['amount_unsure'] = parsed is None
             elif key.startswith('person_'):
                 doc_id = key[len('person_'):]
                 if doc_id not in by_id:

@@ -6,7 +6,7 @@ from dataclasses import replace
 from functools import lru_cache
 from uuid import UUID, uuid4, uuid5, NAMESPACE_OID
 
-from sqlalchemy import select
+from sqlalchemy import select, func, and_
 from sqlalchemy.orm import Session
 from fastapi import BackgroundTasks
 
@@ -30,6 +30,7 @@ from app.services.import_.schemas import PersonConfirmation
 from app.services.legal.consent import record_consent
 from app.services.legal.registry import current_document
 from app.services.mira.errors import MiraError
+from app.services.mira.picture_rows import mask_sensitive_digits
 from app.services.mira.jobs.undo import added_for_person
 from app.services.mira.jobs.recipe import Preview, Source, StepDone, Upload
 from app.services.mira.money_text import day
@@ -102,13 +103,13 @@ def _hold(ctx, upload, key):
     """Kept closed until the person has said that they may share it."""
     if safety_check(upload.data, upload.name, upload.mime, max_bytes=20 * 1024 * 1024):
         raise MiraError('bad_file', ctx.language)
-    return {'id': key, 'name': upload.name, 'mime': upload.mime, 'pdf': upload.data, 'mode': 'authorise'}
+    return {'id': key, 'name': mask_sensitive_digits(upload.name), 'mime': upload.mime, 'pdf': upload.data, 'mode': 'authorise'}
 
 
 def _read(ctx, upload, key, password=None):
     if safety_check(upload.data, upload.name, upload.mime, max_bytes=20 * 1024 * 1024):
         raise MiraError('bad_file', ctx.language)
-    doc = {'id': key, 'name': upload.name, 'mime': upload.mime, 'pdf': upload.data}
+    doc = {'id': key, 'name': mask_sensitive_digits(upload.name), 'mime': upload.mime, 'pdf': upload.data}
     try:
         reading = read_document(upload.data, upload.mime, password=password)
         if reading.locked:
@@ -137,13 +138,16 @@ def _fingerprint(ctx, documents):
     codes = {s.amfi for doc in documents if doc['mode'] == 'cas' for s in doc['parsed'].schemes if s.amfi}
     schemes = select(Scheme.id).where((Scheme.amfi_code.in_(codes)) | Scheme.id.in_(
         select(Folio.scheme_id).where(Folio.id.in_(folios))))
+    prices = select(NavHistory.scheme_id, func.count().label('count'), func.max(NavHistory.date).label('newest')).where(
+        NavHistory.scheme_id.in_(schemes)).group_by(NavHistory.scheme_id).subquery()
     queries = (
         select(HouseholdMember.__table__).where(HouseholdMember.user_id == ctx.user.id),
         select(Import.__table__).where(Import.household_member_id.in_(members), Import.status == ImportStatus.CONFIRMED),
         select(Folio.__table__).where(Folio.id.in_(folios)),
         select(Transaction.__table__).where(Transaction.folio_id.in_(folios)),
         select(Scheme.__table__).where(Scheme.id.in_(schemes)),
-        select(NavHistory.__table__).where(NavHistory.scheme_id.in_(schemes)),
+        select(prices, NavHistory.nav).join(NavHistory, and_(NavHistory.scheme_id == prices.c.scheme_id,
+                                                          NavHistory.date == prices.c.newest)),
     )
     rows = [sorted((dict(row) for row in ctx.db.execute(query).mappings()), key=lambda r: str(r)) for query in queries]
     # Reuse the typed encrypted-state codec, without persisting a second copy.

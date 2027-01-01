@@ -196,7 +196,8 @@ def test_payment_or_card_or_otp_screen_is_not_read(db_session, lines):
         assert forbidden not in dumped
 
 
-def test_own_note_is_shown(db_session):
+def test_own_note_is_shown(db_session, monkeypatch):
+    monkeypatch.setattr(order_mod, 'load_status', lambda *a: SimpleNamespace(language='en', consent={'mira_journal': 'given'}))
     user, member = _make_family(db_session, phone='+919000000065')
     scheme = _make_scheme(db_session, name='Oak Value Direct Growth', base_name='Oak Value', amfi=880006)
     _add_holding(db_session, member, scheme, folio_number='55667788')
@@ -449,7 +450,7 @@ def test_folio_must_be_of_this_fund_and_two_adults_ask_whose(db_session):
 @pytest.mark.parametrize('lines,amount,units', [
     (['Redeem', 'Dawn Equity Direct Growth', 'Units to redeem: 25.5'], None, Decimal('25.5')),
     (['Redeem 50 units', 'Dawn Equity Direct Growth'], None, Decimal('50')),
-    (['Dawn Equity Direct Growth', 'Current value', '₹2,50,000', 'NAV', '₹45.23', 'Amount', '10,000'], Decimal('10000'), None),
+    (['Buy', 'Dawn Equity Direct Growth', 'Current value', '₹2,50,000', 'NAV', '₹45.23', 'Amount', '10,000'], Decimal('10000'), None),
 ])
 def test_only_the_number_of_the_order_is_read(lines, amount, units):
     order = read_order(lines)

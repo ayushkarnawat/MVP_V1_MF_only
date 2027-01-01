@@ -12,9 +12,10 @@ from app.models.journal import JournalNote
 from app.services.import_.preview_store import serialize
 from app.services.journal.notes import create_note, soft_delete
 from app.services.mira.errors import MiraError
+from app.services.mira.numbers import field_number
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
 from app.services.mira.picture_rows import normalize_indian_digits, rows_to_table
-from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Row, RowsBlock, SentenceBlock, SheetAction
+from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Row, RowsBlock, SentenceBlock, SheetAction, OpenCell
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.doing import TEXTS
@@ -75,15 +76,11 @@ class Holdings:
             if idx < 0 or idx >= len(rows) or col not in ('fund', 'units', 'value'):
                 raise MiraError('not_found', ctx.language)
             if col in ('units', 'value') and value is not None:
-                cleaned = normalize_indian_digits(str(value)).replace('₹', '').replace(',', '').strip()
-                try:
-                    dec = Decimal(cleaned)
-                except InvalidOperation:
-                    raise MiraError('bad_file', ctx.language) from None
-                rows[idx][col] = str(dec.quantize(Decimal('0.01'))) if col == 'value' else str(dec)
+                parsed = field_number(value)
+                rows[idx][col] = parsed or value
             else:
                 rows[idx][col] = value
-            rows[idx][f'unsure_{col}'] = False
+            rows[idx][f'unsure_{col}'] = col in ('units', 'value') and (value is None or parsed is None)
             rows[idx]['unsure'] = bool(
                 rows[idx].get('unsure_fund') or rows[idx].get('unsure_units') or rows[idx].get('unsure_value')
             )
@@ -124,6 +121,9 @@ class Holdings:
                 warn=unsure,
                 cells=[str(r.get('units') or '-'), str(r.get('value') or '-')],
                 field=value_key,
+                # Cell 0 is the units, cell 1 the value: only what was hard to read can be typed over.
+                open_cells=[OpenCell(cell=cell, field=key) for cell, key, open_ in (
+                    (0, units_key, u_units), (1, value_key, u_value or (unsure and not u_units and not u_fund))) if open_],
                 mark='ask' if unsure else 'ok',
             ))
 

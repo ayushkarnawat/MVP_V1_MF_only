@@ -57,9 +57,9 @@ _PAYMENT_RE = re.compile(
     re.I,
 )
 _OTP_HINT_RE = re.compile(r'\b(?:verify|otp)\b|कोड|ओटीपी', re.I)
-_OTP_CODE_RE = re.compile(r'(?:^|\s)\d{4,8}(?:\s|$)')
+_OTP_CODE_RE = re.compile(r'(?:^|\s)\d(?: ?\d){3,7}(?:\s|$)')
 _SIP_RE = re.compile(r'\bsip\b|systematic\s+investment|monthly\s+install?ment|एसआईपी|मासिक|किस्त', re.I)
-_SELL_RE = re.compile(r'\bsell\b|\bredeem\b|\bredemption\b|\bwithdraw(?:al)?\b|\bswitch\s+out\b|रिडीम|बेच|निकासी', re.I)
+_SELL_RE = re.compile(r'\bsell\b|\bredeem(?:ing)?\b|\bredemption\b|\bwithdraw(?:al)?\b|\bswitch\s+out\b|रिडीम|बेच|निकासी', re.I)
 _BUY_RE = re.compile(r'\bbuy\b|\bpurchase\b|\binvest\b|\blump\s*sum\b|खरीद|निवेश', re.I)
 _UNITS_RE = re.compile(
     r'(?:units?(?:\s+to\s+redeem)?\s*[:=-]?\s*(\d+(?:,\d+)*(?:\.\d+)?)|(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:units?|यूनिट))',
@@ -75,7 +75,7 @@ _AMOUNT_LABEL_RE = re.compile(
 )
 _ORDER_WORD_RE = re.compile(r'\b(?:sell|redeem|withdraw|buy|purchase|invest|sip|lump\s*sum)\b|निवेश|किस्त|रिडीम|एसआईपी', re.I)
 _CODE_HINT_RE = re.compile(r'\benter\b.*\bcode\b|^\s*(?:security\s+|verification\s+)?code\s*:?\s*$|कोड\s+(?:डालें|दर्ज)', re.I)
-_LONE_CODE_RE = re.compile(r'\s*\d{4,8}\s*')
+_LONE_CODE_RE = re.compile(r'\s*\d(?: ?\d){3,7}\s*')
 _UNITS_LABEL_RE = re.compile(r'\b(?:units?\s+to\s+redeem|redeem\s+units?|units?)\b|यूनिट', re.I)
 _BARE_NUM_RE = re.compile(r'(?<![\w./-])(\d+(?:,\d+)*(?:\.\d+)?)(?![\w./-])')
 _FOLIO_RE = re.compile(
@@ -234,12 +234,24 @@ def read_order(lines: Sequence[str]) -> Order:
     joined = '\n'.join(norm_lines)
 
     kind: Literal['sell', 'buy', 'sip', 'payment'] = 'buy'
-    if _SIP_RE.search(joined):
-        kind = 'sip'
-    elif _SELL_RE.search(joined):
-        kind = 'sell'
-    elif _BUY_RE.search(joined):
-        kind = 'buy'
+    action_patterns = (('sip', _SIP_RE), ('sell', _SELL_RE), ('buy', _BUY_RE))
+    headings = [ln for ln in norm_lines if any(p.fullmatch(ln) for _, p in action_patterns)
+                or _CTA_RE.fullmatch(ln) and any(p.search(ln) for _, p in action_patterns)]
+    candidates = headings or [ln for ln in norm_lines if not re.search(r'exit\s+load|within|anytime|will\s+continue', ln, re.I)]
+    actions = {key for ln in candidates for key, pattern in action_patterns if pattern.search(ln)}
+    if actions == {'buy'} and headings and all(re.fullmatch(r'invest(?:\s+now)?|निवेश', ln, re.I) for ln in headings) and any(_SIP_RE.search(ln) for ln in norm_lines
+                                if not re.search(r'exit\s+load|within|anytime|will\s+continue', ln, re.I)):
+        actions = {'sip'}
+    if len(actions) == 1:
+        kind = next(iter(actions))
+
+    # Both tabs on one page, or a sale with an Invest button: which one is pressed cannot be seen.
+    said = [ln for ln in norm_lines if not re.search(r'exit\s+load|within|anytime|will\s+continue', ln, re.I)]
+    once = any(re.search(r'\bone[- ]?time\b|\blump\s*sum\b|एकमुश्त', ln, re.I) for ln in said)
+    sale = any(_SELL_RE.search(ln) for ln in said)
+    buying = any(_CTA_RE.fullmatch(ln) and _BUY_RE.search(ln) for ln in said)
+    if once and any(_SIP_RE.search(ln) for ln in said) or sale and (kind == 'buy' or buying):
+        actions = {'buy', 'sip', 'sell'}
 
     amount, units, value_unsure = _extract_amounts_and_units(norm_lines)
 
@@ -279,6 +291,8 @@ def read_order(lines: Sequence[str]) -> Order:
                     break
 
     unsure: list[str] = []
+    if len(actions) != 1:
+        unsure.append('action')
     if fund is None:
         unsure.append('fund')
     for u in value_unsure:
@@ -297,6 +311,30 @@ def read_order(lines: Sequence[str]) -> Order:
         cta=cta,
         folio_full=folio_full,
     )
+
+
+_ORDER_LINE_RE = re.compile(r'^(?:(?:start|place|confirm|review|new|your)\s+)*(?:sip|sell|redeem|redemption|withdraw|buy|purchase|invest|switch(?:\s+out)?|lump\s*sum)'
+                            r'(?:\s+(?:units?|now|order|amount|fund|funds|more|details|summary|request))*$', re.I)
+_ORDER_LABEL_RE = re.compile(r'\b(?:order\s+(?:amount|value|type|summary|details)|units?\s+to\s+redeem|redeem\s+(?:amount|units?)|sip\s+(?:amount|date)|investment\s+amount)\b', re.I)
+
+
+_HOLDINGS_HEAD_RE = re.compile(r'(?:invested|current(?:\s+value)?|market\s+value|profit|p\s*&\s*l|gain|returns?|fund|scheme|निवेश|मौजूदा\s+मूल्य|लाभ|फंड)', re.I)
+
+
+def is_order(lines: Sequence[str]) -> bool:
+    """An order or a payment page, not a list of holdings or any other picture."""
+    norm = [_norm(line).strip() for line in lines if line and line.strip()]
+    heads = len({line for line in norm if _HOLDINGS_HEAD_RE.fullmatch(line)})
+    if _is_payment(lines):
+        return heads < 2        # an account number above a list of holdings does not make it a payment page
+    for line in norm:
+        if line == 'निवेश' and heads > 1:
+            continue            # the heading of a column, "invested"
+        if _CTA_RE.fullmatch(line) or _ORDER_LINE_RE.fullmatch(line) or _ORDER_LABEL_RE.search(line):
+            return True
+        if any(pattern.fullmatch(line) for pattern in (_SIP_RE, _SELL_RE, _BUY_RE)):
+            return True
+    return False
 
 
 def _folio_parts(raw: str) -> tuple[str | None, str | None]:
@@ -485,7 +523,8 @@ def check_order(
     fields: dict[str, str] | None = None,
     today: date | None = None,
 ) -> WideSheet:
-    language: Lang = load_status(db, user).language
+    status = load_status(db, user)
+    language: Lang = status.language
     today = today or today_ist()
 
     order = read_order(lines) if lines is not None else _order_from_fields(fields or {})
@@ -560,7 +599,7 @@ def check_order(
     if fund_unsure:
         checks.append(Row(label=say('ask.which_fund', language), mark='ask'))
 
-    if 'amount' in order.unsure or 'units' in order.unsure:
+    if {'action', 'amount', 'units'} & set(order.unsure):
         checks.append(Row(label=say('ask.which', language), mark='ask'))
 
     is_regular = order.plan == 'regular' or (scheme is not None and scheme.plan_type == SchemePlanType.REGULAR)
@@ -704,7 +743,7 @@ def check_order(
                             if matched_folio is not None:
                                 checks.append(Row(label=f"{target_name}: {say('order.folio_ok', language)}", mark='ok'))
 
-    if scheme is not None and not folio_foreign:
+    if scheme is not None and not folio_foreign and status.consent.get('mira_journal'):
         notes = search_notes(db, user_id=user.id, link=NoteLinkIn('scheme', str(scheme.id)), today=today)
         if not notes:
             notes = search_notes(db, user_id=user.id, q=scheme.name, today=today)
@@ -736,7 +775,7 @@ def check_order(
             label=labels['action'],
             value=_ACTION_LABELS[language][order.kind],
             kind='text',
-            unsure=False,
+            unsure='action' in order.unsure,
         ),
         Field(
             key='fund',

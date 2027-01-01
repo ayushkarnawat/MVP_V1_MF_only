@@ -439,8 +439,13 @@ def test_the_explore_line_answers_in_percent_and_names_no_person(chart_family):
     assert "Family" not in receipt.model_dump_json()
 
 
-def test_history_equals_the_stored_months_of_the_chart(chart_family):
+def test_history_equals_the_stored_months_of_the_chart(chart_family, monkeypatch):
+    from app.services.dashboard import snapshots
     from app.services.dashboard.snapshots import _compute_member_months
+
+    async def stored_only(*args, **kwargs):              # a new month would otherwise fetch prices from the live site
+        return None
+    monkeypatch.setattr(snapshots, 'warm_nav_history', stored_only)
     ctx, info = chart_family
     by_month = {}
     for member in (info["m1"], info["m2"]):

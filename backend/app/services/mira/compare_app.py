@@ -287,12 +287,16 @@ def compare_sheet(db, user, id: str | None = None, month: str | None = None, mem
     other: list[Line] = []
     if id is None:
         # The button on the job card carries no number of its job: it means the newest picture.
-        newest = db.scalar(select(MiraJob.id).where(
+        candidates = list(db.scalars(select(MiraJob.id).where(
             MiraJob.user_id == user.id, MiraJob.kind == 'holdings', MiraJob.status.in_(('needs', 'ready', 'done')),
-        ).order_by(MiraJob.created_at.desc(), MiraJob.id).limit(1))
-        if newest is None:
-            raise MiraError('not_found', lang)
-        id = str(newest)
+        ).order_by(MiraJob.created_at.desc(), MiraJob.id)))
+        for candidate in candidates:
+            try:
+                return compare_sheet(db, user, id=str(candidate), month=month, member_id=member_id)
+            except MiraError as error:
+                if error.code != 'not_found':
+                    raise
+        raise MiraError('not_found', lang)
     if id:
         job_row = store.owned(db, user, id)
         if job_row.status == 'done':
@@ -309,7 +313,7 @@ def compare_sheet(db, user, id: str | None = None, month: str | None = None, mem
                 ))
                 if note_row is not None:
                     other = _lines_from_note(note_row)
-        elif job_row.preview_encrypted:
+        elif job_row.status in ('needs', 'ready') and job_row.preview_encrypted:
             payload = store.unseal(job_row.preview_encrypted)
             for row in payload.get('preview', {}).get('draft', {}).get('rows', []):
                 if row.get('is_total') or row.get('value') is None:
@@ -320,6 +324,8 @@ def compare_sheet(db, user, id: str | None = None, month: str | None = None, mem
                     units=Decimal(str(row['units'])) if row.get('units') else None,
                 ))
 
+    if not other:
+        raise MiraError('not_found', lang)
     member_ids = _member_ids_for(ctx)
     holdings = asyncio.run(compute_holdings(ctx.db, member_ids, allow_stale_today=True, stored_only=True))
     active = [h for h in holdings if not h.nav_unavailable and h.current_value is not None]

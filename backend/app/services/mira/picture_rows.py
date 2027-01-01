@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import math
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -13,6 +14,10 @@ MIN_CONFIDENCE = 0.85
 _DEVANAGARI_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 _PAN_WORD_RE = re.compile(r'\b[A-Z]{5}\d{4}[A-Z]\b', re.IGNORECASE)
 _PAN_ATTACHED_RE = re.compile(r'[A-Z]{5}\d{4}[A-Z]')
+_PAN_SPACED_RE = re.compile(r'(?<![A-Za-z0-9])(?:[A-Z] ?){5}(?:\d ?){4}[A-Z](?![A-Za-z0-9])')
+_CODE_HINT_RE = re.compile(r'\b(?:otp(?:\s+code)?|pin(?:\s+code)?|(?:security|verification)\s+code|enter\s+(?:the\s+)?code)\b|ओटीपी|सुरक्षा\s+कोड', re.I)
+_SPACED_CODE_RE = re.compile(r'(?<![\d.,])\d(?: ?\d){3,7}(?!\d|[.,]\d)')
+_CODE_PROMPT_RE = re.compile(r'\benter\s+(?:the\s+)?code\b|\bverify\s+your\s+payment\b|^\s*(?:code|कोड)\s*:?\s*$', re.I)
 _CARD_GROUPS_RE = re.compile(r'(?<!\d)\d{4}(?:[ -]\d{4}){3}(?!\d)')
 _AMEX_RE = re.compile(r'(?<!\d)3[47]\d{2}[ -]\d{6}[ -]\d{5}(?!\d)')
 _LONG_DIGITS_RE = re.compile(r'(?<!\d)\d{13,19}(?!\d)')
@@ -91,7 +96,8 @@ def _follows_account_word(before: str, prev_has_keyword: bool) -> bool:
 
 
 def _mask_single_line(line: str, prev_line: str | None = None) -> str:
-    out = _PAN_WORD_RE.sub('••••••••••', line)
+    out = _PAN_SPACED_RE.sub('••••••••••', line)
+    out = _PAN_WORD_RE.sub('••••••••••', out)
     out = _PAN_ATTACHED_RE.sub('••••••••••', out)
     out = _CARD_GROUPS_RE.sub('•••• •••• ••••', out)
     out = _AMEX_RE.sub('•••• •••• ••••', out)
@@ -119,7 +125,35 @@ def _mask_single_line(line: str, prev_line: str | None = None) -> str:
         first = _PHONE_WORD_RE.search(out)
         start = first.end() if first else 0
         out = out[:start] + _MOBILE_GROUPS_RE.sub('••••••••••', out[start:])
-    return out
+    return _mask_codes(out, prev_line)
+
+
+_SECRET_RE = re.compile(r'(?<![\w\u0900-\u097f])(?:otp|one[- ]time\s+(?:password|code|pin)|m?pin|cvv|passcode|ओटीपी|पिन)(?![\w\u0900-\u097f])', re.I)
+# A bare "code" counts only when it is no scheme, bank or offer code, and no fund of that name.
+_A_CODE = (r'(?<!scheme )(?<!amfi )(?<!ifsc )(?<!micr )(?<!bank )(?<!branch )(?<!isin )(?<!arn )(?<!referral )(?<!promo )(?<!coupon )(?<!offer )'
+           r'(?<![\w\u0900-\u097f])(?:code|कोड)(?![\w\u0900-\u097f])(?!\s+fund)')
+_LINK = r'(?:\s*(?:\b(?:is|hai|no|number)\b\.?|है|[:=#(\-–]))*\s*'
+_CODE_BEFORE_RE = re.compile(r'(?:' + _A_CODE + r'|\bverif(?:y|ication)\s+(?:with|using))' + _LINK + '$', re.I)
+_CODE_AFTER_RE = re.compile(r'^\)?\s*(?:is|hai|है)\s+(?:your|the|aapka|आपका)\b.*(?:' + _A_CODE + r'|password|otp|pin)', re.I)
+_CODE_LINE_RE = re.compile(_A_CODE + r'|\bverify\s+your\s+payment\b', re.I)
+# Money, units, folios and years stay, also on a line that speaks of a code.
+_KEEP_BEFORE_RE = re.compile(r'(?:folio|फ़ोलियो|फोलियो|units?|यूनिट|qty|quantity|nav|₹|\brs\.?|\binr|amount|राशि|रकम|invest|since|scheme\s+code|\|)'
+                             r'\s*(?:no\.?|number|of|is)?\s*[:=\-–#]?\s*$', re.I)
+_KEEP_AFTER_RE = re.compile(r'^\s*(?:units?\b|यूनिट|rupees?\b|रुपये|/-|\||grams?\b|%)', re.I)
+
+
+def _mask_codes(line: str, prev_line: str | None) -> str:
+    secret = bool(_SECRET_RE.search(line))
+    asked = bool(prev_line and (_SECRET_RE.search(prev_line) or _CODE_LINE_RE.search(prev_line)) and not _SPACED_CODE_RE.search(prev_line))
+
+    def hide(match: re.Match[str]) -> str:
+        before, after = line[:match.start()], line[match.end():]
+        if _KEEP_BEFORE_RE.search(before) or _KEEP_AFTER_RE.match(after):
+            return match.group(0)
+        alone = not re.search(r'[^\W_]', before + after)
+        return '••••' if secret or _CODE_BEFORE_RE.search(before) or _CODE_AFTER_RE.match(after) or asked and alone else match.group(0)
+
+    return _SPACED_CODE_RE.sub(hide, line)
 
 
 def _is_private_line(text: str) -> bool:
@@ -170,6 +204,28 @@ def _coerce_line(raw: Mapping, prev_text: str | None) -> OcrBoxLine | None:
         w = float(raw.get('w', 0.0))
         h = float(raw.get('h', 20.0))
     return OcrBoxLine(text=masked, x=x, y=y, w=w, h=h, sure=sure)
+
+
+def validate_picture_line(raw: Mapping, language='en') -> int:
+    from app.services.mira.errors import MiraError
+    try:
+        if not isinstance(raw, Mapping):
+            raise ValueError()
+        pic = raw.get('picture')
+        index = int(pic) if pic is not None else 0
+        if index < 0 or (pic is not None and str(index) != str(pic)):
+            raise ValueError()
+        box = raw.get('box')
+        if box is not None and (not isinstance(box, (list, tuple)) or len(box) != 4):
+            raise ValueError()
+        coerced = _coerce_line(raw, None)
+        if coerced and not all(math.isfinite(v) for v in (coerced.x, coerced.y, coerced.w, coerced.h)):
+            raise ValueError()
+        if raw.get('confidence') is not None and not math.isfinite(float(raw['confidence'])):
+            raise ValueError()
+        return index
+    except (ValueError, TypeError, OverflowError, IndexError, KeyError):
+        raise MiraError('bad_file', language) from None
 
 
 def _parse_amount(text: str) -> tuple[Decimal | None, bool, bool]:
@@ -382,8 +438,7 @@ def rows_to_table(lines: Sequence[Mapping]) -> Table:
     """Group OCR lines by picture and coordinates into a holdings table, merging wrapped fund names."""
     by_picture: dict[int, list[Mapping]] = {}
     for raw in lines:
-        pic = raw.get('picture', 0)
-        pic_idx = int(pic) if pic is not None else 0
+        pic_idx = validate_picture_line(raw)
         by_picture.setdefault(pic_idx, []).append(raw)
 
     table_rows: list[dict] = []

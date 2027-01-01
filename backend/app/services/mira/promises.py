@@ -14,8 +14,10 @@ from app.models.mira import MiraPitch, MiraPromise
 from app.models.user import User
 from app.models.vault import VaultDocument
 from app.services.import_.crypto import decrypt_bytes, encrypt_bytes
+from app.services.mira.numbers import NUMBER_WORDS, words_to_digits
 from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
+from app.services.mira.resolve import read_amounts
 from app.services.mira.pitch.checks import _mask_pitch_text
 from app.services.mira.pitch.claims import find_claims
 from app.services.mira.schemas import Lang, Strict
@@ -68,10 +70,9 @@ def _extract_sentence_around(text: str, needle: str) -> str:
     idx = text.find(needle)
     if idx < 0:
         return _one_sentence_around_fallback(text)
-    left = max(text.rfind('\n', 0, idx), text.rfind('.', 0, idx), text.rfind('!', 0, idx), text.rfind('?', 0, idx), text.rfind('।', 0, idx))
-    start = left + 1 if left >= 0 else 0
-    right_candidates = [pos for pos in (text.find('\n', idx), text.find('.', idx), text.find('!', idx), text.find('?', idx), text.find('।', idx)) if pos >= 0]
-    end = min(right_candidates) + 1 if right_candidates else len(text)
+    ends = [m.end() for m in re.finditer(r'\.(?!\d)|[\n!?।]', text)]
+    start = max((end for end in ends if end <= idx), default=0)
+    end = min((end for end in ends if end > idx), default=len(text))
     return _one_sentence_masked(text[start:end])
 
 
@@ -109,6 +110,14 @@ def _vault_pages(db: Session, user: User, doc_id: UUID) -> list[tuple[int, str]]
     return []
 
 
+_HOW_OFTEN = (
+    ('monthly', r'\bmonthly\b|\b(?:per|a|every|each)\s+month\b|(?:har|प्रति|हर)\s+(?:mahine|माह|महीने)|मासिक'),
+    ('quarterly', r'\bquarterly\b|\b(?:per|every)\s+quarter\b|तिमाही'),
+    ('yearly', r'\b(?:yearly|annual(?:ly)?|annum|p\.?a)\b|\b(?:per|a|every|each)\s+year\b|(?:har|हर|प्रति)\s+(?:saal|साल|वर्ष)|सालाना|वार्षिक'),
+    ('once', r'\b(?:once|one[- ]time|lump\s*sum)\b|एक\s*बार|एकमुश्त'),
+)
+
+
 def _compare_with_vault(
     db: Session,
     user: User,
@@ -119,19 +128,75 @@ def _compare_with_vault(
     pages = _vault_pages(db, user, doc_id)
     if not pages:
         return None, None
-    promised_nums = _NUM_RE.findall(promised_text)
+    def figures(text):
+        normalized = text.translate(str.maketrans('०१२३४५६७८९', '0123456789'))
+        normalized = re.sub(r'per\s+cent|percent|प्रतिशत', '%', normalized, flags=re.I)
+        normalized = words_to_digits(normalized.casefold(), scale=r'(?:%|(?:years?|yrs?|months?|times|saal|साल|महीने|गुना|guna)(?![\w\u0900-\u097f]))')
+        for word, times in (('doubled?|dugna|दोगुना|दुगना', 2), ('tripled?|tiguna|तिगुना', 3), ('quadrupled?|chauguna|चौगुना', 4)):
+            normalized = re.sub(r'(?<![\w\u0900-\u097f])(?:' + word + r')(?![\w\u0900-\u097f])', f'{times} times', normalized)
+        number = r'\d+(?:,\d+)*(?:\.\d+)?'
+        span = r'(?P<low>' + number + r')(?:\s*%?\s*[-–]\s*(?P<high>' + number + r'))?'
+        money_span = span + r'\s*(?P<scale>lakhs?|lacs?|crores?|cr|k|l|thousand|hazaa?r|hundred|sau|लाख|करोड़|हजार|हज़ार|सौ)?'
+        result, covered = {}, []
+        for unit, pattern in (
+            ('pct', span + r'\s*%'),
+            ('years', span + r'\s*(?:years?|yrs?|saal|साल)(?!\w)'),
+            ('months', span + r'\s*(?:months?|महीने)(?!\w)'),
+            ('times', span + r'\s*(?:times|guna|गुना)(?!\w)'),
+            ('money', r'(?:₹|\brs\.?|\binr)\s*' + money_span + r'|'
+             + re.sub(r'\?P<(\w+)>', r'?P<suffix_\1>', money_span) + r'\s*(?:rupees?|रुपये)(?!\w)'),
+        ):
+            values = []
+            for match in re.finditer(pattern, normalized, re.I):
+                groups = match.groupdict()
+                low = groups.get('low') or groups.get('suffix_low')
+                high = groups.get('high') or groups.get('suffix_high')
+                scale = groups.get('scale') or groups.get('suffix_scale') or ''
+                lo = read_amounts('₹' + low + ' ' + scale)
+                hi = read_amounts('₹' + high + ' ' + scale) if high else []
+                if len(lo) != 1 or high and len(hi) != 1:
+                    continue
+                values.append((lo[0].value, hi[0].value if hi else None))
+                covered.append(match.span())
+            if values:
+                result[unit] = sorted(values, key=str)
+        unread = any(not any(start <= m.start() and m.end() <= end for start, end in covered)
+                     for m in re.finditer(number + r'|[-−](?=\s*\d)', normalized))
+        # "twelve" that stands before nothing we compare is still a figure. "one" and "do" are everyday words.
+        words = re.findall(r'[^\W\d_][\w\u0900-\u097f]*', normalized)
+        unread = unread or any(w in NUMBER_WORDS for w in words)
+        how_often = {name for name, pattern in _HOW_OFTEN if re.search(pattern, normalized)}
+        if not how_often and 'pct' in result:
+            how_often = {'yearly'}                       # a rate without a period is a yearly one
+        return result, unread, how_often
+    promised_figures, promised_unread, promised_often = figures(promised_text)
     for page_num, page_text in pages:
         if claim_key == 'guaranteed':
             neg = _NEGATED_GUARANTEE_RE.search(page_text)
             if neg:
                 sent = _extract_sentence_around(page_text, neg.group(0))
                 return {'text': sent, 'page': page_num}, 'differs'
-        for c in find_claims(page_text):
-            if c.kind == claim_key and (claim_key != 'seller' or c.words.casefold() in promised_text.casefold()):
-                sent = _extract_sentence_around(page_text, c.words)
-                found_nums = _NUM_RE.findall(sent)
-                status: PromiseStatus = 'differs' if (promised_nums and found_nums and promised_nums != found_nums) else 'matches'
-                return {'text': sent, 'page': page_num}, status
+        sentences = [_extract_sentence_around(page_text, c.words) for c in find_claims(page_text)
+                     if c.kind == claim_key and (claim_key != 'seller' or c.words.casefold() in promised_text.casefold())]
+        bare = re.sub(r'\b(?:per\s+cent|percent|monthly|returns?|per\s+annum|rupees?|rs|inr|years?|lakhs?|lacs?|crores?|thousand)\b|प्रतिशत|रुपये|लाख|करोड़|साल',
+                      '', page_text, flags=re.I)
+        if not sentences and figures(page_text)[0] and re.fullmatch(r'[\d\s,.:₹%–!।-]+', bare):
+            sentences = [_one_sentence_masked(page_text)]
+        for sent in sentences:
+            found_figures, found_unread, found_often = figures(sent)
+            # Rates compare with rates; a duration elsewhere cannot turn a rate into a mismatch.
+            same_kind = promised_figures.keys() & found_figures.keys()
+            status: PromiseStatus = ('differs' if any(promised_figures[u] != found_figures[u] for u in same_kind)
+                                     else 'matches') if same_kind else 'waiting'
+            incomplete = promised_figures.keys() != found_figures.keys() or any(
+                len(promised_figures[u]) != len(found_figures[u])
+                or sum(high is not None for _, high in promised_figures[u]) != sum(high is not None for _, high in found_figures[u])
+                for u in same_kind)
+            if incomplete or promised_unread or found_unread or promised_often != found_often:
+                status = 'waiting'
+            elif not promised_figures and not found_figures and not promised_unread and not found_unread:
+                status = 'matches'
+            return {'text': sent, 'page': page_num}, status
     return None, None
 
 

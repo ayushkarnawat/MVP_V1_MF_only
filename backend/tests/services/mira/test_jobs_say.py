@@ -447,6 +447,7 @@ def test_pan_refused_in_all_actions(family):
         from app.services.mira.jobs import store
         unsealed = store.unseal(row.preview_encrypted) if row.preview_encrypted else {}
         assert 'abcde1234f' not in str(unsealed.get('preview', {}).get('draft', {})).lower()
+        engine.cancel(db, user, job.id)
 
 
 def test_reminder_and_watch_with_standin_modules(family, monkeypatch):

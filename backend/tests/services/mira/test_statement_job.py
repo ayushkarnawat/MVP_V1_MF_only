@@ -1,3 +1,4 @@
+import json
 import asyncio
 import copy
 from datetime import date, datetime, timezone
@@ -103,7 +104,7 @@ def test_wrong_password_asks_again_and_is_not_logged(world, caplog):
     assert 'again' in wrong.needs.text.lower()
     ready = engine.change(db, user, job.id, {'password': secret})
     assert ready.status == 'ready'
-    payload = decrypt_bytes(db.get(MiraJob, UUID(job.id)).preview_encrypted)
+    payload = decrypt_bytes(json.loads(db.get(MiraJob, UUID(job.id)).preview_encrypted)['payload'])
     assert secret.encode() not in payload and b'invented-wrong' not in payload
     assert secret not in caplog.text and 'invented-wrong' not in caplog.text
     assert secret not in ready.model_dump_json()
