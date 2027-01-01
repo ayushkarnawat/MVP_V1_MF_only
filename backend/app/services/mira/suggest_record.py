@@ -455,6 +455,9 @@ def check_later(db: Session, now: datetime) -> int:
     for row in batch:
         scheme = targets.get(row.scheme_id)
         if scheme is None:
+            # Stays open, but goes to the back of the queue.
+            row.later_result_json = {**(row.later_result_json or {}), 'checked_on': today.isoformat()}
+            stamped = True
             continue
         start = day_ist(row.created_at.replace(tzinfo=timezone.utc) if row.created_at.tzinfo is None else row.created_at)
         cat = canonical_category(scheme.sebi_category)

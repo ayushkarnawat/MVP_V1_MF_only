@@ -201,13 +201,17 @@ def look_answer(ctx) -> Advice:
     language, looks = ctx.language, worth_a_look(ctx)
     if len(looks) == 1 and looks[0].key in ('guard.no_advice', 'look.none'):
         return Advice([_sentence(say(looks[0].key, language))])
+    unchecked = [_sentence(say(look.key, language)) for look in looks if look.key == 'error.figure_check']
+    looks = [look for look in looks if look.key != 'error.figure_check']          # a remark, not a finding to count
+    if not looks:
+        return Advice(unchecked)
     rows = []
     for number, look in enumerate(looks, 1):
         head, _, rest = say(look.key, language, **look.slots).partition('। ' if language == 'hi' else '. ')
         rows.append(Row(label=f'{number}. {head}', sub=rest or None,
                         actions=[Next(label=say('button.see_it', language), do=look.do)] if look.do else None))
     title = say('look.title', language, count=str(len(looks))) if len(looks) > 1 else say('look.title_one', language)
-    return Advice([_sentence(title), _rows('cards', rows), _foot(say('look.foot', language))], test_version=True)
+    return Advice([_sentence(title), _rows('cards', rows), *unchecked, _foot(say('look.foot', language))], test_version=True)
 
 
 def _reasons(language, reasons) -> list[str]:

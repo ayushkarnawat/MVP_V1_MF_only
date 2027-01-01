@@ -157,7 +157,8 @@ def _can_save(db, user, facts):
                 or_(MiraBriefing.shown_at.is_not(None), MiraBriefing.facts_json['stale'].as_boolean().is_not(True)))))
     newest = next((row for row in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
         MiraBriefing.text_encrypted.is_not(None)).order_by(MiraBriefing.until.desc(), MiraBriefing.id.desc()))
-        if (row.shown_at is not None or not row.facts_json.get('stale'))
+        # A shown but stale pop-up no longer dates the prices for a clash; _clash_seen stops the same one.
+        if (row.shown_at is not None and not facts.get('clash') or not row.facts_json.get('stale'))
         and (facts.get('clash') or not row.facts_json.get('clash'))), None)
     if newest:
         old, new = newest.facts_json.get('price_dates'), facts.get('price_dates')

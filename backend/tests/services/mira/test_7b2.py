@@ -291,3 +291,64 @@ def test_price_table_600000_rows_and_1_5_40_dates(money_family):
         assert result['debt_history'] == []
         assert all(set(rows).issubset({funds[0].id}) for rows in result['navs'].values())
         assert result['navs'][TODAY][funds[0].id] == (TODAY, D('100'))
+
+
+def test_look_answer_counts_only_real_findings(monkeypatch):
+    from decimal import Decimal as D
+    from types import SimpleNamespace
+    from app.services.mira import advise
+    from app.services.mira.worth_a_look import Look
+    unchecked = Look('error.figure_check', {}, D(0))
+    found = Look('look.none', {}, D(1))
+    def answer(*looks):
+        monkeypatch.setattr(advise, 'worth_a_look', lambda ctx: list(looks))
+        return advise.look_answer(SimpleNamespace(language='en')).blocks
+    sentence = advise.say('error.figure_check', 'en')
+    one = answer(found, unchecked)
+    assert one[0].text == advise.say('look.title_one', 'en')
+    cards = next(block for block in one if block.type == 'rows')
+    assert len(cards.rows) == 1 and cards.rows[0].label.startswith('1.')
+    assert [block.text for block in one if getattr(block, 'text', None) == sentence] == [sentence]
+    assert [getattr(block, 'text', None) for block in answer(unchecked)] == [sentence]
+
+
+def test_a_new_clash_is_told_right_after_a_shown_popup(away):
+    """The shown pop-up is stale after the import; its price date must not hold back another family clash."""
+    from app.models.transaction import Transaction
+    from app.models.enums import TransactionType
+    ctx, funds, folios, module = away
+    funds[1].family_key = funds[0].family_key
+    row = saved(away)
+    row.shown_at = NOW
+    folio, imported = folios[0]
+    ctx.db.add(Transaction(folio_id=folio.id, import_id=imported.id, type=TransactionType.REDEMPTION, date=TODAY - timedelta(days=1),
+                           amount=D('5000'), units=D('50'), nav=D('100'), occurrence=9))
+    ctx.db.flush()
+    made = module.make_briefing(ctx.db, ctx.user, NOW - timedelta(days=2), NOW)
+    assert made and made.facts.get('clash')
+    told = module.save_briefing(ctx.db, ctx.user, made)
+    assert told is not None
+    told.shown_at = NOW
+    ctx.db.flush()
+    again = module.make_briefing(ctx.db, ctx.user, NOW - timedelta(days=2), NOW)
+    assert not (again and again.facts.get('clash'))
+
+
+def test_rows_without_a_twin_do_not_block_the_queue(money_family, monkeypatch):
+    from app.models.enums import SchemePlanType
+    from app.models.reference import NavHistory
+    from app.services.mira import suggest_record as module
+    ctx, funds, _ = money_family
+    monkeypatch.setattr(module, '_CHECK_LATER_LIMIT', 2)
+    funds[0].option_kind, funds[1].option_kind = 'idcw_payout', 'growth'
+    funds[0].plan_type = funds[1].plan_type = SchemePlanType.DIRECT
+    def suggest(fund, amount, days):
+        return module.record_suggestion(ctx.db, ctx.user.id, kind='stop', scheme_id=fund.id, amount=D(amount), reasons=[], risks=[],
+                                        created_at=NOW - timedelta(days=days))
+    first, second, growth = suggest(funds[0], '1000', 90), suggest(funds[0], '1001', 91), suggest(funds[1], '1000', 40)
+    ctx.db.add(NavHistory(scheme_id=funds[1].id, date=TODAY - timedelta(days=40), nav=D('90')))
+    ctx.db.flush()
+    module.check_later(ctx.db, NOW)
+    module.check_later(ctx.db, NOW + timedelta(days=31))
+    assert 'checked_on' in (growth.later_result_json or {})
+    assert set(first.later_result_json or {}) <= {'checked_on'} and set(second.later_result_json or {}) <= {'checked_on'}
