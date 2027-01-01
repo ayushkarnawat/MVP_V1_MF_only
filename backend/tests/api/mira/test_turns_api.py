@@ -40,6 +40,8 @@ def test_steps_then_turn(route):
     response = client.post('/mira/turns', json=BODY, headers={'Accept': 'text/event-stream'})
     assert response.status_code == 200
     assert response.headers['content-type'].startswith('text/event-stream')
+    # Caddy compresses text replies; that would collect the steps and deliver them all at the end.
+    assert 'no-transform' in response.headers['cache-control']
     assert 'event: step\ndata: {"text": "Reading your SIPs"}' in response.text
     assert response.text.index('event: step') < response.text.index('event: turn')
 
