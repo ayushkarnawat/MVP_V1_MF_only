@@ -114,7 +114,9 @@ def test_bare_clarification_answers_stored_question(lane, monkeypatch, reply, ke
     from app.services.mira.resolve import Slots
     with lane.factory() as db:
         thread = lane.mod.threads.create_thread(db, db.get(User, lane.user.id))
-        thread.slots = {**lane.mod._stored_slots(Slots(skill_key=key)),
+        thread.slots = {**lane.mod._stored_slots(Slots(skill_key=key,
+                        member_id=lane.member.id if field == 'amount' else None,
+                        fund_id=str(lane.scheme.id) if field == 'amount' else None)),
                         'ask': {'key': 'ask.amount_unit' if field == 'amount' else 'ask.year', 'options': []}}
         db.commit()
         thread_id = str(thread.id)
@@ -691,7 +693,10 @@ def test_family_chip_keeps_the_person_of_a_question_still_open(lane, monkeypatch
 def test_everyday_replies_answer_the_open_question(lane, monkeypatch, reply, key, field, expected):
     from app.services.mira.resolve import Slots
     monkeypatch.setattr(lane.mod, 'today_ist', lambda: date(2026, 12, 29), raising=False)
-    thread_id = _thread_waiting_for(lane, Slots(skill_key=key), {'key': 'ask.amount_unit' if field == 'amount' else 'ask.year', 'options': []})
+    thread_id = _thread_waiting_for(lane, Slots(skill_key=key,
+        member_id=lane.member.id if field == 'amount' else None,
+        fund_id=str(lane.scheme.id) if field == 'amount' else None),
+        {'key': 'ask.amount_unit' if field == 'amount' else 'ask.year', 'options': []})
     ask(lane, thread_id=thread_id, text=reply)
     assert lane.calls and lane.calls[0][0] == key and lane.calls[0][1][field] == expected
 

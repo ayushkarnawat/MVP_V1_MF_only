@@ -4,6 +4,8 @@ import calendar
 import json
 import re
 import threading
+import time
+from contextvars import ContextVar
 from dataclasses import asdict, replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -54,6 +56,9 @@ from app.services.mira.talk.facts import answer_sheet, sheet_for
 from app.services.mira.templates import say, sentences
 from app.services.mira.understand import Understood, _language, understand
 from app.services.mira.verify import verify
+
+_request_started = ContextVar('mira_request_started', default=None)
+_cleanups: set[asyncio.Task] = set()
 
 
 def _sentence(key, language):
@@ -265,7 +270,7 @@ def _plain(value):
 def _pending(understood):
     if not understood.ask:
         return None
-    keys = ('ask.which_fund', 'ask.which_person', 'ask.year', 'ask.amount_unit', 'ask.did_you_mean', 'ask.which')
+    keys = ('ask.which_fund', 'ask.which_person', 'ask.year', 'ask.amount_unit', 'ask.how_much', 'ask.did_you_mean', 'ask.which')
     key = next((key for key in keys if understood.ask.text.startswith(
         sentences()[key][understood.language][0].split('{', 1)[0])), 'ask.which')
     kind = {'ask.which_fund': 'fund', 'ask.which_person': 'person', 'ask.year': 'period'}.get(key, 'skill')
@@ -318,7 +323,7 @@ def _reply_to_ask(ctx, body, slots, pending):
                 return None
             slots = replace(slots, period=periods[0])
     elif pending['key'] in ('ask.amount_unit', 'ask.how_much') and re.fullmatch(
-            r'[₹\s]*[\d०-९,.]+\s*(?:k|cr|l|lac|lacs|lakhs?|crores?|thousand|लाख|करोड़|हजार|हज़ार)?\s*(?:rupees|rs|रुपये|रुपए)?', said, re.I):
+            r'[₹\s]*[\d०-९,.]+\s*(?:k|cr|l|lac|lacs|lakhs?|crores?|thousand|लाख|करोड़|हजार|हज़ार)?\s*(?:rupees|rupaye|rupay|rupaya|rs|रुपये|रुपए|रुपया)?', said, re.I):
         amounts = read_amounts(said) or read_amounts('₹' + said.lstrip('₹ '))      # "10,000" answers "how much?"
         if len(amounts) != 1:
             return None
@@ -358,12 +363,17 @@ def _needs_person(understood, asks_advice, suggests):
 
 
 def save_turn(db, user, body, turn, skill_results=(), slots=None, *, offer_memory=True, pending=None):
+    started = _request_started.get() or time.monotonic()
     row = db.get(MiraTurn, UUID(turn.id))
     if row is None:
         row = MiraTurn(id=UUID(turn.id), user_id=user.id, thread_id=UUID(turn.thread_id))
         db.add(row)
     row.question_encrypted = encrypt_bytes(turn.question.encode())
     row.language, row.route_step = turn.language, turn.route
+    texts = {getattr(block, 'text', None) for block in turn.blocks}
+    refused = {say(key, turn.language) for key in sentences() if key.startswith('guard.')}
+    row.outcome = ('failed' if say('error.figure_check', turn.language) in texts else
+                   'refused' if texts & refused else 'asked' if pending or turn.route == 'asked' else 'answered')
     row.skill_keys = [key for key, _ in skill_results]
     db.flush()
     # A receipt belongs to exactly one execution, including a result with no figures.
@@ -392,6 +402,7 @@ def save_turn(db, user, body, turn, skill_results=(), slots=None, *, offer_memor
         thread.slots = {k: v for k, v in (thread.slots or {}).items() if k != 'ask'}
     if pending:
         thread.slots = {**thread.slots, 'ask': pending}
+    row.duration_ms = max(0, int((time.monotonic() - started) * 1000))
     db.flush()
 
 
@@ -566,7 +577,7 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                   None if replied else advice_answers.sort_request(ctx, body.text))
         whom = None if replied else advice_answers.asked_person(ctx, body.text) or person
         around = not replied and advice_answers.looks_around(body.text) and not understood.skill_key
-        names = tuple(m.name for m in ctx.members)
+        names = (*tuple(m.name for m in ctx.members), *ctx.memories.keys())
         ask_whose = whose.options(ctx.members, turn.language) if (
             family and not replied and not said_whose and not listed and whom is None and whose.says_my(body.text)) else []
         suggests = bool(ask_whose) and flag_enabled(db, 'mira_suggestions', account_id=user_id)
@@ -631,6 +642,10 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             save_turn(db, user, body, turn, slots=replace(understood.slots, skill_key=advice.keep, amount=None, fund_id=advice.fund), pending=pending)
             _finish(db, user, until, cancelled, finished)
             return turn
+        if (understood.slots.skill_key == 'tax.sale_what_if' and understood.ask
+                and understood.ask.text == say('ask.how_much', turn.language)):
+            # Resolve a person and fund before asking about an ambiguous sale amount.
+            understood = replace(understood, skill_key='tax.sale_what_if', ask=None)
         has_data = understood.out_of_domain or understood.wants_advice or understood.sentence or _has_data(db, user_id, member_ids)
         if not has_data:
             turn.blocks = [_sentence('state.empty', turn.language), _buttons([Next(
@@ -646,10 +661,20 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
         elif understood.out_of_domain or understood.wants_advice:
             turn.blocks = _checked(ctx, understood, [])
         elif understood.skill_key:
+            if understood.skill_key == 'tax.sale_what_if' and understood.inputs:
+                values = understood.inputs
+                understood = replace(understood, inputs=None, slots=replace(understood.slots,
+                    member_id=UUID(str(values['member_id'])) if values.get('member_id') else understood.slots.member_id,
+                    fund_id=values.get('fund', understood.slots.fund_id)))
             scoped = [understood.slots.member_id] if understood.slots.member_id else member_ids
             entry = next((s for s in all_skills() if s.key == understood.skill_key), None)
             asked = read_inputs(ctx, entry, body.text, body.page, understood.slots) if entry and not understood.inputs else None
             if asked and asked.ask:
+                if entry.key == 'tax.sale_what_if':
+                    understood = replace(understood, slots=replace(understood.slots,
+                        asked=understood.slots.asked or turn.id,
+                        member_id=UUID(str(asked.values['member_id'])) if asked.values.get('member_id') else understood.slots.member_id,
+                        fund_id=asked.values.get('fund', understood.slots.fund_id)))
                 understood = replace(understood, ask=Ask(kind='ask', text=say(asked.ask, turn.language)))
                 turn.route, turn.blocks = 'asked', [_sentence(asked.ask, turn.language)]
                 pending = {'key': asked.ask, 'options': [{'key': json.dumps({k: _plain(v) for k, v in values.items()}), 'label': label, 'kind': 'input'}
@@ -702,6 +727,14 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
 
 
 async def answer(user_id: UUID, turn_in: TurnIn, on_step) -> Turn:
+    token = _request_started.set(time.monotonic())
+    try:
+        return await _answer_request(user_id, turn_in, on_step)
+    finally:
+        _request_started.reset(token)
+
+
+async def _answer_request(user_id: UUID, turn_in: TurnIn, on_step) -> Turn:
     cancelled = threading.Event()
     finished = threading.Event()
     # Shield the claim so cancellation cannot strand a committed lease before we receive it.
@@ -709,8 +742,13 @@ async def answer(user_id: UUID, turn_in: TurnIn, on_step) -> Turn:
     try:
         until, thread_id = await asyncio.shield(claim)
     except asyncio.CancelledError:
-        until, _ = await claim
-        await asyncio.shield(asyncio.to_thread(_release, user_id, until))
+        async def free_claim():
+            until, _ = await claim
+            await asyncio.to_thread(_release, user_id, until)
+        cleanup = asyncio.create_task(free_claim())
+        _cleanups.add(cleanup)
+        cleanup.add_done_callback(_cleanups.discard)
+        await asyncio.shield(cleanup)
         raise
     try:
         body = turn_in.model_copy(update={'thread_id': thread_id})
