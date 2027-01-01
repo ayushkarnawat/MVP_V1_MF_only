@@ -1,6 +1,6 @@
 # Staging deploy guide: Mira, 2 Jan 2027
 
-**Tag: `mira-rc1` (pushed). Its hash is in the prompt the manager was given, and in the tag's own message. Alembic head moves `0104` to `0111`:** new tables only, no existing column changes. **Two new `.env` names, nine new cron jobs, one cron job at a new time, three new containers that start only when told to.**
+**Tag: `mira-rc1` (pushed). Its hash is in the prompt the manager was given, and in the tag's own message. Alembic head moves `0104` to `0111`:** new tables, two new kinds of notice, and a few more allowed values in three existing tables (consents, content, Vault report kind); no existing column or row changes. **Two new `.env` names, nine new cron jobs, one cron job at a new time, three new containers that start only when told to.**
 **Staging must already run `lt-sips-rr-rc1` (`27b3e3a590613d159d40404aef8fcb563153f72b`, Alembic `0104`).** If not, do not start.
 
 **Run by the manager's Claude, start to finish.** Stop only at a STOP or a GATE. At the end write ONE report (see "Final report"). Everything needed is in the repo, except one folder the owner sends by USB or Drive.
@@ -11,7 +11,7 @@
 - **Two helper files decide how well she understands:** a small checker (made by us) and a language model (Gemma 4 E4B, free). Both run on our server, nothing leaves it. **Both stay off until an exam on the server is passed and the owner says yes.**
 - **Without them Mira is limited:** in our test the fixed rules alone answered about 2 of 10 exam questions, and asked back on the rest. Testers will see this. It is expected.
 - **Also in this release, for everyone:** monthly fund house files of November and December are read again after layout changes; expense ratios, benchmark names and manager lists are read more safely; the regulator pages are read on Fridays only; gold holdings and properties can be deleted through the API.
-- **Numbers on today's screens stay the same.**
+- **The app's own figures are worked out as before.** An expense ratio, a benchmark name or a manager may differ after a job has read a newer file.
 
 ## What must be true before customers see Mira
 The lawyer has not read the consent texts. So: testers only (owner, manager, people they choose), never the switch for everyone.
@@ -128,7 +128,7 @@ If anything from here to C6 has to stop: first `sudo crontab ~/crontab.paused`.
 sudo docker compose run --rm -T backend alembic upgrade head </dev/null
 sudo docker compose run --rm -T backend alembic current </dev/null
 ```
-Expect seven steps, `0104 -> 0105` up to `0110 -> 0111`, and `0111 (head)`. The running app ignores the new tables. If it fails: STOP and report.
+Expect seven steps, `0104 -> 0105` up to `0110 -> 0111`, and `0111 (head)`. The running app goes on working: it does not use the new tables and values. If it fails: STOP and report.
 
 **C6. Deploy. GATE.** Detached:
 ```bash
@@ -310,9 +310,9 @@ sudo docker compose logs --since 10h backend worker 2>&1 </dev/null | grep -c Tr
 **Almost always enough: untick every tester in Admin, Mira.** Nobody sees her then, and nothing else changes. Full way back:
 1. `sudo crontab ~/crontab.before-mira`
 2. `sudo docker compose --profile mira stop mira-llm mira-checker mira-voice </dev/null`
-3. Retire Mira's six consent texts first if testers said yes: the older code may not know these rows. Ask the owner's Claude before going on.
+3. **STOP if any tester has said yes to Mira:** the older code does not know the consent rows with the purpose `mira...` and may show an error for those accounts. Ask the owner's Claude for the exact step first. Nobody said yes yet: go on.
 4. Code: `cd /opt/unifolio-redesign && git checkout -B leapswitch-redesign before-mira`, then `cd deploy/leapswitch`, `sudo docker tag leapswitch-backend:before-mira leapswitch-backend:latest`, `sudo docker compose up -d --force-recreate backend worker </dev/null`, `sudo ./scripts/deploy-redesign.sh`, `sudo docker compose up -d --force-recreate caddy </dev/null`.
-5. **Leave the database at `0111`:** the older code ignores the new tables. `alembic downgrade 0104` deletes every Mira chat, memory and goal; only if the owner asks for it, with the new image, before step 4.
+5. **Leave the database at `0111`:** the older code does not use what is new in it. `alembic downgrade 0104` deletes every Mira chat, memory and goal; only if the owner asks for it, with the new image, before step 4.
 
 ## Final report (one message, in ONE code block)
 1. Part A: tag hash, the folder's check, migrations, **the five Mira Postgres files: passed, failed, skipped, and every error line**, the other Postgres tests, both full suites and the check scripts with the names of failures. 2. B1's state and B2's numbers. 3. Hash on the VM, Alembic head, health codes, containers, backup file name, C6's lines. 4. The cron diff, and the jobs run by hand. 5. D1's three lines; who published the consent texts and when. 6. E2 point by point, what the manager saw; E3's numbers. 7. F3's memory, the three exam outputs whole, F5's table; that both helpers are stopped again. 8. G1's output; whether G3 was done. 9. Part H, or "due" with the date. 10. Anything that differs from this guide, with the exact line. 11. Which gates were approved, by whom and when. Mask all e-mail addresses and phone numbers; no question of the exam, no session token.
