@@ -362,3 +362,16 @@ Built test-first, review gates run, all additive for old clients (a response wit
 - `second_you.py`: instalments are matched in order (`_by_slot`), and money one side did not pay in counts as its cash in hand. `briefing.py`: an unseen family clash keeps its place, and the market move behind it is told afterwards.
 - `nightly.py`: last part `suggestions_later` (`check_later`), once a month per suggestion, 200 a night.
 - No migration, no new route.
+
+## 2027-01-02: Mira, repairs after the review of the whole build and the security review (dormant while Mira is off)
+
+- **The conversation (7a):** `verify.py` refuses a number or an owner it cannot prove, apart from the approved fixed lines. `resolve.py` finds names across both scripts and asks when two fit; `ordinary_words.py` lists words that are no people. `turns.py` remembers the original question while it asks for person, fund or amount.
+- **Figures and suggestions (7b, 7b2):** `scope_money.py`, `growth.py` and `worth_a_look.py` read prices in a fixed number of queries. Briefings keep their text with a `stale` mark.
+- **Tasks and papers (7c, 7c2):** `jobs/store.py::job_lock` holds a Postgres advisory lock on its own connection (autocommit) for the whole task, so a running task is never taken twice. Private drafts and public summary are sealed apart. An abandoned report becomes failed, every other abandoned task goes back to ready. Weights, rates, one-time codes and promises are read whole or asked.
+- **Data, Admin and server (7d):** the model and the checker have releases of their own (`mira_release add`, one active each); a checker without an approved release does not answer. `mira_library` seeds the explainers.
+- **Change of the head of the family:** `services/mira/head_change.py`, called inside `complete_head_change` and `undo_head_change`. It withdraws the Mira permissions; the old chats are closed and are deleted when the new head agrees. `own_data_user` guards the lists that work without the permission.
+- **Gold and property tasks:** `jobs/asset_guard.py` asks the routes' two questions (switch, asset permission). `auth/session.py::asset_consent_given` is shared with `get_asset_user`, whose behaviour is unchanged.
+- **Vault on hold:** the skill `records.vault` and `promises.py` refuse while `withdrawal.on_hold` is true.
+- No new migration; 0107 and 0110 were changed in place, because no environment has them yet.
+- **Texts and exam:** `mira_library` also loads the six consent texts as drafts (kind `consent`); with `--publish-explainers-as <owner>` it publishes the explainers. Consents are approved by a person. `app/scripts/mira_exam.py` measures the reader on the server with files nobody approved yet, named by fingerprint, and prints totals only (`skill_prompt.py::sort_question`).
+- **Language model container:** fixed image version, `--ctx-size 8192`. `POST /mira/turns` streams with `no-transform`, so that Caddy does not collect the steps.

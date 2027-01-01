@@ -848,3 +848,7 @@ Seven worker runs (5 Codex, 2 Antigravity) on `batch/rr-int`, on top of `lt-sips
 ## 2026-12-29: AWS staging torn down to a parked state
 
 Owner approved. 17 resources destroyed (load balancer, NAT, bastion, ECS service, night schedules, staging-api record). RDS stopped with deletion protection and snapshot `staging-pre-teardown-2026-12-29`; nightly stop and restart email added. LeapSwitch staging checked healthy. Rebuild: `scripts/aws-rebuild.sh`, plan in `Docs/orchestration/2026-12-29-aws-deeper-teardown-plan.md` (dry-run passed, never applied).
+
+## 2027-01-02: Mira built, ready for staging (not deployed)
+
+All 54 packages merged between 29 December and 2 January by Claude, Codex and Antigravity; 7 migrations (0105 to 0111), all new tables. One Opus review of the whole build (74 points) and a security review (3 real findings), all repaired; the owner dropped the second Opus review. The checker was trained three times (exam alone: 72.2% answered, 92.1% of those right; the mark is 95%). It is handed over by USB or Drive because the repository is public. Staging guide and tag `mira-rc1` written on the owner's word. Mira, the checker and the language model are off.

@@ -78,6 +78,8 @@ The last active release ID is retained in `test_scores._previous_release_id`, so
 Models (`.gguf`) and checkers (`.onnx`) have separate active releases; other file endings are refused.
 Registration hashes files in pieces. Mira fingerprints its local model in a background thread at worker startup,
 and uses quick mode until it is ready. No setting or Dockerfile change is needed.
-Before enabling Mira, run `python -m app.scripts.mira_library` once from `backend/` to load the 40 approved
+On the server the locked exam is run with `python -m app.scripts.mira_exam --checker <sha256> --model <sha256> < exam.jsonl`; it prints totals only.
+
+Before enabling Mira, run `python -m app.scripts.mira_library` once from `backend/` to load the six consent texts as drafts and the 40 approved
 explainer drafts for Admin review. Repeating it preserves existing content, including admin edits. No cron is needed.
 The app image's explicit COPY sources exclude this folder.

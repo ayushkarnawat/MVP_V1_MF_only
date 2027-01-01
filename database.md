@@ -252,8 +252,8 @@ Up, down, up was run on Postgres for 0050, 0051 and 0052. The next free number i
 | 0104 | `reg_items` | What the regulators published (address, title, words, areas, dates, text, decision), one row for the known statement reader release, and eight `radar-date-*` rows in `admin_reminders`. |
 | 0105 | `mira_core` | Mira: chats, answers, receipts, feedback, daily use. Not on staging yet. |
 | 0106 | `mira_preferences` | Mira: language, pop-up, `saved_chats_days` (null: chats are not saved), `remember_facts`, `busy_until` (one question at a time); read explainers. |
-| 0107 | `mira_models` | Mira: releases of the model and the checker. |
+| 0107 | `mira_models` | Mira: releases of the model and the checker, one active per kind. Changed in place on 1 January 2027 (not on staging yet). |
 | 0108 | `mira_memory` | Mira: memories, watches, reminders, briefings, public events, goals, suggestions, investigations. |
 | 0109 | `mira_jobs` | Mira: pitches, promises, jobs and their steps. |
-| 0110 | `mira_outgoings` | Mira: outgoings, for the goals. |
+| 0110 | `mira_outgoings` | Mira: outgoings, for the goals. Changed in place on 1 January 2027 (not on staging yet). |
 | 0111 | `mira_notices` | Two kinds of notice: a watch that fired, a reminder the person set. |

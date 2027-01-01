@@ -1,6 +1,6 @@
-# Session state: 2026-12-29 (current-state snapshot)
+# Session state: 2027-01-02 (current-state snapshot)
 
-**Status:** Current. **Last verified against code:** 2026-12-26 (`leapswitch-redesign`; app code identical to tag `lt-sips-rr-rc1`, Alembic head **0104**).
+**Status:** Current. **Last verified against code:** 2027-01-02 (`leapswitch-redesign` = tag `mira-rc1`, Alembic head **0111**; staging still runs `lt-sips-rr-rc1`, **0104**).
 
 This file is overwritten each session. It says **where things stand now**, not how we got here. The permanent record is
 `log.md` (append-only), `decisions.md` (product and technical decisions), `backend.md` / `database.md` (backend and schema changes),
@@ -22,7 +22,11 @@ No production environment exists.
 
 **26 Dec 2026, Rule Radar:** all seven runs merged, two Opus reviews done and fixed (details in `Docs/orchestration/delegation-log.md`). Open: whether the seven regulator pages open from the VM, now step B6 of the guide and no reason to wait (a page that refuses is skipped, and later switched off in `services/reg_watch/sources.py`); by hand on 1 January look at the fund size job in Admin, Jobs; on 4 January add AMFI's large, mid and small cap list (small code change).
 
-**29 Dec 2026, Mira AI:** building has started (`Docs/superpowers/plans/2026-12-29-mira-master-plan.md`). T1 is done: rules, look check (`mira-reference/gallery-check.sh`), lanes `lanes/unifolio-mira-a` and `ag-mira-1`, packets `mira-packets/1a.md` and `1f.md`. T2 is approved by the owner. Hindi typed in English letters is answered in Hindi script: `m4`, `j4`, `n5` get new reply texts when 1f is merged. The manager is the exam's second reader. T3 is written: sentences, consent, 40 explainers (`backend/app/services/mira/library_drafts.py`), `mira-lawyer-pack.md`; all approved by the owner on 29 Dec, Hindi too. Merged: 1f (the panel and nine screens), A1 (21 tables), and the wave 2 screens 2f, 2g, 2h (pop-up, 1,000 lives, wide sheets). Merged too: A2 and A3 (status, consent, receipts, the first three skills). All front-end packets (F1 to F12) are merged, on the phone too. Merged: 2a and 2b (skills, understanding), corrections `2a2` and `2b2` go out next. Codex: 2d and 2e running, 2c2 handed to the owner; three at a time. The exam is locked (version 1, answers accepted on the owner's word). State and leftovers: the execution handoff, "Where wave 1 stands".
+**2 Jan 2027, Mira AI: built, not deployed.** All 54 packages are merged, switched off by the flag `mira`. Done: one Opus review of the whole build with its repairs, the security review with its repairs, the complete back-end and front-end runs. **Next: the manager's Claude deploys tag `mira-rc1` with `Docs/orchestration/2027-01-02-staging-deploy-guide-mira.md`** (0104 to 0111, nine cron jobs, three containers that stay stopped). Then testers only.
+- **The checker and the language model stay off** until the exam on the server (guide, Part F) meets the marks and the owner says yes. Until then Mira asks back on most free questions: the fixed rules alone answered 197 of 1,000 exam questions, 65.5% of them right.
+- **Never run yet:** the Postgres-only tests of Mira (guide, A4), anything against the real language model with the app around it, voice, the app on staging.
+- **Open for others:** the lawyer's answers (`mira-lawyer-pack.md`; no customers before that), the owner sends the folder `C:\Users\Dell\mira-data\checker` to the manager.
+- State in detail: `Docs/orchestration/2026-12-29-mira-execution-handoff.md`.
 
 ## 2. What is built (modules)
 
