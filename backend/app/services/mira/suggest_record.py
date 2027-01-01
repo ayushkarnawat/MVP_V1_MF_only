@@ -16,6 +16,7 @@ from app.models.journal import JournalNote, JournalNoteLink
 from app.models.mira import MiraGoalProfile, MiraSuggestion
 from app.models.reference import ExploreFundMetrics, NavHistory, Scheme
 from app.models.user import HouseholdMember, User
+from app.services.admin.degraded import record_degraded
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.explore.category_groups import group_for
 from app.services.fund_classification import (
@@ -421,6 +422,12 @@ def check_later(db: Session, now: datetime) -> int:
     if not schemes:
         return 0
 
+    from app.services.mira.growth import growth_twins
+    twins = growth_twins(db, schemes.values())
+    targets = {sid: twin for sid, twin in twins.items() if twin is not None}
+    if len(targets) != len(schemes):
+        record_degraded('mira', 'comparison_unavailable', 'suggest_record', 'Comparable Growth plan unavailable')
+
     # Pre-load active growth schemes once to find category peers without repeating per-row queries.
     closed_ids = set(
         db.scalars(
@@ -441,12 +448,12 @@ def check_later(db: Session, now: datetime) -> int:
     # Cache NAVs per (category, plan_type, date) and for target schemes on `today` / `start`.
     end_navs_by_cat: dict[tuple[str, object], dict[UUID, Decimal]] = {}
     start_navs_by_cat_day: dict[tuple[str, object, date], dict[UUID, Decimal]] = {}
-    target_end_navs = _latest_navs_in_window(db, set(schemes.keys()), today)
+    target_end_navs = _latest_navs_in_window(db, {s.id for s in targets.values()}, today)
     target_start_navs_by_day: dict[date, dict[UUID, Decimal]] = {}
 
     updated, stamped = 0, False
     for row in batch:
-        scheme = schemes.get(row.scheme_id)
+        scheme = targets.get(row.scheme_id)
         if scheme is None:
             continue
         start = day_ist(row.created_at.replace(tzinfo=timezone.utc) if row.created_at.tzinfo is None else row.created_at)
@@ -472,9 +479,9 @@ def check_later(db: Session, now: datetime) -> int:
 
         if start not in target_start_navs_by_day:
             same_day_targets = {
-                schemes[r.scheme_id].id
+                targets[r.scheme_id].id
                 for r in batch
-                if r.scheme_id in schemes and day_ist(r.created_at.replace(tzinfo=timezone.utc)
+                if r.scheme_id in targets and day_ist(r.created_at.replace(tzinfo=timezone.utc)
                     if r.created_at.tzinfo is None else r.created_at) == start
             }
             target_start_navs_by_day[start] = _latest_navs_in_window(db, same_day_targets, start)

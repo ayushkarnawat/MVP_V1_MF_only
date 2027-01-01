@@ -225,7 +225,7 @@ def test_stale(away):
     row = saved(away)
     ctx.db.execute(delete(Transaction)); ctx.db.flush()
     assert module.current(ctx.db, ctx.user, NOW) is None
-    assert row.text_encrypted is None
+    assert row.text_encrypted is not None and row.facts_json.get('stale') is True
     assert not module.clash_waits(ctx.db, ctx.user, row.facts_json)
 
 
@@ -235,7 +235,7 @@ def test_stale_before_next_job(away):
     tx = ctx.db.scalar(select(Transaction).limit(1))
     tx.amount += D('1'); ctx.db.flush()
     module.make_briefing(ctx.db, ctx.user, NOW-timedelta(days=2), NOW)
-    assert row.text_encrypted is None
+    assert row.text_encrypted is not None and row.facts_json.get('stale') is True
 
 
 def test_holdings_change_between_make_and_save(away):
@@ -477,6 +477,14 @@ def test_worth_query_count_5_and_40(money_family, monkeypatch):
         try: call()
         finally: event.remove(ctx.db.bind, 'before_cursor_execute', capture)
         return len(statements)
+    from app.services.mira import scope_money as money_module
+    from app.services.mira.money_map import build_map
+    ready_maps = {mid: build_map(ctx.db, ctx.user, mid, ctx.today) for mid in ctx.member_ids}
+    monkeypatch.setattr(money_module, 'build_map', lambda db, user, mid, on: ready_maps[mid])
+    def ready_holdings(*args):
+        return [NS(scheme_id=str(sid), current_value='1000', nav_unavailable=False)
+                for sid in ctx.db.scalars(select(Scheme.id).join(Folio, Folio.scheme_id == Scheme.id))]
+    monkeypatch.setattr(module, 'stored_holdings', ready_holdings)
     add_funds(2,5)
     q5 = count(lambda: module.worth_a_look(ctx))
     s5 = count(lambda: scope_money(ctx, pack_scope(ctx, MemberIn())))
