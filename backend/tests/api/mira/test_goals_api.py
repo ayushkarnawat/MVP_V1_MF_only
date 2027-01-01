@@ -66,3 +66,16 @@ def test_post_read_goal_returns_draft(client_with_user):
     assert body['kind'] == 'car'
     assert body['amount_today'] == '800000'
     assert body['target_date'] == '2029-12-31'
+
+
+def test_repeated_new_goal_put_keeps_one_goal_and_id(client_with_user, db_session):
+    user, client = client_with_user
+    body = [dict(id='new-car', kind='car', name='Invented Car', amount_today='100000',
+                 target_date='2028-01-01', movable=True, on=True)]
+    first = client.put('/mira/goals', json=body)
+    second = client.put('/mira/goals', json=body)
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()
+    rows = list(db_session.scalars(select(MiraGoalProfile).where(
+        MiraGoalProfile.user_id == user.id, MiraGoalProfile.goal == 'car')))
+    assert len(rows) == 1

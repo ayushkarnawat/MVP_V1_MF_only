@@ -1,6 +1,7 @@
 """Stored, consented briefings. Reading never calculates an answer or fetches news."""
 import asyncio
 import json
+from hashlib import sha256
 from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
@@ -12,6 +13,7 @@ from sqlalchemy import func, or_, select, update
 
 from app.models.enums import Relationship
 from app.models.folio import Folio
+from app.models.imports import Import
 from app.models.mira import MiraBriefing, MiraGoalProfile, MiraInvestigation, MiraPreference
 from app.models.transaction import Transaction
 from app.models.reference import NavHistory
@@ -74,6 +76,34 @@ def _value(fund, on):
 
 def _units(points, on):
     return next((u for d, u in reversed(points) if d <= on), ZERO)
+
+
+def holdings_mark(db, user, ids):
+    """Counts and newest import, plus a digest so in-place corrections are visible too."""
+    marks = {str(mid): {'count': 0, 'newest': None, 'digest': sha256()} for mid in ids}
+    rows = db.execute(select(Folio.household_member_id, Transaction, Import.uploaded_at)
+        .join(Transaction, Transaction.folio_id == Folio.id).join(Import, Import.id == Transaction.import_id)
+        .where(Folio.household_member_id.in_(ids), Folio.household_member_id.in_(
+            select(HouseholdMember.id).where(HouseholdMember.user_id == user.id)))
+        .order_by(Transaction.date, Transaction.id)).all()
+    for mid, tx, uploaded in rows:
+        mark = marks[str(mid)]
+        mark['count'] += 1
+        newest = utc(uploaded).isoformat()
+        mark['newest'] = max(mark['newest'] or '', newest)
+        values = (getattr(tx, column.name) for column in Transaction.__table__.columns)
+        mark['digest'].update(repr(tuple(format(value.normalize(), 'f') if isinstance(value, Decimal)
+            else str(value) for value in values)).encode())
+    return {mid: {**mark, 'digest': mark['digest'].hexdigest()} for mid, mark in marks.items()}
+
+
+def _drop_stale(db, user):
+    for row in db.scalars(select(MiraBriefing).where(MiraBriefing.user_id == user.id,
+            MiraBriefing.text_encrypted.is_not(None))):
+        ids = [UUID(mid) for mid in row.facts_json.get('member_ids', [])]
+        if row.facts_json.get('holdings_mark') != holdings_mark(db, user, ids):
+            row.text_encrypted = None
+    db.flush()
 
 
 def _known_prices(db, ids, on):
@@ -166,9 +196,19 @@ def _pending_briefing(db, user, since, until, ids, maps, inputs):
 
 
 def make_briefing(db, user, since, until, *, include_clashes=True) -> BriefingFacts | None:
+    mark = holdings_mark(db, user, [p.id for p in visible_members(db, user)])
+    value = _make_briefing(db, user, since, until, include_clashes=include_clashes)
+    if value is None:
+        return None
+    ids = value.facts.get('member_ids', [])
+    return replace(value, facts={**value.facts, 'holdings_mark': {mid: mark[mid] for mid in ids if mid in mark}})
+
+
+def _make_briefing(db, user, since, until, *, include_clashes=True) -> BriefingFacts | None:
     status = load_status(db, user)
     if not status.enabled or not status.consent['mira'] or not status.popup:
         return None
+    _drop_stale(db, user)
     since, until = max(utc(since), utc(until) - timedelta(days=30)), utc(until)
     if since >= until:
         return None
@@ -280,7 +320,8 @@ def make_briefing(db, user, since, until, *, include_clashes=True) -> BriefingFa
         subject=subject.model_dump(mode='json'), sector=sector,
         figures=dict(change=str(change), total_change=str(wealth.change_amount), affected=str(amount), share_pct=str(share)),
         nav_as_of=wealth.end.isoformat(), news_as_of=until.isoformat(),
-        price_dates={str(f.scheme_id): max(d for d, _ in f.navs if d <= wealth.end).isoformat() for f in inputs.funds},
+        price_dates={str(f.scheme_id): max(d for d, _ in f.navs if d <= wealth.end).isoformat()
+                     for f in inputs.funds if f.navs and any(d <= wealth.end for d, _ in f.navs)},
         pending=event_after_move(event, wealth.end), event_at=utc(event.starts_at).isoformat())
     sentences = {}
     for lang in ('en', 'hi'):
@@ -298,10 +339,15 @@ def save_briefing(db, user, value):
     if value is None:
         return None
     db.scalar(select(MiraPreference).where(MiraPreference.user_id == user.id).with_for_update())
+    mark = holdings_mark(db, user, [UUID(mid) for mid in value.facts.get('member_ids', [])])
+    if 'holdings_mark' in value.facts and value.facts['holdings_mark'] != mark:
+        _drop_stale(db, user)
+        return None
     if not _can_save(db, user, value.facts):
         return None
     payload = {**value.sentences, **({'clash_blocks': value.blocks} if value.blocks else {})}
-    row = MiraBriefing(user_id=user.id, since=value.since, until=value.until, facts_json=value.facts,
+    facts = {**value.facts, 'holdings_mark': mark}
+    row = MiraBriefing(user_id=user.id, since=value.since, until=value.until, facts_json=facts,
         text_encrypted=encrypt_bytes(json.dumps(payload, ensure_ascii=False).encode()))
     db.add(row)
     db.flush()
@@ -341,6 +387,7 @@ def current(db, user, now) -> Briefing | None:
     if pref is None:
         # Preferences are normally made by consent. Nothing unconsented is inserted here.
         return None
+    _drop_stale(db, user)
     previous = utc(pref.last_seen_at) if pref.last_seen_at else now-timedelta(days=30)
     visit = db.execute(update(MiraPreference).where(MiraPreference.user_id == user.id,
         or_(MiraPreference.last_seen_at.is_(None), MiraPreference.last_seen_at <= now-timedelta(hours=4)))

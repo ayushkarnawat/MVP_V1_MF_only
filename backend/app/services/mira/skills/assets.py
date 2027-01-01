@@ -1,5 +1,6 @@
 """Asset figures use the services behind their pages."""
 import calendar
+import asyncio
 from datetime import date
 from decimal import Decimal
 
@@ -13,6 +14,7 @@ from app.services.assets.owners import selected_share
 from app.services.gold.cost_basis import visibility
 from app.services.gold.holdings_reader import load_holdings, selected_assets
 from app.services.gold.valuation import view
+from app.services.home.allocation import load_allocation
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day
 from app.services.mira.registry import skill
@@ -121,21 +123,19 @@ def debt(ctx, q):
     holdings = stored_holdings(ctx, scope)
     if not holdings:
         return _empty(ctx, 'debt')
-    debt_holdings = [h for h in holdings if h.asset_class == 'Debt']
-    if not debt_holdings:
-        return SkillResult((), {}, (line(ctx, TEXTS, 'assets.debt.none', who=scope.member_name), *missing_lines(ctx, scope)),
-                           'assets.debt', {}, None)
+    page = asyncio.run(load_allocation(ctx.db, ctx.user.id,
+        scope='member' if scope.member_id else 'aggregate', household_member_ids=scope.member_ids,
+        members=[], on=ctx.today))
+    debt_row = next(row for row in page.classes if row.key == 'debt')
     notes = [line(ctx, TEXTS, 'assets.debt.partly', item=h.scheme_name) for h in holdings if h.nav_unavailable]
-    priced_debt = [h for h in debt_holdings if not h.nav_unavailable]
     missing_notes = tuple(dict.fromkeys([*notes, *missing_lines(ctx, scope)]))
-    if not priced_debt:
+    if not any(not h.nav_unavailable for h in holdings):
         return SkillResult((), {}, missing_notes, 'assets.debt', {}, None)
-    valued = [h for h in holdings if not h.nav_unavailable]
-    total_value = sum((Decimal(h.current_value) for h in valued), Decimal('0'))
-    debt_value = sum((Decimal(h.current_value) for h in priced_debt), Decimal('0'))
-    share = (debt_value / total_value * 100).quantize(Decimal('0.01')) if total_value else Decimal('0.00')
-    return SkillResult((Figure('total', debt_value, 'inr', scope.member_name, None, None),
-                        Figure('share', share, 'pct', scope.member_name, None, None)),
+    if not debt_row.value:
+        return SkillResult((), {}, (line(ctx, TEXTS, 'assets.debt.none', who=scope.member_name), *missing_notes),
+                           'assets.debt', {}, None)
+    return SkillResult((Figure('total', debt_row.value, 'inr', scope.member_name, None, page.mix_as_of),
+                        Figure('share', debt_row.percentage, 'pct', scope.member_name, None, page.mix_as_of)),
                        {}, missing_notes, 'assets.debt', {}, None)
 
 

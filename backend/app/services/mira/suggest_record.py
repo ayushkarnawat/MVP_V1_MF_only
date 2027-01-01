@@ -207,7 +207,9 @@ def record_suggestion(
     ref_dt = created_at if created_at is not None else datetime.now(timezone.utc)
     if ref_dt.tzinfo is None:
         ref_dt = ref_dt.replace(tzinfo=timezone.utc)
-    day_start = datetime(ref_dt.year, ref_dt.month, ref_dt.day, tzinfo=timezone.utc)
+    from app.services.mira.dates import IST, day_ist
+    local_day = day_ist(ref_dt)
+    day_start = datetime(local_day.year, local_day.month, local_day.day, tzinfo=IST).astimezone(timezone.utc)
     day_end = day_start + timedelta(days=1)
 
     ser_reasons = _serialize_reasons(reasons)
@@ -381,7 +383,8 @@ def check_later(db: Session, now: datetime) -> int:
     if now.tzinfo is None:
         now = now.replace(tzinfo=timezone.utc)
     cutoff = now - timedelta(days=30)
-    today = now.date()
+    from app.services.mira.dates import day_ist
+    today = day_ist(now)
     rows = db.scalars(
         select(MiraSuggestion).where(
             MiraSuggestion.created_at <= cutoff,
@@ -446,7 +449,7 @@ def check_later(db: Session, now: datetime) -> int:
         scheme = schemes.get(row.scheme_id)
         if scheme is None:
             continue
-        start = row.created_at.date()
+        start = day_ist(row.created_at.replace(tzinfo=timezone.utc) if row.created_at.tzinfo is None else row.created_at)
         cat = canonical_category(scheme.sebi_category)
         cat_key = (cat, scheme.plan_type)
 
@@ -471,7 +474,8 @@ def check_later(db: Session, now: datetime) -> int:
             same_day_targets = {
                 schemes[r.scheme_id].id
                 for r in batch
-                if r.scheme_id in schemes and r.created_at.date() == start
+                if r.scheme_id in schemes and day_ist(r.created_at.replace(tzinfo=timezone.utc)
+                    if r.created_at.tzinfo is None else r.created_at) == start
             }
             target_start_navs_by_day[start] = _latest_navs_in_window(db, same_day_targets, start)
 

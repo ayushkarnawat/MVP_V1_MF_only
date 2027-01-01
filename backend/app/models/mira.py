@@ -261,6 +261,7 @@ class MiraJobStep(Identified, Base):
 
 class MiraOutgoing(Identified, Owned, MemberScoped, Base):
     __tablename__ = "mira_outgoings"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, server_default=text('CURRENT_TIMESTAMP'))
     label: Mapped[str] = mapped_column(String)
     amount_encrypted: Mapped[str] = mapped_column(Text)
     frequency: Mapped[str] = mapped_column(String)

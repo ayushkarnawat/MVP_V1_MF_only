@@ -11,6 +11,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.create_table("mira_outgoings",
+        sa.Column('created_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column('label', sa.String(), nullable=False),
         sa.Column('amount_encrypted', sa.Text(), nullable=False),
         sa.Column('frequency', sa.String(), nullable=False),
