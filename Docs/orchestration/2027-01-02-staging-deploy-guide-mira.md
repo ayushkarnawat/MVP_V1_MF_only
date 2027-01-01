@@ -65,7 +65,7 @@ diff <(grep -E '^(FAILED|ERROR)' ~/pg.old.txt | cut -d' ' -f1-2 | sort) <(grep -
 ```
   A line that starts with `>` is new: STOP and send it. The same failures in both runs are not from this release: list them and go on.
 
-**A5. The full suites, in the background while you go on with Part B.** Back end, from `../mira-rc1/backend`, **between 06:00 and 23:30 IST** (about 30 older Vault tests fail at night, when the Indian date and the UTC date differ):
+**A5. The full suites, in the background while you go on with Part B.** Back end, from `../mira-rc1/backend`, **between 06:00 and 23:30 IST** (about 40 older tests, mostly of the Vault, fail at night, when the Indian date and the UTC date differ):
 ```bash
 python -m pytest tests -q -p no:cacheprovider 2>&1 | tee ~/be.txt | tail -15
 python -m pytest tests/mira_checks/check_*.py -q -p no:cacheprovider 2>&1 | tail -15
