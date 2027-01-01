@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import math
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -13,6 +14,9 @@ MIN_CONFIDENCE = 0.85
 _DEVANAGARI_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 _PAN_WORD_RE = re.compile(r'\b[A-Z]{5}\d{4}[A-Z]\b', re.IGNORECASE)
 _PAN_ATTACHED_RE = re.compile(r'[A-Z]{5}\d{4}[A-Z]')
+_PAN_SPACED_RE = re.compile(r'(?<![A-Za-z0-9])(?:[A-Z] ?){5}(?:\d ?){4}[A-Z](?![A-Za-z0-9])')
+_CODE_HINT_RE = re.compile(r'\b(?:otp|code|verify|verification)\b|ओटीपी|कोड', re.I)
+_SPACED_CODE_RE = re.compile(r'(?<!\d)\d(?: ?\d){3,7}(?!\d)')
 _CARD_GROUPS_RE = re.compile(r'(?<!\d)\d{4}(?:[ -]\d{4}){3}(?!\d)')
 _AMEX_RE = re.compile(r'(?<!\d)3[47]\d{2}[ -]\d{6}[ -]\d{5}(?!\d)')
 _LONG_DIGITS_RE = re.compile(r'(?<!\d)\d{13,19}(?!\d)')
@@ -91,7 +95,8 @@ def _follows_account_word(before: str, prev_has_keyword: bool) -> bool:
 
 
 def _mask_single_line(line: str, prev_line: str | None = None) -> str:
-    out = _PAN_WORD_RE.sub('••••••••••', line)
+    out = _PAN_SPACED_RE.sub('••••••••••', line)
+    out = _PAN_WORD_RE.sub('••••••••••', out)
     out = _PAN_ATTACHED_RE.sub('••••••••••', out)
     out = _CARD_GROUPS_RE.sub('•••• •••• ••••', out)
     out = _AMEX_RE.sub('•••• •••• ••••', out)
@@ -119,6 +124,8 @@ def _mask_single_line(line: str, prev_line: str | None = None) -> str:
         first = _PHONE_WORD_RE.search(out)
         start = first.end() if first else 0
         out = out[:start] + _MOBILE_GROUPS_RE.sub('••••••••••', out[start:])
+    if _CODE_HINT_RE.search(line) or (prev_line and _CODE_HINT_RE.search(prev_line)):
+        out = _SPACED_CODE_RE.sub('••••', out)
     return out
 
 
@@ -170,6 +177,28 @@ def _coerce_line(raw: Mapping, prev_text: str | None) -> OcrBoxLine | None:
         w = float(raw.get('w', 0.0))
         h = float(raw.get('h', 20.0))
     return OcrBoxLine(text=masked, x=x, y=y, w=w, h=h, sure=sure)
+
+
+def validate_picture_line(raw: Mapping, language='en') -> int:
+    from app.services.mira.errors import MiraError
+    try:
+        if not isinstance(raw, Mapping):
+            raise ValueError()
+        pic = raw.get('picture')
+        index = int(pic) if pic is not None else 0
+        if index < 0 or (pic is not None and str(index) != str(pic)):
+            raise ValueError()
+        box = raw.get('box')
+        if box is not None and (not isinstance(box, (list, tuple)) or len(box) != 4):
+            raise ValueError()
+        coerced = _coerce_line(raw, None)
+        if coerced and not all(math.isfinite(v) for v in (coerced.x, coerced.y, coerced.w, coerced.h)):
+            raise ValueError()
+        if raw.get('confidence') is not None and not math.isfinite(float(raw['confidence'])):
+            raise ValueError()
+        return index
+    except (ValueError, TypeError, OverflowError, IndexError, KeyError):
+        raise MiraError('bad_file', language) from None
 
 
 def _parse_amount(text: str) -> tuple[Decimal | None, bool, bool]:
@@ -382,8 +411,7 @@ def rows_to_table(lines: Sequence[Mapping]) -> Table:
     """Group OCR lines by picture and coordinates into a holdings table, merging wrapped fund names."""
     by_picture: dict[int, list[Mapping]] = {}
     for raw in lines:
-        pic = raw.get('picture', 0)
-        pic_idx = int(pic) if pic is not None else 0
+        pic_idx = validate_picture_line(raw)
         by_picture.setdefault(pic_idx, []).append(raw)
 
     table_rows: list[dict] = []

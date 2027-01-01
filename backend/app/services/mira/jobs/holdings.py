@@ -12,6 +12,7 @@ from app.models.journal import JournalNote
 from app.services.import_.preview_store import serialize
 from app.services.journal.notes import create_note, soft_delete
 from app.services.mira.errors import MiraError
+from app.services.mira.numbers import field_number
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
 from app.services.mira.picture_rows import normalize_indian_digits, rows_to_table
 from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Row, RowsBlock, SentenceBlock, SheetAction
@@ -75,15 +76,11 @@ class Holdings:
             if idx < 0 or idx >= len(rows) or col not in ('fund', 'units', 'value'):
                 raise MiraError('not_found', ctx.language)
             if col in ('units', 'value') and value is not None:
-                cleaned = normalize_indian_digits(str(value)).replace('₹', '').replace(',', '').strip()
-                try:
-                    dec = Decimal(cleaned)
-                except InvalidOperation:
-                    raise MiraError('bad_file', ctx.language) from None
-                rows[idx][col] = str(dec.quantize(Decimal('0.01'))) if col == 'value' else str(dec)
+                parsed = field_number(value)
+                rows[idx][col] = parsed or value
             else:
                 rows[idx][col] = value
-            rows[idx][f'unsure_{col}'] = False
+            rows[idx][f'unsure_{col}'] = col in ('units', 'value') and (value is None or parsed is None)
             rows[idx]['unsure'] = bool(
                 rows[idx].get('unsure_fund') or rows[idx].get('unsure_units') or rows[idx].get('unsure_value')
             )

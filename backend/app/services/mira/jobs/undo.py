@@ -68,6 +68,13 @@ def restore_asset(db, snapshot):
 
 
 def already_removed(ctx, step):
+    from app.models.journal import JournalNote
+    from app.models.contacts import Contact
+    from app.models.user import HouseholdMember
+    model = {'journal_note': JournalNote, 'contact': Contact, 'member': HouseholdMember}.get(step.target_kind)
+    if model is not None:
+        row = ctx.db.scalar(select(model).where(model.id == UUID(step.target_id), model.user_id == ctx.user.id))
+        return row is None or getattr(row, 'deleted_at', None) is not None
     if step.target_kind in ('gold', 'property'):
         return ctx.db.get(Asset, UUID(step.target_id)) is None
     if step.target_kind == 'import':

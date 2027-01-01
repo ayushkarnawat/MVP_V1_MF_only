@@ -127,6 +127,8 @@ class MemberRecipe:
         )
         if member is None:
             return None
+        if member.name != (step.before or {}).get('name'):
+            return member.name
         if (rem := ctx.db.scalar(select(UserReminder).where(UserReminder.member_id == member_id).limit(1))):
             return rem.title
         if (goal := ctx.db.scalar(select(MiraGoalProfile).where(

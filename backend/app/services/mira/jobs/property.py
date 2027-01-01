@@ -24,6 +24,7 @@ from app.services.mira.jobs.say import (
     validate_member,
 )
 from app.services.mira.money_text import day
+from app.services.mira.numbers import field_number
 from app.services.mira.schemas import Field, Need, Option, Row
 
 _PIN_RE = re.compile(r'^[1-9][0-9]{5}$')
@@ -93,7 +94,8 @@ class PropertyRecipe:
                 if key == 'purchase_month':
                     updated['date_unsure'] = False
                 if key == 'purchase_price':
-                    updated['amount_unsure'] = False
+                    parsed = field_number(value)
+                    updated[key], updated['amount_unsure'] = parsed or value, parsed is None
             else:
                 raise MiraError('not_found', ctx.language)
         return updated

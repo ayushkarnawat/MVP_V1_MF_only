@@ -4,10 +4,10 @@ from uuid import UUID
 from time import sleep
 
 from fastapi import HTTPException
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import select, update
 
 from app.models.mira import MiraJob, MiraJobStep, MiraPreference
-from app.models.user import HouseholdMember
+from app.models.user import HouseholdMember, User
 from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.mira.errors import MiraError
@@ -16,6 +16,7 @@ from app.services.mira.jobs.undo import dependent, snapshot_asset, already_remov
 from app.services.mira.schemas import Job, Need, SentenceBlock
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.doing import TEXTS
+from app.services.stored_objects.store import cleanup_on_failure
 
 
 def context(db, user):
@@ -41,13 +42,13 @@ def _save(row, source, preview):
     if preview.draft.get('member_id'):
         members.add(preview.draft['member_id'])
     row.member_id = UUID(next(iter(members))) if len(members) == 1 else None
-    row.preview_encrypted = store.seal({'source': source, 'preview': value, 'members': sorted(members)})
+    row.preview_encrypted = store.seal_preview({'source': source, 'preview': value, 'members': sorted(members)})
     row.preview_hash = preview.fingerprint
     row.status = 'needs' if preview.needs else 'ready'
 
 
 def _output(ctx, row):
-    payload = store.unseal(row.preview_encrypted) if row.preview_encrypted else {}
+    payload = store.summary(row.preview_encrypted) if row.preview_encrypted else {}
     preview = payload.get('preview', {})
     status = 'ready' if row.status == 'running' else row.status
     return Job(id=str(row.id), kind=row.kind, status=status,
@@ -65,12 +66,7 @@ def _utc(value):
 def _expire(ctx, row):
     now = datetime.now(timezone.utc)
     until = row.expires_at
-    # A lease prevents another tab from treating an active import's own commit as a crash.
-    if row.status == 'running' and row.confirmed_at and _utc(row.confirmed_at) < now - timedelta(minutes=5):
-        if ctx.db.scalar(select(MiraJobStep.id).where(MiraJobStep.job_id == row.id).limit(1)) is None:
-            row.status = 'ready'
-            record_degraded('mira', 'job_recovered', 'jobs', 'Unfinished job claim recovered')
-            ctx.db.commit()
+    # Elapsed time cannot prove a running import is dead. Only its owner releases the claim.
     if (until is not None and _utc(until) <= now
             and row.status in ('reading', 'needs', 'ready')):
         row.status, row.preview_encrypted, row.source = 'expired', None, None
@@ -81,7 +77,7 @@ def _load(db, user, job_id, *, lock=False):
     ctx, row = context(db, user), store.owned(db, user, job_id, lock=lock)
     _member(ctx, row.member_id)
     if row.preview_encrypted:
-        for member_id in store.unseal(row.preview_encrypted).get('members', []):
+        for member_id in store.summary(row.preview_encrypted).get('members', []):
             _member(ctx, member_id)
     _expire(ctx, row)
     return ctx, row
@@ -106,14 +102,9 @@ def list_jobs(db, user) -> list[Job]:
 
 def expire_waiting(db, *, now=None) -> int:
     now = _utc(now or datetime.now(timezone.utc))
-    steps = select(MiraJobStep.id).where(MiraJobStep.job_id == MiraJob.id).exists()
-    rows = list(db.scalars(select(MiraJob).where(MiraJob.expires_at <= now, or_(
-        MiraJob.status.in_(('reading', 'needs', 'ready')),
-        and_(MiraJob.status == 'running', MiraJob.confirmed_at <= now - timedelta(minutes=5), ~steps),
-    )).with_for_update(skip_locked=True)))
+    rows = list(db.scalars(select(MiraJob).where(MiraJob.expires_at <= now,
+        MiraJob.status.in_(('reading', 'needs', 'ready'))).with_for_update(skip_locked=True)))
     for row in rows:
-        if row.status == 'running':
-            record_degraded('mira', 'job_recovered', 'jobs', 'Expired unfinished job removed')
         row.status, row.preview_encrypted, row.source = 'expired', None, None
     db.commit()
     return len(rows)
@@ -121,6 +112,16 @@ def expire_waiting(db, *, now=None) -> int:
 
 def start(db, user, source: recipe.Source) -> Job:
     ctx = context(db, user)
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    now = datetime.now(timezone.utc)
+    waiting = list(db.scalars(select(MiraJob).where(MiraJob.user_id == user.id,
+        MiraJob.status.in_(('reading', 'needs', 'ready', 'running')))))
+    for row in waiting:
+        if row.status != 'running' and row.expires_at and _utc(row.expires_at) <= now:
+            row.status, row.preview_encrypted, row.source = 'expired', None, None
+    if sum(row.status != 'expired' for row in waiting) >= 5:
+        db.rollback()
+        raise MiraError('busy', ctx.language)
     handler = recipe.for_kind(source.kind)
     draft = handler.read(ctx, source)
     _member(ctx, draft.get('member_id'))
@@ -193,7 +194,7 @@ def _after(callbacks):
 
 def confirm(db, user, job_id, *, tasks=None) -> Job:
     ctx, row = _load(db, user, job_id)
-    for _ in range(200):          # ten seconds for the other tab; a crashed one is freed after five minutes
+    for _ in range(200):          # ten seconds for the other tab; elapsed time never releases a live claim
         if row.status != 'running':
             break
         db.rollback()
@@ -245,15 +246,16 @@ def confirm(db, user, job_id, *, tasks=None) -> Job:
         state['preview']['draft'] = {}
         state['preview']['needs'] = None
         state['toast'] = ctx.toast or line(ctx, TEXTS, 'job.done')
-        current.preview_encrypted = store.seal(state)
+        current.preview_encrypted = store.seal_preview(state)
         current.source, current.status = None, 'done'
         transaction.flush()
 
     ctx.finish = finish
     try:
-        steps = handler.do(ctx, preview)
-        finish(db, steps)
-        db.commit()
+        with cleanup_on_failure():
+            steps = handler.do(ctx, preview)
+            finish(db, steps)
+            db.commit()
     except BaseException as error:
         db.rollback()
         _after(ctx.after_rollback)
@@ -297,7 +299,7 @@ def undo_job(db, user, job_id, *, tasks=None) -> Job:
         if later:
             state = store.unseal(row.preview_encrypted)
             state['toast'] = line(ctx, TEXTS, 'job.undo_blocked', later=later)
-            row.preview_encrypted = store.seal(state)
+            row.preview_encrypted = store.seal_preview(state)
             db.commit()
             return _output(ctx, row)
 
@@ -309,7 +311,7 @@ def undo_job(db, user, job_id, *, tasks=None) -> Job:
         # A person this undo took away again must not hide the job that says so.
         state['members'] = [key for key in state.get('members', []) if transaction.scalar(
             select(HouseholdMember.id).where(HouseholdMember.id == UUID(key)))]   # asked fresh: a child session deleted
-        current.preview_encrypted = store.seal(state)
+        current.preview_encrypted = store.seal_preview(state)
         for step in steps:
             step.undone_at = datetime.now(timezone.utc)
         transaction.flush()

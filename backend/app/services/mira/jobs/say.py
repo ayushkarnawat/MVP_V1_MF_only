@@ -23,6 +23,8 @@ from app.services.mira.dates import MONTHS
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft
 from app.services.mira.resolve import find_funds, read_amounts, read_periods
+from app.services.mira.numbers import words_to_digits
+from app.services.mira.picture_rows import mask_sensitive_digits
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.doing import TEXTS
 
@@ -290,10 +292,17 @@ def _mentioned(text: str, name: str) -> bool:
 
 def _extract_purity_and_strip(text: str) -> tuple[str | None, bool, str]:
     cleaned = text.translate(_HINDI_DIGITS)
-    m = re.search(r'(?<!\w)(24|22|18|14)\s*(?:k|kt|carat|कैरेट)(?!\w)', cleaned, re.I)
-    if m:
-        cleaned = cleaned[:m.start()] + ' ' + cleaned[m.end():]
-        return f'{m.group(1)}k', False, cleaned
+    matches = list(re.finditer(r'(?<!\w)(24|22|18|14)\s*(?:k|kt|carat|कैरेट)(?!\w)', cleaned, re.I))
+    purities = []
+    for m in matches:
+        price = re.search(r'(?:₹|\brs\.?|\binr|\bfor|\bat)\s*$', cleaned[:m.start()], re.I)
+        ambiguous = re.match(r'\s*(?:ka|mein|में|का)(?!\w)', cleaned[m.end():], re.I)
+        if not price and not ambiguous:
+            purities.append(m)
+    if purities:
+        for m in reversed(purities):
+            cleaned = cleaned[:m.start()] + ' ' + cleaned[m.end():]
+        return (f'{purities[0].group(1)}k' if len(purities) == 1 else None), len(purities) != 1, cleaned
     # 916 is a stamp only when it stands alone: not in ₹74,999, not in "750 rupees" or "999 gram".
     hallmark = re.search(r'(?<![\w₹])(?<!\d[,.])(?<!₹\s)(?<!rs\s)(?<!rs\.)(?<!rs\.\s)(916|999|750|585)(?![\w%]|[,.]\d)'
                          r'(?!\s*(?:rs|rupees?|inr|lakhs?|crores?|k|g|gm|grams?|tolas?|रुपये|रुपए|लाख|ग्राम|तोला)(?!\w))', cleaned, re.I)
@@ -305,14 +314,20 @@ def _extract_purity_and_strip(text: str) -> tuple[str | None, bool, str]:
 
 
 def _extract_weight_and_strip(text: str) -> tuple[Decimal | None, str]:
-    norm = _normalise_numbers(text.casefold())
-    found = list(re.finditer(r'(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(grams?|gms?|gm|g|tolas?|tola|ग्राम|तोला|तोले)(?!\w)', norm))
+    unit = r'(?:grams?|gms?|gm|g|tolas?|tola|ग्राम|तोला|तोले|mg|milligrams?|मिलीग्राम)(?!\w)'
+    norm = words_to_digits(text.casefold().translate(_HINDI_DIGITS), scale=unit)
+    norm = _normalise_numbers(norm)
+    norm = re.sub(r'(\d*)½', lambda m: str(Decimal(m[1] or '0') + Decimal('0.5')), norm)
+    norm = re.sub(r'(?<![\d/])(\d+)\s*/\s*(\d+)\s*(?=' + unit + ')',
+                  lambda m: str(Decimal(m[1]) / Decimal(m[2])) if Decimal(m[2]) else 'unknown ', norm)
+    found = list(re.finditer(r'(?<![\d.,/])(\d[\d,]*(?:\.\d+)?)\s*(' + unit + ')', norm))
     if not found:
         return None, text
     match = found[0]
     several = re.search(r'(?<!\w)(?:each|per\s+coin|per\s+piece|har\s+ek|हर\s+एक|प्रत्येक)(?!\w)', norm) or any(
         int(m.group(1)) > 1 for m in re.finditer(r'(?<![\d.,])(\d{1,4})\s+(?:gold\s+|सोने\s+के\s+|sone\s+ke\s+)?(?:coins?|bars?|sikk[ae]|biscuits?|सिक्के|सिक्का|बिस्कुट)(?!\w)', norm))
-    if len(found) > 1 or several:
+    composite = len(found) == 2 and found[0][2] in ('gram', 'grams', 'g', 'gm', 'ग्राम') and found[1][2] in ('mg', 'milligram', 'milligrams', 'मिलीग्राम') and not norm[found[0].end():found[1].start()].strip()
+    if (len(found) > 1 and not composite) or several:
         # Two weights, or "two coins of 10 gram each": Mira does not multiply, she asks for the weight.
         for m in reversed(found):
             norm = norm[:m.start()] + ' ' + norm[m.end():]
@@ -320,6 +335,11 @@ def _extract_weight_and_strip(text: str) -> tuple[Decimal | None, str]:
     qty = Decimal(match.group(1).replace(',', ''))
     unit = match.group(2)
     grams = (qty * Decimal('11.6638')).quantize(Decimal('0.0001')) if (unit.startswith('tola') or unit in ('तोला', 'तोले')) else qty
+    if unit in ('mg', 'milligram', 'milligrams', 'मिलीग्राम'):
+        grams /= Decimal('1000')
+    if composite:
+        grams += Decimal(found[1][1]) / Decimal('1000')
+        return grams, norm[:match.start()] + ' ' + norm[found[1].end():]
     stripped = norm[:match.start()] + ' ' + norm[match.end():]
     return grams, stripped
 
@@ -410,6 +430,10 @@ def _read_date(text: str, today: date, *, prefer_future: bool = False) -> tuple[
         if 1 <= y_num <= 9999:
             return date(y_num, m_num, 1), False, repeat, 'month'
 
+    # A consecutive year pair is a financial year, not a certain month.
+    fy = re.search(r'\b(\d{4})-(\d{2}|\d{4})\b', norm)
+    if fy and int(fy[2]) == (int(fy[1]) + 1) % (100 if len(fy[2]) == 2 else 10000):
+        return None, True, repeat, 'year'
     # YYYY-MM
     ym = re.search(r'\b(\d{4})-(\d{2})\b', norm)
     if ym:
@@ -671,7 +695,7 @@ def read_request(text: str, ctx: Context) -> Draft | None:
             'member_id': member_id,
             'member_unsure': member_unsure,
             'member_options': member_options,
-            'title': _clean_reminder_title(raw),
+            'title': mask_sensitive_digits(_clean_reminder_title(raw)),
             'next_on': parsed_date.isoformat() if parsed_date else None,
             'date_unsure': date_unsure,
             'repeat': repeat or 'none',
@@ -687,7 +711,7 @@ def read_request(text: str, ctx: Context) -> Draft | None:
             'member_id': member_id,
             'member_unsure': member_unsure,
             'member_options': member_options,
-            'title': cleaned[:200] if cleaned else None,
+            'title': mask_sensitive_digits(cleaned[:200]) if cleaned else None,
             'body': cleaned or None,
         }
 
@@ -727,6 +751,8 @@ def read_request(text: str, ctx: Context) -> Draft | None:
         amount_str = str(amounts[0].value) if len(amounts) == 1 else None
         amount_unsure = len(amounts) > 1
         amount_options = [str(a.value) for a in amounts] if len(amounts) > 1 else []
+        if re.search(r'(?:(?:per|har)\s+(?:g(?:rams?|ms?)?|tolas?)\b|/\s*(?:g(?:rams?|ms?)?|tolas?)\b|प्रति\s*(?:ग्राम|तोला))', raw, re.I):
+            amount_str, amount_unsure, amount_options = None, True, []
 
         parsed_date, date_unsure, _, precision = _read_date(raw, today, prefer_future=False)
         if precision in ('month', 'year'):

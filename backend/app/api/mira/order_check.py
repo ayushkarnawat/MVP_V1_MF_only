@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.api.mira import MiraRoute
 from app.api.mira.status import consented_user
+from app.api.mira.jobs import picture_user
 from app.db.session import get_db
 from app.models.user import User
 from app.services.mira.order_check import check_order
@@ -23,4 +24,6 @@ def post_order_check(
     db: Session = Depends(get_db),
     user: User = Depends(consented_user),
 ):
+    if body.lines is not None:
+        picture_user(db, user)
     return check_order(db, user, lines=body.lines, fields=body.fields)

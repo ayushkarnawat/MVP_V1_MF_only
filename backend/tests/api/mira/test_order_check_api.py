@@ -23,7 +23,12 @@ def test_order_check_requires_consent(db_session):
         app.dependency_overrides.clear()
 
 
-def test_order_check_lines_and_fields_roundtrip(db_session):
+def test_order_check_lines_and_fields_roundtrip(db_session, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import settings
+    import app.services.mira.status as status
+    monkeypatch.setattr(settings, 'flag_enabled', lambda *a, **kw: True)
+    monkeypatch.setattr(status, 'load_status', lambda *a: SimpleNamespace(language='en', consent={'mira_pictures': 'given', 'mira_journal': None}))
     user = User(phone_number='+919000000072', created_at=datetime.now(timezone.utc))
     db_session.add(user)
     db_session.flush()

@@ -162,3 +162,24 @@ def test_get_does_not_wait_for_password_read(setup, monkeypatch):
         finally:
             release.set()
         assert first.result(timeout=10).status == 'ready'
+
+
+def test_only_five_waiting_jobs_even_with_two_tabs(setup):
+    db, user, _, engine, recipe, _ = setup
+    for _ in range(4):
+        engine.start(db, user, recipe.Source('gold'))
+    user_id, binding = user.id, db.get_bind()
+    from threading import Barrier
+    gate = Barrier(2)
+    def start():
+        with Session(binding) as other:
+            actor = other.get(User, user_id)
+            gate.wait(timeout=10)
+            try:
+                return engine.start(other, actor, recipe.Source('gold')).status
+            except MiraError as error:
+                return error.code
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [future.result(timeout=10) for future in [pool.submit(start), pool.submit(start)]]
+    assert sorted(results) == ['busy', 'ready']
+    assert db.query(MiraJob).filter_by(user_id=user_id).count() == 5

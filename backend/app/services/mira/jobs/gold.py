@@ -23,6 +23,7 @@ from app.services.mira.jobs.say import (
     validate_member,
 )
 from app.services.mira.money_text import day
+from app.services.mira.numbers import field_number
 from app.services.mira.schemas import Field, Need, Option, Row
 
 
@@ -101,7 +102,11 @@ class GoldRecipe:
                 if key == 'acquired_on':
                     updated['date_unsure'] = False
                 if key == 'amount_paid':
-                    updated['amount_unsure'] = False
+                    parsed = field_number(value)
+                    updated[key], updated['amount_unsure'] = parsed or value, parsed is None
+                if key == 'quantity':
+                    parsed = field_number(value, weight=True)
+                    updated[key], updated['quantity_unsure'] = parsed or value, parsed is None
             else:
                 raise MiraError('not_found', ctx.language)
         return updated
@@ -169,7 +174,7 @@ class GoldRecipe:
                 label=text_or_key(ctx, 'job.field.quantity'),
                 value=draft.get('quantity'),
                 kind='text',
-                unsure=not draft.get('quantity'),
+                unsure=bool(draft.get('quantity_unsure')) or not draft.get('quantity'),
             ),
             Field(
                 key='purity_code',
