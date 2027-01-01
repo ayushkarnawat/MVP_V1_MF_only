@@ -1193,3 +1193,4 @@ Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and
 - 2027-01-01: Mira 7a: one Sonnet review (10 findings). Repaired by Claude, files already open; a second Codex round would have cost more than the repairs.
 - 2027-01-01: Mira 7b2: one Sonnet review (1 medium, 3 low), repaired by Claude: three small edits in open files.
 - 2027-01-02: Mira 7c2: one Sonnet review (5 serious, 2 medium, 3 low), repaired by Claude: second round used up, files already open.
+- 2027-01-02: Mira security review: two Sonnet readers (who may see what; what comes in and goes out), findings checked and repaired by Claude.
