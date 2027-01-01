@@ -1191,3 +1191,4 @@ Wave 0 done. Base dc50108f on gold-dispersion-rc7. Handoffs c1-run1..c3-run2 and
 - **2026-12-31, Mira run 7e (Antigravity, DONE; checked by Claude, no separate reviewer).** 16 of 16 points built (point 13 is server only). Nine tests failed on arrival: five were old expectations, three were faults in the new tests, one needed a new stand-in. Four gaps repaired by Claude.
 - 2027-01-01: Mira 7b, 7c, 7d: one Sonnet review each. 7d repaired by Claude (small, files already open). 7b and 7c back to Codex as 7b2 and 7c2 (10 and 7 points, 11 serious in all), to save Claude usage.
 - 2027-01-01: Mira 7a: one Sonnet review (10 findings). Repaired by Claude, files already open; a second Codex round would have cost more than the repairs.
+- 2027-01-01: Mira 7b2: one Sonnet review (1 medium, 3 low), repaired by Claude: three small edits in open files.
