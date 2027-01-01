@@ -141,30 +141,43 @@ def run_due_reminders(db: Session, now: datetime, *, stop_check=None) -> int:
     """Send notifications for all due personal reminders and advance them."""
     today = day_ist(now)
     sent = 0
-    for row in due(db, today):
+    ids = [row.id for row in due(db, today)]
+    for key in ids:
         if stop_check is not None and stop_check():
             break
         try:
+            row = db.scalar(select(UserReminder).where(UserReminder.id == key, UserReminder.active.is_(True),
+                            UserReminder.next_on <= today).with_for_update(skip_locked=True)
+                            .execution_options(populate_existing=True))
+            if row is None:
+                db.commit()
+                continue
+            notified = False
             with _begin_nested(db):
                 user = db.get(User, row.user_id)
-                if user is None:
-                    continue
-                status = load_status(db, user)
-                if not status.enabled or status.consent['mira'] is None:
-                    continue
-                dedupe_key = f'personal_reminder:{row.id}:{row.next_on.isoformat()}'
-                created = notify(
-                    db,
-                    account_id=row.user_id,
-                    kind='personal_reminder',
-                    facts={'text': row.title, 'link': row.link or '/mira'},
-                    dedupe_key=dedupe_key,
-                    now=now,
-                )
-                if created is not None:
-                    sent += 1
-                advance(row, today)
+                status = load_status(db, user) if user is not None else None
+                if status is not None and status.enabled and status.consent['mira'] is not None:
+                    dedupe_key = f'personal_reminder:{row.id}:{row.next_on.isoformat()}'
+                    created = notify(
+                        db,
+                        account_id=row.user_id,
+                        kind='personal_reminder',
+                        facts={'text': row.title, 'link': row.link or '/mira'},
+                        dedupe_key=dedupe_key,
+                        now=now,
+                    )
+                    notified = created is not None
+                    advance(row, today)
+            db.commit()
+            sent += int(notified)
         except Exception as exc:  # noqa: BLE001 - one broken reminder must not stop the rest
+            try:
+                if db.is_active:
+                    db.commit()
+                else:
+                    db.rollback()
+            except Exception:
+                db.rollback()
             record_degraded('mira', 'reminder_failed', 'personal_reminder', type(exc).__name__)
     db.flush()
     return sent

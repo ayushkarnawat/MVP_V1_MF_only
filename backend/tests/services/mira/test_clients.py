@@ -15,6 +15,8 @@ def clients(tmp_path, monkeypatch):
     model_file = tmp_path / 'stand-in.gguf'
     model_file.write_bytes(b'synthetic artifact, never loaded as a model')
     sha = hashlib.sha256(model_file.read_bytes()).hexdigest()
+    monkeypatch.setattr(model.settings, 'mira_model_url', 'http://synthetic.invalid')
+    model._digest(model_file)  # Prepared artifact; cold startup is covered in test_7d_corrections.
     degraded, requests = [], []
     for module in (checker, model, prompt):
         monkeypatch.setattr(module, 'record_degraded', lambda *args: degraded.append(args))
@@ -149,6 +151,8 @@ def test_warm_uses_both_slots_with_active_sha(db_session, monkeypatch):
     from sqlalchemy.orm import sessionmaker
     from app.models.mira import MiraModelRelease
     from app.scripts import mira_warm
+    monkeypatch.setattr(mira_warm.settings, 'mira_model_url', 'http://synthetic.invalid')
+    monkeypatch.setattr(mira_warm, 'start_fingerprint', lambda: None)
     db_session.add(MiraModelRelease(name='Synthetic warm release', file_sha256='b' * 64, licence='test', active=True))
     db_session.commit()
     monkeypatch.setattr(mira_warm, 'SessionLocal', sessionmaker(bind=db_session.get_bind()))
@@ -254,9 +258,10 @@ def test_digest_cached_by_file_version_and_serialized(clients, monkeypatch):
         return model.ModelClient(http=http, model_file=file, approved_sha=sha)._approved()
     with ThreadPoolExecutor(max_workers=4) as pool:
         assert all(pool.map(approved, range(8)))
-    assert len(calls) == 1
+    assert len(calls) == 0
     file.write_bytes(b'changed artifact')
-    assert not approved(0) and len(calls) == 2
+    model._digest(file)
+    assert not approved(0) and len(calls) == 1
 
 
 def test_digest_preparation_is_outside_classification_deadline(clients, monkeypatch):
@@ -290,7 +295,7 @@ def test_digest_preparation_is_outside_classification_deadline(clients, monkeypa
             return [('portfolio.total_value', .65)]
     monkeypatch.setattr(checker, 'CheckerClient', Checker)
     assert prompt.classify(None, 'portfolio value', '/home', slots=Slots(), language='en').skill_key == 'portfolio.total_value'
-    assert deadlines[0].deadline == 26
+    assert deadlines[0].deadline == 6
 
 
 def test_reply_stops_at_deadline_and_closes_stream(clients, fake_clock):

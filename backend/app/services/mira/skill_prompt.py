@@ -131,7 +131,8 @@ def approved_model(db, user_id):
     """(is the model on for this person, the one approved file)."""
     if not flag_enabled(db, 'mira_model', account_id=user_id):
         return False, None
-    releases = list(db.scalars(select(MiraModelRelease.file_sha256).where(MiraModelRelease.active.is_(True))))
+    releases = list(db.scalars(select(MiraModelRelease.file_sha256).where(
+        MiraModelRelease.active.is_(True), MiraModelRelease.kind == 'model')))
     return True, releases[0] if len(releases) == 1 else None
 
 

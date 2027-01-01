@@ -56,7 +56,7 @@ def _job(name: str, schedule: str, *argv: str, expected: int = 30, late: int = 1
                    display or name.replace("-", " ").capitalize(), schedule, "ops", expected, late, (*argv, "--apply") if cams else tuple(argv),
                    tuple(argv) if cams else (*argv, "--dry-run") if news else None,
                    MappingProxyType({"hours": ParamSpec("int", min=1, max=168)} if news else {}), True,
-                   name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup", "host-stats", "analytics-recompute-family"},
+                   name not in {"delete-expired-accounts-daily", "cas-file-expiry-daily", "auth-guard-cleanup", "backup", "host-stats", "analytics-recompute-family", "mira-model-stop", "mira-model-start", "mira-warm"},
                    requires_setting)
 
 

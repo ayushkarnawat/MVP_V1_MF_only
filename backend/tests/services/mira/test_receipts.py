@@ -100,16 +100,23 @@ def test_every_skill_has_a_title_and_a_formula():
     assert sorted(wanted - TEXTS.keys()) == []
 
 
-def test_receipt_registered_as_print_document(db_session):
+def test_receipt_registered_as_print_document(db_session, monkeypatch):
     from app.services.reports.registry import report_kind
+    from app.services.mira import status
+    from tests.services.mira.test_status import publish, EVIDENCE
     user, _, receipt_id = setup_receipt(db_session)
+    publish(db_session, ('mira',))
+    status.set_consent(db_session, user, 'mira', True, EVIDENCE)
+    monkeypatch.setattr(status, 'flag_enabled', lambda *a, **k: True)
     registration = report_kind("mira_receipt")
     params = registration.validate(db_session, user, {"id": receipt_id})
     document = registration.build(db_session, user, params, lambda *args: None)
     assert document.kind == "mira_receipt"
     assert "₹12,34,56,78,90,12,345.67" in document.model_dump_json()
-    with pytest.raises(MiraError, match="not_found"):
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:
         registration.validate(db_session, user, {"id": "bad"})
+    assert exc.value.status_code == 404
 
 
 def test_receipt_report_can_use_report_library(db_session, monkeypatch):

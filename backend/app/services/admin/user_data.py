@@ -128,7 +128,7 @@ _FIELDS = {
     "mira_receipts":"id turn_id user_id skill_key skill_version inputs figures data_dates missing rule_version",
     "mira_feedback":"id turn_id helpful reason_code created_at",
     "mira_usage_daily":"user_id day questions model_questions model_ms",
-    "mira_preferences":"user_id language last_seen_at show_popup updated_at",
+    "mira_preferences":"user_id language last_seen_at show_popup saved_chats_days remember_facts updated_at",
     "mira_memories":"id user_id kind source_turn_id confirmed_at",
     "mira_watches":"id user_id member_id skill_key inputs condition active last_checked_at last_fired_at",
     "user_reminders":"id user_id member_id title link next_on repeat channels active",
@@ -260,6 +260,17 @@ def export_bytes(db: Session, account_id: uuid.UUID) -> bytes:
                 rows = db.scalars(select(entry.model).where(_condition(db, entry, account_id))
                     .order_by(*entry.model.__table__.primary_key.columns)).all()
                 records = [{key:getattr(row, key) for key in _FIELDS[entry.model.__tablename__].split()} for row in rows]
+                readable = {
+                    MiraMemory: ('text_encrypted', 'text'), MiraTurn: ('question_encrypted', 'question'),
+                    MiraBriefing: ('text_encrypted', 'text'), MiraPitch: ('text_encrypted', 'text'),
+                    MiraOutgoing: ('amount_encrypted', 'amount'), MiraPromise: ('told_by_encrypted', 'told_by'),
+                }.get(entry.model)
+                if readable:
+                    from app.services.import_.crypto import decrypt_bytes
+                    source, target = readable
+                    for row, record in zip(rows, records):
+                        value = getattr(row, source)
+                        record[target] = decrypt_bytes(value).decode() if value is not None else None
             output.writestr(entry.model.__tablename__+".json", json.dumps(_safe(records), ensure_ascii=False, allow_nan=False))
     return archive.getvalue()
 

@@ -13,7 +13,7 @@ def releases(db_session, tmp_path):
     actor = AdminUser(name='Invented Approver', email='approve@example.test', role='owner', status='active')
     db_session.add(actor)
     db_session.flush()
-    artifact = tmp_path / 'model.onnx'
+    artifact = tmp_path / 'model.gguf'
     artifact.write_bytes(b'synthetic model stand-in')
     scores = {'gates': {key: True for key in mira_release.GATES}, 'file_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest()}
     rows = [mira_release.add(db_session, name=name, file=artifact, licence='Synthetic test licence', scores=scores) for name in ('first', 'second', 'third')]

@@ -13,6 +13,7 @@ from app.services.mira.skill_prompt import pick_prompt, request
 MODEL_FILE = Path('/srv/data/mira-models/mira.gguf')
 _digests = {}
 _digest_lock = threading.Lock()
+_hashing = {}
 
 
 def _version(path):
@@ -21,39 +22,74 @@ def _version(path):
 
 
 def _digest(path):
+    version = _version(path)
     with _digest_lock:
+        cached = _digests.get(version)
+    if cached is not None:
+        return version, cached
+    with path.open('rb') as file:
+        digest = hashlib.file_digest(file, 'sha256').hexdigest()
+    if _version(path) != version:
+        raise ValueError()
+    with _digest_lock:
+        for old in list(_digests):
+            if old[0] == version[0]:
+                del _digests[old]
+        _digests[version] = digest
+    return version, digest
+
+
+def start_fingerprint(path=MODEL_FILE):
+    path = Path(path)
+    try:
         version = _version(path)
-        if version not in _digests:
-            with path.open('rb') as file:
-                digest = hashlib.file_digest(file, 'sha256').hexdigest()
-            if _version(path) != version:
-                raise ValueError()
-            for old in list(_digests):
-                if old[0] == version[0]:
-                    del _digests[old]
-            _digests[version] = digest
-        return version, _digests[version]
+    except OSError:
+        record_degraded('mira', 'model_release', 'model', 'unapproved_file')
+        return None
+    def prepare():
+        try:
+            _digest(path)
+        except (OSError, ValueError):
+            record_degraded('mira', 'model_release', 'model', 'unapproved_file')
+        finally:
+            with _digest_lock:
+                _hashing.pop(version, None)
+    with _digest_lock:
+        if version in _digests:
+            return None
+        if version in _hashing:
+            return _hashing[version]
+        worker = threading.Thread(target=prepare, name='mira-fingerprint', daemon=True)
+        _hashing[version] = worker
+        worker.start()
+        return worker
 
 
 class ModelClient(InternalClient):
     kind = 'model'
 
     def __init__(self, *, approved_sha=None, model_file=MODEL_FILE, **kwargs):
-        super().__init__(base_url=kwargs.pop('base_url', None) or settings.mira_model_url,
+        address = kwargs.pop('base_url', None) or settings.mira_model_url
+        super().__init__(base_url=address,
                          fingerprint=approved_sha or '', **kwargs)
+        self.enabled = self.enabled and bool(address)
         self.approved_sha, self.model_file = approved_sha, Path(model_file)
         self.version, self.digest = None, None
         if self.enabled and approved_sha:
-            try:
-                self.version, self.digest = _digest(self.model_file)
-            except (OSError, ValueError):
-                record_degraded('mira', 'model_release', 'model', 'unapproved_file')
+            start_fingerprint(self.model_file)
 
     def _approved(self):
         if not self.enabled:
             return False
         try:
-            if not self.approved_sha or self.digest != self.approved_sha or _version(self.model_file) != self.version:
+            version = _version(self.model_file)
+            with _digest_lock:
+                digest = _digests.get(version)
+            if digest is None:
+                start_fingerprint(self.model_file)
+                return False
+            self.version, self.digest = version, digest
+            if not self.approved_sha or digest != self.approved_sha:
                 raise ValueError()
         except (OSError, ValueError):
             record_degraded('mira', 'model_release', 'model', 'unapproved_file')
@@ -115,3 +151,7 @@ class ModelClient(InternalClient):
                     return
         finally:
             lines.close()
+
+
+if settings.mira_model_url:
+    start_fingerprint()
