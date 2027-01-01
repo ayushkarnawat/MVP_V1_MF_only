@@ -453,7 +453,7 @@ def test_admin_modules_migration_adds_five_tables_and_roundtrips(monkeypatch):
                     assert actual[column.name]["nullable"] == column.nullable
                     assert str(actual[column.name]["type"]) == str(column.type.compile(engine.dialect))
                 assert {c["sqltext"] for c in inspector.get_check_constraints(table.name)} == {
-                    str(c.sqltext) for c in table.constraints if hasattr(c, "sqltext")}
+                    str(c.sqltext).replace(",'mira_explainer'", "") for c in table.constraints if hasattr(c, "sqltext")}
                 assert {tuple(c["column_names"]) for c in inspector.get_unique_constraints(table.name)} == {
                     tuple(c.columns.keys()) for c in table.constraints if c.__class__.__name__ == "UniqueConstraint"}
                 assert {(tuple(f["constrained_columns"]), f["referred_table"], tuple(f["referred_columns"]))

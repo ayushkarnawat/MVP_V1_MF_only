@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.models.assets import Asset, AssetLiability, LiabilityBalance, PropertyRecurringItem
 from app.models.enums import Relationship
 from app.models.mira import MiraOutgoing
-from app.models.user import HouseholdMember
+from app.models.user import HouseholdMember, User
 from app.services.admin import degraded
 from app.services.assets.owners import selected_share
 from app.services.dashboard.member_details import require_member
@@ -103,21 +103,16 @@ def _members(db, user, member_id, language):
         raise MiraError('not_found', language) from None
 
 
-_RECENT_ADDS: dict[UUID, datetime] = {}
-
-
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
 def add(db, user, body: OutgoingIn):
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     if body.member_id:
         _members(db, user, body.member_id, load_status(db, user).language)
     now = _now()
     cutoff = now - timedelta(minutes=1)
-    for row_id, seen_at in list(_RECENT_ADDS.items()):
-        if seen_at < cutoff:
-            del _RECENT_ADDS[row_id]
     existing_rows = db.scalars(
         select(MiraOutgoing).where(
             MiraOutgoing.user_id == user.id,
@@ -126,19 +121,17 @@ def add(db, user, body: OutgoingIn):
             MiraOutgoing.next_date == body.next_date,
             MiraOutgoing.member_id == body.member_id,
             MiraOutgoing.ended_on.is_(None),
+            MiraOutgoing.created_at >= cutoff,
         )
     ).all()
     for existing in existing_rows:
-        seen_at = _RECENT_ADDS.get(existing.id)
-        if seen_at is not None and seen_at >= cutoff:
-            if Decimal(decrypt_bytes(existing.amount_encrypted).decode()) == body.amount:
-                return existing
+        if Decimal(decrypt_bytes(existing.amount_encrypted).decode()) == body.amount:
+            return existing
     row = MiraOutgoing(user_id=user.id, member_id=body.member_id, label=body.label,
         amount_encrypted=encrypt_bytes(str(body.amount).encode()), frequency=body.frequency,
-        next_date=body.next_date, source='manual')
+        next_date=body.next_date, source='manual', created_at=now)
     db.add(row)
     db.flush()
-    _RECENT_ADDS[row.id] = now
     return row
 
 

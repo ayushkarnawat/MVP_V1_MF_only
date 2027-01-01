@@ -71,6 +71,7 @@ def test_refused_shapes_answer_in_the_same_form(signed_in, db_session, monkeypat
     from app.services.mira.status import set_preferences
     set_preferences(db_session, user, language='hi')
     real = routes.load_status
+    monkeypatch.setattr(routes, 'flag_enabled', lambda *a, **k: True)
     monkeypatch.setattr(routes, 'load_status', lambda db, owner: real(db, owner).model_copy(
         update={'enabled': True, 'consent': {**real(db, owner).consent, 'mira': '2026-12-29'}}))
     unknown = client.get('/mira/sheets/nothing')

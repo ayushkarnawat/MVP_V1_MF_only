@@ -1,9 +1,11 @@
 """Read-only replay. Incomplete statement histories never become a hypothetical return."""
 import calendar
-from collections import defaultdict
+from bisect import bisect_left, bisect_right
+from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+from uuid import UUID
 
 from sqlalchemy import func, select
 
@@ -12,10 +14,9 @@ from app.models.folio import Folio
 from app.models.reference import NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.services.admin.degraded import record_degraded
-from app.services.dashboard.holdings import _process_folio_lots
 from app.services.dashboard.sip import sip_streams, is_stopped, statement_date, _references, _without_reversed
 from app.services.dashboard.xirr import _FUND_RELEVANT_TYPES
-from app.services.lot_rules import paid_amount
+from app.services.lot_rules import apply_lot_rules, paid_amount
 from app.services.mira import sheet
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day, rupees
@@ -27,6 +28,18 @@ from app.services.mira.status import load_status
 from app.services.mira.templates import say, sentences
 
 ZERO = Decimal('0')
+
+
+@dataclass(frozen=True, slots=True)
+class _Trade:
+    id: UUID
+    folio_id: UUID
+    type: T
+    date: date
+    amount: Decimal
+    units: Decimal
+    nav: Decimal
+    stamp_duty: Decimal | None
 
 
 @dataclass(frozen=True)
@@ -62,8 +75,10 @@ def _missing(ctx, scope, kind, extra=()):
     return SecondYou(None, None, None, (), (), missing=missing_lines(ctx, scope)+tuple(extra)+(say('error.figure_check', ctx.language),))
 
 
-def _at(prices, on, *, following=False):
-    return next((p for d, p in (prices if following else reversed(prices)) if (d >= on if following else d <= on)), None)
+def _at(prices, on, *, following=False, dates=None):
+    dates = dates if dates is not None else [d for d, _ in prices]
+    index = bisect_left(dates, on) if following else bisect_right(dates, on) - 1
+    return prices[index][1] if 0 <= index < len(prices) else None
 
 
 def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> SecondYou:
@@ -108,8 +123,10 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
             message_key='second_you.gain' if difference > 0 else 'second_you.cost' if difference < 0 else 'second_you.none', as_of=people[0].as_of)
     with ctx.db.no_autoflush:
         folios = ctx.db.scalars(select(Folio).where(Folio.household_member_id.in_(scope.member_ids))).all()
-        rows = ctx.db.scalars(select(Transaction).where(Transaction.folio_id.in_([f.id for f in folios]),
-            Transaction.date <= ctx.today).order_by(Transaction.date, Transaction.id)).all()
+        rows = [_Trade(*row) for row in ctx.db.execute(select(Transaction.id, Transaction.folio_id,
+            Transaction.type, Transaction.date, Transaction.amount, Transaction.units, Transaction.nav,
+            Transaction.stamp_duty).where(Transaction.folio_id.in_([f.id for f in folios]),
+            Transaction.date <= ctx.today).order_by(Transaction.date, Transaction.id))]
         if not rows:
             return _missing(ctx, scope, 'second_you_empty')
         if any(f.has_coverage_gap for f in folios):
@@ -122,12 +139,14 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
         for sid, on, nav in ctx.db.execute(select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav).where(
                 NavHistory.scheme_id.in_(schemes), NavHistory.date <= ctx.today).order_by(NavHistory.date)):
             prices[sid].append((on, nav))
-        used = {f.scheme_id for f in folios if any(t.folio_id == f.id for t in rows)}
+        price_days = {sid: [d for d, _ in rows] for sid, rows in prices.items()}
+        used_folios = {t.folio_id for t in rows}
+        used = {f.scheme_id for f in folios if f.id in used_folios}
         if any(not prices[sid] for sid in used):
             return _missing(ctx, scope, 'second_you_prices_missing')
         refs = _references(ctx.db, folios)
         end = min([prices[sid][-1][0] for sid in used] +
-                  [statement_date(f, refs, _until or ctx.today) for f in folios if any(t.folio_id == f.id for t in rows)])
+                  [statement_date(f, refs, _until or ctx.today) for f in folios if f.id in used_folios])
         end = min(max(d for d, _ in prices[sid] if d <= end) for sid in used)
         if _until is not None:
             end = _until
@@ -147,7 +166,20 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
         rows = [t for t in rows if t.id not in removed]
         if not rows:
             return _missing(ctx, scope, 'second_you_empty')
-        by_folio = {f.id:[t for t in rows if t.folio_id == f.id] for f in folios}
+        by_folio = {f.id: [] for f in folios}
+        for tx in rows:
+            by_folio[tx.folio_id].append(tx)
+        unit_days, unit_values = {}, {}
+        for fid, txns in by_folio.items():
+            lots, days, values = [], [], []
+            for tx in txns:
+                apply_lot_rules(lots, tx.type, tx.units, ZERO, lambda units, nav: [units, nav])
+                days.append(tx.date)
+                values.append(sum((lot[0] for lot in lots), ZERO))
+            unit_days[fid], unit_values[fid] = days, values
+        def units_at(fid, on, *, before=False):
+            index = (bisect_left(unit_days[fid], on) if before else bisect_right(unit_days[fid], on)) - 1
+            return unit_values[fid][index] if index >= 0 else ZERO
         baseline, decisions, switches, payouts = [], [], [], []
         def payout_net(t, txns):
             gross = sum((paid_amount(r) for r in txns if r.type == T.DIVIDEND_PAYOUT and r.date == t.date), ZERO)
@@ -159,14 +191,14 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
             for t in txns:
                 if t.date <= on or t.type not in {T.DIVIDEND_PAYOUT, T.DIVIDEND_REINVEST}:
                     continue
-                held = _process_folio_lots([r for r in txns if r.date < t.date])[0]
+                held = units_at(t.folio_id, t.date, before=True)
                 if held <= 0:
                     continue
                 if t.type == T.DIVIDEND_PAYOUT:
                     cash += units * payout_net(t, txns) / held
                 else:
                     units *= 1 + t.units / held
-            return units * _at(prices[sid], end) + cash
+            return units * _at(prices[sid], end, dates=price_days[sid]) + cash
         for folio in folios:
             folio_start = len(baseline)
             txns, sid = by_folio[folio.id], folio.scheme_id
@@ -174,7 +206,7 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
                 continue
             for tx in txns:
                 if tx.type in {T.PURCHASE, T.OPENING_BALANCE, T.GIFT_IN, T.BONUS}:
-                    amount = paid_amount(tx) if tx.type == T.PURCHASE else tx.units * (_at(prices[sid], tx.date) or tx.nav) if tx.type == T.OPENING_BALANCE else ZERO
+                    amount = paid_amount(tx) if tx.type == T.PURCHASE else tx.units * (_at(prices[sid], tx.date, dates=price_days[sid]) or tx.nav) if tx.type == T.OPENING_BALANCE else ZERO
                     baseline.append((tx.date, sid, tx.units, amount))
                 elif tx.type in {T.REDEMPTION, T.SWITCH_OUT, T.SWITCH_IN}:
                     sign = 1 if tx.type == T.SWITCH_IN else -1
@@ -207,7 +239,7 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
             for stream, restarts in streams:
                 if stream.frequent:
                     return _missing(ctx, scope, 'second_you_sip_end_unknown')
-                stopped = is_stopped(stream, _process_folio_lots(txns)[0], reference)
+                stopped = is_stopped(stream, units_at(folio.id, end), reference)
                 first, first_net = stream.paid[0]
                 actual = [claim(*paid) for paid in stream.paid]
                 amount = paid_amount(actual[0])
@@ -230,10 +262,10 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
                         continue
                     if on > stream.last_date and not stopped:
                         continue
-                    nav = _at(prices[sid], on, following=True)
+                    nav = _at(prices[sid], on, following=True, dates=price_days[sid])
                     if nav is None or nav <= 0:
                         return _missing(ctx, scope, 'second_you_prices_missing')
-                    price_day = next(d for d, p in prices[sid] if d >= on)
+                    price_day = price_days[sid][bisect_left(price_days[sid], on)]
                     units = paid_tx.units if paid_tx is not None and paid_amount(paid_tx) == amount else (first_net / nav).quantize(Decimal('.001'),rounding=ROUND_HALF_UP)
                     scheduled.append((price_day, sid, units, amount))
                 for t in extra:                 # a payment beside the monthly ones was made in both histories
@@ -247,7 +279,7 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
             for t in txns:
                 if t.type not in {T.DIVIDEND_PAYOUT,T.DIVIDEND_REINVEST}:
                     continue
-                held = _process_folio_lots([r for r in txns if r.date < t.date])[0]
+                held = units_at(t.folio_id, t.date, before=True)
                 if held <= 0:
                     return _missing(ctx, scope, 'second_you_dividend_units_unknown')
                 units = sum((u for d, s, u, _ in baseline[folio_start:] if s == sid and d <= t.date), ZERO)
@@ -270,20 +302,32 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
         if len(used) != len(incoming):
             return _missing(ctx, scope, 'second_you_switch_pair_unknown')
         folio_scheme = {f.id:f.scheme_id for f in folios}
+        def prefix(items):
+            days, totals, total = [], [], ZERO
+            for on, value in sorted(items, key=lambda item: item[0]):
+                total += value
+                days.append(on)
+                totals.append(total)
+            def at(on):
+                index = bisect_right(days, on) - 1
+                return totals[index] if index >= 0 else ZERO
+            return at
+        funding_at = prefix((t.date, paid_amount(t)) for t in rows if t.type in {T.PURCHASE, T.PURCHASE_SIP})
+        opening_at = prefix((t.date, t.units * (_at(prices[folio_scheme[t.folio_id]], t.date,
+            dates=price_days[folio_scheme[t.folio_id]]) or t.nav)) for t in rows if t.type == T.OPENING_BALANCE)
+        received_at = prefix((t.date, paid_amount(t) if t.type == T.REDEMPTION else payout_net(t, by_folio[t.folio_id]))
+            for t in rows if t.type in {T.REDEMPTION, T.DIVIDEND_PAYOUT})
         computed = {}
         def values(on):
             if on in computed:
                 return computed[on]
-            actual = sum((_process_folio_lots([t for t in txns if t.date <= on])[0] * (_at(prices[folio_scheme[fid]], on) or ZERO)
+            marks = {sid: _at(rows, on, dates=price_days[sid]) or ZERO for sid, rows in prices.items()}
+            actual = sum((units_at(fid, on) * marks.get(folio_scheme[fid], ZERO)
                           for fid, txns in by_folio.items()), ZERO)
-            cashflows = [t for t in rows if t.date <= on]
-            funding = sum((paid_amount(t) for t in cashflows if t.type in {T.PURCHASE,T.PURCHASE_SIP}), ZERO)
-            funding += sum((t.units * (_at(prices[folio_scheme[t.folio_id]], t.date) or t.nav)
-                            for t in cashflows if t.type == T.OPENING_BALANCE), ZERO)
-            received = sum((paid_amount(t) if t.type == T.REDEMPTION else payout_net(t, by_folio[t.folio_id])
-                for t in cashflows if t.type in {T.REDEMPTION,T.DIVIDEND_PAYOUT}), ZERO)
+            funding = funding_at(on) + opening_at(on)
+            received = received_at(on)
             other_paid = sum((amount for d, _, _, amount in baseline if d <= on), ZERO)
-            other_value = sum((units * (_at(prices[sid], on) or ZERO) for d, sid, units, _ in baseline if d <= on), ZERO)
+            other_value = sum((units * marks[sid] for d, sid, units, _ in baseline if d <= on), ZERO)
             dividends = sum((amount for d, amount in payouts if d <= on), ZERO)
             # Whoever paid in less still has that money: it is cash in hand, so neither side falls below zero.
             you_kept, other_kept = max(ZERO, other_paid - funding), max(ZERO, funding - other_paid)
@@ -304,7 +348,7 @@ def second_you(ctx, member, *, _daily=False, _until=None, _dates=None) -> Second
             return str(value if _daily else _round(value))
         points = tuple(Point(x=d.isoformat(), y=shown(values(d)[0]), y2=shown(values(d)[1])) for d in days)
         return SecondYou(you, other, difference, tuple(decisions) if _daily else _decisions(decisions, difference), points, paid_in, received,
-            other_paid, paid_in+received-other_paid, missing_lines(ctx, scope),
+            other_paid, paid_in+received-other_paid, () if _daily else missing_lines(ctx, scope),
             'second_you.gain' if difference > 0 else 'second_you.cost' if difference < 0 else 'second_you.none', end)
 
 
@@ -314,9 +358,11 @@ def _by_slot(payments, first, every):
     A debit on the 30th can slip to the 2nd: then two fall in one month and none in the month before."""
     slots, extra = {}, []
     ordered = sorted(payments, key=lambda t: t.date)
+    later = Counter((t.date.year, t.date.month) for t in ordered)
     for i, t in enumerate(ordered):
+        later[(t.date.year, t.date.month)] -= 1
         month = (t.date.year - first.year) * 12 + t.date.month - first.month
-        later_twin = any((o.date.year, o.date.month) == (t.date.year, t.date.month) for o in ordered[i + 1:])
+        later_twin = later[(t.date.year, t.date.month)] > 0
         choices = [month] if t.date.day > 10 else [month - 1, month] if later_twin else [month, month - 1]
         slot = next((c for c in choices if c >= 0 and c % every == 0 and c not in slots), None)
         if slot is None:

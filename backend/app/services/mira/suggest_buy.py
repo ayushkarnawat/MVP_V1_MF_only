@@ -192,10 +192,11 @@ def _breaks_own_limit(
     row: ExploreFundMetrics,
     amount: Decimal,
     total_value: Decimal,
-    held_values: dict[UUID, Decimal],
+    held_values: dict[str | UUID, Decimal],
     sector_shares: dict[str, Decimal],
     limits,
     sector_weights: dict[str, Decimal] | None,
+    fund_key: str | UUID | None = None,
 ) -> bool:
     if not limits:
         return False
@@ -204,14 +205,16 @@ def _breaks_own_limit(
         if limit.kind == 'fund':
             if not limit_names_fund(limit, row.name):
                 continue
-            current_val = held_values.get(row.scheme_id, _ZERO)
+            current_val = held_values.get(fund_key or row.scheme_id, _ZERO)
             if new_total > _ZERO and ((current_val + amount) / new_total * Decimal('100')) > limit.pct:
                 return True
         elif limit.kind == 'sector' and sector_weights:
+            grouped: dict[str, Decimal] = {}
             for raw_sec, weight in sector_weights.items():
                 s_key = sector_key(raw_sec)
-                if s_key is None:
-                    continue
+                if s_key is not None:
+                    grouped[s_key] = grouped.get(s_key, _ZERO) + weight
+            for s_key, weight in grouped.items():
                 if limit.name is not None and s_key != limit.name:
                     continue
                 existing_amt = sector_shares.get(s_key, _ZERO)
@@ -227,7 +230,7 @@ def _penalty(overlap_pct: Decimal | None) -> Decimal:
     return Decimal(int((overlap_pct - Decimal('30')) // Decimal('10')))
 
 
-def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...]) -> list[tuple[Pick, UUID]]:
+def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...], amount: Decimal) -> list[tuple[Pick, UUID]]:
     picks: list[tuple[Pick, UUID]] = []
     assets = db.scalars(
         select(Asset).where(
@@ -251,7 +254,7 @@ def _loan_picks(db: Session, ctx: SkillContext, member_ids: tuple[UUID, ...]) ->
             if bal is None or bal <= _ZERO:
                 continue
             share = selected_loan_share(ownership, LoanOwnership(loan.borrower_share_pct), list(member_ids))
-            if share <= _ZERO:
+            if share <= _ZERO or amount > bal * share:
                 continue
             picks.append((
                 Pick(
@@ -326,21 +329,27 @@ def pick_three_with_counts(
     )
 
     holdings = stored_holdings(ctx, scope)
-    held_values: dict[UUID, Decimal] = {}
+    held_schemes = {s.id: s for s in ctx.db.scalars(select(Scheme).where(
+        Scheme.id.in_([UUID(h.scheme_id) for h in holdings])))}
+    held_values: dict[str | UUID, Decimal] = {}
     total_value = _ZERO
     for h in holdings:
         if not h.nav_unavailable and h.current_value is not None and Decimal(h.current_value) > _ZERO:
             val = Decimal(h.current_value)
             sid = UUID(h.scheme_id)
-            held_values[sid] = held_values.get(sid, _ZERO) + val
+            scheme = held_schemes.get(sid)
+            key = (scheme.family_key if scheme else None) or sid
+            held_values[key] = held_values.get(key, _ZERO) + val
             total_value += val
 
     limits = own_limits(confirmed_memory_texts(ctx.db, ctx.user))
     has_sector_limit = any(lim.kind == 'sector' for lim in limits)
     sector_amounts: dict[str, Decimal] = {}
+    unknown_amount = _ZERO
     if has_sector_limit and total_value > _ZERO:
         sm = scope_money(ctx, scope)
         sector_amounts = {key: h.amount for key, h in sm.sectors.items()}
+        unknown_amount = sm.total * sm.unknown_pct / Decimal('100')
 
     raw_rows = ctx.db.execute(
         select(ExploreFundMetrics, Scheme)
@@ -435,7 +444,8 @@ def pick_three_with_counts(
     limit_ok_rows: list[tuple[ExploreFundMetrics, Scheme, Decimal]] = []
     fund_only_limits = [lim for lim in limits if lim.kind == 'fund']
     for row, scheme, ter_val in costed_rows:
-        if _breaks_own_limit(row, amount, total_value, held_values, sector_amounts, fund_only_limits, None):
+        fund_key = scheme.family_key or scheme.id
+        if _breaks_own_limit(row, amount, total_value, held_values, sector_amounts, fund_only_limits, None, fund_key):
             counts['own_limit'] += 1
             continue
         sec_weights: dict[str, Decimal] | None = None
@@ -445,9 +455,23 @@ def pick_three_with_counts(
                 counts['limit_unknown'] += 1
                 continue
             sec_weights = entry[1]
-            if _breaks_own_limit(row, amount, total_value, held_values, sector_amounts, limits, sec_weights):
+            if _breaks_own_limit(row, amount, total_value, held_values, sector_amounts, limits, sec_weights, fund_key):
                 counts['own_limit'] += 1
                 continue
+            if unknown_amount > _ZERO:
+                added = {}
+                for raw, weight in sec_weights.items():
+                    key = sector_key(raw)
+                    if key:
+                        added[key] = added.get(key, _ZERO) + amount * weight / 100
+                unknown_breaks = any(
+                    (sector_amounts.get(key, _ZERO) + unknown_amount + added.get(key, _ZERO))
+                    / (total_value + amount) * 100 > lim.pct
+                    for lim in limits if lim.kind == 'sector'
+                    for key in ({lim.name} if lim.name else set(sector_amounts) | set(added) | {None}))
+                if unknown_breaks:
+                    counts['limit_unknown'] += 1
+                    continue
         limit_ok_rows.append((row, scheme, ter_val))
 
     # 8. Scores in one query, then first ordering, then portfolio_fit for top 10 only, then order again.
@@ -562,7 +586,7 @@ def pick_three_with_counts(
     fund_picks: list[tuple[Pick, UUID | None]] = (
         [(item[4], None) for item in scored_candidates] + [(item[4], None) for item in unscored_candidates]
     )
-    loan_picks: list[tuple[Pick, UUID | None]] = [(p, lid) for p, lid in _loan_picks(ctx.db, ctx, scope.member_ids)]
+    loan_picks: list[tuple[Pick, UUID | None]] = [(p, lid) for p, lid in _loan_picks(ctx.db, ctx, scope.member_ids, amount)]
 
     combined_pairs: list[tuple[Pick, UUID | None]] = []
     if loan_picks and fund_picks:

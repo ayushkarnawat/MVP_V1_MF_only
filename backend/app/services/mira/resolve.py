@@ -98,7 +98,7 @@ def read_amounts(text: str) -> list[Amount]:
             word = next_word[0]
             scales = ('lakh', 'lac', 'crore', 'thousand', 'hazaar', 'hazar', 'million', 'billion', 'inr',
                       'लाख', 'करोड़', 'हजार', 'हज़ार')
-            if (len(word) == 1 and word not in ('a', 'i')) or any(
+            if (len(word) == 1 and word not in ('a', 'i')) or word != 'in' and any(
                     word.startswith(scale) or (len(word) >= 2 and scale.startswith(word)) for scale in scales):
                 continue
         whole = match['number'].split('.')[0]

@@ -128,8 +128,8 @@ def test_counts_under_five_show_as_under_5(admin_env):
             user_id=user.id,
             kind='rebalance',
             rule_version='1',
-            reaction='makes_sense',
-            later_result_json={'outcome': 'ahead'},
+            reaction='useful',
+            later_result_json={'fund_return_pct': '9', 'category_middle_pct': '5'},
         )
     )
     db.commit()

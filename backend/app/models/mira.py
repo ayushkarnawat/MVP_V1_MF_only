@@ -110,6 +110,12 @@ class MiraLibrarySection(Identified, Base):
 
 class MiraModelRelease(Identified, Base):
     __tablename__ = "mira_model_releases"
+    __table_args__ = (
+        CheckConstraint("kind IN ('model','checker')", name="ck_mira_release_kind"),
+        Index('uq_mira_release_active_kind', 'kind', unique=True,
+              postgresql_where=text('active'), sqlite_where=text('active')),
+    )
+    kind: Mapped[str] = mapped_column(String, default='model', server_default='model')
     name: Mapped[str] = mapped_column(String)
     file_sha256: Mapped[str] = mapped_column(String(64))
     licence: Mapped[str] = mapped_column(String)
@@ -255,6 +261,7 @@ class MiraJobStep(Identified, Base):
 
 class MiraOutgoing(Identified, Owned, MemberScoped, Base):
     __tablename__ = "mira_outgoings"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, server_default=text('CURRENT_TIMESTAMP'))
     label: Mapped[str] = mapped_column(String)
     amount_encrypted: Mapped[str] = mapped_column(Text)
     frequency: Mapped[str] = mapped_column(String)

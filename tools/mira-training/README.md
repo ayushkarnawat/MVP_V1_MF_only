@@ -68,11 +68,16 @@ From `backend/`, register and switch only after the owner approves:
 ```powershell
 python -m app.scripts.mira_release add --name checker-v1 --file D:/mira-work/checker-int8/model.onnx --licence "Recorded upstream licence" --scores D:/mira-work/release-scores.json
 python -m app.scripts.mira_release activate --name checker-v1 --approved-by "An active owner name, email or UUID"
-python -m app.scripts.mira_release back
+python -m app.scripts.mira_release back --kind checker
 ```
 
 `add` checks that the scores and artifact fingerprints match; it does not activate.
 `activate` requires an active admin with approval permission and all six gates.
 The last active release ID is retained in `test_scores._previous_release_id`, so
-`back` follows activation order. No migration, setting or Dockerfile change is needed.
+`back --kind checker` follows checker activation order; `back --kind model` follows model activation order.
+Models (`.gguf`) and checkers (`.onnx`) have separate active releases; other file endings are refused.
+Registration hashes files in pieces. Mira fingerprints its local model in a background thread at worker startup,
+and uses quick mode until it is ready. No setting or Dockerfile change is needed.
+Before enabling Mira, run `python -m app.scripts.mira_library` once from `backend/` to load the 40 approved
+explainer drafts for Admin review. Repeating it preserves existing content, including admin edits. No cron is needed.
 The app image's explicit COPY sources exclude this folder.

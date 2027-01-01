@@ -14,7 +14,8 @@ from app.services.mira.advice_rules import is_advice
 from app.services.mira.asked_inputs import _SPOKEN, _any, _category, _one_fund
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day, show
-from app.services.mira.resolve import Person, Slots, read_amounts, read_people
+from app.services.mira.numbers import words_to_digits
+from app.services.mira.resolve import Person, Slots, read_amounts, read_people, unread_amount_number
 from app.services.mira.schemas import Ask, Block, Next, NextBlock, React, Row, RowsBlock, SentenceBlock
 from app.services.mira.status import flag_enabled
 from app.services.mira.suggest_buy import pick_three
@@ -52,12 +53,29 @@ kya main mai mein apni apna apne meri mera mere band kar karu karun karoon du do
 _BARE_AMOUNT = re.compile(r'(?<![\w.,₹%-])(\d{1,3}(?:,\d{2,3})+|\d{3,})(?![\w%.,-]*\d|\s*(?:%|years?|months?|days?|units?|साल|महीने))')
 
 
+_NOT_MONEY = re.compile(r'(?<![\w.,])(?:\d+(?:\.\d+)?\s*(?:%|percent\b|years?\b|months?\b|weeks?\b|days?\b|units?\b|saal\b|mahin[ae]\b|sips?\b|funds?\b'
+                        r'|प्रतिशत|साल|मही\w*|यूनिट|फंड)|(?:fy\s*)?(?:19|20)\d\d(?:-\d{2,4})?(?![\w,.]*\d)(?!\s*(?:rs|rupees|रुपये|lakh|crore|thousand|k\b)))', re.I)
+_RANGE = re.compile(r'\d\s*(?:[a-z\u0900-\u097f]+\s*)?(?:-|–|—|\bto\b|\bor\b|\bya\b|\bse\b|(?<!\S)(?:से|या)(?!\S))\s*(?:₹|rs\.?|inr)?\s*\d', re.I)
+_SCALE_AFTER = re.compile(r'(?:thousand|haza?ar|hundred|sau|lakhs?|lacs?|k|हज़ार|हजार|सौ|लाख)\s+(?:crores?|cr|lakhs?|lacs?|करोड़|लाख)\b', re.I)
+
+
 def _amount(text: str):
-    """In a question about investing, "10000" is money although no ₹ stands before it; 2027 is a year."""
+    """One amount that was read whole, or None, and then Mira asks. In a question about investing,
+    "10000" is money although no ₹ stands before it; 2027 is a year."""
+    text = ' '.join(text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789')).split())
+    text = _NOT_MONEY.sub(' ', words_to_digits(text))
+    if _RANGE.search(text) or _SCALE_AFTER.search(text):
+        return None
     amounts = read_amounts(text)
-    if not amounts and (bare := _BARE_AMOUNT.search(text)) and not re.fullmatch(r'(?:19|20)\d\d', bare[1]):
-        amounts = read_amounts('₹' + bare[1])
-    return amounts[0].value if amounts else None
+    if not amounts:
+        bare = _BARE_AMOUNT.findall(text)
+        if len(bare) != 1 or len(re.findall(r'\d+(?:,\d+)*(?:\.\d+)?', text)) != 1:
+            return None
+        amounts = read_amounts('₹' + bare[0])
+    elif unread_amount_number(text) is not None:
+        return None
+    values = {amount.value for amount in amounts}
+    return next(iter(values)) if len(values) == 1 and min(values) > 0 else None
 
 
 def _fund(ctx, text, page):
@@ -183,13 +201,17 @@ def look_answer(ctx) -> Advice:
     language, looks = ctx.language, worth_a_look(ctx)
     if len(looks) == 1 and looks[0].key in ('guard.no_advice', 'look.none'):
         return Advice([_sentence(say(looks[0].key, language))])
+    unchecked = [_sentence(say(look.key, language)) for look in looks if look.key == 'error.figure_check']
+    looks = [look for look in looks if look.key != 'error.figure_check']          # a remark, not a finding to count
+    if not looks:
+        return Advice(unchecked)
     rows = []
     for number, look in enumerate(looks, 1):
         head, _, rest = say(look.key, language, **look.slots).partition('। ' if language == 'hi' else '. ')
         rows.append(Row(label=f'{number}. {head}', sub=rest or None,
                         actions=[Next(label=say('button.see_it', language), do=look.do)] if look.do else None))
     title = say('look.title', language, count=str(len(looks))) if len(looks) > 1 else say('look.title_one', language)
-    return Advice([_sentence(title), _rows('cards', rows), _foot(say('look.foot', language))], test_version=True)
+    return Advice([_sentence(title), _rows('cards', rows), *unchecked, _foot(say('look.foot', language))], test_version=True)
 
 
 def _reasons(language, reasons) -> list[str]:

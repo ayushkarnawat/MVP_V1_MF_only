@@ -100,4 +100,4 @@ def top3(body: Question):
     skills = [row for row in ranked if row[0] in offered]
     if not skills:
         raise HTTPException(503, 'unavailable')
-    return {'top3': skills[:3], 'outcome': next((row for row in ranked if '.' not in row[0]), None)}
+    return {'file_sha256': checker().file_sha256, 'top3': skills[:3], 'outcome': next((row for row in ranked if '.' not in row[0]), None)}

@@ -15,6 +15,8 @@ def clients(tmp_path, monkeypatch):
     model_file = tmp_path / 'stand-in.gguf'
     model_file.write_bytes(b'synthetic artifact, never loaded as a model')
     sha = hashlib.sha256(model_file.read_bytes()).hexdigest()
+    monkeypatch.setattr(model.settings, 'mira_model_url', 'http://synthetic.invalid')
+    model._digest(model_file)  # Prepared artifact; cold startup is covered in test_7d_corrections.
     degraded, requests = [], []
     for module in (checker, model, prompt):
         monkeypatch.setattr(module, 'record_degraded', lambda *args: degraded.append(args))
@@ -149,6 +151,8 @@ def test_warm_uses_both_slots_with_active_sha(db_session, monkeypatch):
     from sqlalchemy.orm import sessionmaker
     from app.models.mira import MiraModelRelease
     from app.scripts import mira_warm
+    monkeypatch.setattr(mira_warm.settings, 'mira_model_url', 'http://synthetic.invalid')
+    monkeypatch.setattr(mira_warm, 'start_fingerprint', lambda: None)
     db_session.add(MiraModelRelease(name='Synthetic warm release', file_sha256='b' * 64, licence='test', active=True))
     db_session.commit()
     monkeypatch.setattr(mira_warm, 'SessionLocal', sessionmaker(bind=db_session.get_bind()))
@@ -254,43 +258,10 @@ def test_digest_cached_by_file_version_and_serialized(clients, monkeypatch):
         return model.ModelClient(http=http, model_file=file, approved_sha=sha)._approved()
     with ThreadPoolExecutor(max_workers=4) as pool:
         assert all(pool.map(approved, range(8)))
-    assert len(calls) == 1
+    assert len(calls) == 0
     file.write_bytes(b'changed artifact')
-    assert not approved(0) and len(calls) == 2
-
-
-def test_digest_preparation_is_outside_classification_deadline(clients, monkeypatch):
-    checker, model, prompt, file, sha, http, _, _ = clients
-    from app.services.mira.resolve import Slots
-    clock = [0]
-    original_digest = model.hashlib.file_digest
-    def digest(*args):
-        clock[0] += 20
-        return original_digest(*args)
-    monkeypatch.setattr(model.hashlib, 'file_digest', digest)
-    monkeypatch.setattr(prompt.time, 'monotonic', lambda: clock[0])
-    original = model.ModelClient
-    deadlines = []
-    def factory(**kwargs):
-        client = original(model_file=file, http=http, clock=lambda: clock[0], **kwargs)
-        deadlines.append(client)
-        return client
-    monkeypatch.setattr(model, 'ModelClient', factory)
-    monkeypatch.setattr(prompt, 'flag_enabled', lambda *args, **kwargs: True)
-    class DB:
-        def __enter__(self): return self
-        def __exit__(self, *args): pass
-        def scalars(self, *args): return [sha]
-    monkeypatch.setattr(prompt, 'SessionLocal', DB)
-    class Checker:
-        outcome = None
-        def __init__(self, **kwargs): self.deadline = kwargs['deadline']
-        def top3(self, text):
-            assert self.deadline == clock[0] + 6
-            return [('portfolio.total_value', .65)]
-    monkeypatch.setattr(checker, 'CheckerClient', Checker)
-    assert prompt.classify(None, 'portfolio value', '/home', slots=Slots(), language='en').skill_key == 'portfolio.total_value'
-    assert deadlines[0].deadline == 26
+    model._digest(file)
+    assert not approved(0) and len(calls) == 1
 
 
 def test_reply_stops_at_deadline_and_closes_stream(clients, fake_clock):
@@ -354,3 +325,13 @@ def test_another_worker_file_change_invalidates_existing_clients(clients):
     assert first._approved() and second._approved()
     file.write_bytes(b'new synthetic release')
     assert not first._approved() and not second._approved()
+
+
+@pytest.mark.parametrize('approved,file,answers', [('a' * 64, 'a' * 64, True), ('a' * 64, 'b' * 64, False),
+                                                   ('a' * 64, None, False), (None, 'a' * 64, False)])
+def test_a_checker_file_nobody_approved_does_not_answer(clients, approved, file, answers):
+    checker, *_ = clients
+    body = {'top3': [['portfolio.total_value', .99]], 'file_sha256': file}
+    with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=body))) as http:
+        client = checker.CheckerClient(http=http, approved_sha=approved)
+        assert client.top3('portfolio value please') == ([('portfolio.total_value', .99)] if answers else None)

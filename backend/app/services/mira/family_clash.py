@@ -120,15 +120,28 @@ def find_clashes(db, user, today) -> list[Clash]:
     rows = db.execute(select(Transaction, Folio, Scheme).join(Folio, Folio.id == Transaction.folio_id)
         .join(Scheme, Scheme.id == Folio.scheme_id).where(Folio.household_member_id.in_(people),
             Transaction.date >= today-timedelta(days=60), Transaction.date <= today,
-            Transaction.type.in_((T.PURCHASE, T.PURCHASE_SIP, T.SWITCH_IN, T.REDEMPTION, T.SWITCH_OUT)))
+            Transaction.type.in_((T.PURCHASE, T.PURCHASE_SIP, T.SWITCH_IN, T.REDEMPTION, T.SWITCH_OUT, T.REVERSAL)))
         .order_by(Transaction.date, Transaction.id)).all()
+    cancelled = set()
+    for reversal, folio, _ in rows:
+        if reversal.type != T.REVERSAL:
+            continue
+        candidates = [t for t, f, _ in rows if f.id == folio.id and t.type != T.REVERSAL
+            and t.id not in cancelled and 0 <= (reversal.date-t.date).days <= 30
+            and abs(t.units) == abs(reversal.units) and abs(t.amount) == abs(reversal.amount)]
+        if candidates:
+            cancelled.add(max(candidates, key=lambda t: (t.date, str(t.id))).id)
+    rows = [row for row in rows if row[0].id not in cancelled]
     sales = [row for row in rows if row[0].type in {T.REDEMPTION,T.SWITCH_OUT}]
     buys = [row for row in rows if row[0].type in {T.PURCHASE,T.PURCHASE_SIP,T.SWITCH_IN}]
     silenced = _silenced(db, user, today)
     result, seen = [], set()
     with db.no_autoflush:
         for sale, folio, scheme in sales:
-            for buy, other_folio, other_scheme in buys:
+            ordered = sorted(buys, key=lambda row: (row[0].date < sale.date,
+                (row[0].date-sale.date).days if row[0].date >= sale.date else (sale.date-row[0].date).days,
+                str(row[0].id)))
+            for buy, other_folio, other_scheme in ordered:
                 seller, buyer = folio.household_member_id, other_folio.household_member_id
                 if seller == buyer:
                     continue

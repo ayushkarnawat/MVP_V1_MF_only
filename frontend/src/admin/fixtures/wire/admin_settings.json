@@ -324,6 +324,39 @@
   {
     "by": null,
     "from_": null,
+    "key": "mira.characters",
+    "kind": "int",
+    "max": "1000",
+    "min": "100",
+    "reason": null,
+    "state": "seed",
+    "value": 500
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mira.packs_off",
+    "kind": "packs",
+    "max": null,
+    "min": null,
+    "reason": null,
+    "state": "seed",
+    "value": []
+  },
+  {
+    "by": null,
+    "from_": null,
+    "key": "mira.questions_a_day",
+    "kind": "int",
+    "max": "500",
+    "min": "1",
+    "reason": null,
+    "state": "seed",
+    "value": 60
+  },
+  {
+    "by": null,
+    "from_": null,
     "key": "notify.quiet_from",
     "kind": "time",
     "max": null,

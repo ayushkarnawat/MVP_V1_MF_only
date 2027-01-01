@@ -8,6 +8,9 @@ from sqlalchemy import delete, func, select
 from app.db.session import SessionLocal
 from app.models.mira import (
     MiraFeedback,
+    MiraBriefing,
+    MiraInvestigation,
+    MiraWorldEvent,
     MiraJob,
     MiraJobStep,
     MiraMemory,
@@ -137,6 +140,42 @@ def _purge_suggestions(db, now_utc: datetime) -> int:
     return res.rowcount or 0
 
 
+def _purge_briefings(db, now_utc: datetime) -> int:
+    cutoff = now_utc - timedelta(days=90)
+    rows = list(db.scalars(select(MiraBriefing).order_by(MiraBriefing.until.desc(), MiraBriefing.id.desc())))
+    newest_visits = set()
+    removed = []
+    for row in rows:
+        facts = row.facts_json or {}
+        newest_visit = bool(facts.get('visit')) and row.user_id not in newest_visits
+        if facts.get('visit'):
+            newest_visits.add(row.user_id)
+        if _utc(row.until) >= cutoff:
+            continue
+        silenced = (facts.get('clash') and not facts.get('undone')
+                    and (row.reaction == 'both_right' or facts.get('value') == 'both_right')
+                    and _utc(row.until) >= now_utc - timedelta(days=365))
+        if silenced or newest_visit:
+            keep = {'clash': {key: facts['clash'].get(key) for key in ('members', 'family_key')}} if silenced else {}
+            if newest_visit:
+                keep['visit'] = facts['visit']
+            row.facts_json = keep
+            row.text_encrypted, row.model = None, None
+            row.reaction = 'both_right' if silenced else None
+            db.execute(delete(MiraInvestigation).where(MiraInvestigation.briefing_id == row.id))
+        else:
+            removed.append(row.id)
+    if removed:
+        db.execute(delete(MiraInvestigation).where(MiraInvestigation.briefing_id.in_(removed)))
+        db.execute(delete(MiraBriefing).where(MiraBriefing.id.in_(removed)))
+    return len(removed)
+
+
+def _purge_world_events(db, now_utc: datetime) -> int:
+    res = db.execute(delete(MiraWorldEvent).where(MiraWorldEvent.starts_at < now_utc - timedelta(days=730)))
+    return res.rowcount or 0
+
+
 _LONG_PARTS = frozenset({'saved_threads', 'watches', 'reminders'})
 
 _PARTS: tuple[tuple[str, Callable], ...] = (
@@ -148,6 +187,8 @@ _PARTS: tuple[tuple[str, Callable], ...] = (
     ('old_jobs', _purge_old_jobs),
     ('waiting_jobs', _purge_waiting_jobs),
     ('suggestions', _purge_suggestions),
+    ('briefings', _purge_briefings),
+    ('world_events', _purge_world_events),
     ('watches', run_due_watches),
     ('reminders', run_due_reminders),
     ('suggestions_later', check_later),      # last: nobody waits for it

@@ -11,6 +11,7 @@ from app.models.user import User
 from app.services.admin.user_data import USER_DATA, _FIELDS, export_bytes, prepare_erasure
 from app.services.admin.settings_catalog import flags
 from app.services.settings import KNOWN_FLAG_KEYS
+from app.services.import_.crypto import encrypt_bytes
 
 
 def mira_tables():
@@ -44,18 +45,18 @@ def seed_owned(db, user):
     thread = mira.MiraThread(user_id=user.id)
     db.add(thread)
     db.flush()
-    turn = mira.MiraTurn(thread_id=thread.id, user_id=user.id, question_encrypted="encrypted", language="en", route_step="quick")
+    turn = mira.MiraTurn(thread_id=thread.id, user_id=user.id, question_encrypted=encrypt_bytes(b'Synthetic question'), language="en", route_step="quick")
     job = mira.MiraJob(user_id=user.id, kind="note", status="ready")
     briefing = mira.MiraBriefing(user_id=user.id, since=now, until=now)
-    pitch = mira.MiraPitch(user_id=user.id, source_kind="typed", text_encrypted="encrypted")
+    pitch = mira.MiraPitch(user_id=user.id, source_kind="typed", text_encrypted=encrypt_bytes(b'Synthetic pitch'))
     db.add_all([turn, job, briefing, pitch])
     db.flush()
     db.add_all([
         mira.MiraReceipt(user_id=user.id, turn_id=turn.id, skill_key="portfolio.total_value", skill_version=1, rule_version="1"),
         mira.MiraFeedback(turn_id=turn.id, helpful=True),
         mira.MiraUsageDaily(user_id=user.id, day=date.today()),
-        mira.MiraPreference(user_id=user.id),
-        mira.MiraMemory(user_id=user.id, kind="style", text_encrypted="encrypted", source_turn_id=turn.id),
+        *([] if db.get(mira.MiraPreference, user.id) else [mira.MiraPreference(user_id=user.id)]),
+        mira.MiraMemory(user_id=user.id, kind="style", text_encrypted=encrypt_bytes(b'Synthetic memory'), source_turn_id=turn.id),
         mira.MiraWatch(user_id=user.id, skill_key="portfolio.total_value"),
         mira.UserReminder(user_id=user.id, title="Check statement", next_on=date.today()),
         mira.MiraGoalProfile(user_id=user.id, goal="home", name="Home", amount=Decimal("100")),
@@ -63,7 +64,7 @@ def seed_owned(db, user):
         mira.MiraInvestigation(briefing_id=briefing.id, recipe="change"),
         mira.MiraPromise(user_id=user.id, pitch_id=pitch.id, claim_key="return"),
         mira.MiraJobStep(job_id=job.id, step_no=1, action="create", target_kind="note"),
-        mira.MiraOutgoing(user_id=user.id, label="Rent", amount_encrypted="encrypted", frequency="monthly", next_date=date.today()),
+        mira.MiraOutgoing(user_id=user.id, label="Rent", amount_encrypted=encrypt_bytes(b'25000'), frequency="monthly", next_date=date.today()),
     ])
     db.flush()
 

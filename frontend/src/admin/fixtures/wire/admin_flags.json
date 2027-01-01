@@ -134,6 +134,126 @@
         "on": false
       }
     },
+    "key": "mira",
+    "label": "Mira",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "mira_model",
+    "label": "Mira: language model",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "mira_checker",
+    "label": "Mira: checker",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "mira_suggestions",
+    "label": "Mira: suggestions",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "mira_voice",
+    "label": "Mira: voice",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
+    "key": "mira_pictures",
+    "label": "Mira: pictures",
+    "last_change": null,
+    "note": "Only the current environment can be changed here."
+  },
+  {
+    "cells": {
+      "local": {
+        "editable": false,
+        "on": false
+      },
+      "production": {
+        "editable": false,
+        "on": false
+      },
+      "staging": {
+        "editable": false,
+        "on": false
+      }
+    },
     "key": "tutorial_links",
     "label": "Tutorial links",
     "last_change": null,

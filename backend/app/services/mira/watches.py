@@ -302,6 +302,7 @@ def patch_item(db: Session, user, item_id: str, *, active: bool | None = None,
             watch_kind = _SKILL_TO_KIND.get(row.skill_key, '')
             row.condition = _validate_condition_for_kind(watch_kind, condition, language)
             row.last_fired_at = None
+            row.inputs = {k: v for k, v in row.inputs.items() if k != '_last_fired_price_day'}
         db.flush()
         return _format_watch(db, row, language)
     row = db.scalar(select(UserReminder).where(UserReminder.id == key, UserReminder.user_id == user.id))
@@ -448,10 +449,15 @@ def evaluate_watch(db: Session, watch: MiraWatch, now: datetime) -> bool:
             return False
         matched = _compare(actual, op, target)
 
+    price_day = inputs.nav_as_of.isoformat() if kind == 'day_change' and inputs.nav_as_of else None
     if not matched:
-        watch.last_fired_at = None
+        if op != 'move':
+            watch.last_fired_at = None
         return False
-    if watch.last_fired_at is not None:
+    if op == 'move':
+        if price_day is None or (watch.inputs or {}).get('_last_fired_price_day') == price_day:
+            return False
+    elif watch.last_fired_at is not None:
         return False
 
     formatted_item = _format_watch(db, watch, ctx.language)
@@ -463,28 +469,44 @@ def evaluate_watch(db: Session, watch: MiraWatch, now: datetime) -> bool:
         account_id=watch.user_id,
         kind='mira_watch',
         facts={'text': text, 'link': '/mira'},
-        dedupe_key=f'mira_watch:{watch.id}:{today.isoformat()}',
+        dedupe_key=f'mira_watch:{watch.id}:{price_day if op == "move" else today.isoformat()}',
         now=now,
     )
     if created is not None:
         watch.last_fired_at = now
+        if op == 'move':
+            watch.inputs = {**(watch.inputs or {}), '_last_fired_price_day': price_day}
         return True
     return False
 
 
 def run_due_watches(db: Session, now: datetime, *, stop_check=None) -> int:
     """Evaluate all active watches and return the count of notifications sent."""
-    rows = db.scalars(select(MiraWatch).where(MiraWatch.active.is_(True)).order_by(MiraWatch.id.asc())).all()
+    ids = list(db.scalars(select(MiraWatch.id).where(MiraWatch.active.is_(True)).order_by(MiraWatch.id.asc())))
     fired = 0
-    for row in rows:
+    for key in ids:
         if stop_check is not None and stop_check():
             break
-        kind = _SKILL_TO_KIND.get(row.skill_key, row.skill_key)
+        kind = 'watch'
         try:
+            row = db.scalar(select(MiraWatch).where(MiraWatch.id == key, MiraWatch.active.is_(True))
+                            .with_for_update(skip_locked=True).execution_options(populate_existing=True))
+            if row is None:
+                db.commit()
+                continue
+            kind = _SKILL_TO_KIND.get(row.skill_key, row.skill_key)
             with _begin_nested(db):
-                if evaluate_watch(db, row, now):
-                    fired += 1
+                notified = evaluate_watch(db, row, now)
+            db.commit()
+            fired += int(notified)
         except Exception as exc:  # noqa: BLE001 - one broken watch must not stop the rest
+            try:
+                if db.is_active:
+                    db.commit()
+                else:
+                    db.rollback()
+            except Exception:
+                db.rollback()
             record_degraded('mira', 'watch_failed', kind, type(exc).__name__)
     db.flush()
     return fired

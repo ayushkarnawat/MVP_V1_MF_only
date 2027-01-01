@@ -16,6 +16,7 @@ from app.models.journal import JournalNote, JournalNoteLink
 from app.models.mira import MiraGoalProfile, MiraSuggestion
 from app.models.reference import ExploreFundMetrics, NavHistory, Scheme
 from app.models.user import HouseholdMember, User
+from app.services.admin.degraded import record_degraded
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.explore.category_groups import group_for
 from app.services.fund_classification import (
@@ -207,7 +208,9 @@ def record_suggestion(
     ref_dt = created_at if created_at is not None else datetime.now(timezone.utc)
     if ref_dt.tzinfo is None:
         ref_dt = ref_dt.replace(tzinfo=timezone.utc)
-    day_start = datetime(ref_dt.year, ref_dt.month, ref_dt.day, tzinfo=timezone.utc)
+    from app.services.mira.dates import IST, day_ist
+    local_day = day_ist(ref_dt)
+    day_start = datetime(local_day.year, local_day.month, local_day.day, tzinfo=IST).astimezone(timezone.utc)
     day_end = day_start + timedelta(days=1)
 
     ser_reasons = _serialize_reasons(reasons)
@@ -381,7 +384,8 @@ def check_later(db: Session, now: datetime) -> int:
     if now.tzinfo is None:
         now = now.replace(tzinfo=timezone.utc)
     cutoff = now - timedelta(days=30)
-    today = now.date()
+    from app.services.mira.dates import day_ist
+    today = day_ist(now)
     rows = db.scalars(
         select(MiraSuggestion).where(
             MiraSuggestion.created_at <= cutoff,
@@ -418,6 +422,12 @@ def check_later(db: Session, now: datetime) -> int:
     if not schemes:
         return 0
 
+    from app.services.mira.growth import growth_twins
+    twins = growth_twins(db, schemes.values())
+    targets = {sid: twin for sid, twin in twins.items() if twin is not None}
+    if len(targets) != len(schemes):
+        record_degraded('mira', 'comparison_unavailable', 'suggest_record', 'Comparable Growth plan unavailable')
+
     # Pre-load active growth schemes once to find category peers without repeating per-row queries.
     closed_ids = set(
         db.scalars(
@@ -438,15 +448,18 @@ def check_later(db: Session, now: datetime) -> int:
     # Cache NAVs per (category, plan_type, date) and for target schemes on `today` / `start`.
     end_navs_by_cat: dict[tuple[str, object], dict[UUID, Decimal]] = {}
     start_navs_by_cat_day: dict[tuple[str, object, date], dict[UUID, Decimal]] = {}
-    target_end_navs = _latest_navs_in_window(db, set(schemes.keys()), today)
+    target_end_navs = _latest_navs_in_window(db, {s.id for s in targets.values()}, today)
     target_start_navs_by_day: dict[date, dict[UUID, Decimal]] = {}
 
     updated, stamped = 0, False
     for row in batch:
-        scheme = schemes.get(row.scheme_id)
+        scheme = targets.get(row.scheme_id)
         if scheme is None:
+            # Stays open, but goes to the back of the queue.
+            row.later_result_json = {**(row.later_result_json or {}), 'checked_on': today.isoformat()}
+            stamped = True
             continue
-        start = row.created_at.date()
+        start = day_ist(row.created_at.replace(tzinfo=timezone.utc) if row.created_at.tzinfo is None else row.created_at)
         cat = canonical_category(scheme.sebi_category)
         cat_key = (cat, scheme.plan_type)
 
@@ -469,9 +482,10 @@ def check_later(db: Session, now: datetime) -> int:
 
         if start not in target_start_navs_by_day:
             same_day_targets = {
-                schemes[r.scheme_id].id
+                targets[r.scheme_id].id
                 for r in batch
-                if r.scheme_id in schemes and r.created_at.date() == start
+                if r.scheme_id in targets and day_ist(r.created_at.replace(tzinfo=timezone.utc)
+                    if r.created_at.tzinfo is None else r.created_at) == start
             }
             target_start_navs_by_day[start] = _latest_navs_in_window(db, same_day_targets, start)
 

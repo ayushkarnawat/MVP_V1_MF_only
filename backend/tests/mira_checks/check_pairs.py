@@ -88,3 +88,25 @@ def test_pairs(db_session, monkeypatch):
             wrong.append(f'{n} {kind}: expected load {load:.2f} and tax {[f"{t:.2f}" for t in taxes]}, got {clash.exit_load} and {clash.tax}')
     assert seen == 28
     report('pairs', wrong, len(KINDS))
+
+
+def test_first_purchase_after_sale_then_latest_before_and_no_reversed_trades(db_session, monkeypatch):
+    import importlib
+    from datetime import date
+    module = importlib.import_module('app.services.mira.family_clash')
+    monkeypatch.setattr(module, '_cost', lambda *a: (D('100'), D('0')))
+    user, (seller, buyer) = family(db_session, ('Invented Seller', SELF), ('Invented Buyer', SPOUSE))
+    scheme = fund(db_session, 'Invented Pair Growth', family_key='7b-pair')
+    sells, buys = holder(db_session, seller, scheme), holder(db_session, buyer, scheme)
+    sells(BUY, date(2026,11,1), 2000, 100)
+    sale = sells(SELL, date(2026,12,20), 1000, 100)
+    buys(BUY, date(2026,11,5), 50, 100)
+    prior = buys(BUY, date(2026,12,19), 60, 100)
+    later = buys(T.PURCHASE_SIP, date(2026,12,24), 1000, 100)
+    assert find_clashes(db_session, user, TODAY)[0].bought_on == later.date
+    buys(T.REVERSAL, date(2026,12,25), -1000, 100)
+    assert find_clashes(db_session, user, TODAY)[0].bought_on == prior.date
+    same_day = buys(BUY, sale.date, 80, 100)
+    assert find_clashes(db_session, user, TODAY)[0].bought_on == same_day.date
+    sells(T.REVERSAL, date(2026,12,21), -1000, 100)
+    assert find_clashes(db_session, user, TODAY) == []

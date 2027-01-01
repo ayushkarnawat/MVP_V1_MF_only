@@ -5,7 +5,7 @@ from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.api.mira import MiraRoute
-from app.api.mira.status import consented_user
+from app.api.mira.status import consented_user, signed_in_user
 from app.db.session import get_db
 from app.models.user import User
 from app.services.mira.memory import (
@@ -42,7 +42,7 @@ def _out(item) -> Memory:
 
 
 @router.get('/memories', response_model=list[Memory])
-def get_memories(db: Session = Depends(get_db), user: User = Depends(consented_user)):
+def get_memories(db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
     return [_out(item) for item in list_memories(db, user)]
 
 
@@ -62,7 +62,7 @@ def patch_memory(memory_id: str, body: MemoryPatchIn, db: Session = Depends(get_
 
 
 @router.delete('/memories/{memory_id}', status_code=204)
-def remove_memory(memory_id: str, db: Session = Depends(get_db), user: User = Depends(consented_user)):
+def remove_memory(memory_id: str, db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
     delete_memory(db, user, memory_id)
     db.commit()
     return Response(status_code=204)

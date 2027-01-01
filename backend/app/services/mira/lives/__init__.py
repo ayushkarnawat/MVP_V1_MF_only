@@ -7,7 +7,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.enums import Relationship
+from app.models.enums import Relationship, TransactionType
+from app.models.folio import Folio
+from app.models.transaction import Transaction
 from app.models.user import HouseholdMember, User
 from app.services.dashboard.member_details import require_member
 from app.services.dashboard.sip import compute_active_sips
@@ -22,6 +24,7 @@ from app.services.mira.lives.together import one_together, run_together
 from app.services.mira.schemas import Goal, GoalAsk, Lang, LivesAll, LivesGoal, LivesIn, LivesOut, LivesSetup, OneLife
 from app.services.mira.status import load_status
 from app.services.mira.templates import say
+from app.services.lot_rules import paid_amount
 
 
 def _resolve_member_ids(db: Session, user: User, member_id: str | None, language: Lang) -> list[UUID]:
@@ -46,7 +49,16 @@ def _active_sip_monthly(db: Session, adult_ids: list[UUID], today: date) -> Deci
     if not adult_ids:
         return Decimal('0')
     sips = compute_active_sips(db, adult_ids, today=today)
-    return sum((Decimal(s.sip_amount) for s in sips), Decimal('0'))
+    active = [s for s in sips if s.status == 'active']
+    rows = db.execute(select(Transaction, Folio.scheme_id, Folio.household_member_id)
+        .join(Folio, Folio.id == Transaction.folio_id).where(Folio.household_member_id.in_(adult_ids),
+            Transaction.type == TransactionType.PURCHASE_SIP,
+            Transaction.date.in_({s.sip_date for s in active}))).all() if active else []
+    amounts = {}
+    for tx, sid, mid in rows:
+        amounts.setdefault((str(sid), str(mid), tx.date, tx.amount), paid_amount(tx))
+    return sum((amounts.get((s.scheme_id, s.household_member_id, s.sip_date, Decimal(s.sip_amount)),
+        Decimal(s.sip_amount)) * s.series_count for s in active), Decimal('0'))
 
 
 def _goal_ask(goal: Goal, language: Lang, today: date) -> GoalAsk | None:

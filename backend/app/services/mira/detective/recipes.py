@@ -29,6 +29,7 @@ from app.services.mira.detective.confidence import confidence
 from app.services.mira.detective.models import Guess, Investigation, Subject
 from app.services.mira.detective.prices import broad_move, dated_move, dated_moves, foreign_sector_weights, index_moves, price_dates, sector_move, similar_move
 from app.services.mira.errors import MiraError
+from app.services.mira.growth import growth_twins
 from app.services.mira.dates import IST
 from app.services.mira.skills.base import scope_for
 from app.services.mira.skills.shared import stored_holdings
@@ -87,7 +88,12 @@ def _fund(ctx, subject, scope, holdings, since=None, as_of=None):
     fund = ctx.db.get(Scheme, subject.scheme_id)
     if fund is None or not any(r.scheme_id == str(fund.id) for r in holdings):
         raise MiraError('not_found', ctx.language)
-    dates = (since, as_of) if since and as_of else price_dates(ctx.db, fund.id, ctx.today)
+    held_schemes = list(ctx.db.scalars(select(Scheme).where(Scheme.id.in_([UUID(r.scheme_id) for r in holdings]))))
+    comparable = growth_twins(ctx.db, held_schemes)
+    growth = comparable[fund.id]
+    if growth is None:
+        return _empty(subject, scope)
+    dates = (since, as_of) if since and as_of else price_dates(ctx.db, growth.id, ctx.today)
     if not dates:
         return _empty(subject, scope)
     start, end = dates
@@ -96,13 +102,13 @@ def _fund(ctx, subject, scope, holdings, since=None, as_of=None):
     plan = getattr(fund.plan_type, 'value', fund.plan_type)
     pool = load_pool(ctx.db, fund.sebi_category, plan, on=end)
     indexes = index_funds(ctx.db, load_dictionaries(ctx.db))
-    needed = {fund.id} | {r.scheme_id for r in pool} | {UUID(r.scheme_id) for r in holdings} | {r.id for r in indexes}
+    needed = {s.id for s in comparable.values() if s} | {r.scheme_id for r in pool} | {r.id for r in indexes}
     moves = dated_moves(ctx.db, needed, start, end)
-    moved = moves.get(fund.id)
+    moved = moves.get(growth.id)
     if moved is None:
         return _empty(subject, scope)
     similar, count = similar_move(ctx.db, fund, start, end, pool=pool, moves=moves)
-    others = [moves[sid] for sid in {UUID(row.scheme_id) for row in holdings if row.scheme_id != str(fund.id)} if sid in moves]
+    others = [moves[s.id] for sid, s in comparable.items() if sid != fund.id and s and s.id in moves]
     facts = dict(fund=fund.name, moved=moved, since=start, new_money=money)
     if others:
         facts['others'] = median(others)

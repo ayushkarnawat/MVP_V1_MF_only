@@ -12,6 +12,7 @@ from app.db.session import get_db
 from app.models.mira import MiraBriefing, MiraFeedback, MiraMemory, MiraSuggestion, MiraTurn
 from app.models.user import User
 from app.services.mira.errors import MiraError
+from app.services.mira.memory import confirm_memory
 from app.services.mira.briefing import utc
 from app.services.mira.dates import IST
 from app.services.mira.schemas import Strict
@@ -56,6 +57,9 @@ def react(db, user, body: ReactionIn, now):
         last.facts_json = {**last.facts_json, 'undone': True}
         db.flush()
         return
+    last = next((r for r in history if not r.facts_json.get('undone')), None)
+    if last is not None and last.facts_json.get('value') == value:
+        return          # the same tap once more: a second record would make Undo bring back this same answer
     previous = None
     metadata = dict(reaction_target=body.target, target_id=str(body.id), value=value)
     if body.target in {'briefing', 'suggestion'}:
@@ -69,7 +73,7 @@ def react(db, user, body: ReactionIn, now):
         if value not in {'right', 'yes'}:
             raise MiraError('failed')
         previous = row.confirmed_at.isoformat() if row.confirmed_at else None
-        row.confirmed_at = now
+        confirm_memory(db, user, row.id, now=now)
     else:
         if value == 'both_right':
             from app.services.mira.family_clash import find_clashes

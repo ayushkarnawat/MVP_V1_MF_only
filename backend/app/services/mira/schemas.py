@@ -69,6 +69,12 @@ class Next(Strict):
     do: Do
 
 
+class OpenCell(Strict):
+    """A cell of a check table that the reader was not sure of, and the field a correction is sent under."""
+    cell: Annotated[int, PField(ge=0, le=20)]
+    field: Annotated[str, PField(max_length=120)]
+
+
 class Row(Strict):
     label: str
     value: str | None = None
@@ -81,6 +87,7 @@ class Row(Strict):
     bar: Annotated[float, PField(ge=0, le=100)] | None = None
     cells: list[str] | None = None
     field: str | None = None
+    open_cells: list[OpenCell] | None = None
     actions: list[Next] | None = None
 
 

@@ -58,6 +58,79 @@ def _txn_key(t: Transaction) -> tuple:
     return (t.date, t.amount, t.units, t.type, t.occurrence)
 
 
+def _merge_mira(db: Session, user_id: uuid.UUID, source_id: uuid.UUID, target_id: uuid.UUID) -> None:
+    from app.models import mira
+    from app.services.mira.jobs import store
+
+    def names(value, member):
+        """Does this small record (a choice in a list) stand for that person?"""
+        return isinstance(value, dict) and any(str(v) == str(member) for v in value.values() if isinstance(v, (str, uuid.UUID)))
+
+    def replace_members(value):
+        # By value, whatever the key is called: an id is never equal to anything else.
+        if isinstance(value, dict):
+            return {str(target_id) if k == str(source_id) and str(target_id) not in value else k: replace_members(v)
+                    for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            if any(names(v, target_id) for v in value):     # both persons were on offer: one is left
+                value = [v for v in value if not names(v, source_id)]
+            items = [replace_members(v) for v in value]
+            if any(str(v) == str(source_id) for v in value if isinstance(v, (str, uuid.UUID))):
+                items = list(dict.fromkeys(items))
+            return items
+        if isinstance(value, (str, uuid.UUID)) and str(value) == str(source_id):
+            return str(target_id) if isinstance(value, str) else target_id
+        return value
+
+    identities = {
+        mira.MiraGoalProfile: ('goal', 'name'),
+        mira.MiraWatch: ('skill_key', 'inputs', 'condition'),
+        mira.UserReminder: ('title', 'link', 'next_on', 'repeat', 'channels'),
+    }
+
+    def identity(row, fields):
+        return tuple({k: v for k, v in row.inputs.items() if k != '_last_fired_price_day'}
+                     if isinstance(row, mira.MiraWatch) and field == 'inputs' else getattr(row, field)
+                     for field in fields)
+
+    for mapper in mira.Base.registry.mappers:
+        cls = mapper.class_
+        if cls.__module__ != mira.__name__ or 'member_id' not in mapper.columns:
+            continue
+        fields = identities.get(cls)
+        targets = db.query(cls).filter_by(user_id=user_id, member_id=target_id).all() if fields else []
+        for row in db.query(cls).filter_by(user_id=user_id, member_id=source_id).all():
+            if cls is mira.MiraWatch:
+                row.inputs = replace_members(row.inputs)
+            if fields and any(identity(row, fields) == identity(other, fields) for other in targets):
+                db.delete(row)
+            else:
+                row.member_id = target_id
+    # Family jobs can have no member_id while the encrypted preview still names the source.
+    for job in db.query(mira.MiraJob).filter_by(user_id=user_id).all():
+        if job.preview_encrypted:
+            payload = store.unseal(job.preview_encrypted)
+            changed = replace_members(payload)
+            if payload != changed:
+                job.preview_encrypted = (store.seal_preview if 'preview' in changed else store.seal)(changed)
+        # Undo compares with what was written then; the new owner is no later change.
+        for step in db.query(mira.MiraJobStep).filter_by(job_id=job.id).all():
+            if step.before_encrypted:
+                before = store.unseal(step.before_encrypted)
+                changed = replace_members(before)
+                if before != changed:
+                    step.before_encrypted = store.seal(changed)
+            if step.target_id == str(source_id):
+                step.target_id = str(target_id)
+    for cls, columns in ((mira.MiraThread, ('member_scope', 'slots', 'page_context')), (mira.MiraBriefing, ('facts_json',))):
+        for row in db.query(cls).filter_by(user_id=user_id).all():
+            for column in columns:
+                value = getattr(row, column)
+                if value and (changed := replace_members(value)) != value:
+                    setattr(row, column, changed)
+    db.flush()
+
+
 def merge_member_into(
     db: Session, user_id: uuid.UUID, source_id: uuid.UUID, target_id: uuid.UUID,
     *, background_tasks: BackgroundTasks | None = None,
@@ -164,6 +237,7 @@ def merge_member_into(
         {Contact.household_member_id: target.id}, synchronize_session="fetch",
     )
     db.flush()
+    _merge_mira(db, user_id, source.id, target.id)
     db.delete(source)
     if same_pan and target.pan_source == MemberPanSource.USER_ENTERED:
         # The merged statement shows the PAN the user typed: it's verified now.
