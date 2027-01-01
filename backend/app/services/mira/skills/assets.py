@@ -14,7 +14,7 @@ from app.services.assets.owners import selected_share
 from app.services.gold.cost_basis import visibility
 from app.services.gold.holdings_reader import load_holdings, selected_assets
 from app.services.gold.valuation import view
-from app.services.home.allocation import load_allocation
+from app.services.home.allocation import _load_mf_allocation
 from app.services.mira.errors import MiraError
 from app.services.mira.money_text import day
 from app.services.mira.registry import skill
@@ -123,9 +123,10 @@ def debt(ctx, q):
     holdings = stored_holdings(ctx, scope)
     if not holdings:
         return _empty(ctx, 'debt')
-    page = asyncio.run(load_allocation(ctx.db, ctx.user.id,
+    # The funds alone: the words say "your funds". Home's version adds gold and property to the total.
+    page = asyncio.run(_load_mf_allocation(ctx.db, ctx.user.id,
         scope='member' if scope.member_id else 'aggregate', household_member_ids=scope.member_ids,
-        members=[], on=ctx.today))
+        members=[]))
     debt_row = next(row for row in page.classes if row.key == 'debt')
     notes = [line(ctx, TEXTS, 'assets.debt.partly', item=h.scheme_name) for h in holdings if h.nav_unavailable]
     missing_notes = tuple(dict.fromkeys([*notes, *missing_lines(ctx, scope)]))

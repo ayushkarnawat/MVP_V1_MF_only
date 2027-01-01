@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.api.mira import MiraRoute
-from app.api.mira.status import consented_user
+from app.api.mira.status import consented_user, signed_in_user
 from app.db.session import get_db
 from app.models.user import User
 from app.services.mira.schemas import Strict
@@ -23,14 +23,15 @@ def get_threads(db: Session = Depends(get_db), user: User = Depends(consented_us
 
 
 @router.delete('/threads/{thread_id}', status_code=204)
-def remove_thread(thread_id: str, db: Session = Depends(get_db), user: User = Depends(consented_user)):
+def remove_thread(thread_id: str, db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
     delete_thread(db, user, thread_id)
     db.commit()
     return Response(status_code=204)
 
 
+# Deleting works for everybody, also after the permission was taken back or while Mira is switched off.
 @router.delete('/threads', status_code=204)
-def remove_all_threads(db: Session = Depends(get_db), user: User = Depends(consented_user)):
+def remove_all_threads(db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
     delete_all_threads(db, user)
     db.commit()
     return Response(status_code=204)

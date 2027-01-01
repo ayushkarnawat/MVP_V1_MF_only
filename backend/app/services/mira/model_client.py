@@ -44,8 +44,7 @@ def start_fingerprint(path=MODEL_FILE):
     try:
         version = _version(path)
     except OSError:
-        record_degraded('mira', 'model_release', 'model', 'unapproved_file')
-        return None
+        return None     # no file on this server: told when a question wants the model, not at every start
     def prepare():
         try:
             _digest(path)

@@ -32,7 +32,7 @@ _FIXED = {'dedh': '1.5', 'derh': '1.5', 'डेढ़': '1.5', 'डेढ़': '
           'aadha': '0.5', 'adha': '0.5', 'आधा': '0.5', 'half a': '0.5', 'paun': '0.75', 'पौन': '0.75', 'a': '1'}
 _ALONE = re.compile(_EDGE + '(?:' + '|'.join(sorted(map(re.escape, _FIXED), key=len, reverse=True)) + r')\s+(?=' + _SCALE + ')')
 _PLAIN = re.compile(_EDGE + '(?:' + _NUMBER + r')\s+(?=' + _SCALE + ')')
-_COUNT = re.compile(_EDGE + '(' + _NUMBER + r')(?=\s+(?:months?|years?|weeks?|days?|mahin[ae]|saal|haft[ae]|din|महीन[ाे]|साल|हफ्त[ाे]|दिन)(?![\w\u0900-\u097f]))')
+_COUNT = re.compile(_EDGE + '(' + _NUMBER + r')(?=\s+(?:months?|years?|weeks?|days?|mahin[aeo]n?|saalon|saal|haft[aeo]n?|dinon|din|महीन(?:ा|े|ों)|सालों|साल|हफ्त(?:ा|े|ों)|दिनों|दिन)(?![\w\u0900-\u097f]))')
 
 
 def _digit(word: str) -> int:

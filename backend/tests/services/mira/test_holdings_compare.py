@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import UUID
@@ -20,6 +21,7 @@ from app.models.user import HouseholdMember, User
 from app.services.import_.crypto import decrypt_bytes
 from app.services.mira.compare_app import Line, explain_gap
 from app.services.mira.errors import MiraError
+from app.services.mira.jobs import store
 from app.services.mira.jobs import engine
 from app.services.mira.jobs.recipe import Source
 from app.services.mira.picture_rows import rows_to_table
@@ -196,7 +198,7 @@ def test_nothing_about_the_picture_is_stored(portfolio_world):
     assert db.query(JournalNote).count() == 1
     stored = db.get(MiraJob, UUID(job.id))
     assert stored.source is None
-    decrypted = decrypt_bytes(stored.preview_encrypted)
+    decrypted = json.dumps(store.serialize(store.unseal(stored.preview_encrypted))).encode()      # opened fully, both layers
     assert b'confidence' not in decrypted
     assert b'box' not in decrypted
 

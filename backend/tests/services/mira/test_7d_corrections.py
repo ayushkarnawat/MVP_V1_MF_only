@@ -144,7 +144,7 @@ def test_health_counts_mira_task_degradations_in_last_24_hours(db_session):
     health = {item.label: item for item in _health(db, NOW)}
     assert health['Average turn time'].value == '3000 ms'
     assert not health['Failed turns (7d)'].ok
-    failures = [item for item in health.values() if item.label.startswith('Failed jobs')]
+    failures = [item for item in health.values() if item.label.startswith('Failed tasks')]
     assert len(failures) == 1 and not failures[0].ok and failures[0].value == 'under 5'
 
 

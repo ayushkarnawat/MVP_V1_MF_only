@@ -15,7 +15,7 @@ from app.services.mira.errors import MiraError
 from app.services.mira.numbers import field_number
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
 from app.services.mira.picture_rows import normalize_indian_digits, rows_to_table
-from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Row, RowsBlock, SentenceBlock, SheetAction
+from app.services.mira.schemas import Field, Need, Next, NextBlock, Open, Row, RowsBlock, SentenceBlock, SheetAction, OpenCell
 from app.services.mira.skills.shared import line
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.doing import TEXTS
@@ -121,6 +121,9 @@ class Holdings:
                 warn=unsure,
                 cells=[str(r.get('units') or '-'), str(r.get('value') or '-')],
                 field=value_key,
+                # Cell 0 is the units, cell 1 the value: only what was hard to read can be typed over.
+                open_cells=[OpenCell(cell=cell, field=key) for cell, key, open_ in (
+                    (0, units_key, u_units), (1, value_key, u_value or (unsure and not u_units and not u_fund))) if open_],
                 mark='ask' if unsure else 'ok',
             ))
 

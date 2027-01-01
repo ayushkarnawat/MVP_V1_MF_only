@@ -272,14 +272,14 @@ def test_six_year_family_works_out_only_sixty_shared_dates(replay,monkeypatch):
         for n in range((TODAY-start).days+1):
             price(replay,start+timedelta(days=n),str(100+n),index)
     calls = []
-    original = module._process_folio_lots
-    def counted(rows):
+    original = module.apply_lot_rules
+    def counted(*args):
         calls.append(1)
-        return original(rows)
-    monkeypatch.setattr(module,'_process_folio_lots',counted)
+        return original(*args)
+    monkeypatch.setattr(module,'apply_lot_rules',counted)
     result = module.second_you(ctx,None)
-    # Each valuation evaluates one folio once. Setup may evaluate it too.
-    assert len(calls) <= 4*62
+    # Each payment is read once per side, however many dates are valued.
+    assert 4 <= len(calls) <= 8, len(calls)
     assert len(result.points) == 60
     assert result.you == result.other == D('913600')
     assert result.points[0].x == start.isoformat()

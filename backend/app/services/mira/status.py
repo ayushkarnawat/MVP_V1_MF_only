@@ -116,6 +116,12 @@ def _erase_threads(db, user):
         db.execute(delete(cls).where(cls.user_id == user.id))
 
 
+def has_saved_data(db, user) -> bool:
+    """Saved chats or memories: what "delete everything" on the settings page deletes."""
+    return any(db.scalar(select(cls.id).where(cls.user_id == user.id, *more).limit(1)) is not None
+               for cls, more in ((MiraThread, (MiraThread.saved.is_(True),)), (MiraMemory, (MiraMemory.confirmed_at.is_not(None),))))
+
+
 def _erase_chats(db, user):
     briefings = select(MiraBriefing.id).where(MiraBriefing.user_id == user.id)
     jobs = select(MiraJob.id).where(MiraJob.user_id == user.id, MiraJob.status != 'done')

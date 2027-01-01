@@ -57,6 +57,9 @@ def react(db, user, body: ReactionIn, now):
         last.facts_json = {**last.facts_json, 'undone': True}
         db.flush()
         return
+    last = next((r for r in history if not r.facts_json.get('undone')), None)
+    if last is not None and last.facts_json.get('value') == value:
+        return          # the same tap once more: a second record would make Undo bring back this same answer
     previous = None
     metadata = dict(reaction_target=body.target, target_id=str(body.id), value=value)
     if body.target in {'briefing', 'suggestion'}:

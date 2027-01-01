@@ -131,9 +131,14 @@ def approved_model(db, user_id):
     """(is the model on for this person, the one approved file)."""
     if not flag_enabled(db, 'mira_model', account_id=user_id):
         return False, None
+    return True, approved_file(db, 'model')
+
+
+def approved_file(db, kind):
+    """The fingerprint of the one file in use, or None when none (or more than one) is approved."""
     releases = list(db.scalars(select(MiraModelRelease.file_sha256).where(
-        MiraModelRelease.active.is_(True), MiraModelRelease.kind == 'model')))
-    return True, releases[0] if len(releases) == 1 else None
+        MiraModelRelease.active.is_(True), MiraModelRelease.kind == kind)))
+    return releases[0] if len(releases) == 1 else None
 
 
 def classify(user_id, text, page, *, slots, language, names=()):
@@ -143,12 +148,14 @@ def classify(user_id, text, page, *, slots, language, names=()):
     with SessionLocal() as db:
         checker_on = flag_enabled(db, 'mira_checker', account_id=user_id)
         model_on, approved = approved_model(db, user_id)
+        approved_checker = approved_file(db, 'checker') if checker_on else None
     if len(request(text, page, names=names)['text'].split()) < 2:
         record_degraded('mira', 'classifier_empty', 'routing', 'insufficient_words')
         return route([], None, slots=slots, language=language)
     model = ModelClient(enabled=model_on, approved_sha=approved, page=page, names=names)
     deadline = time.monotonic() + 6
-    checker = CheckerClient(enabled=checker_on, page=page, names=names, deadline=deadline)
+    checker = CheckerClient(enabled=checker_on, page=page, names=names, deadline=deadline,
+                            approved_sha=approved_checker)
     model.deadline = deadline
     top = checker.top3(text)
     return route(top, lambda keys: model.pick(text, keys), slots=slots, language=language,

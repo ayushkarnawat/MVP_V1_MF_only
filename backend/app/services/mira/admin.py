@@ -325,7 +325,7 @@ def _health(db: Session, now: datetime) -> list[MiraAdminHealth]:
             ok=failed_turns == 0,
         ),
         MiraAdminHealth(
-            label="Failed jobs (7d)",
+            label="Failed tasks (24 hours)",
             value=str(_mask_count(failed_jobs)),
             ok=failed_jobs == 0,
         ),

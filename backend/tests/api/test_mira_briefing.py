@@ -99,8 +99,12 @@ def test_reaction_204_persists_value_and_undo_restores_it(api,db_session,target,
 
 @pytest.mark.parametrize('value',['right','yes'])
 def test_memory_confirmation_204_is_saved(api,db_session,value):
-    from app.models.mira import MiraMemory
-    row=MiraMemory(user_id=api.app.state.user.id,kind='style',text_encrypted='invented')
+    from app.models.mira import MiraMemory,MiraThread,MiraTurn
+    from app.services.import_.crypto import encrypt_bytes
+    thread=MiraThread(user_id=api.app.state.user.id);db_session.add(thread);db_session.flush()
+    turn=MiraTurn(user_id=api.app.state.user.id,thread_id=thread.id,question_encrypted=encrypt_bytes(b'invented'),language='en',route_step='pattern')
+    db_session.add(turn);db_session.flush()
+    row=MiraMemory(user_id=api.app.state.user.id,kind='style',text_encrypted=encrypt_bytes(b'invented'),source_turn_id=turn.id)
     db_session.add(row);db_session.flush()
     assert api.post('/mira/reactions',json=dict(target='memory',id=str(row.id),value=value)).status_code==204
     db_session.refresh(row)

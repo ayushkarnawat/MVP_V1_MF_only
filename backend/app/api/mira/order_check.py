@@ -7,8 +7,10 @@ from app.api.mira.status import consented_user
 from app.api.mira.jobs import picture_user
 from app.db.session import get_db
 from app.models.user import User
-from app.services.mira.order_check import check_order
+from app.services.mira.errors import MiraError
+from app.services.mira.order_check import check_order, is_order
 from app.services.mira.schemas import Strict, WideSheet
+from app.services.mira.status import load_status
 
 router = APIRouter(route_class=MiraRoute)
 
@@ -26,4 +28,6 @@ def post_order_check(
 ):
     if body.lines is not None:
         picture_user(db, user)
+        if not is_order(body.lines):       # the page then offers the holdings check instead
+            raise MiraError('not_found', load_status(db, user).language)
     return check_order(db, user, lines=body.lines, fields=body.fields)

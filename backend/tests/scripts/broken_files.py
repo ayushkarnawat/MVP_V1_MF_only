@@ -301,6 +301,15 @@ GOOD: list[Case] = [_aaum("good file"), _ter("good file"), _directory("good page
 
 READS_NOTHING_OUTSIDE: dict[str, str] = {
     "reg-watch-weekly": "Emails titles the watcher already saved.",
+    "mira-world": "Groups news titles that are already saved.",
+    "mira-world-night": "Groups news titles that are already saved.",
+    "mira-nightly": "Uses saved chats, watches and reminders.",
+    "mira-briefings": "Uses saved prices, holdings and news.",
+    "mira-briefings-prices": "Uses saved prices, holdings and news.",
+    "mira-model-stop": "Stops a container.",
+    "mira-model-start": "Starts a container.",
+    "mira-warm": "Asks our own model one made-up question.",
+    "mira-jobs-expire": "Closes saved tasks nobody answered.",
     "amc-arrivals-daily": "Reads saved job results.",
     "asset-reminders-daily": "Uses saved assets and reminder rules.",
     "partition-guard-yearly": "Maintains database partitions.",

@@ -15,6 +15,7 @@ _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='mira-http')
 _slots = threading.BoundedSemaphore(2)
 _breakers = {}
 _lock = threading.Lock()
+_ANY_FILE = object()     # only for callers that do not know the approved file
 
 
 class InternalClient:
@@ -136,6 +137,10 @@ class InternalClient:
 class CheckerClient(InternalClient):
     outcome = None      # its best answer that is not a skill, of the last question
 
+    def __init__(self, *, approved_sha=_ANY_FILE, **kwargs):
+        super().__init__(fingerprint='' if approved_sha is _ANY_FILE else approved_sha or '', **kwargs)
+        self.approved_sha = approved_sha
+
     def top3(self, text):
         self.outcome = None
         if not self.enabled:
@@ -146,6 +151,10 @@ class CheckerClient(InternalClient):
             return None
         data = self.post('/top3', payload)
         try:
+            if data is not None and self.approved_sha is not _ANY_FILE and (
+                    not self.approved_sha or data.get('file_sha256') != self.approved_sha):
+                record_degraded('mira', 'model_release', 'checker', 'unapproved_file')
+                return None     # a file nobody approved does not answer; Mira goes on without the checker
             rows = data['top3'] if data is not None else None
             if rows is None:
                 return None

@@ -68,6 +68,7 @@ def voice_user_client(db_session, monkeypatch):
         "flag_enabled",
         lambda db, key, **kw: True if key in ("mira", "mira_voice") else False,
     )
+    monkeypatch.setattr(status_routes, "flag_enabled", lambda db, key, **kw: key == "mira")
 
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_data_user] = lambda: user

@@ -20,6 +20,8 @@
     "flags.edit_staging",
     "jobs.run",
     "jobs.view",
+    "mira.manage",
+    "mira.view",
     "pipelines.run",
     "privacy.manage",
     "radar.triage",

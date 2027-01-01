@@ -11,7 +11,7 @@ from app.services.auth.session import get_data_user
 from app.services.legal.consent import evidence_from_request
 from app.services.mira.errors import MiraError
 from app.services.mira.schemas import ConsentKey, ConsentText, Lang, MiraStatus, Strict
-from app.services.mira.status import consent_texts, load_status, set_consent, set_preferences
+from app.services.mira.status import consent_texts, has_saved_data, load_status, set_consent, set_preferences
 from app.services.mira.talk.facts import warm_sheet
 from app.services.settings import flag_enabled
 
@@ -69,6 +69,17 @@ def status(background: BackgroundTasks, db: Session = Depends(get_db), user: Use
     if result.consent['mira']:
         background.add_task(warm_sheet, user.id)
     return result
+
+
+class Kept(Strict):
+    consent: bool
+    data: bool
+
+
+@router.get('/kept', response_model=Kept)
+def kept(db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
+    """What is still stored, for everybody who is signed in: also while Mira is switched off."""
+    return Kept(consent=load_status(db, user).consent['mira'] is not None, data=has_saved_data(db, user))
 
 
 @router.put('/preferences', response_model=MiraStatus)

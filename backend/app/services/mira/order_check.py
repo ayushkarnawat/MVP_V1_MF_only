@@ -301,6 +301,30 @@ def read_order(lines: Sequence[str]) -> Order:
     )
 
 
+_ORDER_LINE_RE = re.compile(r'^(?:(?:start|place|confirm|review|new|your)\s+)*(?:sip|sell|redeem|redemption|withdraw|buy|purchase|invest|switch(?:\s+out)?|lump\s*sum)'
+                            r'(?:\s+(?:units?|now|order|amount|fund|funds|more|details|summary|request))*$', re.I)
+_ORDER_LABEL_RE = re.compile(r'\b(?:order\s+(?:amount|value|type|summary|details)|units?\s+to\s+redeem|redeem\s+(?:amount|units?)|sip\s+(?:amount|date)|investment\s+amount)\b', re.I)
+
+
+_HOLDINGS_HEAD_RE = re.compile(r'(?:invested|current(?:\s+value)?|market\s+value|profit|p\s*&\s*l|gain|returns?|fund|scheme|निवेश|मौजूदा\s+मूल्य|लाभ|फंड)', re.I)
+
+
+def is_order(lines: Sequence[str]) -> bool:
+    """An order or a payment page, not a list of holdings or any other picture."""
+    norm = [_norm(line).strip() for line in lines if line and line.strip()]
+    heads = len({line for line in norm if _HOLDINGS_HEAD_RE.fullmatch(line)})
+    if _is_payment(lines):
+        return heads < 2        # an account number above a list of holdings does not make it a payment page
+    for line in norm:
+        if line == 'निवेश' and heads > 1:
+            continue            # the heading of a column, "invested"
+        if _CTA_RE.fullmatch(line) or _ORDER_LINE_RE.fullmatch(line) or _ORDER_LABEL_RE.search(line):
+            return True
+        if any(pattern.fullmatch(line) for pattern in (_SIP_RE, _SELL_RE, _BUY_RE)):
+            return True
+    return False
+
+
 def _folio_parts(raw: str) -> tuple[str | None, str | None]:
     digits = re.sub(r'\D', '', raw)
     if len(digits) < 3:
