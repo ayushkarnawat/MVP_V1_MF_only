@@ -28,6 +28,7 @@ from app.services.mira.memory import confirmed_memory_texts
 from app.services.mira.money_text import show
 from app.services.mira.redact import redact
 from app.services.mira.registry import all_skills
+from app.services.mira.ordinary_words import ORDINARY
 from app.services.mira.resolve import name_spans
 from app.services.mira.schemas import Lang
 from app.services.mira.skills.base import Figure, SkillContext, SkillResult
@@ -179,7 +180,8 @@ def scrub_names(
     for sname in surnames:
         if sname:
             for start, end in sorted(name_spans(result, sname), reverse=True):
-                result = result[:start] + result[end:]
+                if result[start:end].casefold() not in ORDINARY:            # "दस लाख", "दर" are not Das and Dar
+                    result = result[:start] + result[end:]
     return ' '.join(result.split())
 
 

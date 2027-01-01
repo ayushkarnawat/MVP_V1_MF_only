@@ -33,7 +33,7 @@ TEXTS = {
     "explain.why_moved.total": {"en": ("All of it together moved {change}.",), "hi": ("सब मिलाकर {change} का बदलाव हुआ।",)},
     "explain.why_moved.sector": {"en": ("{fund} shares in the funds moved {change}.",), "hi": ("फंड के {fund} शेयरों में {change} का बदलाव हुआ।",)},
     "explain.why_moved.sip": {"en": ("I looked for this SIP payment in the statements.",), "hi": ("मैंने स्टेटमेंट में यह SIP क़िस्त ढूँढी।",)},
-    "explain.why_moved.checked": {"en": ("{n} figures checked",), "hi": ("{n} आँकड़े जाँचे",)},
+    "explain.why_moved.checked": {"en": ("I have checked {n} figures to help explain this move.",), "hi": ("इस बदलाव को समझने के लिए मैं {n} आँकड़े जाँच चुकी हूँ।",)},
     "guess.sip": {"en": ("the SIP payment of {date} did not go through",), "hi": ("{date} की SIP क़िस्त नहीं गई",)},
     "open.market_prices": {"en": ("There are no market prices for these days yet.",), "hi": ("इन दिनों के बाज़ार के दाम अभी नहीं हैं।",)},
     "open.sector_prices": {"en": ("There are no prices of this sector for these days.",), "hi": ("इन दिनों के इस सेक्टर के दाम नहीं हैं।",)},

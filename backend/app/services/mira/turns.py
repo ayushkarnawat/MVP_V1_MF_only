@@ -41,7 +41,8 @@ from app.services.mira.limits import check_length, end_turn, take_turn
 from app.services.mira.patterns import match_pattern
 from app.services.mira.receipts import save_receipt
 from app.services.mira.registry import all_skills
-from app.services.mira.resolve import Period, Slots, read_amounts, read_periods
+from app.services.mira.numbers import field_number
+from app.services.mira.resolve import Period, Slots, name_spans, read_amounts, read_periods
 from app.services.mira.run import run_plan
 from app.services.mira.schemas import (ActionBlock, Ask, FigureBlock, Next, NextBlock, Open,
                                       ReceiptAction, SentenceBlock, Turn, TurnIn)
@@ -277,6 +278,16 @@ def _pending(understood):
     return {'key': key, 'options': [{'key': o.key, 'label': o.label, 'kind': kind} for o in understood.options]}
 
 
+def _amount_reply(said):
+    """One amount and nothing else: "50000", "about 2 lakh", "दो लाख", "50000 ka". A new question is no reply."""
+    words = re.sub(r'^(?:about|around|approx\w*|roughly|nearly|lagbhag|karee?b|only|sirf|लगभग|करीब|क़रीब|सिर्फ)\s+|'
+                   r'\s+(?:ka|ke|ki|का|के|की|only|hi|ही|worth|rs\.?|rupees?|rupa[iy][ae]?|rupaye|रुपये|रुपए|रुपया)$', '', said, flags=re.I).strip()
+    if field_number(words) is None:
+        return None
+    found = read_amounts(words) or read_amounts('₹' + words.lstrip('₹ '))      # "10,000" answers "how much?"
+    return found[0].value if len(found) == 1 else None
+
+
 def _reply_to_ask(ctx, body, slots, pending):
     if not pending:
         return None
@@ -286,10 +297,14 @@ def _reply_to_ask(ctx, body, slots, pending):
     year = re.sub(r'^in\s+|\s+(?:mein|me|में)$', '', said, flags=re.I)
     choice = next((o for o in pending.get('options', []) if o['label'] in (text, said)), None)
     if choice is None and pending['key'] == 'ask.which_person':
-        matches = [o for o in pending.get('options', []) if o['kind'] == 'person' and (
-            said.casefold() in {o['label'].casefold(), *o['label'].casefold().split()} or
-            any(said.casefold() == alias.casefold() and str(member) == o['key']
-                for alias, member in ctx.memories.items()))]
+        def member_of(option):
+            value = json.loads(option['key']) if option['kind'] == 'input' else option['key']
+            return str(value.get('member_id') if isinstance(value, dict) else value)
+        def means(name):                  # the whole reply is the name, in either script
+            return (0, len(said)) in name_spans(said, name)
+        matches = [o for o in pending.get('options', []) if o['kind'] in ('person', 'input') and (
+            any(means(part) for part in (o['label'], *o['label'].split())) or
+            any(means(alias) and str(member) == member_of(o) for alias, member in ctx.memories.items()))]
         if len(matches) == 1:
             choice = matches[0]
     if choice:
@@ -322,12 +337,8 @@ def _reply_to_ask(ctx, body, slots, pending):
             if len(periods) != 1:
                 return None
             slots = replace(slots, period=periods[0])
-    elif pending['key'] in ('ask.amount_unit', 'ask.how_much') and re.fullmatch(
-            r'[₹\s]*[\d०-९,.]+\s*(?:k|cr|l|lac|lacs|lakhs?|crores?|thousand|लाख|करोड़|हजार|हज़ार)?\s*(?:rupees|rupaye|rupay|rupaya|rs|रुपये|रुपए|रुपया)?', said, re.I):
-        amounts = read_amounts(said) or read_amounts('₹' + said.lstrip('₹ '))      # "10,000" answers "how much?"
-        if len(amounts) != 1:
-            return None
-        slots = replace(slots, amount=amounts[0].value)
+    elif pending['key'] in ('ask.amount_unit', 'ask.how_much') and (amounts := _amount_reply(said)):
+        slots = replace(slots, amount=amounts)
     elif pending['key'] == 'ask.year' and re.fullmatch(
             r'(?:\d{4}|(?:FY\s*)?\d{4}-\d{2}|(?:last|this) year|pichhle? saal|पिछले साल)', year, re.I):
         value = f'FY {year}-{str(int(year) + 1)[2:]}' if re.fullmatch(r'\d{4}', year) else year
@@ -669,6 +680,10 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
             scoped = [understood.slots.member_id] if understood.slots.member_id else member_ids
             entry = next((s for s in all_skills() if s.key == understood.skill_key), None)
             asked = read_inputs(ctx, entry, body.text, body.page, understood.slots) if entry and not understood.inputs else None
+            kept = (pending or {}).get('keep') if replied else None
+            if asked and kept and entry.key == 'explain.why_moved' and asked.values.get('kind') in (None, 'fund'):
+                asked = replace(asked, values={**asked.values, **kept, **({'kind': 'sector'} if asked.values.get('kind') else {})},
+                                options=tuple(({**values, **kept, 'kind': 'sector'}, label) for values, label in asked.options))
             if asked and asked.ask:
                 if entry.key == 'tax.sale_what_if':
                     understood = replace(understood, slots=replace(understood.slots,
@@ -677,7 +692,7 @@ def _answer(user_id, body, on_step, cancelled, until, finished):
                         fund_id=asked.values.get('fund', understood.slots.fund_id)))
                 understood = replace(understood, ask=Ask(kind='ask', text=say(asked.ask, turn.language)))
                 turn.route, turn.blocks = 'asked', [_sentence(asked.ask, turn.language)]
-                pending = {'key': asked.ask, 'options': [{'key': json.dumps({k: _plain(v) for k, v in values.items()}), 'label': label, 'kind': 'input'}
+                pending = {'key': asked.ask, 'keep': {k: _plain(v) for k, v in asked.values.items() if k == 'sector'}, 'options': [{'key': json.dumps({k: _plain(v) for k, v in values.items()}), 'label': label, 'kind': 'input'}
                                                          for values, label in asked.options]}
                 if asked.options:
                     turn.blocks.append(_buttons([Next(label=label, do=Ask(kind='ask', text=label)) for _, label in asked.options]))
