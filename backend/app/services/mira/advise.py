@@ -57,7 +57,8 @@ def _amount(text: str):
     amounts = read_amounts(text)
     if not amounts and (bare := _BARE_AMOUNT.search(text)) and not re.fullmatch(r'(?:19|20)\d\d', bare[1]):
         amounts = read_amounts('₹' + bare[1])
-    return amounts[0].value if amounts else None
+    values = {amount.value for amount in amounts}
+    return next(iter(values)) if len(values) == 1 else None
 
 
 def _fund(ctx, text, page):

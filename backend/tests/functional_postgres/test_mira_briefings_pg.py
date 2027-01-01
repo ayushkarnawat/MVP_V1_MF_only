@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.mira import MiraBriefing, MiraPreference
 from app.models.user import HouseholdMember, User
-from app.services.mira.briefing import current
+from app.services.mira.briefing import current, holdings_mark
 from app.services.import_.crypto import encrypt_bytes
 
 pytestmark = pytest.mark.postgres
@@ -32,7 +32,8 @@ def test_two_tabs_show_one(monkeypatch):
         db.add(MiraPreference(user_id=user.id, last_seen_at=now-timedelta(days=2)))
         row = MiraBriefing(user_id=user.id, since=now-timedelta(days=2), until=now-timedelta(hours=1),
             text_encrypted=encrypt_bytes(b'{"en":"Invented sentence","hi":"Invented sentence"}'),
-            facts_json=dict(member_ids=[str(person.id)],figures={},nav_as_of=now.date().isoformat(),pending=False))
+            facts_json=dict(member_ids=[str(person.id)],figures={},nav_as_of=now.date().isoformat(),pending=False,
+                holdings_mark=holdings_mark(db,user,[person.id])))
         db.add(row);db.commit();uid, bid=user.id,row.id
     barrier=Barrier(2)
     def open_tab():
@@ -114,7 +115,7 @@ def test_two_jobs_save_the_same_event_or_trade_pair_once(monkeypatch,kind):
         user=User(phone_number='+919000000064',created_at=now);db.add(user);db.flush()
         uid=user.id
         db.add(MiraPreference(user_id=uid,last_seen_at=now-timedelta(days=2)));db.commit()
-    facts={'nav_as_of':now.date().isoformat(),'price_dates':{'invented':now.date().isoformat()}}
+    facts={'nav_as_of':now.date().isoformat(),'price_dates':{'invented':now.date().isoformat()},'holdings_mark':{}}
     if kind=='pending':
         facts.update(pending=True,event_id=str(uuid4()))
     else:

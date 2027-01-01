@@ -56,6 +56,9 @@ def test_debt_equals_allocation_page(family, monkeypatch):
     from app.services.mira.skills.base import MemberIn, scope_for
     from app.services.mira.skills.shared import stored_holdings
     ctx, _ = family
+    from app.models.reference import Scheme
+    ctx.db.query(Scheme).update({Scheme.sebi_category: 'Debt Scheme - Short Duration Fund'})
+    ctx.db.flush()
     holdings = stored_holdings(ctx, scope_for(ctx, MemberIn()))
     for holding in holdings:
         holding.asset_class = 'Debt'
@@ -295,6 +298,9 @@ def test_debt_unpriced_fund_counted_partly_and_all_unpriced_no_figures(family, m
     from app.services.mira.skills.base import MemberIn, scope_for
     from app.services.mira.skills.shared import stored_holdings
     ctx, _ = family
+    from app.models.reference import Scheme
+    ctx.db.query(Scheme).update({Scheme.sebi_category: 'Debt Scheme - Short Duration Fund'})
+    ctx.db.flush()
     holdings = stored_holdings(ctx, scope_for(ctx, MemberIn()))
     holdings[0].asset_class = 'Debt'
     holdings[1].asset_class = 'Debt'

@@ -56,6 +56,19 @@ def test_outgoing_delete_unknown_is_not_found(signed_in):
     assert response.status_code == 404 and response.json()['code'] == 'not_found'
 
 
+def test_retry_on_another_worker_returns_the_same_month(signed_in, db_session):
+    from app.services.mira import outgoings
+    client, user = signed_in
+    body = dict(label='Invented Rent', amount='25000', frequency='monthly', next_date='2027-01-01', confirmed=True)
+    first = client.post('/mira/outgoings?month=2027-01', json=body)
+    if hasattr(outgoings, '_RECENT_ADDS'):
+        outgoings._RECENT_ADDS.clear()
+    second = client.post('/mira/outgoings?month=2027-01', json=body)
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()
+    assert len(list(db_session.scalars(select(MiraOutgoing).where(MiraOutgoing.user_id == user.id)))) == 1
+
+
 def test_adding_for_one_person_answers_with_the_view_that_was_open(signed_in, db_session):
     from app.models.user import HouseholdMember
     from datetime import datetime, timezone

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.reference import ExploreFundMetrics, Scheme
+from app.services.admin.degraded import record_degraded
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.analytics.ter import _latest_ter_for_scheme
 from app.services.explore.score_card import ScoreCard, score_card
@@ -21,6 +22,7 @@ from app.services.fund_page.sections import scheme_flows
 from app.services.home.movers import load_sector_weights
 from app.services.mira.errors import MiraError
 from app.services.mira.goals import months_until
+from app.services.mira.growth import growth_twins
 from app.services.mira.memory import confirmed_memory_texts
 from app.services.mira.money_text import percent, rupees
 from app.services.mira.schemas import Block, Row, RowsBlock, SentenceBlock
@@ -99,6 +101,9 @@ def _category_middle_ter(db: Session, scheme: Scheme, today: date) -> Decimal | 
 
 
 def _fund_3y_return(db: Session, scheme: Scheme, today: date) -> Decimal | None:
+    scheme = growth_twins(db, [scheme])[scheme.id]
+    if scheme is None:
+        return None
     metrics = db.get(ExploreFundMetrics, scheme.id)
     if metrics is not None and metrics.ret_3y is not None:
         return Decimal(metrics.ret_3y)
@@ -203,6 +208,11 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
 
     if holding_value <= _ZERO:
         raise MiraError('not_found', ctx.language)
+    if growth_twins(ctx.db, [scheme])[scheme.id] is None:
+        record_degraded('mira', 'comparison_unavailable', 'suggest_stop', 'Comparable Growth plan unavailable')
+        msg = _text('error.figure_check', ctx.language)
+        return Suggestion(kind='stop', picks=(), chosen=None, amount=holding_value, rule_version=RULE_VERSION,
+            note=None, blocks=(SentenceBlock(type='sentence', text=msg, plain=msg),))
 
     reasons: list[Reason] = []
     db_reasons: list[Reason] = []
@@ -251,11 +261,14 @@ def should_stop(ctx: SkillContext, fund: UUID) -> Suggestion:
             if limit.kind == 'fund':
                 if not limit_names_fund(limit, scheme.name):
                     continue
-                f_exp = sm.funds.get(str(scheme.id))
-                if f_exp is not None and f_exp.share_pct is not None and f_exp.share_pct >= threshold:
+                family_ids = {str(s.id) for s in ctx.db.scalars(select(Scheme).where(
+                    Scheme.family_key == scheme.family_key))} if scheme.family_key else {str(scheme.id)}
+                parts = [h for sid, h in sm.funds.items() if sid in family_ids]
+                share = sum((h.amount for h in parts), _ZERO) / sm.total * 100 if sm.total else None
+                if share is not None and all(h.share_pct is not None for h in parts) and share >= threshold:
                     r = Reason(
                         'suggest.reason.own_limit',
-                        {'name': scheme.name, 'limit': percent(limit.pct), 'share': percent(f_exp.share_pct)},
+                        {'name': scheme.name, 'limit': percent(limit.pct), 'share': percent(share)},
                     )
                     reasons.append(r)
                     db_reasons.append(r)

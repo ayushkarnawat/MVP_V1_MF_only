@@ -6,6 +6,12 @@ count the people it speaks for, so each of them is read alone and added up here.
 from dataclasses import dataclass
 from decimal import Decimal
 
+from sqlalchemy import select
+
+from app.models.folio import Folio
+from app.models.reference import Scheme
+from app.models.user import HouseholdMember
+
 from app.services.mira.money_map import build_map
 
 ZERO = Decimal('0')
@@ -27,6 +33,10 @@ class ScopeMoney:
 
 
 def scope_money(ctx, scope) -> ScopeMoney:
+    members = list(ctx.db.scalars(select(HouseholdMember).where(HouseholdMember.id.in_(scope.member_ids))))
+    # Retain the bulk-loaded schemes while page readers use Session.get; the identity map is weak.
+    schemes = list(ctx.db.scalars(select(Scheme).join(Folio, Folio.scheme_id == Scheme.id).where(
+        Folio.household_member_id.in_(scope.member_ids)).distinct()))
     maps = [build_map(ctx.db, ctx.user, member_id, ctx.today) for member_id in scope.member_ids]
     total = sum((m.total_value for m in maps), ZERO)
 

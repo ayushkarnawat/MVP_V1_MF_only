@@ -12,14 +12,16 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import Date, func, literal, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models.folio import Folio
 from app.models.reference import ExploreFundMetrics, NavHistory, Scheme
 from app.models.transaction import Transaction
 from app.models.user import HouseholdMember
-from app.services.analytics.peer_median import peer_median_levels
+from app.services.admin.degraded import record_degraded
+from app.services.analytics.peer_median import _growth_representatives, peer_median_levels
+from app.services.classifier_overrides import overrides_for
 from app.services.analytics.scheme_universe import canonical_category
 from app.services.dashboard.holdings import FifoState
 from app.services.explore.fit import FitResult, portfolio_fit
@@ -27,6 +29,7 @@ from app.services.explore.held import held_scheme_ids
 from app.services.explore.lists import category_funds
 from app.services.fund_classification import AssetClass, classify_fund
 from app.services.mira.errors import MiraError
+from app.services.mira.growth import growth_twins
 from app.services.mira.memory import confirmed_memory_texts
 from app.services.mira.money_text import percent
 from app.services.mira.own_limits import limit_names_fund, own_limits
@@ -123,12 +126,14 @@ def category_middle_return(
     end: date,
     *,
     years_held: Decimal,
+    batch=None,
 ) -> Decimal | None:
     """Return the annualised category median return over [start, end] from stored prices."""
     category = canonical_category(scheme.sebi_category)
     classification = classify_fund(scheme.sebi_category, scheme.name)
     if classification.asset_class == AssetClass.DEBT and scheme.plan_type is not None:
-        levels, _ = peer_median_levels(db, category, scheme.plan_type, start, end, on=end)
+        levels = (_debt_levels(scheme, start, end, batch) if batch is not None else
+                  peer_median_levels(db, category, scheme.plan_type, start, end, on=end)[0])
         if len(levels) >= 2:
             days = (levels[-1][0] - levels[0][0]).days
             if days >= 365 and levels[0][1] > _ZERO:
@@ -136,18 +141,19 @@ def category_middle_return(
 
     plan_str = scheme.plan_type.value if scheme.plan_type else None
     peer_ids = [
-        s.id for s in db.scalars(
+        s.id for s in (batch['schemes'] if batch is not None else db.scalars(
             select(Scheme).where(Scheme.is_active.is_(True), Scheme.option_kind == 'growth')
-        ).all()
-        if canonical_category(s.sebi_category) == category
+        ).all())
+        if s.is_active and s.option_kind == 'growth'
+        and canonical_category(s.sebi_category) == category
         and (plan_str is None or (s.plan_type and s.plan_type.value == plan_str))
         and s.id != scheme.id and 'close ended' not in (s.sebi_category or '').lower()
     ]
     if not peer_ids:
         return None
 
-    start_navs = _latest_navs_on_or_before(db, peer_ids, start)
-    end_navs = _latest_navs_on_or_before(db, peer_ids, end)
+    start_navs = batch['navs'].get(start, {}) if batch is not None else _latest_navs_on_or_before(db, peer_ids, start)
+    end_navs = batch['navs'].get(end, {}) if batch is not None else _latest_navs_on_or_before(db, peer_ids, end)
     cutoff_end = end - timedelta(days=10)
 
     peer_returns: list[Decimal] = []
@@ -168,6 +174,49 @@ def category_middle_return(
     if len(peer_returns) >= 2:
         return Decimal(str(median(peer_returns)))
     return None
+
+
+def _debt_levels(scheme, start, end, batch):
+    category = canonical_category(scheme.sebi_category)
+    peers = _growth_representatives(s for s in batch['schemes'] if s.plan_type == scheme.plan_type
+        and canonical_category(s.sebi_category) == category and classify_fund(s.sebi_category, s.name,
+            override=batch['overrides'].get(s.id)).asset_class == AssetClass.DEBT)
+    ids = {s.id for s in peers}
+    by_day = {}
+    for sid, day, nav in batch['debt_history']:
+        if sid in ids and start <= day <= end:
+            by_day.setdefault(day, {})[sid] = nav
+    days = sorted(by_day)
+    if len(days) < 2:
+        return []
+    level, contributors = Decimal('100'), set()
+    levels = [(days[0], level)]
+    for previous, day in zip(days, days[1:]):
+        shared = {sid for sid in by_day[previous].keys() & by_day[day].keys()
+                  if by_day[previous][sid] > 0 and by_day[day][sid] >= 0}
+        if shared:
+            level *= 1 + median([by_day[day][sid] / by_day[previous][sid] - 1 for sid in shared])
+            levels.append((day, level))
+            contributors.update(shared)
+    return levels if contributors else []
+
+
+def _return_batch(db, schemes, starts, end):
+    """Only endpoint prices for returns; daily debt peers retain the page's compounded median rule."""
+    dates = sorted(set(starts) | {end})
+    days = union_all(*(select(literal(d, type_=Date).label('on')) for d in dates)).subquery()
+    latest = select(days.c.on, NavHistory.scheme_id, func.max(NavHistory.date).label('stamp')).join(
+        NavHistory, NavHistory.date <= days.c.on).group_by(days.c.on, NavHistory.scheme_id).subquery()
+    navs = {}
+    for on, sid, stamp, nav in db.execute(select(latest.c.on, latest.c.scheme_id, latest.c.stamp, NavHistory.nav)
+            .join(NavHistory, (NavHistory.scheme_id == latest.c.scheme_id) & (NavHistory.date == latest.c.stamp))):
+        navs.setdefault(on, {})[sid] = (stamp, nav)
+    debt = [s for s in schemes if classify_fund(s.sebi_category, s.name).asset_class == AssetClass.DEBT]
+    history = list(db.execute(select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav).where(
+        NavHistory.scheme_id.in_([s.id for s in debt]), NavHistory.date >= min(dates),
+        NavHistory.date <= end).order_by(NavHistory.date))) if debt else []
+    return dict(schemes=schemes, navs=navs, debt_history=history,
+                overrides=overrides_for(db, on=end) if debt else {})
 
 
 def _first_held_purchase_dates(
@@ -215,6 +264,8 @@ def worth_a_look(ctx: SkillContext) -> list[Look]:
     if not scope.member_ids:
         return [Look(key='look.none', slots={}, rupees=_ZERO, do=None)]
 
+    schemes = list(ctx.db.scalars(select(Scheme)))
+    by_id = {s.id: s for s in schemes}
     holdings = stored_holdings(ctx, scope)
     fund_values: dict[UUID, Decimal] = {}
     for row in holdings:
@@ -278,8 +329,10 @@ def worth_a_look(ctx: SkillContext) -> list[Look]:
 
     # 3. A fund at least 1 percentage point a year behind similar funds over the time held (>= 1 year).
     start_dates = _first_held_purchase_dates(ctx.db, scope.member_ids, ctx.today)
+    twins = growth_twins(ctx.db, [by_id[sid] for sid in fund_values if sid in by_id], universe=schemes)
+    batch = _return_batch(ctx.db, schemes, start_dates.values(), ctx.today)
     for sid, val in fund_values.items():
-        scheme = ctx.db.get(Scheme, sid)
+        scheme = by_id.get(sid)
         if scheme is None:
             continue
         first_date = start_dates.get(sid)
@@ -288,18 +341,20 @@ def worth_a_look(ctx: SkillContext) -> list[Look]:
         days_held = (ctx.today - first_date).days
         if days_held < 365:
             continue
-        nav_rows = list(ctx.db.execute(
-            select(NavHistory.date, NavHistory.nav)
-            .where(NavHistory.scheme_id == sid, NavHistory.date <= ctx.today)
-            .order_by(NavHistory.date)
-        ).all())
+        growth = twins.get(sid)
+        if growth is None:
+            record_degraded('mira', 'comparison_unavailable', 'worth_a_look', 'Comparable Growth plan unavailable')
+            items.append(Look('error.figure_check', {}, val))
+            continue
+        nav_rows = [rows[growth.id] for on in (first_date, ctx.today)
+                    if growth.id in (rows := batch['navs'].get(on, {}))]
         if not nav_rows or (ctx.today - nav_rows[-1][0]).days > 10:
             continue                      # similar funds are read up to today, so an old last price would compare two different periods
         fund_ret = _nav_return_ann(nav_rows, first_date, ctx.today)
         if fund_ret is None:
             continue
         cat_ret = category_middle_return(
-            ctx.db, scheme, first_date, ctx.today, years_held=Decimal(days_held) / Decimal('365')
+            ctx.db, growth, first_date, ctx.today, years_held=Decimal(days_held) / Decimal('365'), batch=batch
         )
         if cat_ret is not None and (cat_ret - fund_ret) >= Decimal('1'):
             items.append(Look(

@@ -393,6 +393,7 @@ def list_goals(db: Session, user: User, member_id: str | None = None) -> list[Go
 
 
 def save_goals(db: Session, user: User, goals: list[Goal]) -> list[Goal]:
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     language = load_status(db, user).language
     existing = {
         row.id: row
@@ -416,6 +417,14 @@ def save_goals(db: Session, user: User, goals: list[Goal]) -> list[Goal]:
         movable = is_movable(item.kind)
 
         if item.id.startswith('new-'):
+            matching = next((row for row in existing.values() if row.id not in kept_ids
+                and row.member_id is None and row.goal == item.kind and row.name == item.name
+                and row.amount == amount and row.target_date == target_dt and row.included == item.on), None)
+            if matching is not None:
+                matching.updated_at = saved_at
+                result_rows.append(matching)
+                kept_ids.add(matching.id)
+                continue
             row = MiraGoalProfile(
                 id=uuid4(),
                 user_id=user.id,
