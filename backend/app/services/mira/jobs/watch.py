@@ -21,6 +21,7 @@ from app.services.mira.jobs.say import (
     validate_member,
 )
 from app.services.mira.schemas import Field, Need, Option, Row, SentenceBlock
+from app.services.mira.numbers import field_number
 
 _WATCH_KINDS = ('family_value', 'fund_value', 'day_change', 'sector_share', 'exit_load')
 _OPS = ('gt', 'gte', 'lt', 'lte', 'move', 'load_ends')
@@ -76,6 +77,9 @@ class WatchRecipe:
                 updated['op'] = value
             elif key in ('value', 'scheme_id', 'sector'):
                 updated[key] = value
+                if key == 'value':
+                    parsed = field_number(value)
+                    updated[key], updated['value_unsure'] = parsed or value, parsed is None
             else:
                 raise MiraError('not_found', ctx.language)
         return updated
@@ -116,7 +120,7 @@ class WatchRecipe:
                 label=text_or_key(ctx, 'job.field.amount'),
                 value=str(draft['value']) if draft.get('value') is not None else None,
                 kind='money' if watch_kind in ('family_value', 'fund_value') else 'text',
-                unsure=watch_kind != 'exit_load' and not draft.get('value'),
+                unsure=watch_kind != 'exit_load' and (bool(draft.get('value_unsure')) or not draft.get('value')),
             ),
         ]
         if watch_kind in ('fund_value', 'exit_load') or draft.get('scheme_id') or fund_options:

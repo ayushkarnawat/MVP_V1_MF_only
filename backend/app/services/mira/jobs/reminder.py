@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.models.user import HouseholdMember
 from app.services.mira.errors import MiraError
+from app.services.mira.picture_rows import mask_sensitive_digits
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
 from app.services.mira.jobs.say import (
     child_session,
@@ -68,7 +69,7 @@ class ReminderRecipe:
                     raise MiraError('not_found', ctx.language)
                 updated['repeat'], updated['repeat_unsure'] = rep, False
             elif key in ('title', 'next_on', 'link'):
-                updated[key] = value
+                updated[key] = mask_sensitive_digits(value) if key == 'title' and value else value
                 if key == 'next_on':
                     updated['date_unsure'] = False
             else:

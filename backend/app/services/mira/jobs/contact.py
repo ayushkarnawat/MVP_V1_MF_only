@@ -159,7 +159,15 @@ class ContactRecipe:
                 created = create_contact(work, user_id=ctx.user.id, data=data, now=datetime.now(timezone.utc))
             except (MemberNotYours, InvalidEscalationId, HTTPException, ValueError):
                 raise MiraError('failed', ctx.language) from None
-            return [StepDone('contact', str(created.id), None)]
+            return [StepDone('contact', str(created.id), {'updated_at': created.updated_at})]
+
+    def depends_on(self, ctx: Context, step: StepDone) -> str | None:
+        contact = ctx.db.scalar(select(Contact).where(Contact.id == UUID(step.target_id), Contact.user_id == ctx.user.id))
+        if contact is not None and contact.deleted_at is None:
+            before = (step.before or {}).get('updated_at')
+            if before is None or contact.updated_at.replace(tzinfo=None) != before.replace(tzinfo=None):
+                return contact.name
+        return None
 
     def undo(self, ctx: Context, step: StepDone) -> None:
         from app.services.contacts.service import ContactNotFound, delete_contact

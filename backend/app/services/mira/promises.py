@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from decimal import Decimal
 import re
 from typing import Literal
 from uuid import UUID
@@ -68,10 +69,9 @@ def _extract_sentence_around(text: str, needle: str) -> str:
     idx = text.find(needle)
     if idx < 0:
         return _one_sentence_around_fallback(text)
-    left = max(text.rfind('\n', 0, idx), text.rfind('.', 0, idx), text.rfind('!', 0, idx), text.rfind('?', 0, idx), text.rfind('।', 0, idx))
-    start = left + 1 if left >= 0 else 0
-    right_candidates = [pos for pos in (text.find('\n', idx), text.find('.', idx), text.find('!', idx), text.find('?', idx), text.find('।', idx)) if pos >= 0]
-    end = min(right_candidates) + 1 if right_candidates else len(text)
+    ends = [m.end() for m in re.finditer(r'\.(?!\d)|[\n!?।]', text)]
+    start = max((end for end in ends if end <= idx), default=0)
+    end = min((end for end in ends if end > idx), default=len(text))
     return _one_sentence_masked(text[start:end])
 
 
@@ -119,7 +119,13 @@ def _compare_with_vault(
     pages = _vault_pages(db, user, doc_id)
     if not pages:
         return None, None
-    promised_nums = _NUM_RE.findall(promised_text)
+    def figures(text):
+        normalized = text.translate(str.maketrans('०१२३४५६७८९', '0123456789'))
+        return {unit: {Decimal(m[1]) for m in re.finditer(pattern, normalized, re.I)} for unit, pattern in (
+            ('pct', r'(\d+(?:\.\d+)?)\s*(?:%|percent)'),
+            ('years', r'(\d+(?:\.\d+)?)\s*(?:years?|साल)(?!\w)'),
+        )}
+    promised_figures = figures(promised_text)
     for page_num, page_text in pages:
         if claim_key == 'guaranteed':
             neg = _NEGATED_GUARANTEE_RE.search(page_text)
@@ -129,8 +135,13 @@ def _compare_with_vault(
         for c in find_claims(page_text):
             if c.kind == claim_key and (claim_key != 'seller' or c.words.casefold() in promised_text.casefold()):
                 sent = _extract_sentence_around(page_text, c.words)
-                found_nums = _NUM_RE.findall(sent)
-                status: PromiseStatus = 'differs' if (promised_nums and found_nums and promised_nums != found_nums) else 'matches'
+                found_figures = figures(sent)
+                # Rates compare with rates; a duration elsewhere cannot turn a rate into a mismatch.
+                same_kind = [unit for unit in ('pct', 'years') if promised_figures[unit] and found_figures[unit]]
+                status: PromiseStatus = ('differs' if any(promised_figures[u] != found_figures[u] for u in same_kind)
+                                         else 'matches') if same_kind else 'waiting'
+                if not any(promised_figures.values()) and not any(found_figures.values()):
+                    status = 'matches'
                 return {'text': sent, 'page': page_num}, status
     return None, None
 

@@ -10,8 +10,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app.models.user import HouseholdMember
+from app.models.mira import MiraJob, MiraJobStep
+from app.models.vault import VaultDocument
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
+from app.services.mira.jobs import store
 from app.services.mira.jobs.say import (
     fingerprint_hash,
     read_request,
@@ -27,19 +30,47 @@ _REPORT_KINDS = ('tax', 'journal')
 
 
 def _dispatch_background(job_id: str, user_id: UUID, kind: str, params: dict) -> None:
-    from app.api.reports import _tasks, run_document
+    from app.api.reports import _tasks
 
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         threading.Thread(
-            target=lambda: asyncio.run(run_document(job_id, user_id, kind, params)),
+            target=lambda: asyncio.run(_run_and_remember(job_id, user_id, kind, params)),
             daemon=True,
         ).start()
         return
-    task = loop.create_task(run_document(job_id, user_id, kind, params))
+    task = loop.create_task(_run_and_remember(job_id, user_id, kind, params))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
+
+
+async def _run_and_remember(job_id, user_id, kind, params):
+    from app.api.reports import run_document
+    from app.db.session import SessionLocal
+    from app.services.export import jobs
+    from app.services.vault.documents import delete_documents
+    from app.services.admin.degraded import record_degraded
+    await run_document(job_id, user_id, kind, params)
+    receipt = jobs.read_job(job_id)
+    if receipt is None or receipt.get('status') == 'preparing':
+        record_degraded('mira', 'report_receipt_missing', 'jobs', 'Report completion receipt unavailable')
+        return
+    with SessionLocal() as db:
+        saved = db.scalar(select(MiraJobStep).join(MiraJob).where(
+            MiraJob.user_id == user_id, MiraJobStep.target_kind == 'report_job',
+            MiraJobStep.target_id == job_id).with_for_update())
+        if saved is None:
+            record_degraded('mira', 'report_step_missing', 'jobs', 'Report completion step unavailable')
+            return
+        data = store.unseal(saved.before_encrypted)
+        data['before'] = {'finished': True, 'document_id': receipt.get('saved_document_id')}
+        saved.before_encrypted = store.seal(data)
+        if saved.undone_at is not None and receipt.get('saved_document_id'):
+            doc = db.get(VaultDocument, UUID(receipt['saved_document_id']))
+            if doc and doc.user_id == user_id and doc.deleted_at is None:
+                delete_documents(db, user_id=user_id, ids=[doc.id])
+        db.commit()
 
 
 class ReportRecipe:
@@ -196,20 +227,25 @@ class ReportRecipe:
 
         job_id, validated_params = created
         ctx.after_commit.append(lambda: _dispatch_background(job_id, ctx.user.id, kind, validated_params))
-        return [StepDone('report_job', str(job_id), None)]
+        return [StepDone('report_job', str(job_id), {'finished': False, 'document_id': None})]
 
     def undo(self, ctx: Context, step: StepDone) -> None:
         from app.services.export import jobs
         from app.services.vault.documents import delete_documents
 
         job = jobs.read_job(step.target_id)
-        if job is None or job.get('status') == 'preparing':
+        before = step.before or {}
+        if job is None and not before.get('finished'):
+            raise MiraError('failed', ctx.language)
+        if job is not None and job.get('status') == 'preparing':
             jobs.request_cancel(step.target_id)
             return
-        doc_id = job.get('saved_document_id')
-        if job.get('status') == 'ready' and doc_id:
+        doc_id = before.get('document_id') or (job or {}).get('saved_document_id')
+        if doc_id:
             try:
-                delete_documents(ctx.db, user_id=ctx.user.id, ids=[UUID(doc_id)])
+                doc = ctx.db.scalar(select(VaultDocument).where(VaultDocument.id == UUID(doc_id), VaultDocument.user_id == ctx.user.id))
+                if doc is not None and doc.deleted_at is None:
+                    delete_documents(ctx.db, user_id=ctx.user.id, ids=[doc.id])
             except (HTTPException, ValueError):
                 raise MiraError('failed', ctx.language) from None
 

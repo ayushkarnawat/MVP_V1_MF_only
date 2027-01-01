@@ -13,6 +13,7 @@ from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
 from app.services.mira.jobs.say import fingerprint_hash, read_request, reject_pan, text_or_key, validate_member
 from app.services.mira.schemas import Field, Need, Option, Row
+from app.services.mira.picture_rows import mask_sensitive_digits
 
 
 def _note_doc(text: str | None) -> dict:
@@ -30,7 +31,7 @@ class NoteRecipe:
             parsed = read_request(source.text, ctx)
             if parsed and parsed.get('kind') == 'note':
                 return parsed
-            return {'kind': 'note', 'title': source.text[:200], 'body': source.text, 'member_id': None, 'member_unsure': False}
+            return {'kind': 'note', 'title': mask_sensitive_digits(source.text[:200]), 'body': source.text, 'member_id': None, 'member_unsure': False}
         return {'kind': 'note', 'title': None, 'body': None, 'member_id': None, 'member_unsure': False}
 
     def select_person(self, ctx: Context, draft: Draft, member_id: str) -> Draft:
@@ -45,7 +46,7 @@ class NoteRecipe:
                 updated['member_id'] = validate_member(ctx, value) if value is not None else None
                 updated['member_unsure'] = False
             elif key in ('title', 'body'):
-                updated[key] = value
+                updated[key] = mask_sensitive_digits(value) if key == 'title' and value else value
             else:
                 raise MiraError('not_found', ctx.language)
         return updated
@@ -131,6 +132,12 @@ class NoteRecipe:
         except (EmptyNote, NoteNotFound, HTTPException, ValueError):
             raise MiraError('failed', ctx.language) from None
         return [StepDone('journal_note', str(note.id), {'version': note.version})]
+
+    def depends_on(self, ctx: Context, step: StepDone) -> str | None:
+        note = ctx.db.scalar(select(JournalNote).where(JournalNote.id == UUID(step.target_id), JournalNote.user_id == ctx.user.id))
+        if note is not None and note.deleted_at is None and note.version != (step.before or {}).get('version'):
+            return note.title
+        return None
 
     def undo(self, ctx: Context, step: StepDone) -> None:
         from app.services.journal.notes import NoteNotFound, soft_delete

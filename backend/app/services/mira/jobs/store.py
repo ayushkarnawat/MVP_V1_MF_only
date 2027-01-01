@@ -15,9 +15,22 @@ def seal(value: dict) -> str:
 
 
 def unseal(value: str) -> dict:
-    result = deserialize(json.loads(decrypt_bytes(value)))
+    result = json.loads(value) if value.startswith('{') else deserialize(json.loads(decrypt_bytes(value)))
+    if 'summary' in result and 'payload' in result:
+        return unseal(result['payload'])
     result.pop('lock', None)
     return result
+
+
+def seal_preview(value: dict) -> str:
+    preview = {key: item for key, item in value.get('preview', {}).items() if key != 'draft'}
+    summary = {'preview': preview, 'members': value.get('members', []), 'toast': value.get('toast')}
+    return seal({'summary': seal(summary), 'payload': seal(value)})
+
+
+def summary(value: str) -> dict:
+    envelope = json.loads(value) if value.startswith('{') else deserialize(json.loads(decrypt_bytes(value)))
+    return unseal(envelope['summary']) if 'summary' in envelope else envelope
 
 
 def owned(db, user, job_id, *, lock=False) -> MiraJob:

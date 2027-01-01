@@ -37,6 +37,8 @@ def start_job(kind: str | None = Form(None), text: Annotated[str, Form(max_lengt
             raise ValueError()
     except (ValueError, TypeError):
         raise MiraError('bad_file') from None
+    if lines:
+        picture_user(db, user)
     if len(files) > 20:
         raise MiraError('bad_file')
     uploads = []
@@ -51,6 +53,16 @@ def start_job(kind: str | None = Form(None), text: Annotated[str, Form(max_lengt
             raise MiraError('bad_file')
         kind = choose_kind(uploads, lines)
     return engine.start(db, user, Source(kind, uploads, text, lines))
+
+
+def picture_user(db, user):
+    from app.services.mira.status import load_status
+    from app.services.settings import flag_enabled
+    status = load_status(db, user)
+    if not flag_enabled(db, 'mira_pictures', account_id=user.id):
+        raise MiraError('not_enabled', status.language)
+    if not status.consent.get('mira_pictures'):
+        raise MiraError('consent_needed', status.language)
 
 
 @router.get('/jobs', response_model=list[Job])
