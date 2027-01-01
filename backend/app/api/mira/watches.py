@@ -7,7 +7,7 @@ from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.api.mira import MiraRoute
-from app.api.mira.status import consented_user, signed_in_user
+from app.api.mira.status import consented_user, own_data_user
 from app.db.session import get_db
 from app.models.user import User
 from app.services.mira.schemas import Strict
@@ -50,7 +50,7 @@ def _out(item) -> Watch:
 
 
 @router.get('/watches', response_model=list[Watch])
-def get_watches(db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
+def get_watches(db: Session = Depends(get_db), user: User = Depends(own_data_user)):
     return [_out(item) for item in list_all(db, user)]
 
 
@@ -85,7 +85,7 @@ def patch_watch(item_id: str, body: WatchPatchIn, db: Session = Depends(get_db),
 
 
 @router.delete('/watches/{item_id}', status_code=204)
-def remove_watch(item_id: str, db: Session = Depends(get_db), user: User = Depends(signed_in_user)):
+def remove_watch(item_id: str, db: Session = Depends(get_db), user: User = Depends(own_data_user)):
     delete_item(db, user, item_id)
     db.commit()
     return Response(status_code=204)

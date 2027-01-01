@@ -12,6 +12,7 @@ from sqlalchemy import select
 from app.models.assets import Asset
 from app.models.user import HouseholdMember
 from app.services.mira.errors import MiraError
+from app.services.mira.jobs import asset_guard
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
 from app.services.mira.jobs.say import (
     child_session,
@@ -112,6 +113,7 @@ class GoldRecipe:
         return updated
 
     def preview(self, ctx: Context, draft: Draft) -> Preview:
+        asset_guard.check(ctx, 'gold')
         today = today_ist(ctx)
         members = list(ctx.db.scalars(
             select(HouseholdMember).where(HouseholdMember.user_id == ctx.user.id).order_by(HouseholdMember.created_at)
@@ -217,6 +219,7 @@ class GoldRecipe:
         )
 
     def do(self, ctx: Context, preview: Preview) -> list[StepDone]:
+        asset_guard.check(ctx, 'gold')
         from app.api.gold import HoldingIn, add_holding
 
         draft = preview.draft

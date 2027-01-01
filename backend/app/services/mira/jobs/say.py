@@ -21,6 +21,7 @@ from app.services.dashboard.member_details import require_member
 from app.services.import_.preview_store import serialize
 from app.services.mira.dates import MONTHS
 from app.services.mira.errors import MiraError
+from app.services.mira.jobs import asset_guard
 from app.services.mira.jobs.recipe import Context, Draft
 from app.services.mira.resolve import find_funds, read_amounts, read_periods
 from app.services.mira.numbers import words_to_digits
@@ -762,6 +763,9 @@ def read_request(text: str, ctx: Context) -> Draft | None:
         return None
     if kind is None:
         return None
+    if kind in asset_guard.PAGES and (reason := asset_guard.refusal(ctx.db, ctx.user, kind)):
+        # The page asks for the asset permission itself. A class that is switched off has no page.
+        return {'kind': 'open', 'href': asset_guard.PAGES[kind], 'sentence_key': 'job.opens_page'} if reason == 'consent_needed' else None
 
     member_id, member_unsure, member_options = _resolve_person(raw, ctx, kind=kind)
 

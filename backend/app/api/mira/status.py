@@ -10,6 +10,7 @@ from app.models.mira import MiraPreference
 from app.services.auth.session import get_data_user
 from app.services.legal.consent import evidence_from_request
 from app.services.mira.errors import MiraError
+from app.services.mira.head_change import on_hold
 from app.services.mira.schemas import ConsentKey, ConsentText, Lang, MiraStatus, Strict
 from app.services.mira.status import consent_texts, has_saved_data, load_status, set_consent, set_preferences
 from app.services.mira.talk.facts import warm_sheet
@@ -38,6 +39,13 @@ def signed_in_user(request: Request, db: Session = Depends(get_db), user: User =
     else:
         pref = db.get(MiraPreference, user.id)
         request.state.mira_language = pref.language if pref else 'en'
+    return user
+
+
+def own_data_user(db: Session = Depends(get_db), user: User = Depends(signed_in_user), request: Request = None):
+    """For what stays reachable without the permission. After a change of the family's head it is the other head's."""
+    if on_hold(db, user.id):
+        raise MiraError('consent_needed', getattr(request.state, 'mira_language', 'en') if request else 'en')
     return user
 
 

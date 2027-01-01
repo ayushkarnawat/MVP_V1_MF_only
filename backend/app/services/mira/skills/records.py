@@ -27,7 +27,7 @@ from app.services.mira.skills.shared import line, missing_lines
 from app.services.mira.status import load_status
 from app.services.mira.templates.common import TEXTS as COMMON
 from app.services.mira.templates.records import TEXTS
-from app.services.vault import documents as vault_docs
+from app.services.vault import documents as vault_docs, withdrawal
 
 
 class TextIn(MemberIn):
@@ -168,7 +168,8 @@ def _pdf_pages(data: bytes) -> list[str]:
 @_register('vault', 'my vault documents', 'Quotes matching text from your Vault documents word for word with document and page link; needs Vault consent.',
            inputs=TextIn, consent='mira_vault')
 def vault(ctx, q):
-    if not load_status(ctx.db, ctx.user).consent['mira_vault']:
+    # The Vault's own routes refuse while it is held after a change of the family's head; Mira reads past them.
+    if not load_status(ctx.db, ctx.user).consent['mira_vault'] or withdrawal.on_hold(ctx.db, ctx.user.id):
         raise MiraError('consent_needed', ctx.language)
     scope = scope_for(ctx, q)
     docs = vault_docs.list_documents(ctx.db, user_id=ctx.user.id, member_id=q.member_id, kind=None)

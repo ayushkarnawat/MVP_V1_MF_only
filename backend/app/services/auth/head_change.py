@@ -1403,6 +1403,9 @@ def complete_head_change(
         from app.services.vault import withdrawal as vault_withdrawal
 
         vault_withdrawal.on_head_change(db, user_id=locked_user.id, evidence=evidence, now=now)
+        from app.services.mira import head_change as mira_head_change
+
+        mira_head_change.on_head_change(db, user_id=locked_user.id, evidence=evidence, now=now)
         locked_request.status = "completed"
         locked_request.undo_token_hash = undo_token_hash
         locked_request.undo_expires_at = undo_expires_at
@@ -1847,6 +1850,9 @@ def undo_head_change(
             evidence=evidence,
             recorded_at=now,
         )
+        from app.services.mira import head_change as mira_head_change
+
+        mira_head_change.on_undo(db, user_id=locked_user.id, evidence=evidence, now=now)
         snapshot.pop("undo_token_hash", None)
         snapshot["undone_at"] = now.isoformat()
         snapshot["undo_notices"] = {"failed_roles": []}

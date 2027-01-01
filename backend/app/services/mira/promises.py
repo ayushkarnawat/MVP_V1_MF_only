@@ -24,6 +24,7 @@ from app.services.mira.schemas import Lang, Strict
 from app.services.mira.status import load_status
 from app.services.mira.templates import say
 from app.services.settings import flag_enabled
+from app.services.vault import withdrawal
 from app.services.vault.documents import stream_document
 
 PromiseStatus = Literal['differs', 'matches', 'waiting']
@@ -81,6 +82,8 @@ def _one_sentence_around_fallback(text: str) -> str:
 
 
 def _vault_pages(db: Session, user: User, doc_id: UUID) -> list[tuple[int, str]]:
+    if withdrawal.on_hold(db, user.id):          # held after a change of the family's head, as on the Vault page
+        return []
     try:
         data, mime, _ = stream_document(db, user_id=user.id, document_id=doc_id)
     except Exception:
@@ -205,7 +208,9 @@ def _to_out(db: Session, row: MiraPromise, user: User, language: Lang = 'en') ->
     found_dict = row.found if isinstance(row.found, dict) else {}
     found_text = found_dict.get('text')
     doc_ref: DocumentRef | None = None
-    if row.vault_document_id is not None:
+    if row.vault_document_id is not None and withdrawal.on_hold(db, user.id):
+        found_text = None
+    elif row.vault_document_id is not None:
         doc = db.scalar(
             select(VaultDocument).where(
                 VaultDocument.id == row.vault_document_id,

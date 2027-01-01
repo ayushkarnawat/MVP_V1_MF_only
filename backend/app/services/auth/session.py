@@ -184,19 +184,24 @@ def get_data_user(
     return user
 
 
-def get_asset_user(
-    user: User = Depends(get_data_user),
-    db: DbSession = Depends(get_db),
-) -> User:
-    """Data access plus the current, separately published asset consent."""
+def asset_consent_given(db: DbSession, user_id) -> bool:
+    """The current, separately published asset consent. Also asked by Mira, which saves without these routes."""
     from app.models.enums import ConsentAction, ConsentPurpose
     from app.services.admin import content
     from app.services.legal.consent import latest_state
     from zoneinfo import ZoneInfo
 
     doc = content.current(db, "consent", "asset_tracking", on=datetime.now(ZoneInfo("Asia/Kolkata")).date())  # IST day, not UTC: a version effective today must be visible from midnight IST
-    record = latest_state(db, user.id).get(ConsentPurpose.ASSET_TRACKING)
-    if not (doc and record and record.action == ConsentAction.GIVEN
-            and record.document_version == str(doc.version)):
+    record = latest_state(db, user_id).get(ConsentPurpose.ASSET_TRACKING)
+    return bool(doc and record and record.action == ConsentAction.GIVEN
+                and record.document_version == str(doc.version))
+
+
+def get_asset_user(
+    user: User = Depends(get_data_user),
+    db: DbSession = Depends(get_db),
+) -> User:
+    """Data access plus the current, separately published asset consent."""
+    if not asset_consent_given(db, user.id):
         raise HTTPException(status_code=403, detail={"code": "asset_consent_required"})
     return user

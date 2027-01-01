@@ -13,6 +13,7 @@ from app.services.legal.consent import latest_state, record_consent
 from app.services.legal.registry import LegalDocument
 from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
+from app.services.mira.head_change import on_hold
 from app.services.mira.limits import DAILY_QUESTIONS
 from app.services.mira.schemas import ConsentKey, ConsentText, Lang, MiraStatus
 from app.services.settings import flag_enabled, get_setting
@@ -118,6 +119,8 @@ def _erase_threads(db, user):
 
 def has_saved_data(db, user) -> bool:
     """Saved chats or memories: what "delete everything" on the settings page deletes."""
+    if on_hold(db, user.id):
+        return False
     return any(db.scalar(select(cls.id).where(cls.user_id == user.id, *more).limit(1)) is not None
                for cls, more in ((MiraThread, (MiraThread.saved.is_(True),)), (MiraMemory, (MiraMemory.confirmed_at.is_not(None),))))
 
@@ -153,6 +156,8 @@ def set_consent(db, user, key: ConsentKey, given: bool, evidence, version: str |
                                 (ConsentPurpose(item),), '', previous.document_sha256)
         if doc is not None:
             documents.append(doc)
+    if key == 'mira' and given and on_hold(db, user.id):
+        _erase_chats(db, user)           # the chats of the head before this one
     record_consent(db, user_id=user.id, documents=documents,
                    action=ConsentAction.GIVEN if given else ConsentAction.WITHDRAWN,
                    surface='mira', evidence=evidence)
