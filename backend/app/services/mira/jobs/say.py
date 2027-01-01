@@ -304,9 +304,16 @@ def _extract_purity_and_strip(text: str) -> tuple[str | None, bool, str]:
         prep = re.match(r'\s*(?:ka|ki|ke|mein|का|की|के|में)(?!\w)\s*', after, re.I)
         gold_after = re.match(r'(?:gold|sona|sone|sikka|coin|सोना|सोने|सिक्का|सिक्के)(?!\w)', after[prep.end():] if prep else after.lstrip(), re.I)
         explicit = re.search(r'(?:kt|carat|कैरेट)$', m[0], re.I)
+        weight = r'(\d+(?:\.\d+)?)\s*(?:grams?|gms?|gm|g|tolas?|ग्राम|तोला|तोले)(?!\w)'
+        rest = after[prep.end():] if prep else after.lstrip()
+        beside = re.match(r'(?:hallmark\w*\s+)?(?:gold|sona|sone|सोना|सोने)(?!\w)|' + weight, rest, re.I)
+        gold_before = re.search(r'(?<!\w)(?:gold|sona|sone|सोना|सोने|hallmark\w*|purity|शुद्धता)\W*$', before, re.I)
+        # "2 gram gold 18k" may be the price of two grams: only a larger weight or another amount makes it a carat.
+        weights = [Decimal(w[1]) for w in re.finditer(weight, cleaned, re.I)]
+        clear = other_amount or not weights or max(weights) > 5 or re.search(r'purity\W*$|शुद्धता\W*$|hallmark\w*\W*$', before, re.I)
         if not price:
             remove.append(m)
-        if not price and (explicit or gold_after or prep and other_amount):
+        if not price and (explicit or gold_after or prep and other_amount or (beside or gold_before) and clear):
             purities.append(m)
     if remove:
         for m in reversed(remove):
@@ -325,7 +332,10 @@ def _extract_purity_and_strip(text: str) -> tuple[str | None, bool, str]:
 
 def _extract_weight_and_strip(text: str) -> tuple[Decimal | None, str]:
     unit = r'(?:grams?|gms?|gm|g|tolas?|tola|ग्राम|तोला|तोले|mg|milligrams?|मिलीग्राम)(?!\w)'
-    norm = words_to_digits(text.casefold().translate(_HINDI_DIGITS), scale=unit)
+    norm = re.sub(r'(\d)\s*[-–]\s*(?=\d+\s*/\s*\d)', r'\1 ', text.casefold().translate(_HINDI_DIGITS))           # "1-1/2 tola"
+    norm = re.sub(r'(?<!\w)(kar|laga|daal|dal|bata|jod|likh|rakh|dikha|de)\s+do(?!\w)', r'\1', norm)                # "add kar do aadha tola"
+    norm = re.sub(r'(?<![\d,.])\d{1,3}(?: \d{3})+(?=\s*' + unit + ')', lambda m: m[0].replace(' ', ''), norm)     # "10 000 gram"
+    norm = words_to_digits(norm, scale=unit)
     norm = _normalise_numbers(norm)
     norm = re.sub(r'(\d*)½', lambda m: str(Decimal(m[1] or '0') + Decimal('0.5')), norm)
     norm = re.sub(r'(?<![\d/])(\d+)\s*/\s*(\d+)\s*(?=' + unit + ')',
@@ -342,6 +352,11 @@ def _extract_weight_and_strip(text: str) -> tuple[Decimal | None, str]:
         for m in reversed(found):
             norm = norm[:m.start()] + ' ' + norm[m.end():]
         return None, norm
+    # Something of the number stands outside the match: "3, 5 tola", "3 point 5 tola", "10 20 gram", "3 tola aur aadha".
+    left = (re.search(r'(?<![\d,./₹-])\d{1,3}\s*[,./-]?\s*$|(?<!\w)(?:point|dot|aadha|adha|half|आधा)\s+$', norm[:match.start()])
+            or re.match(r'\s*(?:,\s*|(?:aur|and|और)\s+)?(?:a\s+)?(?:aadha|adha|half|आधा|\d+\s*/\s*\d+)(?![\w\u0900-\u097f])', norm[match.end():]))
+    if left:
+        return None, norm[:match.start()] + ' ' + norm[match.end():]
     qty = Decimal(match.group(1).replace(',', ''))
     if ',' in match[1] and not re.fullmatch(r'(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?', match[1]):
         return None, norm[:match.start()] + ' ' + norm[match.end():]
@@ -767,7 +782,9 @@ def read_request(text: str, ctx: Context) -> Draft | None:
         amount_options = [str(a.value) for a in amounts] if len(amounts) > 1 else []
         price_unit = r'(?:g(?:rams?|ms?)?|tolas?|ग्राम|तोला|तोले)(?!\w)'
         price_text = raw.casefold() + '\n' + words_to_digits(raw.casefold().translate(_HINDI_DIGITS), scale=price_unit)
-        if re.search(r'(?:(?<!\w)(?:per|a|har|प्रति|हर)\s+(?:(?:\d+(?:\.\d+)?|one|ek|एक)\s+)?' + price_unit
+        # "कैरेट" ends in "रेट": Hindi vowel signs are no \w, so the edges name them.
+        if re.search(r'(?:(?<![\w\u0900-\u097f])(?:rate|bhav|bhaav|भाव|रेट)(?![\w\u0900-\u097f])|@|(?<!\w)(?:for\s+(?:one|each|1)|each|प्रत्येक)\s+' + price_unit
+                     + r'|(?<!\w)(?:ek|one|1|एक)\s+' + price_unit + r'\s+(?:ka|ke|का|के)\s*(?:₹|rs|inr|\d)|(?<!\w)(?:per|a|har|प्रति|हर)\s+(?:(?:\d+(?:\.\d+)?|one|ek|एक)\s+)?' + price_unit
                      + r'|/\s*' + price_unit + r'|' + price_unit + r'\s+(?:ka|ke|का|के)\s+(?:bhav|bhaav|rate|भाव|रेट)(?!\w))', price_text, re.I):
             amount_str, amount_unsure, amount_options = None, True, []
 

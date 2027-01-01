@@ -125,11 +125,35 @@ def _mask_single_line(line: str, prev_line: str | None = None) -> str:
         first = _PHONE_WORD_RE.search(out)
         start = first.end() if first else 0
         out = out[:start] + _MOBILE_GROUPS_RE.sub('••••••••••', out[start:])
-    direct_code = re.compile(r'(' + _CODE_HINT_RE.pattern + r')([ \t]*[:=-]?[ \t]*)(' + _SPACED_CODE_RE.pattern + ')', re.I)
-    out = direct_code.sub(lambda m: m[1] + m[2] + '••••', out)
-    if prev_line and (_CODE_HINT_RE.search(prev_line) or _CODE_PROMPT_RE.search(prev_line)) and _SPACED_CODE_RE.fullmatch(out.strip()):
-        out = out.replace(out.strip(), '••••')
-    return out
+    return _mask_codes(out, prev_line)
+
+
+_SECRET_RE = re.compile(r'(?<![\w\u0900-\u097f])(?:otp|one[- ]time\s+(?:password|code|pin)|m?pin|cvv|passcode|ओटीपी|पिन)(?![\w\u0900-\u097f])', re.I)
+# A bare "code" counts only when it is no scheme, bank or offer code, and no fund of that name.
+_A_CODE = (r'(?<!scheme )(?<!amfi )(?<!ifsc )(?<!micr )(?<!bank )(?<!branch )(?<!isin )(?<!arn )(?<!referral )(?<!promo )(?<!coupon )(?<!offer )'
+           r'(?<![\w\u0900-\u097f])(?:code|कोड)(?![\w\u0900-\u097f])(?!\s+fund)')
+_LINK = r'(?:\s*(?:\b(?:is|hai|no|number)\b\.?|है|[:=#(\-–]))*\s*'
+_CODE_BEFORE_RE = re.compile(r'(?:' + _A_CODE + r'|\bverif(?:y|ication)\s+(?:with|using))' + _LINK + '$', re.I)
+_CODE_AFTER_RE = re.compile(r'^\)?\s*(?:is|hai|है)\s+(?:your|the|aapka|आपका)\b.*(?:' + _A_CODE + r'|password|otp|pin)', re.I)
+_CODE_LINE_RE = re.compile(_A_CODE + r'|\bverify\s+your\s+payment\b', re.I)
+# Money, units, folios and years stay, also on a line that speaks of a code.
+_KEEP_BEFORE_RE = re.compile(r'(?:folio|फ़ोलियो|फोलियो|units?|यूनिट|qty|quantity|nav|₹|\brs\.?|\binr|amount|राशि|रकम|invest|since|scheme\s+code|\|)'
+                             r'\s*(?:no\.?|number|of|is)?\s*[:=\-–#]?\s*$', re.I)
+_KEEP_AFTER_RE = re.compile(r'^\s*(?:units?\b|यूनिट|rupees?\b|रुपये|/-|\||grams?\b|%)', re.I)
+
+
+def _mask_codes(line: str, prev_line: str | None) -> str:
+    secret = bool(_SECRET_RE.search(line))
+    asked = bool(prev_line and (_SECRET_RE.search(prev_line) or _CODE_LINE_RE.search(prev_line)) and not _SPACED_CODE_RE.search(prev_line))
+
+    def hide(match: re.Match[str]) -> str:
+        before, after = line[:match.start()], line[match.end():]
+        if _KEEP_BEFORE_RE.search(before) or _KEEP_AFTER_RE.match(after):
+            return match.group(0)
+        alone = not re.search(r'[^\W_]', before + after)
+        return '••••' if secret or _CODE_BEFORE_RE.search(before) or _CODE_AFTER_RE.match(after) or asked and alone else match.group(0)
+
+    return _SPACED_CODE_RE.sub(hide, line)
 
 
 def _is_private_line(text: str) -> bool:

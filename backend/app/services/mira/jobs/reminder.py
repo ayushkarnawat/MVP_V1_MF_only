@@ -183,7 +183,14 @@ class ReminderRecipe:
 
     def depends_on(self, ctx: Context, step: StepDone) -> str | None:
         row = ctx.db.scalar(select(UserReminder).where(UserReminder.id == UUID(step.target_id), UserReminder.user_id == ctx.user.id))
-        if row is not None and _saved_fields(row) != step.before:
+        if row is None:
+            return None
+        now, then = _saved_fields(row), dict(step.before or {})
+        # After its day has come the nightly sender moves the date or switches it off. That is no edit by a person.
+        if str(then.get('next_on') or '9999') <= today_ist().isoformat():
+            for key in ('next_on', 'active'):
+                now.pop(key, None), then.pop(key, None)
+        if now != then:
             return row.title
         return None
 

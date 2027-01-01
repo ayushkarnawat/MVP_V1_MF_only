@@ -23,10 +23,12 @@ _WORDS.update({'पाँच': 5, 'छः': 6, 'छ': 6, 'पन्द्रह'
                'solah': 16, 'satrah': 17, 'atharah': 18, 'unnis': 19, 'bees': 20, 'bis': 20, 'pachees': 25, 'pachis': 25,
                'pachchis': 25, 'tees': 30, 'tis': 30, 'paintis': 35, 'chalis': 40, 'chaalis': 40, 'paintalis': 45,
                'pachas': 50, 'pachaas': 50, 'saath': 60, 'sattar': 70, 'pachhattar': 75, 'pachattar': 75, 'assi': 80, 'nabbe': 90})
+# Words that are a number and nothing else: "one", "do", "saath", "bees" also mean other things.
+NUMBER_WORDS = frozenset(w for w, n in _WORDS.items() if n > 2 and w not in ('char', 'che', 'sat', 'saath', 'bis', 'tis', 'das', 'dus', 'छ'))
 _SCALE = (r'(?:lakhs?|lacs?|crores?|cr|thousand|hazaa?r|hundred|sau|लाख|करोड़|करोड़|हज़ार|हज़ार|हजार|सौ)(?![\w\u0900-\u097f])')
 _NUMBER = '|'.join(sorted(map(re.escape, _WORDS), key=len, reverse=True))
 _EDGE = r'(?<![\w\u0900-\u097f])'
-_FRACTION = re.compile(_EDGE + r'(?P<f>sava|sawa|सवा|sadhe|saadhe|saade|sade|saarhe|साढ़े|साड़े|साढे|साडे|paune|पौने)\s+(?:(?P<n>\d{1,2}|' + _NUMBER + r')\s+)?(?=' + _SCALE + ')')
+_FRACTION = re.compile(_EDGE + r'(?P<f>sava|sawa|सवा|sadhe|saadhe|saade|saadey|saadhey|sadey|sade|saarhe|sarhe|साढ़े|साड़े|साढे|साडे|paune|पौने)[\s-]+(?:(?P<n>\d{1,2}|' + _NUMBER + r')\s+)?(?=' + _SCALE + ')')
 _ADDED = re.compile(_EDGE + r'(?P<n>\d+|' + _NUMBER + r')\s+(?:(?:aur|and|और)\s+)?'
                     r'(?P<part>\d+\s*/\s*\d+|½|(?:a\s+)?half|aadha|adha|आधा)\s+(?=' + _SCALE + ')')
 _HALF = re.compile(_EDGE + r'(?P<n>\d{1,2}|' + _NUMBER + r')\s+and\s+a\s+half\s+(?=' + _SCALE + ')')
@@ -53,6 +55,12 @@ def words_to_digits(text: str, *, scale: str | None = None) -> str:
         patterns = [re.compile(p.pattern.replace(_SCALE, scale)) for p in patterns]
     def added(match):
         part = match['part']
+        # "add kar do aadha tola": do is "do it" there, and 5000 and half a lakh are two amounts.
+        figure = not re.search(r'[^\d\s/½]', part)
+        joined = re.search(r'(?:aur|and|और)\s', match[0])
+        verb = match['n'] == 'do' and re.search(r'(?<!\w)(?:kar|laga|daal|dal|bata|jod|likh|rakh|dikha|de|add|note)\s+$', match.string[:match.start()])
+        if verb or not (figure or joined) or _digit(match['n']) >= 100:
+            return match[0]
         if '/' in part:
             numerator, denominator = map(Decimal, part.split('/'))
             if not denominator:

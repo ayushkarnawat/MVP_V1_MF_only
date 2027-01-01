@@ -30,7 +30,10 @@ _OPS = ('gt', 'gte', 'lt', 'lte', 'move', 'load_ends')
 
 
 def _saved_fields(row):
-    return {key: deepcopy(getattr(row, key, None)) for key in ('member_id', 'skill_key', 'inputs', 'condition', 'active')}
+    saved = {key: deepcopy(getattr(row, key, None)) for key in ('member_id', 'skill_key', 'inputs', 'condition', 'active')}
+    # The nightly run keeps its own notes in keys with an underscore.
+    saved['inputs'] = {key: value for key, value in (saved['inputs'] or {}).items() if not key.startswith('_')}
+    return saved
 
 
 class WatchRecipe:

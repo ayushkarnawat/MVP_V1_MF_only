@@ -57,7 +57,8 @@ def job_lock(db, job_id):
                 with _running_guard:
                     _running.discard(key)
         return
-    with bind.engine.connect() as connection:
+    # Autocommit: a connection idle in a transaction may be closed by the server, and the lock would go with it.
+    with bind.engine.connect().execution_options(isolation_level='AUTOCOMMIT') as connection:
         acquired = connection.scalar(text('SELECT pg_try_advisory_lock(:key)'), {'key': key})
         try:
             yield connection if acquired else None

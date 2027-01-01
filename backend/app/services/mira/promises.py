@@ -14,6 +14,7 @@ from app.models.mira import MiraPitch, MiraPromise
 from app.models.user import User
 from app.models.vault import VaultDocument
 from app.services.import_.crypto import decrypt_bytes, encrypt_bytes
+from app.services.mira.numbers import NUMBER_WORDS, words_to_digits
 from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
 from app.services.mira.resolve import read_amounts
@@ -109,6 +110,14 @@ def _vault_pages(db: Session, user: User, doc_id: UUID) -> list[tuple[int, str]]
     return []
 
 
+_HOW_OFTEN = (
+    ('monthly', r'\bmonthly\b|\b(?:per|a|every|each)\s+month\b|(?:har|प्रति|हर)\s+(?:mahine|माह|महीने)|मासिक'),
+    ('quarterly', r'\bquarterly\b|\b(?:per|every)\s+quarter\b|तिमाही'),
+    ('yearly', r'\b(?:yearly|annual(?:ly)?|annum|p\.?a)\b|\b(?:per|a|every|each)\s+year\b|(?:har|हर|प्रति)\s+(?:saal|साल|वर्ष)|सालाना|वार्षिक'),
+    ('once', r'\b(?:once|one[- ]time|lump\s*sum)\b|एक\s*बार|एकमुश्त'),
+)
+
+
 def _compare_with_vault(
     db: Session,
     user: User,
@@ -122,14 +131,19 @@ def _compare_with_vault(
     def figures(text):
         normalized = text.translate(str.maketrans('०१२३४५६७८९', '0123456789'))
         normalized = re.sub(r'per\s+cent|percent|प्रतिशत', '%', normalized, flags=re.I)
+        normalized = words_to_digits(normalized.casefold(), scale=r'(?:%|(?:years?|yrs?|months?|times|saal|साल|महीने|गुना|guna)(?![\w\u0900-\u097f]))')
+        for word, times in (('doubled?|dugna|दोगुना|दुगना', 2), ('tripled?|tiguna|तिगुना', 3), ('quadrupled?|chauguna|चौगुना', 4)):
+            normalized = re.sub(r'(?<![\w\u0900-\u097f])(?:' + word + r')(?![\w\u0900-\u097f])', f'{times} times', normalized)
         number = r'\d+(?:,\d+)*(?:\.\d+)?'
         span = r'(?P<low>' + number + r')(?:\s*%?\s*[-–]\s*(?P<high>' + number + r'))?'
         money_span = span + r'\s*(?P<scale>lakhs?|lacs?|crores?|cr|k|l|thousand|hazaa?r|hundred|sau|लाख|करोड़|हजार|हज़ार|सौ)?'
         result, covered = {}, []
         for unit, pattern in (
             ('pct', span + r'\s*%'),
-            ('years', span + r'\s*(?:years?|साल)(?!\w)'),
-            ('money', r'(?:₹|rs\.?|inr)\s*' + money_span + r'|'
+            ('years', span + r'\s*(?:years?|yrs?|saal|साल)(?!\w)'),
+            ('months', span + r'\s*(?:months?|महीने)(?!\w)'),
+            ('times', span + r'\s*(?:times|guna|गुना)(?!\w)'),
+            ('money', r'(?:₹|\brs\.?|\binr)\s*' + money_span + r'|'
              + re.sub(r'\?P<(\w+)>', r'?P<suffix_\1>', money_span) + r'\s*(?:rupees?|रुपये)(?!\w)'),
         ):
             values = []
@@ -148,8 +162,14 @@ def _compare_with_vault(
                 result[unit] = sorted(values, key=str)
         unread = any(not any(start <= m.start() and m.end() <= end for start, end in covered)
                      for m in re.finditer(number + r'|[-−](?=\s*\d)', normalized))
-        return result, unread
-    promised_figures, promised_unread = figures(promised_text)
+        # "twelve" that stands before nothing we compare is still a figure. "one" and "do" are everyday words.
+        words = re.findall(r'[^\W\d_][\w\u0900-\u097f]*', normalized)
+        unread = unread or any(w in NUMBER_WORDS for w in words)
+        how_often = {name for name, pattern in _HOW_OFTEN if re.search(pattern, normalized)}
+        if not how_often and 'pct' in result:
+            how_often = {'yearly'}                       # a rate without a period is a yearly one
+        return result, unread, how_often
+    promised_figures, promised_unread, promised_often = figures(promised_text)
     for page_num, page_text in pages:
         if claim_key == 'guaranteed':
             neg = _NEGATED_GUARANTEE_RE.search(page_text)
@@ -163,7 +183,7 @@ def _compare_with_vault(
         if not sentences and figures(page_text)[0] and re.fullmatch(r'[\d\s,.:₹%–!।-]+', bare):
             sentences = [_one_sentence_masked(page_text)]
         for sent in sentences:
-            found_figures, found_unread = figures(sent)
+            found_figures, found_unread, found_often = figures(sent)
             # Rates compare with rates; a duration elsewhere cannot turn a rate into a mismatch.
             same_kind = promised_figures.keys() & found_figures.keys()
             status: PromiseStatus = ('differs' if any(promised_figures[u] != found_figures[u] for u in same_kind)
@@ -172,7 +192,7 @@ def _compare_with_vault(
                 len(promised_figures[u]) != len(found_figures[u])
                 or sum(high is not None for _, high in promised_figures[u]) != sum(high is not None for _, high in found_figures[u])
                 for u in same_kind)
-            if incomplete or promised_unread or found_unread:
+            if incomplete or promised_unread or found_unread or promised_often != found_often:
                 status = 'waiting'
             elif not promised_figures and not found_figures and not promised_unread and not found_unread:
                 status = 'matches'

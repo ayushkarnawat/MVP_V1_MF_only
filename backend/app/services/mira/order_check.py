@@ -245,6 +245,14 @@ def read_order(lines: Sequence[str]) -> Order:
     if len(actions) == 1:
         kind = next(iter(actions))
 
+    # Both tabs on one page, or a sale with an Invest button: which one is pressed cannot be seen.
+    said = [ln for ln in norm_lines if not re.search(r'exit\s+load|within|anytime|will\s+continue', ln, re.I)]
+    once = any(re.search(r'\bone[- ]?time\b|\blump\s*sum\b|एकमुश्त', ln, re.I) for ln in said)
+    sale = any(_SELL_RE.search(ln) for ln in said)
+    buying = any(_CTA_RE.fullmatch(ln) and _BUY_RE.search(ln) for ln in said)
+    if once and any(_SIP_RE.search(ln) for ln in said) or sale and (kind == 'buy' or buying):
+        actions = {'buy', 'sip', 'sell'}
+
     amount, units, value_unsure = _extract_amounts_and_units(norm_lines)
 
     plan: Literal['direct', 'regular'] | None = None
