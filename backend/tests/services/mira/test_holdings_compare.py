@@ -152,7 +152,7 @@ def test_pan_and_account_numbers_are_masked_on_arrival(portfolio_world):
     dumped = job.model_dump_json()
     assert 'ABCDE1234K' not in dumped
     assert '123456789012' not in dumped
-    payload = decrypt_bytes(db.get(MiraJob, UUID(job.id)).preview_encrypted)
+    payload = decrypt_bytes(json.loads(db.get(MiraJob, UUID(job.id)).preview_encrypted)['payload'])
     assert b'ABCDE1234K' not in payload
     assert b'123456789012' not in payload
 

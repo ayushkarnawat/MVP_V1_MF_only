@@ -15,8 +15,9 @@ _DEVANAGARI_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789
 _PAN_WORD_RE = re.compile(r'\b[A-Z]{5}\d{4}[A-Z]\b', re.IGNORECASE)
 _PAN_ATTACHED_RE = re.compile(r'[A-Z]{5}\d{4}[A-Z]')
 _PAN_SPACED_RE = re.compile(r'(?<![A-Za-z0-9])(?:[A-Z] ?){5}(?:\d ?){4}[A-Z](?![A-Za-z0-9])')
-_CODE_HINT_RE = re.compile(r'\b(?:otp|code|verify|verification)\b|ओटीपी|कोड', re.I)
-_SPACED_CODE_RE = re.compile(r'(?<!\d)\d(?: ?\d){3,7}(?!\d)')
+_CODE_HINT_RE = re.compile(r'\b(?:otp(?:\s+code)?|pin(?:\s+code)?|(?:security|verification)\s+code|enter\s+(?:the\s+)?code)\b|ओटीपी|सुरक्षा\s+कोड', re.I)
+_SPACED_CODE_RE = re.compile(r'(?<![\d.,])\d(?: ?\d){3,7}(?!\d|[.,]\d)')
+_CODE_PROMPT_RE = re.compile(r'\benter\s+(?:the\s+)?code\b|\bverify\s+your\s+payment\b|^\s*(?:code|कोड)\s*:?\s*$', re.I)
 _CARD_GROUPS_RE = re.compile(r'(?<!\d)\d{4}(?:[ -]\d{4}){3}(?!\d)')
 _AMEX_RE = re.compile(r'(?<!\d)3[47]\d{2}[ -]\d{6}[ -]\d{5}(?!\d)')
 _LONG_DIGITS_RE = re.compile(r'(?<!\d)\d{13,19}(?!\d)')
@@ -124,8 +125,10 @@ def _mask_single_line(line: str, prev_line: str | None = None) -> str:
         first = _PHONE_WORD_RE.search(out)
         start = first.end() if first else 0
         out = out[:start] + _MOBILE_GROUPS_RE.sub('••••••••••', out[start:])
-    if _CODE_HINT_RE.search(line) or (prev_line and _CODE_HINT_RE.search(prev_line)):
-        out = _SPACED_CODE_RE.sub('••••', out)
+    direct_code = re.compile(r'(' + _CODE_HINT_RE.pattern + r')([ \t]*[:=-]?[ \t]*)(' + _SPACED_CODE_RE.pattern + ')', re.I)
+    out = direct_code.sub(lambda m: m[1] + m[2] + '••••', out)
+    if prev_line and (_CODE_HINT_RE.search(prev_line) or _CODE_PROMPT_RE.search(prev_line)) and _SPACED_CODE_RE.fullmatch(out.strip()):
+        out = out.replace(out.strip(), '••••')
     return out
 
 

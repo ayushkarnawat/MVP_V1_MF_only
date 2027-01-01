@@ -63,8 +63,30 @@ def _utc(value):
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
+def _recover(ctx, row, now):
+    if row.status != 'running':
+        return
+    with store.job_lock(ctx.db, row.id) as held:
+        if held is None:
+            return
+        ctx.db.refresh(row, with_for_update=True)
+        if row.status != 'running' or ctx.db.scalar(select(MiraJobStep.id).where(MiraJobStep.job_id == row.id).limit(1)):
+            return
+        # All database recipes use the outer transaction (child commits release savepoints).
+        # Report creation alone writes an export receipt before finish, outside that transaction.
+        retryable = row.kind in ('statement', 'papers', 'gold', 'property', 'member', 'contact',
+                                 'note', 'reminder', 'watchlist', 'watch', 'holdings')
+        expired = row.expires_at is not None and _utc(row.expires_at) <= now
+        row.status = 'expired' if expired else 'ready' if retryable else 'failed'
+        if row.status in ('expired', 'failed'):
+            row.preview_encrypted, row.source = None, None
+        ctx.db.commit()
+        record_degraded('mira', 'job_interrupted', 'jobs', 'Interrupted job recovered after execution lock was released')
+
+
 def _expire(ctx, row):
     now = datetime.now(timezone.utc)
+    _recover(ctx, row, now)
     until = row.expires_at
     # Elapsed time cannot prove a running import is dead. Only its owner releases the claim.
     if (until is not None and _utc(until) <= now
@@ -102,24 +124,31 @@ def list_jobs(db, user) -> list[Job]:
 
 def expire_waiting(db, *, now=None) -> int:
     now = _utc(now or datetime.now(timezone.utc))
+    running = list(db.scalars(select(MiraJob).where(MiraJob.status == 'running')))
+    recovered_expired = 0
+    for row in running:
+        _recover(context(db, db.get(User, row.user_id)), row, now)
+        recovered_expired += row.status == 'expired'
     rows = list(db.scalars(select(MiraJob).where(MiraJob.expires_at <= now,
         MiraJob.status.in_(('reading', 'needs', 'ready'))).with_for_update(skip_locked=True)))
     for row in rows:
         row.status, row.preview_encrypted, row.source = 'expired', None, None
     db.commit()
-    return len(rows)
+    return len(rows) + recovered_expired
 
 
 def start(db, user, source: recipe.Source) -> Job:
     ctx = context(db, user)
-    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     now = datetime.now(timezone.utc)
+    for row in list(db.scalars(select(MiraJob).where(MiraJob.user_id == user.id, MiraJob.status == 'running'))):
+        _recover(ctx, row, now)
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     waiting = list(db.scalars(select(MiraJob).where(MiraJob.user_id == user.id,
         MiraJob.status.in_(('reading', 'needs', 'ready', 'running')))))
     for row in waiting:
         if row.status != 'running' and row.expires_at and _utc(row.expires_at) <= now:
             row.status, row.preview_encrypted, row.source = 'expired', None, None
-    if sum(row.status != 'expired' for row in waiting) >= 5:
+    if sum(row.status in ('reading', 'needs', 'ready', 'running') for row in waiting) >= 5:
         db.rollback()
         raise MiraError('busy', ctx.language)
     handler = recipe.for_kind(source.kind)
@@ -224,58 +253,62 @@ def confirm(db, user, job_id, *, tasks=None) -> Job:
         _save(row, payload['source'], preview)
         db.commit()
         raise MiraError('changed', ctx.language)
-    claimed = db.execute(update(MiraJob).where(MiraJob.id == row.id, MiraJob.status == 'ready').values(
-        status='running', confirmed_at=datetime.now(timezone.utc))).rowcount
-    if claimed != 1:
-        db.rollback()
-        return get(db, user, job_id)
-    db.commit()
-    row_id = row.id
+    with store.job_lock(db, row.id) as held:
+        if held is None:
+            db.rollback()
+            raise MiraError('busy', ctx.language)
+        claimed = db.execute(update(MiraJob).where(MiraJob.id == row.id, MiraJob.status == 'ready').values(
+            status='running', confirmed_at=datetime.now(timezone.utc))).rowcount
+        if claimed != 1:
+            db.rollback()
+            return get(db, user, job_id)
+        db.commit()
+        row_id = row.id
 
-    def finish(transaction, steps):
-        current = store.owned(transaction, user, row_id, lock=True)
-        if current.status == 'done':
-            return
-        for index, step in enumerate(steps):
-            after = snapshot_asset(transaction, user.id, step.target_id) if step.target_kind in ('gold', 'property') else None
-            transaction.add(MiraJobStep(job_id=current.id, step_no=index, action='add', target_kind=step.target_kind,
-                target_id=step.target_id, before_encrypted=store.seal({'before': step.before, 'after': after}),
-                done_at=datetime.now(timezone.utc)))
-        state = store.unseal(current.preview_encrypted)
-        state.pop('source', None)  # Delete the encrypted waiting file on yes.
-        state['preview']['draft'] = {}
-        state['preview']['needs'] = None
-        state['toast'] = ctx.toast or line(ctx, TEXTS, 'job.done')
-        current.preview_encrypted = store.seal_preview(state)
-        current.source, current.status = None, 'done'
-        transaction.flush()
+        def finish(transaction, steps):
+            current = store.owned(transaction, user, row_id, lock=True)
+            if current.status == 'done':
+                return
+            for index, step in enumerate(steps):
+                after = snapshot_asset(transaction, user.id, step.target_id) if step.target_kind in ('gold', 'property') else None
+                transaction.add(MiraJobStep(job_id=current.id, step_no=index, action='add', target_kind=step.target_kind,
+                    target_id=step.target_id, before_encrypted=store.seal({'before': step.before, 'after': after}),
+                    done_at=datetime.now(timezone.utc)))
+            state = store.unseal(current.preview_encrypted)
+            state.pop('source', None)  # Delete the encrypted waiting file on yes.
+            state['preview']['draft'] = {}
+            state['preview']['needs'] = None
+            state['toast'] = ctx.toast or line(ctx, TEXTS, 'job.done')
+            current.preview_encrypted = store.seal_preview(state)
+            current.source, current.status = None, 'done'
+            transaction.flush()
 
-    ctx.finish = finish
-    try:
-        with cleanup_on_failure():
-            steps = handler.do(ctx, preview)
-            finish(db, steps)
-            db.commit()
-    except BaseException as error:
-        db.rollback()
-        _after(ctx.after_rollback)
-        current = store.owned(db, user, row_id, lock=True)
-        if current.status == 'running':
-            current.status = 'ready'
-            db.commit()
-            if isinstance(error, MiraError) and error.code == 'changed':
-                refreshed = handler.preview(ctx, payload['preview']['draft'])
-                if refreshed.needs is None and refreshed.fingerprint == preview.fingerprint:
-                    # Nothing changed and it was refused all the same: the page has to do it, or Yes fails for ever.
-                    text = line(ctx, TEXTS, 'job.opens_page')
-                    refreshed.needs = Need(kind='field', text=text)
-                    refreshed.blocks.append(SentenceBlock(type='sentence', plain=text, text=text))
-                current = store.owned(db, user, row_id, lock=True)
-                _save(current, payload['source'], refreshed)
+        ctx.finish = finish
+        try:
+            with cleanup_on_failure():
+                steps = handler.do(ctx, preview)
+                finish(db, steps)
                 db.commit()
-        raise
-    _after(ctx.after_commit)
-    return get(db, user, row_id)
+        except BaseException as error:
+            db.rollback()
+            _after(ctx.after_rollback)
+            current = store.owned(db, user, row_id, lock=True)
+            if current.status == 'running':
+                current.status = 'ready'
+                db.commit()
+                if isinstance(error, MiraError) and error.code == 'changed':
+                    refreshed = handler.preview(ctx, payload['preview']['draft'])
+                    if refreshed.needs is None and refreshed.fingerprint == preview.fingerprint:
+                        # Nothing changed and it was refused all the same: the page has to do it, or Yes fails for ever.
+                        text = line(ctx, TEXTS, 'job.opens_page')
+                        refreshed.needs = Need(kind='field', text=text)
+                        refreshed.blocks.append(SentenceBlock(type='sentence', plain=text, text=text))
+                    current = store.owned(db, user, row_id, lock=True)
+                    _save(current, payload['source'], refreshed)
+                    db.commit()
+            raise
+        _after(ctx.after_commit)
+        return get(db, user, row_id)
 
 
 def undo_job(db, user, job_id, *, tasks=None) -> Job:

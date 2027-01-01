@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from copy import deepcopy
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models.user import HouseholdMember
+from app.models.mira import MiraWatch
 from app.services.mira.errors import MiraError
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
 from app.services.mira.jobs.say import (
@@ -25,6 +27,10 @@ from app.services.mira.numbers import field_number
 
 _WATCH_KINDS = ('family_value', 'fund_value', 'day_change', 'sector_share', 'exit_load')
 _OPS = ('gt', 'gte', 'lt', 'lte', 'move', 'load_ends')
+
+
+def _saved_fields(row):
+    return {key: deepcopy(getattr(row, key, None)) for key in ('member_id', 'skill_key', 'inputs', 'condition', 'active')}
 
 
 class WatchRecipe:
@@ -209,7 +215,14 @@ class WatchRecipe:
                 work.commit()
             except (HTTPException, ValueError):
                 raise MiraError('failed', ctx.language) from None
-            return [StepDone('watch', str(created.id), None)]
+            return [StepDone('watch', str(created.id), _saved_fields(created))]
+
+    def depends_on(self, ctx: Context, step: StepDone) -> str | None:
+        row = ctx.db.scalar(select(MiraWatch).where(MiraWatch.id == UUID(step.target_id), MiraWatch.user_id == ctx.user.id))
+        if row is not None and _saved_fields(row) != step.before:
+            from app.services.mira.watches import _format_watch
+            return _format_watch(ctx.db, row, ctx.language).label
+        return None
 
     def _create(self, ctx: Context, work, draft: Draft):
         from app.services.mira.watches import create

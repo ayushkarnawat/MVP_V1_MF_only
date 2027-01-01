@@ -185,9 +185,8 @@ def test_crashed_running_job_recovers_without_saved_steps(setup, monkeypatch):
     db.commit()
     seen = []
     monkeypatch.setattr(engine, 'record_degraded', lambda *args: seen.append(args))
-    with pytest.raises(MiraError, match='busy'):
-        engine.confirm(db, user, job.id)
-    assert len(seen) == 0
+    assert engine.confirm(db, user, job.id).status == 'done'
+    assert len(seen) == 1
     assert user.phone_number not in str(seen)
 
 
@@ -200,9 +199,9 @@ def test_expired_crashed_job_drops_waiting_file(setup, monkeypatch):
     row.expires_at = datetime.now(timezone.utc) - timedelta(hours=1)
     db.commit()
     monkeypatch.setattr(engine, 'record_degraded', lambda *args: None)
-    with pytest.raises(MiraError, match='busy'):
+    with pytest.raises(MiraError, match='expired'):
         engine.confirm(db, user, job.id)
-    assert db.get(MiraJob, UUID(job.id)).preview_encrypted is not None
+    assert db.get(MiraJob, UUID(job.id)).preview_encrypted is None
 
 
 def test_waiting_files_are_reaped_without_opening_the_job(setup):

@@ -170,7 +170,7 @@ def test_only_open_questions_look_around():
 
 @pytest.mark.parametrize('text,value', [('invest 10000 now', 10000), ('1,50,000 for a fund', 150000), ('from 2027 on', None),
                                         ('for 120 months', None), ('₹5 lakh', 500000), ('12.5% more', None),
-    ('₹5-10 lakh', None), ('5 to 10 lakh', None), ('invest 1 00 000 where should i', None), ('2 aur aadha lakh', None),
+    ('₹5-10 lakh', None), ('5 to 10 lakh', None), ('invest 1 00 000 where should i', None), ('2 aur aadha lakh', 250000),
     ('I have 2 lakh and 30 thousand', None), ('I earn 50000, where should I invest 10000?', None), ('10 thousand crore', None),
     ('one hundred twenty thousand', None), ('twenty thousand for 5 years', 20000), ('where should I put ₹10,000 in 2027', 10000),
     ('dedh lakh kahan lagau', 150000), ('१०,००० कहाँ लगाऊँ', 10000), ('50 हजार 5 साल के लिए', 50000), ('₹1 lakh 50 thousand', 150000),

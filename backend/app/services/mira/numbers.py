@@ -26,7 +26,9 @@ _WORDS.update({'पाँच': 5, 'छः': 6, 'छ': 6, 'पन्द्रह'
 _SCALE = (r'(?:lakhs?|lacs?|crores?|cr|thousand|hazaa?r|hundred|sau|लाख|करोड़|करोड़|हज़ार|हज़ार|हजार|सौ)(?![\w\u0900-\u097f])')
 _NUMBER = '|'.join(sorted(map(re.escape, _WORDS), key=len, reverse=True))
 _EDGE = r'(?<![\w\u0900-\u097f])'
-_FRACTION = re.compile(_EDGE + r'(?P<f>sava|sawa|सवा|sadhe|saadhe|साढ़े|साढ़े|साढे|paune|पौने)\s+(?:(?P<n>\d{1,2}|' + _NUMBER + r')\s+)?(?=' + _SCALE + ')')
+_FRACTION = re.compile(_EDGE + r'(?P<f>sava|sawa|सवा|sadhe|saadhe|saade|sade|saarhe|साढ़े|साड़े|साढे|साडे|paune|पौने)\s+(?:(?P<n>\d{1,2}|' + _NUMBER + r')\s+)?(?=' + _SCALE + ')')
+_ADDED = re.compile(_EDGE + r'(?P<n>\d+|' + _NUMBER + r')\s+(?:(?:aur|and|और)\s+)?'
+                    r'(?P<part>\d+\s*/\s*\d+|½|(?:a\s+)?half|aadha|adha|आधा)\s+(?=' + _SCALE + ')')
 _HALF = re.compile(_EDGE + r'(?P<n>\d{1,2}|' + _NUMBER + r')\s+and\s+a\s+half\s+(?=' + _SCALE + ')')
 _FIXED = {'dedh': '1.5', 'derh': '1.5', 'डेढ़': '1.5', 'डेढ़': '1.5', 'डेढ': '1.5', 'dhai': '2.5', 'dhaai': '2.5', 'ढाई': '2.5',
           'aadha': '0.5', 'adha': '0.5', 'आधा': '0.5', 'half a': '0.5', 'paun': '0.75', 'पौन': '0.75', 'a': '1'}
@@ -46,18 +48,29 @@ def words_to_digits(text: str, *, scale: str | None = None) -> str:
         number = _digit(match['n']) if match['n'] else 1
         shift = Decimal('0.25') if kind in ('sava', 'sawa', 'सवा') else Decimal('-0.25') if kind in ('paune', 'पौने') else Decimal('0.5')
         return f'{number + shift:g} '
-    patterns = [_FRACTION, _HALF, _ALONE, _PLAIN]
+    patterns = [_ADDED, _FRACTION, _HALF, _ALONE, _PLAIN]
     if scale is not None:
         patterns = [re.compile(p.pattern.replace(_SCALE, scale)) for p in patterns]
-    text = patterns[0].sub(fraction, text)
-    text = patterns[1].sub(lambda match: f"{_digit(match['n'])}.5 ", text)
-    text = patterns[2].sub(lambda match: _FIXED[match[0].strip()] + ' ', text)
-    return patterns[3].sub(lambda match: f'{_WORDS[match[0].strip()]} ', text)
+    def added(match):
+        part = match['part']
+        if '/' in part:
+            numerator, denominator = map(Decimal, part.split('/'))
+            if not denominator:
+                return 'unknown '
+            extra = numerator / denominator
+        else:
+            extra = Decimal('0.5')
+        return f"{_digit(match['n']) + extra:g} "
+    text = patterns[0].sub(added, text)
+    text = patterns[1].sub(fraction, text)
+    text = patterns[2].sub(lambda match: f"{_digit(match['n'])}.5 ", text)
+    text = patterns[3].sub(lambda match: _FIXED[match[0].strip()] + ' ', text)
+    return patterns[4].sub(lambda match: f'{_WORDS[match[0].strip()]} ', text)
 
 
 def field_number(value: str | None, *, weight: bool = False) -> str | None:
     """Read a whole field using the sentence reader; never accept an unread remainder."""
-    from app.services.mira.resolve import read_amounts
+    from app.services.mira.resolve import _MULTIPLIERS, read_amounts
     if value is None:
         return None
     raw = value.strip().casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789'))
@@ -67,16 +80,32 @@ def field_number(value: str | None, *, weight: bool = False) -> str | None:
         if grams is not None and not remainder.strip():
             return str(grams)
     # A plain count also goes through the same number-word rules.
-    raw = words_to_digits(raw + ' lakh').removesuffix(' lakh')
-    term = r'(?:₹\s*|rs\.?\s*|inr\s*)?\d[\d,]*(?:\.\d+)?\s*(?:lakhs?|lacs?|crores?|cr|k|l|thousand|hazaa?r|hundred|sau|लाख|करोड़|हजार|हज़ार|सौ|rupees?|rs\.?|inr|रुपये|रुपए|%)?'
-    if not re.fullmatch(term + r'(?:\s+' + term + ')*', raw):
+    raw = words_to_digits(words_to_digits(raw) + ' lakh').removesuffix(' lakh')
+    raw = re.sub(r'^(?:₹|rs\.?|inr)\s*', '', raw)
+    raw = re.sub(r'\s*(?:/-|rupees?|rs\.?|inr|रुपये|रुपए|%)$', '', raw).strip()
+    if re.fullmatch(r'\d[\d, ]*(?:\.\d+)?', raw) and ' ' in raw:
+        grouped = raw.replace(' ', ',')
+        if not re.fullmatch(r'(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?', grouped):
+            return None
+        raw = grouped
+    term = r'(?P<number>\d[\d,]*(?:\.\d+)?)\s*(?P<unit>lakhs?|lacs?|crores?|cr|k|l|thousand|hazaa?r|hundred|sau|लाख|करोड़|हजार|हज़ार|सौ)?'
+    if not re.fullmatch(r'(?:' + term + r')(?:\s+' + re.sub(r'\?P<\w+>', '?:', term) + ')*', raw):
         return None
-    amounts = read_amounts(raw.rstrip('%').strip())
-    if not amounts:
-        amounts = read_amounts('₹' + raw.rstrip('%').strip())
-    if len(amounts) != 1 or not amounts[0].value.is_finite() or amounts[0].value <= 0:
-        return None
-    return str(amounts[0].value)
+    terms = list(re.finditer(term, raw))
+    total, previous = Decimal('0'), None
+    for match in terms:
+        unit = match['unit']
+        if len(terms) > 1 and unit is None:
+            return None
+        scale = _MULTIPLIERS.get(unit, Decimal('1'))
+        if previous is not None and scale >= previous:
+            return None
+        amounts = read_amounts('₹' + match[0])
+        if len(amounts) != 1:
+            return None
+        total += amounts[0].value
+        previous = scale
+    return str(total) if total.is_finite() and total > 0 else None
 
 
 def counts_to_digits(text: str) -> str:
