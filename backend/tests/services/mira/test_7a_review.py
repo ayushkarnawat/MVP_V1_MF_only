@@ -130,3 +130,10 @@ def test_a_new_question_is_no_amount(talk):
     lane, say = talk  # noqa: F811
     say('tax if i sell', 'Bela', 'Nova Flexi Cap', 'what is my total value')
     assert not any(key == 'tax.sale_what_if' for key, _ in lane.calls)
+
+
+@pytest.mark.parametrize('said, value', [('75 000', 75000), ('2 lakh', 200000), ('₹50,000', 50000), ('lagbhag do lakh', 200000), ('50 lakh rupees', 5000000),
+                                         ('1 lakh 42000', None), ('do lakh pachas hazaar', None), ('10 20', None), ('2 funds', None), ('what about tax', None)])
+def test_an_amount_is_read_whole_or_not_at_all(said, value):
+    from app.services.mira.turns import _amount_reply
+    assert _amount_reply(said) == value

@@ -41,7 +41,7 @@ from app.services.mira.limits import check_length, end_turn, take_turn
 from app.services.mira.patterns import match_pattern
 from app.services.mira.receipts import save_receipt
 from app.services.mira.registry import all_skills
-from app.services.mira.numbers import field_number
+from app.services.mira.numbers import field_number, words_to_digits
 from app.services.mira.resolve import Period, Slots, name_spans, read_amounts, read_periods
 from app.services.mira.run import run_plan
 from app.services.mira.schemas import (ActionBlock, Ask, FigureBlock, Next, NextBlock, Open,
@@ -282,8 +282,9 @@ def _amount_reply(said):
     """One amount and nothing else: "50000", "about 2 lakh", "दो लाख", "50000 ka". A new question is no reply."""
     words = re.sub(r'^(?:about|around|approx\w*|roughly|nearly|lagbhag|karee?b|only|sirf|लगभग|करीब|क़रीब|सिर्फ)\s+|'
                    r'\s+(?:ka|ke|ki|का|के|की|only|hi|ही|worth|rs\.?|rupees?|rupa[iy][ae]?|rupaye|रुपये|रुपए|रुपया)$', '', said, flags=re.I).strip()
-    if field_number(words) is None:
-        return None
+    words = re.sub(r'(?<=\d)\s+(?=\d{3}(?!\d))', '', words)                        # "75 000"
+    if field_number(words) is None or len(re.findall(r'\d[\d,.]*', words_to_digits(words + ' '))) > 1:
+        return None                       # "1 lakh 42 thousand": never half of it
     found = read_amounts(words) or read_amounts('₹' + words.lstrip('₹ '))      # "10,000" answers "how much?"
     return found[0].value if len(found) == 1 else None
 
