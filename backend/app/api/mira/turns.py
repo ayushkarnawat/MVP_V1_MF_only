@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.api.mira import MiraRoute
@@ -23,7 +24,7 @@ router = APIRouter(route_class=MiraRoute)
 
 class FeedbackIn(Strict):
     helpful: bool
-    reason: str | None = None
+    reason: str | None = Field(default=None, max_length=200)
 
 
 def _event(kind, body):

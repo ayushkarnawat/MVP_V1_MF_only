@@ -1,5 +1,6 @@
 """Typed facts from a redacted question; reference searches use only stored data."""
 import re
+import unicodedata
 from calendar import monthrange
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from app.models.user import HouseholdMember, User
 from app.services.explore.held import held_scheme_ids
 from app.services.explore.search import search_funds
 from app.services.mira.errors import MiraError
+from app.services.mira.dates import MONTHS
 from app.services.mira.numbers import counts_to_digits, words_to_digits
 
 
@@ -76,7 +78,7 @@ _MULTIPLIERS = {**dict.fromkeys(('l', 'lakh', 'lakhs', 'lac', 'lacs', 'लाख
 _AMOUNT = re.compile(r'(?<![\w.])(?P<sign>[-−])?\s*(?P<currency>₹|rs\.?|inr|रु\.?)?\s*'
                      r'(?P<number>\d+(?:,\d+)*(?:\.\d+)?)\s*'
                      r'(?P<unit>lakhs?|lacs?|crores?|cr|thousand|haza?ar|hundred|sau|सौ|k|l|लाख|करोड़|हज़ार|हजार)?'
-                     r'(?P<suffix>\s*(?:rupees|रुपये))?(?![\w.])', re.I)
+                     r'(?P<suffix>\s*(?:rupees|rupaye|rupay|rupaya|रुपये|रुपए|रुपया))?(?![\w.])', re.I)
 
 
 def read_amounts(text: str) -> list[Amount]:
@@ -129,11 +131,7 @@ def unread_amount_number(text: str) -> str | None:
     return None
 
 
-_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
-           'september', 'october', 'november', 'december')
-_MONTH_NUMBER = {**{name: n for n, name in enumerate(_MONTHS, 1)}, **{name[:3]: n for n, name in enumerate(_MONTHS, 1)}, 'sept': 9,
-                 **{name: n for n, name in enumerate(('जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त',
-                                                     'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'), 1)}}
+_MONTH_NUMBER = MONTHS
 _MONTH_WORD = '|'.join(sorted(_MONTH_NUMBER, key=len, reverse=True))
 _END = r'(?![\w\u0900-\u097f])'
 _POINT = re.compile(r'(?<![\w\u0900-\u097f])(?:(?P<day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?)?(?P<month>' + _MONTH_WORD + r')' + _END
@@ -154,9 +152,14 @@ def _financial_year(start: int, today: date) -> list[Period]:
 def _named_months(text: str, today: date) -> list[Period] | None:
     """None: no month was named. An empty list: one was named, but not clearly enough to use."""
     points = []
+    # A two-digit year or a relative year beside a month needs clarification.
+    if re.search(r'\b(?:last|this|next) year\b', text) and re.search(_MONTH_WORD, text):
+        return []
     for match in _POINT.finditer(text):
         month = _MONTH_NUMBER[match['month']]
         day = match['day'] or match['after']
+        if match['after'] and not match['year'] and not match['day'] and re.search(r'\bin\s*$', text[:match.start()]):
+            return []
         before, after = text[:match.start()], text[match.end():]
         in_time = (re.search(r'(?:\bin|\bduring|since|from|to|till|until|-|between|and)\s*$', before)
                    or _AFTER_OPEN.match(after) or _AFTER_UNTIL.match(after) or _AFTER_IN.match(after))
@@ -210,6 +213,12 @@ def _back(today: date, months: int) -> date | None:
 def read_periods(text: str, today: date) -> list[Period]:
     text = ' '.join(text.casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789')).split())
     text = counts_to_digits(text)
+    if re.search(r'\blast to last year\b', text):
+        return []
+    year_range = re.search(r'(?<!\d)(\d{4})\s+(?:se|से)\s+(\d{4})\s+(?:tak|तक)(?!\w)', text)
+    if year_range:
+        first, last = map(int, year_range.groups())
+        return [Period(date(first, 1, 1), date(last, 12, 31), f'{first} to {last}')] if 1 <= first <= last <= 9999 else []
     if re.search(r'day before yesterday', text):
         day = today - timedelta(days=2)
         return [Period(day, day, day.isoformat())]
@@ -263,7 +272,7 @@ def read_periods(text: str, today: date) -> list[Period]:
     text = re.sub(r'(?<!last )(?<!past )(?<![\w.,])(\d{1,2})(?:[ -]?(year|month)s?(?=(?:\'s)? returns?\b)|(y)\b)',
                   lambda m: f'last {m[1]} {m[2] or "year"}s', text)
     text = re.sub(r'(?<!last )(?<!pichle )(?<!pichhle )(?<!पिछले )(?<![\w.,])(\d{1,2}) (?:saal|साल) (?:ka|ke|का|के)(?!\w)', r'last \1 years', text)
-    rolling = re.search(r'(?:last|past|pichh?l[ei]|पिछले|पिछली|बीते)\s+(\d{1,3})\s+(?:(?P<m>months?|mahin[ae]|महीन[ाे])|(?P<y>years?|saal|साल)|(?P<w>weeks?|haft[ae]|हफ्त[ाे])|(?P<d>days?|din|दिन))', text)
+    rolling = re.search(r'(?:last|past|pichh?l[ei]|पिछले|पिछली|बीते)\s+(\d{1,3})\s+(?:(?P<m>months?|mahin(?:a|e|on?|o)|महीन(?:ा|े|ों))|(?P<y>years?|saal|साल(?:ों)?)|(?P<w>weeks?|haft(?:a|e|on?|o)|हफ्त(?:ा|े|ों))|(?P<d>days?|din|दिन(?:ों)?))' + _END, text)
     if rolling:
         count = int(rolling[1])
         if not count:
@@ -356,28 +365,96 @@ _ALSO_WORDS = {'sona', 'sone', 'swarna', 'सोना', 'chandi', 'asha', 'आ�
 def _means_person(text: str, name: str) -> bool:
     if name.casefold() not in _ALSO_WORDS:
         return True
-    word = re.escape(name)
-    return bool(re.search(r'(?<![\w\u0900-\u097f])' + word + r"(?:['’]s\b|\s+(?:ka|ki|ke|का|की|के)(?![\w\u0900-\u097f]))", text, re.I)
-                or (name[0].isupper() and re.search(r'(?<!\w)' + word + r'(?!\w)', text) and not re.match(word, text)))
+    for start, end in name_spans(text, name):
+        spoken = text[start:end]
+        word = re.escape(spoken)
+        if (re.search(r'(?<![\w\u0900-\u097f])' + word + r"(?:['’]s\b|\s+(?:ka|ki|ke|ne|का|की|के|ने)(?![\w\u0900-\u097f]))", text, re.I)
+                or spoken[0].isupper() and start > 0):
+            return True
+    return False
 
 
 def _mentioned(text: str, name: str) -> bool:
     return bool(re.search(r'(?<!\w)' + re.escape(name.casefold()) + r'(?!\w)', text.casefold()))
 
 
+_HINDI_SOUND = dict(zip(
+    'क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह'.split(),
+    'k kh g gh n ch ch j j n t th d dh n t th d dh n p ph b bh m y r l v sh sh s h'.split()))
+_HINDI_SOUND.update({'क़': 'q', 'ख़': 'kh', 'ग़': 'g', 'ज़': 'z', 'फ़': 'f'})
+_VOWEL_SIGNS = {'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ृ': 'ri'}
+_VOWELS = {'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऋ': 'ri'}
+_NAME_WORD = re.compile(r'[a-zA-Z]+|[\u0900-\u0963\u0966-\u097f]+')
+
+
+def _sound(name: str) -> str:
+    name = unicodedata.normalize('NFD', name.casefold())
+    for source, letter in (('ज\u093c', 'ज़'), ('फ\u093c', 'फ़'), ('क\u093c', 'क़'), ('ख\u093c', 'ख़'), ('ग\u093c', 'ग़')):
+        name = name.replace(source, letter)
+    text, implicit = '', False
+    for letter in name:
+        if letter in _HINDI_SOUND:
+            text += _HINDI_SOUND[letter] + 'a'
+            implicit = True
+        elif letter in _VOWEL_SIGNS or letter == '्':
+            if implicit:
+                text = text[:-1]
+            text += _VOWEL_SIGNS.get(letter, '')
+            implicit = False
+        elif letter in _VOWELS or letter in ('ं', 'ँ'):
+            text += _VOWELS.get(letter, 'n')
+            implicit = False
+        elif 'a' <= letter <= 'z' or letter.isspace():
+            if implicit:
+                text = text[:-1]
+            text += letter
+            implicit = False
+    if implicit:
+        text = text[:-1]
+    # Preserve vowel sounds: "Bela" must not become the ordinary Hindi word "bola".
+    text = text.replace('sh', 's').replace('ph', 'f').replace('w', 'v').replace('ao', 'av')
+    return re.sub(r'(.)\1+', r'\1', text)
+
+
+def name_spans(text: str, name: str) -> list[tuple[int, int]]:
+    """Exact Latin matches and cross-script sound matches share one recognition boundary."""
+    spans = [(m.start(), m.end()) for m in re.finditer(
+        r'(?<![\w\u0900-\u097f])' + re.escape(name) + r'(?![\w\u0900-\u097f])', text, re.I)]
+    parts = list(_NAME_WORD.finditer(name))
+    words = list(_NAME_WORD.finditer(text))
+    if not parts:
+        return spans
+    for i in range(len(words) - len(parts) + 1):
+        first, last = words[i], words[i + len(parts) - 1]
+        sample = text[first.start():last.end()]
+        if bool(re.search(r'[\u0900-\u097f]', sample)) == bool(re.search(r'[\u0900-\u097f]', name)):
+            continue
+        if _sound(sample) and _sound(sample) == _sound(name):
+            spans.append((first.start(), last.end()))
+    return spans
+
+
+def strip_person_names(text: str, names) -> str:
+    spans = {span for name in names if name for part in (name, *name.split()) for span in name_spans(text, part)}
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + ' ' * (end - start) + text[end:]
+    return text
+
+
 def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping[str, UUID]) -> list[Person]:
     original = _NON_PEOPLE.sub(' fund ', ' '.join(text.split()))
     text = original.casefold()
     found: dict[UUID, Person] = {}
-    full_names = [member for member in members if _mentioned(text, member.name)]
+    memories = {alias.casefold(): mid for alias, mid in memories.items()}
+    full_names = [member for member in members if name_spans(text, member.name)]
     for member in members:
         if member in full_names and ' ' not in member.name.strip() and not _means_person(original, member.name):
             continue
-        if member in full_names or (_mentioned(text, member.name.split()[0]) and _means_person(original, member.name.split()[0]) and not any(
+        if member in full_names or (name_spans(text, member.name.split()[0]) and _means_person(original, member.name.split()[0]) and not any(
                 other.name.split()[0].casefold() == member.name.split()[0].casefold() for other in full_names)):
             found[member.id] = Person(member.id, member.name)
     for relationship, aliases in _RELATIVES.items():
-        if any(_mentioned(text, alias) for alias in aliases):
+        if any(_mentioned(text, alias) and not (alias == 'beta' and re.search(r'\bfund\b|\brisk\s+beta\b|\bthe\s+beta\b|\bbeta\s+of\b', text)) for alias in aliases):
             remembered = [m for m in members if any(memories.get(a) == m.id for a in aliases)]
             named = [m for m in members if m.name.casefold() in aliases]
             matches = remembered or named
@@ -387,7 +464,7 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
                 raise MiraError('not_found')
             found.update({m.id: Person(m.id, m.name) for m in matches})
     for alias, member_id in memories.items():
-        if _mentioned(text, alias):
+        if name_spans(text, alias):
             member = next((m for m in members if m.id == member_id), None)
             if member is None:
                 raise MiraError('not_found')
@@ -402,6 +479,19 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
     candidates = re.findall(r"(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)['’]s\b", original)
     possible = re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:ka|ke|ki|का|के|की|' + _SKILL_WORDS + r')(?![\w\u0900-\u097f])', original, re.I)
     candidates += [word for word in possible if word[0].isupper() or re.search(r'[\u0900-\u097f]', word)]
+    word = r'([^\W\d_][\w\u0900-\u097f]*)'
+    candidates += re.findall(r'(?<![\w\u0900-\u097f])' + word + r'\s+(?:ka|ke|ki)(?!\w)', original, re.I)
+    candidates += re.findall(r'(?<![\w\u0900-\u097f])' + word + r'\s+(?:ne|ने)(?![\w\u0900-\u097f])', original, re.I)
+    for match in re.finditer(r'\bof\s+' + word, original, re.I):
+        # A named fund has identifying words after the name. An unknown person at the end does not.
+        tail = original[match.end():].strip(' ?.।')
+        fund_question = re.search(r'\b(?:fund|scheme|nav|risk|expense|ter|aum|manager|beta)\b', original, re.I)
+        if re.search(r'\b(?:portfolio|total|balance|wealth|sips?)\b', original, re.I):
+            fund_question = False
+        fund_tail = re.search(r'\bfunds?\b|\b(?:cap|direct|growth|scheme)\b', tail, re.I) and not re.match(
+            r'(?:in|for|at|with|on|during|over|since)\b', tail, re.I)
+        if not fund_question and not fund_tail:
+            candidates.append(match[1])
     if found:
         # "Rahul and Nalin": leaving Nalin out in silence would answer another question.
         names = '|'.join(re.escape(m.name.split()[0]) for m in found.values())
@@ -412,7 +502,9 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
     relations = {a for aliases in _RELATIVES.values() for a in aliases}
     for name in candidates:
         name = name.casefold()
-        if name not in _NOT_NAMES | known | relations and not re.fullmatch(r'fy\d{2,4}', name):
+        recognized = any(name_spans(name, part) for m in members for part in (m.name, m.name.split()[0])) or any(
+            name_spans(name, alias) for alias in memories)
+        if not recognized and name not in _NOT_NAMES | known | relations and not re.fullmatch(r'fy\d{2,4}', name):
             raise MiraError('not_found')
     return list(found.values())
 
@@ -442,6 +534,9 @@ _NOT_NAMES.update(('हमारा हमारी हमारे कोई �
                    'yearly ordinary suggested xirr fifo kal abhi hisaab hisab check explain जमा निकाला एलोकेशन '
                    'मेरे हमारी मेरा').split())
 _NOT_NAMES.update(_QUERY_WORDS)
+_NOT_NAMES.update(MONTHS)
+_NOT_NAMES.update(('everything', 'its', 'decisions', 'महीनों', 'हफ्तों', 'सालों', 'दिनों', 'करने', 'लिए', 'बोला', 'mahino', 'hafton'))
+_NOT_NAMES.update(('deviation', 'rating', 'duration', 'drawdown', 'volatility', 'benchmark', 'allowance', 'gains'))
 
 
 def _query_tokens(text: str) -> list[str]:

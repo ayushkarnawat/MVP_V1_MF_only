@@ -13,7 +13,7 @@ from app.services.admin.degraded import record_degraded
 from app.services.mira.redact import redact
 from app.services.mira.numbers import counts_to_digits, words_to_digits
 from app.services.mira.registry import all_skills
-from app.services.mira.resolve import Slots
+from app.services.mira.resolve import Slots, strip_person_names
 from app.services.mira.schemas import Ask, Option
 from app.services.mira.templates import say, sentences
 from app.services.mira.understand import Understood
@@ -32,6 +32,7 @@ _LETTER = r'[\w\u0900-\u0963\u0966-\u097f]'
 def request(text, page='', *, keys=None, names=()):
     """The question as it may leave the app: the person's own words, without names, numbers and identifiers."""
     entries = all_skills()
+    text = strip_person_names(text, names)
     for name in sorted(filter(None, names), key=len, reverse=True):
         for part in [name, *re.findall(_LETTER + '+', name)]:
             text = re.sub(f'(?<!{_LETTER})' + re.escape(part) + f'(?!{_LETTER})', ' ', text, flags=re.I)

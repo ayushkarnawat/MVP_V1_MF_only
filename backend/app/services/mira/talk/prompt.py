@@ -1,7 +1,7 @@
 """Prompt builder for Mira's language model."""
 from pathlib import Path
 
-from app.services.mira.redact import redact
+from app.services.mira.redact import model_text
 from app.services.mira.schemas import Lang
 from app.services.mira.talk.facts import FactSheet, scrub_names
 
@@ -21,9 +21,9 @@ def build_prompt(
 ) -> tuple[list[dict[str, str]], list[str]]:
     """Build the system + single user message and sanitized fact lines for `Writer.reply`."""
     instructions = _INSTRUCTIONS_PATH.read_text(encoding='utf-8')
-    scrubbed_question = scrub_names(redact(question), sheet.child_names, sheet.surnames, language)
+    scrubbed_question = scrub_names(model_text(question), sheet.child_names, sheet.surnames, language)
     clean_question = _strip_angle_brackets(scrubbed_question)
-    fact_lines = [_strip_angle_brackets(fact.text) for fact in sheet.facts]
+    fact_lines = [_strip_angle_brackets(model_text(fact.text)) for fact in sheet.facts]
 
     blocks = [
         f'<language>{language}</language>',

@@ -384,6 +384,10 @@ def explain_app_help(r, language, who):
     return [(r.formula, {})] if r.rows.get('links') else []
 
 
+def why_moved(r, language, who):
+    return [('explain.why_moved.checked', {'n': str(len(r.figures))})]
+
+
 SLOTS: dict[str, Callable[[SkillResult, str, str], Sentences]] = {
     'portfolio.total_value': total_value, 'portfolio.change_explained': change_explained,
     'portfolio.returns': portfolio_returns, 'portfolio.allocation': allocation,
@@ -405,4 +409,5 @@ SLOTS: dict[str, Callable[[SkillResult, str, str], Sentences]] = {
     'records.folio_health': records_folio_health, 'records.freshness': records_freshness,
     'records.journal': records_journal, 'records.vault': records_vault, 'records.family': records_family,
     'explain.term': explain_term, 'explain.how_calculated': explain_how_calculated, 'explain.app_help': explain_app_help,
+    'explain.why_moved': why_moved,
 }

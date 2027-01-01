@@ -45,8 +45,9 @@ def period_for(entry: Skill, period: Period, today: date) -> str | None:
 
 def carry_over(slots: Slots, facts: Facts) -> Slots:
     changes = {}
-    if len(facts.amounts) == 1:
-        changes['amount'] = facts.amounts[0].value
+    amounts = {amount.value for amount in facts.amounts}
+    if amounts:
+        changes['amount'] = next(iter(amounts)) if len(amounts) == 1 else None
     if len(facts.periods) == 1:
         changes['period'] = facts.periods[0]
     if len(facts.people) == 1:

@@ -286,7 +286,10 @@ def _why(ctx, text, page, slots):
         return Asked({'kind': 'fund', 'scheme_id': match.options[0].key})
     sector = _sector(text)
     if sector:
-        return Asked({'kind': 'sector', 'sector': sector, 'scheme_id': None})
+        fund = slots.fund_id or page.scheme_id
+        if not fund:
+            return Asked(ask='ask.which_fund')
+        return Asked({'kind': 'sector', 'sector': sector, 'scheme_id': fund})
     if match and match.kind == 'choose':
         return Asked(ask='ask.which_fund', options=tuple(({'kind': 'fund', 'scheme_id': o.key}, o.label) for o in match.options[:3]))
     fund = page.scheme_id or slots.fund_id
@@ -315,6 +318,23 @@ def _without_people(ctx, text: str) -> str:
 def read_inputs(ctx, entry, text, page, slots) -> Asked:
     """The values `entry` needs from this question, or what to ask first."""
     key = entry.key
+    if key == 'tax.sale_what_if':
+        fund = _one_fund(ctx, 'fund', text, page, slots)
+        if slots.member_id is None:
+            people = list(ctx.db.scalars(select(HouseholdMember).where(
+                HouseholdMember.user_id == ctx.user.id, HouseholdMember.id.in_(ctx.member_ids))))
+            people = [m for m in people if getattr(m.relationship, 'value', m.relationship) != 'child']
+            if len(people) == 1:
+                person = people[0].id
+            else:
+                return Asked(fund.values, ask='ask.which_person', options=tuple(({'member_id': str(m.id)}, m.name) for m in people))
+        else:
+            person = slots.member_id
+        if fund.ask:
+            return fund
+        if slots.amount is None:
+            return Asked({'member_id': person, **fund.values}, ask='ask.how_much')
+        return Asked({'member_id': person, **fund.values})
     if key in ('overlap.stock', 'explore.holds_stock', 'records.journal', 'records.vault'):
         text = _without_people(ctx, text)
     if key in ('overlap.two_funds', 'explore.compare'):

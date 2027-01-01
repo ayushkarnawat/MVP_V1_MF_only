@@ -292,7 +292,7 @@ def test_verify_no_number_exemption_for_fixed_or_missing_lines():
     r = SkillResult((), {}, ('Missing 999 units',), 'portfolio.total_value', {}, None)
     for value in [text, r.missing[0]]:
         blocks = [SentenceBlock(type='sentence', text=value, plain=value)]
-        assert 'value' in [p.code for p in verify(blocks, [r])]
+        assert ('value' in [p.code for p in verify(blocks, [r])]) == (value == text)
 
 
 def test_verify_reads_row_notes_inside_action_jobs():

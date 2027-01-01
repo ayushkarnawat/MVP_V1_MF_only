@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import calendar
+import time as clock
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
@@ -714,6 +715,7 @@ def explain_range(
     scheme_id: UUID | None = None,
     thread_id: UUID | None = None,
 ) -> Turn:
+    started = clock.monotonic()
     if period is None:
         raise MiraError('failed', ctx.language)
     spec = CHARTS.get(chart)
@@ -860,6 +862,7 @@ def explain_range(
         language=ctx.language,
         route_step='button',
         skill_keys=['circle.points'],
+        outcome='answered',
         blocks=[],
     )
     ctx.db.add(db_turn)
@@ -898,6 +901,7 @@ def explain_range(
         )
     )
     db_turn.blocks = [b.model_dump() for b in blocks]
+    db_turn.duration_ms = max(0, int((clock.monotonic() - started) * 1000))
     ctx.db.flush()
 
     chips = [Chip(kind='page', key=chart, label=_text(ctx, f'circle.chip.{chart}'))]

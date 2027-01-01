@@ -6,7 +6,7 @@ from uuid import UUID
 from app.models.enums import Relationship
 from app.models.mira import MiraTurn
 from app.services.import_.crypto import decrypt_bytes
-from app.services.mira.resolve import read_people
+from app.services.mira.resolve import name_spans, read_people
 from app.services.mira.talk.facts import _build_adult_display_names
 from app.services.mira.templates import say
 
@@ -58,8 +58,9 @@ def _named(said: str, members, memories) -> UUID | None:
     if said in _SELF:
         found = [m for m in members if m.relationship == Relationship.SELF]
     else:
-        found = [m for m in members if said in (m.name.casefold(), *m.name.casefold().split())]
-        found = found or [m for m in members if any(said == alias.casefold() and mid == m.id for alias, mid in memories.items())]
+        found = [m for m in members if name_spans(said, m.name)]
+        found = found or [m for m in members if any(name_spans(said, part) for part in m.name.split())]
+        found = found or [m for m in members if any(name_spans(said, alias) and mid == m.id for alias, mid in memories.items())]
         if not found and said and ' ' not in said:                  # "wife", "papa"
             ids = {p.member_id for p in read_people(said, members, memories)}
             found = [m for m in members if m.id in ids]

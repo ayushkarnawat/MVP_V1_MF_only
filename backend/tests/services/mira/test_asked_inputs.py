@@ -148,7 +148,7 @@ def test_why_did_it_move(lane):
     assert lane.read('explain.why_moved', 'Why is my portfolio down today?', fund_id=other).values == {'kind': 'total', 'scheme_id': None}
     assert lane.read('explain.why_moved', 'Why did this fund fall?', page_fund=other).values == {'kind': 'fund', 'scheme_id': other}
     assert lane.read('explain.why_moved', 'Why did this fund fall?').ask == 'ask.which_fund'
-    assert lane.read('explain.why_moved', 'IT sector ka asar hua kya?').values == {'kind': 'sector', 'sector': 'it_tech', 'scheme_id': None}
+    assert lane.read('explain.why_moved', 'IT sector ka asar hua kya?', page_fund=other).values == {'kind': 'sector', 'sector': 'it_tech', 'scheme_id': other}
     assert lane.read('explain.why_moved', 'Did my SIP go through?', page_fund=other).values == {'kind': 'sip', 'scheme_id': other}
     assert lane.read('explain.why_moved', 'Why did it fall yesterday?', page_fund=other).values == {'kind': 'fund', 'scheme_id': other}
 
