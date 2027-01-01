@@ -12,7 +12,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import Date, func, literal, select, union_all
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.folio import Folio
@@ -201,22 +201,25 @@ def _debt_levels(scheme, start, end, batch):
     return levels if contributors else []
 
 
-def _return_batch(db, schemes, starts, end):
-    """Only endpoint prices for returns; daily debt peers retain the page's compounded median rule."""
+def _return_batch(db, schemes, starts, end, *, held=None):
+    """Read held Growth twins and their category peers, once per endpoint date."""
+    held = list(schemes if held is None else held)
+    categories = {(canonical_category(s.sebi_category), s.plan_type) for s in held}
+    debt_categories = {(canonical_category(s.sebi_category), s.plan_type) for s in held
+                       if classify_fund(s.sebi_category, s.name).asset_class == AssetClass.DEBT}
+    selected = [s for s in schemes if s.id in {h.id for h in held} or (
+        s.is_active and s.option_kind == 'growth' and 'close ended' not in (s.sebi_category or '').lower()
+        and any(canonical_category(s.sebi_category) == cat and (plan is None or s.plan_type == plan)
+                for cat, plan in categories))]
     dates = sorted(set(starts) | {end})
-    days = union_all(*(select(literal(d, type_=Date).label('on')) for d in dates)).subquery()
-    latest = select(days.c.on, NavHistory.scheme_id, func.max(NavHistory.date).label('stamp')).join(
-        NavHistory, NavHistory.date <= days.c.on).group_by(days.c.on, NavHistory.scheme_id).subquery()
-    navs = {}
-    for on, sid, stamp, nav in db.execute(select(latest.c.on, latest.c.scheme_id, latest.c.stamp, NavHistory.nav)
-            .join(NavHistory, (NavHistory.scheme_id == latest.c.scheme_id) & (NavHistory.date == latest.c.stamp))):
-        navs.setdefault(on, {})[sid] = (stamp, nav)
-    debt = [s for s in schemes if classify_fund(s.sebi_category, s.name).asset_class == AssetClass.DEBT]
+    navs = {on: _latest_navs_on_or_before(db, [s.id for s in selected], on) for on in dates}
+    overrides = overrides_for(db, on=end) if debt_categories else {}
+    debt = [s for s in schemes if (canonical_category(s.sebi_category), s.plan_type) in debt_categories
+            and classify_fund(s.sebi_category, s.name, override=overrides.get(s.id)).asset_class == AssetClass.DEBT]
     history = list(db.execute(select(NavHistory.scheme_id, NavHistory.date, NavHistory.nav).where(
         NavHistory.scheme_id.in_([s.id for s in debt]), NavHistory.date >= min(dates),
         NavHistory.date <= end).order_by(NavHistory.date))) if debt else []
-    return dict(schemes=schemes, navs=navs, debt_history=history,
-                overrides=overrides_for(db, on=end) if debt else {})
+    return dict(schemes=schemes, navs=navs, debt_history=history, overrides=overrides)
 
 
 def _first_held_purchase_dates(
@@ -330,7 +333,12 @@ def worth_a_look(ctx: SkillContext) -> list[Look]:
     # 3. A fund at least 1 percentage point a year behind similar funds over the time held (>= 1 year).
     start_dates = _first_held_purchase_dates(ctx.db, scope.member_ids, ctx.today)
     twins = growth_twins(ctx.db, [by_id[sid] for sid in fund_values if sid in by_id], universe=schemes)
-    batch = _return_batch(ctx.db, schemes, start_dates.values(), ctx.today)
+    comparable = [t for sid, t in twins.items() if t is not None and sid in start_dates
+                  and (ctx.today-start_dates[sid]).days >= 365]
+    batch = _return_batch(ctx.db, schemes, (start_dates[sid] for sid, t in twins.items()
+        if t is not None and sid in start_dates and (ctx.today-start_dates[sid]).days >= 365),
+        ctx.today, held=comparable)
+    missing_growth = False
     for sid, val in fund_values.items():
         scheme = by_id.get(sid)
         if scheme is None:
@@ -344,7 +352,7 @@ def worth_a_look(ctx: SkillContext) -> list[Look]:
         growth = twins.get(sid)
         if growth is None:
             record_degraded('mira', 'comparison_unavailable', 'worth_a_look', 'Comparable Growth plan unavailable')
-            items.append(Look('error.figure_check', {}, val))
+            missing_growth = True
             continue
         nav_rows = [rows[growth.id] for on in (first_date, ctx.today)
                     if growth.id in (rows := batch['navs'].get(on, {}))]
@@ -364,11 +372,11 @@ def worth_a_look(ctx: SkillContext) -> list[Look]:
                 do=Open(kind='open', href=f'/funds/{sid}', card='fund-returns'),
             ))
 
-    if not items:
-        return [Look(key='look.none', slots={}, rupees=_ZERO, do=None)]
-
     items.sort(key=lambda item: (-item.rupees, item.key))
-    return items[:3]
+    result = items[:3]
+    if missing_growth:
+        result.append(Look('error.figure_check', {}, _ZERO))
+    return result or [Look(key='look.none', slots={}, rupees=_ZERO, do=None)]
 
 
 def sort_list(

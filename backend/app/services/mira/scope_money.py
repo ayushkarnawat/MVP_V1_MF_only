@@ -48,7 +48,7 @@ def scope_money(ctx, scope) -> ScopeMoney:
         return {key: Holding(name, amount, amount / total * 100 if known and total else None)
                 for key, (name, amount, known) in amounts.items()}
 
-    unknown = sum((m.excluded_share * m.total_value for m in maps), ZERO)
+    unknown = sum((m.excluded_share * sum((e.amount or ZERO for e in m.funds if e.kind == 'fund'), ZERO) for m in maps), ZERO)
     return ScopeMoney(total, merged(e for m in maps for e in m.sectors),
                       merged(e for m in maps for e in m.funds if e.kind == 'fund'),
                       unknown / total if total else ZERO)
