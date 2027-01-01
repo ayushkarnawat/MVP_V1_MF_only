@@ -71,7 +71,7 @@ async def turn(body: TurnIn, request: Request, db: Session = Depends(get_db), us
     db.close()
     if 'text/event-stream' in request.headers.get('accept', ''):
         return StreamingResponse(events(user_id, body), media_type='text/event-stream',
-                                 headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+                                 headers={'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no'})
     return await answer(user_id, body, lambda text: None)
 
 

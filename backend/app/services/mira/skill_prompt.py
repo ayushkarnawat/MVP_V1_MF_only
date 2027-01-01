@@ -144,19 +144,25 @@ def approved_file(db, kind):
 
 def classify(user_id, text, page, *, slots, language, names=()):
     """The release and flags are read afresh; all connections close before HTTP."""
-    from app.services.mira.checker_client import CheckerClient
-    from app.services.mira.model_client import ModelClient
     with SessionLocal() as db:
         checker_on = flag_enabled(db, 'mira_checker', account_id=user_id)
         model_on, approved = approved_model(db, user_id)
         approved_checker = approved_file(db, 'checker') if checker_on else None
+    return sort_question(text, page, slots=slots, language=language, names=names, checker_on=checker_on,
+                         checker_sha=approved_checker, model_on=model_on, model_sha=approved)
+
+
+def sort_question(text, page, *, slots, language, names=(), checker_on, checker_sha, model_on, model_sha):
+    """What the checker and the model make of a question. The exam on the server (`scripts/mira_exam.py`) uses it too."""
+    from app.services.mira.checker_client import CheckerClient
+    from app.services.mira.model_client import ModelClient
     if len(request(text, page, names=names)['text'].split()) < 2:
         record_degraded('mira', 'classifier_empty', 'routing', 'insufficient_words')
         return route([], None, slots=slots, language=language)
-    model = ModelClient(enabled=model_on, approved_sha=approved, page=page, names=names)
+    model = ModelClient(enabled=model_on, approved_sha=model_sha, page=page, names=names)
     deadline = time.monotonic() + 6
     checker = CheckerClient(enabled=checker_on, page=page, names=names, deadline=deadline,
-                            approved_sha=approved_checker)
+                            approved_sha=checker_sha)
     model.deadline = deadline
     top = checker.top3(text)
     return route(top, lambda keys: model.pick(text, keys), slots=slots, language=language,

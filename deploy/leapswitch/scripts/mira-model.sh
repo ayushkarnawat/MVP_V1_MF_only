@@ -9,8 +9,12 @@ stop)
 	docker compose --profile mira stop mira-llm
 	;;
 start)
-	compose_environment=$(docker compose config --environment) || exit 1
-	models=$(printf '%s\n' "$compose_environment" | sed -n 's/^MIRA_MODELS_DIR=//p')
+	# An older Docker Compose cannot print its settings: then the shell's value, or the line in .env.
+	if compose_environment=$(docker compose config --environment 2>/dev/null); then
+		models=$(printf '%s\n' "$compose_environment" | sed -n 's/^MIRA_MODELS_DIR=//p')
+	else
+		models=${MIRA_MODELS_DIR:-$(sed -n 's/^MIRA_MODELS_DIR=//p' .env 2>/dev/null | tail -n 1 | tr -d "\"'")}
+	fi
 	models=${models:-/srv/data/mira-models}
 	if [ ! -s "$models/mira.gguf" ]; then
 		echo "mira-model: no model file, nothing to start"

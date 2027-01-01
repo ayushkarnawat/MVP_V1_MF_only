@@ -72,3 +72,38 @@ def test_publishing_new_explainer_version_creates_sections_in_same_transaction(d
     hi_sec = find_section(db_session, 'custom_topic', 'hi')
     assert en_sec is not None and en_sec.heading == body['en']['heading'] and en_sec.body == body['en']['body']
     assert hi_sec is not None and hi_sec.heading == body['hi']['heading'] and hi_sec.body == body['hi']['body']
+
+
+def test_consent_texts_reach_admin_as_drafts_and_work_after_a_persons_yes(db_session, actor):
+    """Without a published text nobody can say yes to Mira, so the six approved texts must get there."""
+    from app.services.mira.library import load_consent_drafts
+    from app.services.mira.status import CONSENT_KEYS, consent_texts
+    rows = load_consent_drafts(db_session, actor)
+    assert {row.key for row in rows} == set(CONSENT_KEYS)
+    assert all(row.kind == 'consent' and row.status == 'draft' and row.needs_legal_ok for row in rows)
+    assert load_consent_drafts(db_session, actor) == [] and consent_texts(db_session, 'en') == []
+    with pytest.raises(PermissionError):
+        content.publish(db_session, actor, rows[0].id, reason='No approval yet')
+    for row in rows:
+        content.approve(db_session, actor, row.id, reason='Synthetic review')
+        content.publish(db_session, actor, row.id, reason='Synthetic publication')
+    english, hindi = consent_texts(db_session, 'en'), consent_texts(db_session, 'hi')
+    assert [text.key for text in english] == [text.key for text in hindi] == list(CONSENT_KEYS)
+    assert all(text.title and text.body for text in (*english, *hindi)) and english[0].body != hindi[0].body
+
+
+def test_explainers_are_published_only_in_an_owners_name_and_consents_never(db_session, actor):
+    from app.services.mira.library import load_consent_drafts, load_library_drafts, publish_library_drafts
+    load_library_drafts(db_session, actor), load_consent_drafts(db_session, actor)
+    support = AdminUser(name='Invented Support', email='support@example.test', role='support', status='active')
+    db_session.add(support)
+    db_session.flush()
+    with pytest.raises(PermissionError):
+        publish_library_drafts(db_session, support)
+    edited = db_session.scalar(select(ContentVersion).where(ContentVersion.key == 'nav'))
+    edited.body = {**edited.body, 'en': {'heading': 'NAV', 'body': 'Changed by hand in Admin.'}}
+    db_session.flush()
+    assert publish_library_drafts(db_session, actor) == 39      # a text somebody changed waits for that person
+    assert publish_library_drafts(db_session, actor) == 0
+    states = {(row.kind, row.status) for row in db_session.scalars(select(ContentVersion)) if row.key != 'nav'}
+    assert states == {('mira_explainer', 'published'), ('consent', 'draft')}

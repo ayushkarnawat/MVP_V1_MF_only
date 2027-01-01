@@ -267,6 +267,8 @@ def test_known_keys_match_the_contracts_file():
         "overview.small_holding_pct": (2, "%"), "xray.change_pct": (Decimal("0.25"), "%"),
         "xray.highlight_pct": (1, "%"), "xray.highlight_sector_pct": (2, "%"),
         "vault.storage_mb": (500, "MB"), "vault.upload_max_mb": (10, "MB"),
+        # Mira (added 31 December 2026)
+        "mira.questions_a_day": (60, "questions"), "mira.characters": (500, "characters"),
         "notify.quiet_from": ("21:00", "IST"), "notify.quiet_until": ("08:00", "IST"),
         # Gold and Real Estate (added 10 Dec; each value is the shipped default)
         "assets.xirr_valuation_max_age_months": (12, "months"),
