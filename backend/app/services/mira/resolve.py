@@ -19,6 +19,7 @@ from app.services.explore.held import held_scheme_ids
 from app.services.explore.search import search_funds
 from app.services.mira.errors import MiraError
 from app.services.mira.dates import MONTHS
+from app.services.mira.ordinary_words import ORDINARY
 from app.services.mira.numbers import counts_to_digits, words_to_digits
 
 
@@ -153,7 +154,8 @@ def _named_months(text: str, today: date) -> list[Period] | None:
     """None: no month was named. An empty list: one was named, but not clearly enough to use."""
     points = []
     # A two-digit year or a relative year beside a month needs clarification.
-    if re.search(r'\b(?:last|this|next) year\b', text) and re.search(_MONTH_WORD, text):
+    if re.search(r'\b(?:last|this|next) year\b', text) and re.search(
+            r'(?<![\w\u0900-\u097f])(?:(?!(?:may|mar|dec)\b)|(?<=in )|(?<=of )|(?<=since )|(?<=from ))(?:' + _MONTH_WORD + ')' + _END, text):       # "I may have"
         return []
     for match in _POINT.finditer(text):
         month = _MONTH_NUMBER[match['month']]
@@ -380,40 +382,44 @@ def _mentioned(text: str, name: str) -> bool:
 
 _HINDI_SOUND = dict(zip(
     'क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह'.split(),
-    'k kh g gh n ch ch j j n t th d dh n t th d dh n p ph b bh m y r l v sh sh s h'.split()))
-_HINDI_SOUND.update({'क़': 'q', 'ख़': 'kh', 'ग़': 'g', 'ज़': 'z', 'फ़': 'f'})
-_VOWEL_SIGNS = {'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ृ': 'ri'}
-_VOWELS = {'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऋ': 'ri'}
+    'k kh g gh n ch ch j j n t th d dh n th? th dh? dh n p f b bh m y r l v s s s h'.split()))
+_HINDI_SOUND.update({'ज\u093c': 'z', 'फ\u093c': 'f', 'क\u093c': '[qk]', 'ख\u093c': 'kh', 'ग\u093c': 'gh?', 'ड\u093c': '[dr]h?', 'ढ\u093c': '[dr]h'})
+_VOWEL_SIGNS = {'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'े': 'e', 'ै': '(?:ai|e)', 'ो': 'o', 'ौ': '(?:au|o)', 'ृ': 'ri'}
+_VOWELS = {'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ए': 'e', 'ऐ': '(?:ai|e)', 'ओ': 'o', 'औ': '(?:au|o)', 'ऋ': 'ri'}
 _NAME_WORD = re.compile(r'[a-zA-Z]+|[\u0900-\u0963\u0966-\u097f]+')
 
 
-def _sound(name: str) -> str:
-    name = unicodedata.normalize('NFD', name.casefold())
-    for source, letter in (('ज\u093c', 'ज़'), ('फ\u093c', 'फ़'), ('क\u093c', 'क़'), ('ख\u093c', 'ख़'), ('ग\u093c', 'ग़')):
-        name = name.replace(source, letter)
-    text, implicit = '', False
-    for letter in name:
+def _latin_sound(name: str) -> str:
+    """Spellings of one sound become one: Pooja = Puja, Preeti = Priti, Rao = Rav. Vowels stay: Bela is not "bola"."""
+    text = name.casefold().replace('ee', 'i').replace('oo', 'u').replace('sh', 's').replace('ph', 'f').replace('w', 'v')
+    return re.sub(r'(.)\1+', r'\1', re.sub(r'ao\b', 'av', text))
+
+
+def _hindi_sound(name: str) -> str:
+    """A pattern for the Latin sounds. The unwritten "a" inside a word may be silent (कमला = Kamla) or an "e" (मोहम्मद)."""
+    letters = re.findall(r'.\u093c?', unicodedata.normalize('NFD', name))
+    parts: list[str] = []
+    for place, letter in enumerate(letters):
+        after = letters[place + 1] if place + 1 < len(letters) else ''
         if letter in _HINDI_SOUND:
-            text += _HINDI_SOUND[letter] + 'a'
-            implicit = True
-        elif letter in _VOWEL_SIGNS or letter == '्':
-            if implicit:
-                text = text[:-1]
-            text += _VOWEL_SIGNS.get(letter, '')
-            implicit = False
-        elif letter in _VOWELS or letter in ('ं', 'ँ'):
-            text += _VOWELS.get(letter, 'n')
-            implicit = False
-        elif 'a' <= letter <= 'z' or letter.isspace():
-            if implicit:
-                text = text[:-1]
-            text += letter
-            implicit = False
-    if implicit:
-        text = text[:-1]
-    # Preserve vowel sounds: "Bela" must not become the ordinary Hindi word "bola".
-    text = text.replace('sh', 's').replace('ph', 'f').replace('w', 'v').replace('ao', 'av')
-    return re.sub(r'(.)\1+', r'\1', text)
+            if after == '्' and letters[place + 2:place + 3] == [letter]:
+                continue                                                    # म्म is one m
+            parts.append(_HINDI_SOUND[letter])
+            if after and after not in _VOWEL_SIGNS and after != '्':
+                parts.append('[ae]?' if parts[1:] else 'a')
+        elif letter in _VOWEL_SIGNS or letter in _VOWELS:
+            parts.append((_VOWEL_SIGNS | _VOWELS)[letter])
+        elif letter in ('ं', 'ँ'):
+            parts.append('[nm]')
+        elif letter.isspace():
+            parts.append(' ')
+    return ''.join(parts)
+
+
+def _same_sound(one: str, other: str) -> bool:
+    hindi, latin = (one, other) if re.search(r'[\u0900-\u097f]', one) else (other, one)
+    pattern = _hindi_sound(hindi)
+    return bool(pattern and re.fullmatch(pattern, _latin_sound(latin)))
 
 
 def name_spans(text: str, name: str) -> list[tuple[int, int]]:
@@ -429,7 +435,7 @@ def name_spans(text: str, name: str) -> list[tuple[int, int]]:
         sample = text[first.start():last.end()]
         if bool(re.search(r'[\u0900-\u097f]', sample)) == bool(re.search(r'[\u0900-\u097f]', name)):
             continue
-        if _sound(sample) and _sound(sample) == _sound(name):
+        if _same_sound(sample, name):
             spans.append((first.start(), last.end()))
     return spans
 
@@ -439,6 +445,21 @@ def strip_person_names(text: str, names) -> str:
     for start, end in sorted(spans, reverse=True):
         text = text[:start] + ' ' * (end - start) + text[end:]
     return text
+
+
+# What a person owns or does with money. "sector ka asar" and "Bluechip ka NAV" have no owner.
+_OWNED = re.compile(r"(?<![\w\u0900-\u097f])(?:portfolio|holdings?|returns?|sips?|gold|sona|property|funds?|tax|vault|journal|allocation|debt|"
+                    r"costs?|transactions?|wealth|worth|folios?|money|cash|savings?|investments?|investing|gains?|profits?|loss(?:es)?|units?|statements?|balance|"
+                    r"total|amount|share|account|accounts|goals?|limits?|paisa|paise|paiso|nivesh|munafa|fayda|faayda|nuksan|nuksaan|"
+                    r"kitn[aei]|kul|hisaab|hisab|khata|khaata|bachat|jama|kharch\w*|lagaya|nikala|"
+                    r"पोर्टफोलियो|होल्डिंग्स?|रिटर्न|सिप|एसआईपी|सोना|सोने|प्रॉपर्टी|फंड|फंडों|टैक्स|वॉल्ट|डायरी|पैसा|पैसे|पैसों|निवेश|"
+                    r"मुनाफा|मुनाफ़ा|फायदा|फ़ायदा|नुकसान|यूनिट|स्टेटमेंट|खाता|खाते|बचत|जमा|कितन[ाेी]|कुल|हिसाब|रकम|लक्ष्य|फोलियो)(?![\w\u0900-\u097f])", re.I)
+
+
+def _not_a_person(name: str) -> bool:
+    """Ordinary word, or a Hindi form no first name has: "निकालने के", "स्कीमों की", "nikalne ke"."""
+    return (len(name) < 2 or name in _NOT_NAMES or name in ORDINARY or bool(re.fullmatch(r'fy\d{2,4}', name))
+            or bool(re.search(r'(?:ने|ओं|ों|[a-z]{2}[^aeiou]ne)$', name)))
 
 
 def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping[str, UUID]) -> list[Person]:
@@ -454,7 +475,7 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
                 other.name.split()[0].casefold() == member.name.split()[0].casefold() for other in full_names)):
             found[member.id] = Person(member.id, member.name)
     for relationship, aliases in _RELATIVES.items():
-        if any(_mentioned(text, alias) and not (alias == 'beta' and re.search(r'\bfund\b|\brisk\s+beta\b|\bthe\s+beta\b|\bbeta\s+of\b', text)) for alias in aliases):
+        if any(_mentioned(text, alias) and not (alias == 'beta' and re.search(r'\bfund\b|\brisk\s+beta\b|\bthe\s+beta\b|\bbeta\s+(?:of|kya|means?|value|ratio|ka\s+matlab)\b|\b(?:what\s+is|what\'s|meaning\s+of|explain)\s+(?:a\s+)?beta\b', text)) for alias in aliases):
             remembered = [m for m in members if any(memories.get(a) == m.id for a in aliases)]
             named = [m for m in members if m.name.casefold() in aliases]
             matches = remembered or named
@@ -476,15 +497,24 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
         own = next((m for m in members if getattr(m.relationship, 'value', m.relationship) == 'self'), None)
         if own:
             found[own.id] = Person(own.id, own.name)
-    candidates = re.findall(r"(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)['’]s\b", original)
-    possible = re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:ka|ke|ki|का|के|की|' + _SKILL_WORDS + r')(?![\w\u0900-\u097f])', original, re.I)
+    def owners(pattern):
+        """The unknown word, when something a person can own follows within a few words."""
+        return [m[1] for m in re.finditer(pattern, original, re.I) if _OWNED.search(original[m.end():m.end() + 40])]
+    candidates = owners(r"(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)['’]s\b")
+    possible = re.findall(r'(?<![\w\u0900-\u097f])([^\W\d_][\w\u0900-\u097f]*)\s+(?:' + _SKILL_WORDS + r')(?![\w\u0900-\u097f])', original, re.I)
     candidates += [word for word in possible if word[0].isupper() or re.search(r'[\u0900-\u097f]', word)]
     word = r'([^\W\d_][\w\u0900-\u097f]*)'
-    candidates += re.findall(r'(?<![\w\u0900-\u097f])' + word + r'\s+(?:ka|ke|ki)(?!\w)', original, re.I)
+    candidates += owners(r'(?<![\w\u0900-\u097f])' + word + r'\s+(?:ka|ke|ki|का|के|की)(?![\w\u0900-\u097f])')
     candidates += re.findall(r'(?<![\w\u0900-\u097f])' + word + r'\s+(?:ne|ने)(?![\w\u0900-\u097f])', original, re.I)
+    did = (r'(?:invest\w*|put|own|have|hold|sell|sold|buy|bought|earn\w*|made|make|gain\w*|lose|lost|paid|pay|saved?|'
+           r'lagaya|nikala|kamaya|becha|kharida|jama|लगाया|निकाला|कमाया|बेचा|खरीदा|ख़रीदा|जमा|निवेश)')
+    candidates += re.findall(r'\b(?:has|did|does)\s+' + word + r'\s+' + did, original, re.I)
+    candidates += re.findall(r'(?<![\w\u0900-\u097f])' + word + r'\s+(?:kitn[aei]|कितन[ाेी])\s+(?:\S+\s+)?' + did, original, re.I)
     for match in re.finditer(r'\bof\s+' + word, original, re.I):
         # A named fund has identifying words after the name. An unknown person at the end does not.
         tail = original[match.end():].strip(' ?.।')
+        if not _OWNED.search(original[:match.start()][-40:]):
+            continue
         fund_question = re.search(r'\b(?:fund|scheme|nav|risk|expense|ter|aum|manager|beta)\b', original, re.I)
         if re.search(r'\b(?:portfolio|total|balance|wealth|sips?)\b', original, re.I):
             fund_question = False
@@ -502,9 +532,9 @@ def read_people(text: str, members: Sequence[HouseholdMember], memories: Mapping
     relations = {a for aliases in _RELATIVES.values() for a in aliases}
     for name in candidates:
         name = name.casefold()
-        recognized = any(name_spans(name, part) for m in members for part in (m.name, m.name.split()[0])) or any(
+        recognized = any(name_spans(name, part) for m in members for part in m.name.split()) or any(
             name_spans(name, alias) for alias in memories)
-        if not recognized and name not in _NOT_NAMES | known | relations and not re.fullmatch(r'fy\d{2,4}', name):
+        if not recognized and name not in known | relations and not _not_a_person(name):
             raise MiraError('not_found')
     return list(found.values())
 

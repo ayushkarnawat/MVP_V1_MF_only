@@ -23,9 +23,10 @@ _IDENTIFIERS = re.compile(
 
 def redact(text: str) -> str:
     text = ' '.join(text.translate(_DIGITS).split())
-    text = re.sub(r'(?<!\w)(?:password|पासवर्ड)\s*[:=]?\s*\S+|'
-                  r'(?<!\w)(?:otp|ओटीपी)\s*[:=]?\s*\d+|'
-                  r'(?<!\w)(?:account|acct|a/c)\s+ending\s+\d+', '[removed]', text, flags=re.I)
+    # Hide the secret, keep the word: "फोन पर पासवर्ड मांग रहा है" must still be seen as a fraud call.
+    text = re.sub(r'(?<!\w)(password|पासवर्ड|passcode)(\s*(?:[:=]|is\s|hai\s|है\s)\s*|\s+(?=\S*[\d@#$%!*]))\S+', r'\1 [removed]', text, flags=re.I)
+    text = re.sub(r'(?<!\w)(otp|ओटीपी|pin|पिन)\s*(?:[:=]|is|hai|है)?\s*\d{3,}', r'\1 [removed]', text, flags=re.I)
+    text = re.sub(r'(?<!\w)(?:account|acct|a/c)\s+(?:number\s+|no\.?\s+)?ending\s+(?:with\s+|in\s+)?\d+', '[removed]', text, flags=re.I)
     kept: list[str] = []
 
     def protect(match):

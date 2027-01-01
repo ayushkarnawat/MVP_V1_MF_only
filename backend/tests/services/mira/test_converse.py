@@ -519,6 +519,8 @@ def test_an_explanation_is_answered_with_the_approved_words(db_session):
 
 def test_the_period_reaches_the_skill_in_its_own_words(db_session, monkeypatch):
     seen = []
+    # The made-up family's own day; without it the test fails from three days later on.
+    monkeypatch.setattr(converse_module, 'today_ist', lambda: date(2026, 12, 29))
     monkeypatch.setattr(converse_module, 'run_plan', lambda c, steps: seen.extend(steps) or [])
     converse(_seed_portfolio(db_session), _turn('Past performance of the scheme Nova Flexi Cap over 3 years'), _sheet(), None, writer=None)
     assert seen[0][1]['period'] == '3Y'

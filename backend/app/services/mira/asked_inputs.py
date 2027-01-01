@@ -288,7 +288,7 @@ def _why(ctx, text, page, slots):
     if sector:
         fund = slots.fund_id or page.scheme_id
         if not fund:
-            return Asked(ask='ask.which_fund')
+            return Asked({'sector': sector}, ask='ask.which_fund')
         return Asked({'kind': 'sector', 'sector': sector, 'scheme_id': fund})
     if match and match.kind == 'choose':
         return Asked(ask='ask.which_fund', options=tuple(({'kind': 'fund', 'scheme_id': o.key}, o.label) for o in match.options[:3]))

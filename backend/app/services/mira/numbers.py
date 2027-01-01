@@ -1,5 +1,6 @@
 """Amounts and counts written in words: "paune do lakh", "एक लाख पचास हजार", "last three months"."""
 import re
+from decimal import Decimal
 
 _EN = ('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen '
        'seventeen eighteen nineteen twenty').split()
@@ -31,24 +32,51 @@ _FIXED = {'dedh': '1.5', 'derh': '1.5', 'डेढ़': '1.5', 'डेढ़': '
           'aadha': '0.5', 'adha': '0.5', 'आधा': '0.5', 'half a': '0.5', 'paun': '0.75', 'पौन': '0.75', 'a': '1'}
 _ALONE = re.compile(_EDGE + '(?:' + '|'.join(sorted(map(re.escape, _FIXED), key=len, reverse=True)) + r')\s+(?=' + _SCALE + ')')
 _PLAIN = re.compile(_EDGE + '(?:' + _NUMBER + r')\s+(?=' + _SCALE + ')')
-_COUNT = re.compile(_EDGE + '(' + _NUMBER + r')(?=\s+(?:months?|years?|weeks?|days?|mahin[ae]|saal|haft[ae]|din|महीन[ाे]|साल|हफ्त[ाे]|दिन)(?![\w\u0900-\u097f]))')
+_COUNT = re.compile(_EDGE + '(' + _NUMBER + r')(?=\s+(?:months?|years?|weeks?|days?|mahin[aeo]n?|saalon|saal|haft[aeo]n?|dinon|din|महीन(?:ा|े|ों)|सालों|साल|हफ्त(?:ा|े|ों)|दिनों|दिन)(?![\w\u0900-\u097f]))')
 
 
 def _digit(word: str) -> int:
     return int(word) if word.isdigit() else _WORDS[word]
 
 
-def words_to_digits(text: str) -> str:
+def words_to_digits(text: str, *, scale: str | None = None) -> str:
     """Only words directly before lakh, crore and so on: "do" and "das" also have other meanings."""
     def fraction(match):
         kind = match['f']
         number = _digit(match['n']) if match['n'] else 1
-        shift = .25 if kind in ('sava', 'sawa', 'सवा') else -.25 if kind in ('paune', 'पौने') else .5
+        shift = Decimal('0.25') if kind in ('sava', 'sawa', 'सवा') else Decimal('-0.25') if kind in ('paune', 'पौने') else Decimal('0.5')
         return f'{number + shift:g} '
-    text = _FRACTION.sub(fraction, text)
-    text = _HALF.sub(lambda match: f"{_digit(match['n'])}.5 ", text)
-    text = _ALONE.sub(lambda match: _FIXED[match[0].strip()] + ' ', text)
-    return _PLAIN.sub(lambda match: f'{_WORDS[match[0].strip()]} ', text)
+    patterns = [_FRACTION, _HALF, _ALONE, _PLAIN]
+    if scale is not None:
+        patterns = [re.compile(p.pattern.replace(_SCALE, scale)) for p in patterns]
+    text = patterns[0].sub(fraction, text)
+    text = patterns[1].sub(lambda match: f"{_digit(match['n'])}.5 ", text)
+    text = patterns[2].sub(lambda match: _FIXED[match[0].strip()] + ' ', text)
+    return patterns[3].sub(lambda match: f'{_WORDS[match[0].strip()]} ', text)
+
+
+def field_number(value: str | None, *, weight: bool = False) -> str | None:
+    """Read a whole field using the sentence reader; never accept an unread remainder."""
+    from app.services.mira.resolve import read_amounts
+    if value is None:
+        return None
+    raw = value.strip().casefold().translate(str.maketrans('०१२३४५६७८९', '0123456789'))
+    if weight:
+        from app.services.mira.jobs.say import _extract_weight_and_strip
+        grams, remainder = _extract_weight_and_strip(raw)
+        if grams is not None and not remainder.strip():
+            return str(grams)
+    # A plain count also goes through the same number-word rules.
+    raw = words_to_digits(raw + ' lakh').removesuffix(' lakh')
+    term = r'(?:₹\s*|rs\.?\s*|inr\s*)?\d[\d,]*(?:\.\d+)?\s*(?:lakhs?|lacs?|crores?|cr|k|l|thousand|hazaa?r|hundred|sau|लाख|करोड़|हजार|हज़ार|सौ|rupees?|rs\.?|inr|रुपये|रुपए|%)?'
+    if not re.fullmatch(term + r'(?:\s+' + term + ')*', raw):
+        return None
+    amounts = read_amounts(raw.rstrip('%').strip())
+    if not amounts:
+        amounts = read_amounts('₹' + raw.rstrip('%').strip())
+    if len(amounts) != 1 or not amounts[0].value.is_finite() or amounts[0].value <= 0:
+        return None
+    return str(amounts[0].value)
 
 
 def counts_to_digits(text: str) -> str:
