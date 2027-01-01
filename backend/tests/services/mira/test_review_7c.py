@@ -179,7 +179,7 @@ def test_08_sheet_marks_conflicting_action_unsure(family):
 
 @pytest.mark.parametrize('promised,found,kind,status', [
     ('Invest now and earn 12.5% returns in 3 years.', 'The fund gave 12.1% returns in 3 years.', 'past_returns','differs'),
-    ('12% guaranteed for 5 years', 'Guaranteed return 12% per annum', 'guaranteed','matches'),
+    ('12% guaranteed for 5 years', 'Guaranteed return 12% per annum', 'guaranteed','waiting'),
     ('१२% guaranteed', 'Guaranteed return 12%', 'guaranteed','matches'),
     ('12% guaranteed', 'Guaranteed for 12 years', 'guaranteed','waiting'),
     ('12% guaranteed for 3 years', 'Guaranteed return 12% for 5 years', 'guaranteed','differs'),

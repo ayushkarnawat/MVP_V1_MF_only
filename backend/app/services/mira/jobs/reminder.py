@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+from copy import deepcopy
 from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models.user import HouseholdMember
+from app.models.mira import UserReminder
 from app.services.mira.errors import MiraError
 from app.services.mira.picture_rows import mask_sensitive_digits
 from app.services.mira.jobs.recipe import Context, Draft, Preview, Source, StepDone
@@ -23,6 +25,10 @@ from app.services.mira.jobs.say import (
 from app.services.mira.schemas import Field, Need, Option, Row
 
 _REPEATS = ('none', 'weekly', 'monthly', 'yearly')
+
+
+def _saved_fields(row):
+    return {key: deepcopy(getattr(row, key, None)) for key in ('member_id', 'title', 'link', 'next_on', 'repeat', 'channels', 'active')}
 
 
 def _is_ahead(value, today) -> bool:
@@ -173,7 +179,13 @@ class ReminderRecipe:
             except (HTTPException, ValueError):
                 raise MiraError('failed', ctx.language) from None
             rid = getattr(created, 'id', created.get('id') if isinstance(created, dict) else created)
-            return [StepDone('reminder', str(rid), None)]
+            return [StepDone('reminder', str(rid), _saved_fields(created))]
+
+    def depends_on(self, ctx: Context, step: StepDone) -> str | None:
+        row = ctx.db.scalar(select(UserReminder).where(UserReminder.id == UUID(step.target_id), UserReminder.user_id == ctx.user.id))
+        if row is not None and _saved_fields(row) != step.before:
+            return row.title
+        return None
 
     def undo(self, ctx: Context, step: StepDone) -> None:
         from app.services.reminders_personal import remove

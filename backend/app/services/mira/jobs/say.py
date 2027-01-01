@@ -294,15 +294,25 @@ def _extract_purity_and_strip(text: str) -> tuple[str | None, bool, str]:
     cleaned = text.translate(_HINDI_DIGITS)
     matches = list(re.finditer(r'(?<!\w)(24|22|18|14)\s*(?:k|kt|carat|कैरेट)(?!\w)', cleaned, re.I))
     purities = []
+    stripped = re.sub(r'(?<!\w)(24|22|18|14)\s*(?:k|kt|carat|कैरेट)(?!\w)', ' ', cleaned, flags=re.I)
+    other_amount = bool(_amounts(stripped))
+    remove = []
     for m in matches:
-        price = re.search(r'(?:₹|\brs\.?|\binr|\bfor|\bat)\s*$', cleaned[:m.start()], re.I)
-        ambiguous = re.match(r'\s*(?:ka|mein|में|का)(?!\w)', cleaned[m.end():], re.I)
-        if not price and not ambiguous:
+        before, after = cleaned[:m.start()], cleaned[m.end():]
+        price = (re.search(r'(?:₹|\brs\.?|\binr|\bfor|\bat|\bpaid|\bprice|\bcost|\bamount|\bworth)\s*[:=]?\s*$', before, re.I)
+                 or re.match(r'\s*(?:diye|rupees?|rs\.?|में\s+liya)(?!\w)', after, re.I))
+        prep = re.match(r'\s*(?:ka|ki|ke|mein|का|की|के|में)(?!\w)\s*', after, re.I)
+        gold_after = re.match(r'(?:gold|sona|sone|sikka|coin|सोना|सोने|सिक्का|सिक्के)(?!\w)', after[prep.end():] if prep else after.lstrip(), re.I)
+        explicit = re.search(r'(?:kt|carat|कैरेट)$', m[0], re.I)
+        if not price:
+            remove.append(m)
+        if not price and (explicit or gold_after or prep and other_amount):
             purities.append(m)
-    if purities:
-        for m in reversed(purities):
+    if remove:
+        for m in reversed(remove):
             cleaned = cleaned[:m.start()] + ' ' + cleaned[m.end():]
-        return (f'{purities[0].group(1)}k' if len(purities) == 1 else None), len(purities) != 1, cleaned
+        sure = len(remove) == 1 and len(purities) == 1
+        return (f'{purities[0].group(1)}k' if sure else None), not sure, cleaned
     # 916 is a stamp only when it stands alone: not in ₹74,999, not in "750 rupees" or "999 gram".
     hallmark = re.search(r'(?<![\w₹])(?<!\d[,.])(?<!₹\s)(?<!rs\s)(?<!rs\.)(?<!rs\.\s)(916|999|750|585)(?![\w%]|[,.]\d)'
                          r'(?!\s*(?:rs|rupees?|inr|lakhs?|crores?|k|g|gm|grams?|tolas?|रुपये|रुपए|लाख|ग्राम|तोला)(?!\w))', cleaned, re.I)
@@ -333,6 +343,8 @@ def _extract_weight_and_strip(text: str) -> tuple[Decimal | None, str]:
             norm = norm[:m.start()] + ' ' + norm[m.end():]
         return None, norm
     qty = Decimal(match.group(1).replace(',', ''))
+    if ',' in match[1] and not re.fullmatch(r'(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?', match[1]):
+        return None, norm[:match.start()] + ' ' + norm[match.end():]
     unit = match.group(2)
     grams = (qty * Decimal('11.6638')).quantize(Decimal('0.0001')) if (unit.startswith('tola') or unit in ('तोला', 'तोले')) else qty
     if unit in ('mg', 'milligram', 'milligrams', 'मिलीग्राम'):
@@ -532,6 +544,8 @@ def _detect_kind(text: str) -> str | None:
         return 'reminder'
     if re.search(r'\b(?:gold|sona|soona|sgb|jewellery|jewelry)\b|सोना|गोल्ड|एसजीबी', low):
         return 'gold'
+    if re.search(r'\b(?:24|22|18|14)k\s+(?:ka|ki|ke)\s+sikka\b', low):
+        return 'gold'
     if re.search(r'\b(?:property|flat|house|apartment|plot|land|villa|commercial|office|shop)\b|प्रॉपर्टी|मकान|फ्लैट|ज़मीन', low):
         return 'property'
     if re.search(r'\b(?:contact|advisor|adviser|distributor|mfd|chartered accountant|stockbroker|broker|agent|rm)\b|संपर्क', low):
@@ -729,7 +743,7 @@ def read_request(text: str, ctx: Context) -> Draft | None:
     if re.search(r'\b(?:buy|invest|purchase|khareed\w*|kharid\w*)\b|खरीद|निवेश', raw, re.I) and kind not in ('gold', 'property'):
         return None
 
-    if not _WISH_RE.search(raw):
+    if not _WISH_RE.search(raw) and not (kind == 'gold' and re.search(r'\bpaid\b', raw, re.I)):
         return None
     if kind is None:
         return None
@@ -749,9 +763,12 @@ def read_request(text: str, ctx: Context) -> Draft | None:
         grams, after_weight = _extract_weight_and_strip(after_purity)
         amounts = _amounts(after_weight)
         amount_str = str(amounts[0].value) if len(amounts) == 1 else None
-        amount_unsure = len(amounts) > 1
+        amount_unsure = len(amounts) != 1
         amount_options = [str(a.value) for a in amounts] if len(amounts) > 1 else []
-        if re.search(r'(?:(?:per|har)\s+(?:g(?:rams?|ms?)?|tolas?)\b|/\s*(?:g(?:rams?|ms?)?|tolas?)\b|प्रति\s*(?:ग्राम|तोला))', raw, re.I):
+        price_unit = r'(?:g(?:rams?|ms?)?|tolas?|ग्राम|तोला|तोले)(?!\w)'
+        price_text = raw.casefold() + '\n' + words_to_digits(raw.casefold().translate(_HINDI_DIGITS), scale=price_unit)
+        if re.search(r'(?:(?<!\w)(?:per|a|har|प्रति|हर)\s+(?:(?:\d+(?:\.\d+)?|one|ek|एक)\s+)?' + price_unit
+                     + r'|/\s*' + price_unit + r'|' + price_unit + r'\s+(?:ka|ke|का|के)\s+(?:bhav|bhaav|rate|भाव|रेट)(?!\w))', price_text, re.I):
             amount_str, amount_unsure, amount_options = None, True, []
 
         parsed_date, date_unsure, _, precision = _read_date(raw, today, prefer_future=False)

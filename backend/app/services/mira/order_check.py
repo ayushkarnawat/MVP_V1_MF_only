@@ -59,7 +59,7 @@ _PAYMENT_RE = re.compile(
 _OTP_HINT_RE = re.compile(r'\b(?:verify|otp)\b|कोड|ओटीपी', re.I)
 _OTP_CODE_RE = re.compile(r'(?:^|\s)\d(?: ?\d){3,7}(?:\s|$)')
 _SIP_RE = re.compile(r'\bsip\b|systematic\s+investment|monthly\s+install?ment|एसआईपी|मासिक|किस्त', re.I)
-_SELL_RE = re.compile(r'\bsell\b|\bredeem\b|\bredemption\b|\bwithdraw(?:al)?\b|\bswitch\s+out\b|रिडीम|बेच|निकासी', re.I)
+_SELL_RE = re.compile(r'\bsell\b|\bredeem(?:ing)?\b|\bredemption\b|\bwithdraw(?:al)?\b|\bswitch\s+out\b|रिडीम|बेच|निकासी', re.I)
 _BUY_RE = re.compile(r'\bbuy\b|\bpurchase\b|\binvest\b|\blump\s*sum\b|खरीद|निवेश', re.I)
 _UNITS_RE = re.compile(
     r'(?:units?(?:\s+to\s+redeem)?\s*[:=-]?\s*(\d+(?:,\d+)*(?:\.\d+)?)|(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:units?|यूनिट))',
@@ -235,9 +235,13 @@ def read_order(lines: Sequence[str]) -> Order:
 
     kind: Literal['sell', 'buy', 'sip', 'payment'] = 'buy'
     action_patterns = (('sip', _SIP_RE), ('sell', _SELL_RE), ('buy', _BUY_RE))
-    headings = [ln for ln in norm_lines if any(p.fullmatch(ln) for _, p in action_patterns) or _CTA_RE.fullmatch(ln)]
+    headings = [ln for ln in norm_lines if any(p.fullmatch(ln) for _, p in action_patterns)
+                or _CTA_RE.fullmatch(ln) and any(p.search(ln) for _, p in action_patterns)]
     candidates = headings or [ln for ln in norm_lines if not re.search(r'exit\s+load|within|anytime|will\s+continue', ln, re.I)]
     actions = {key for ln in candidates for key, pattern in action_patterns if pattern.search(ln)}
+    if actions == {'buy'} and headings and all(re.fullmatch(r'invest(?:\s+now)?|निवेश', ln, re.I) for ln in headings) and any(_SIP_RE.search(ln) for ln in norm_lines
+                                if not re.search(r'exit\s+load|within|anytime|will\s+continue', ln, re.I)):
+        actions = {'sip'}
     if len(actions) == 1:
         kind = next(iter(actions))
 

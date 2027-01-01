@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import Decimal
 import re
 from typing import Literal
 from uuid import UUID
@@ -17,6 +16,7 @@ from app.models.vault import VaultDocument
 from app.services.import_.crypto import decrypt_bytes, encrypt_bytes
 from app.services.mira.dates import today_ist
 from app.services.mira.errors import MiraError
+from app.services.mira.resolve import read_amounts
 from app.services.mira.pitch.checks import _mask_pitch_text
 from app.services.mira.pitch.claims import find_claims
 from app.services.mira.schemas import Lang, Strict
@@ -121,28 +121,62 @@ def _compare_with_vault(
         return None, None
     def figures(text):
         normalized = text.translate(str.maketrans('०१२३४५६७८९', '0123456789'))
-        return {unit: {Decimal(m[1]) for m in re.finditer(pattern, normalized, re.I)} for unit, pattern in (
-            ('pct', r'(\d+(?:\.\d+)?)\s*(?:%|percent)'),
-            ('years', r'(\d+(?:\.\d+)?)\s*(?:years?|साल)(?!\w)'),
-        )}
-    promised_figures = figures(promised_text)
+        normalized = re.sub(r'per\s+cent|percent|प्रतिशत', '%', normalized, flags=re.I)
+        number = r'\d+(?:,\d+)*(?:\.\d+)?'
+        span = r'(?P<low>' + number + r')(?:\s*%?\s*[-–]\s*(?P<high>' + number + r'))?'
+        money_span = span + r'\s*(?P<scale>lakhs?|lacs?|crores?|cr|k|l|thousand|hazaa?r|hundred|sau|लाख|करोड़|हजार|हज़ार|सौ)?'
+        result, covered = {}, []
+        for unit, pattern in (
+            ('pct', span + r'\s*%'),
+            ('years', span + r'\s*(?:years?|साल)(?!\w)'),
+            ('money', r'(?:₹|rs\.?|inr)\s*' + money_span + r'|'
+             + re.sub(r'\?P<(\w+)>', r'?P<suffix_\1>', money_span) + r'\s*(?:rupees?|रुपये)(?!\w)'),
+        ):
+            values = []
+            for match in re.finditer(pattern, normalized, re.I):
+                groups = match.groupdict()
+                low = groups.get('low') or groups.get('suffix_low')
+                high = groups.get('high') or groups.get('suffix_high')
+                scale = groups.get('scale') or groups.get('suffix_scale') or ''
+                lo = read_amounts('₹' + low + ' ' + scale)
+                hi = read_amounts('₹' + high + ' ' + scale) if high else []
+                if len(lo) != 1 or high and len(hi) != 1:
+                    continue
+                values.append((lo[0].value, hi[0].value if hi else None))
+                covered.append(match.span())
+            if values:
+                result[unit] = sorted(values, key=str)
+        unread = any(not any(start <= m.start() and m.end() <= end for start, end in covered)
+                     for m in re.finditer(number + r'|[-−](?=\s*\d)', normalized))
+        return result, unread
+    promised_figures, promised_unread = figures(promised_text)
     for page_num, page_text in pages:
         if claim_key == 'guaranteed':
             neg = _NEGATED_GUARANTEE_RE.search(page_text)
             if neg:
                 sent = _extract_sentence_around(page_text, neg.group(0))
                 return {'text': sent, 'page': page_num}, 'differs'
-        for c in find_claims(page_text):
-            if c.kind == claim_key and (claim_key != 'seller' or c.words.casefold() in promised_text.casefold()):
-                sent = _extract_sentence_around(page_text, c.words)
-                found_figures = figures(sent)
-                # Rates compare with rates; a duration elsewhere cannot turn a rate into a mismatch.
-                same_kind = [unit for unit in ('pct', 'years') if promised_figures[unit] and found_figures[unit]]
-                status: PromiseStatus = ('differs' if any(promised_figures[u] != found_figures[u] for u in same_kind)
-                                         else 'matches') if same_kind else 'waiting'
-                if not any(promised_figures.values()) and not any(found_figures.values()):
-                    status = 'matches'
-                return {'text': sent, 'page': page_num}, status
+        sentences = [_extract_sentence_around(page_text, c.words) for c in find_claims(page_text)
+                     if c.kind == claim_key and (claim_key != 'seller' or c.words.casefold() in promised_text.casefold())]
+        bare = re.sub(r'\b(?:per\s+cent|percent|monthly|returns?|per\s+annum|rupees?|rs|inr|years?|lakhs?|lacs?|crores?|thousand)\b|प्रतिशत|रुपये|लाख|करोड़|साल',
+                      '', page_text, flags=re.I)
+        if not sentences and figures(page_text)[0] and re.fullmatch(r'[\d\s,.:₹%–!।-]+', bare):
+            sentences = [_one_sentence_masked(page_text)]
+        for sent in sentences:
+            found_figures, found_unread = figures(sent)
+            # Rates compare with rates; a duration elsewhere cannot turn a rate into a mismatch.
+            same_kind = promised_figures.keys() & found_figures.keys()
+            status: PromiseStatus = ('differs' if any(promised_figures[u] != found_figures[u] for u in same_kind)
+                                     else 'matches') if same_kind else 'waiting'
+            incomplete = promised_figures.keys() != found_figures.keys() or any(
+                len(promised_figures[u]) != len(found_figures[u])
+                or sum(high is not None for _, high in promised_figures[u]) != sum(high is not None for _, high in found_figures[u])
+                for u in same_kind)
+            if incomplete or promised_unread or found_unread:
+                status = 'waiting'
+            elif not promised_figures and not found_figures and not promised_unread and not found_unread:
+                status = 'matches'
+            return {'text': sent, 'page': page_num}, status
     return None, None
 
 
