@@ -162,7 +162,7 @@ def compose(ctx, understood: Understood, results: list[SkillResult]) -> list[Blo
                                      small=quote.small, href=quote.href))
         blocks.extend(result.next)
         for text in result.missing:
-            blocks.append(MissingBlock(type='missing', plain=text, title=say('missing.title', language), text=text))
+            blocks.append(MissingBlock(type='missing', plain=text.replace('**', ''), title=say('missing.title', language), text=text))
         if not figures and not result.missing and not result.quotes:
             blocks.append(_sentence(say('state.empty', language)))
     return blocks

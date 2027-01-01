@@ -73,6 +73,22 @@ def test_feedback_only_own_turn(route, db_session):
     assert client.post(f'/mira/turns/{uuid4()}/feedback', json={'helpful': False}).status_code == 404
 
 
+def test_feedback_long_reason_returns_422_without_storing(route, db_session):
+    from sqlalchemy import func, select
+    from app.models.mira import MiraFeedback, MiraThread, MiraTurn
+    client, _, user_id = route
+    thread = MiraThread(user_id=user_id)
+    db_session.add(thread)
+    db_session.flush()
+    turn = MiraTurn(user_id=user_id, thread_id=thread.id, question_encrypted='', language='en', route_step='pattern')
+    db_session.add(turn)
+    db_session.commit()
+    before = db_session.scalar(select(func.count()).select_from(MiraFeedback))
+    response = client.post(f'/mira/turns/{turn.id}/feedback', json={'helpful': False, 'reason': 'x' * 201})
+    assert response.status_code == 422
+    assert db_session.scalar(select(func.count()).select_from(MiraFeedback)) == before
+
+
 def test_disabled_stream_is_refused_before_headers(route):
     client, _, _ = route
     app.dependency_overrides.pop(consented_user)

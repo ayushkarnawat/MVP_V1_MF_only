@@ -54,7 +54,7 @@ def _row_problem(row, results: list[SkillResult], figures: tuple[Figure, ...]) -
     for result in results:
         for source in (item for group in result.rows.values() for item in group):
             texts = {show(f.value, f.unit, lang) for f in source.values() for lang in ('en', 'hi')}
-            name = source.get('name')
+            name = source.get('name') or source.get('fund_name')
             names = {show(name.value, name.unit, lang) for lang in ('en', 'hi')} if name else {f.owner for f in source.values()}
             subs = {f.owner + (' · ' + f.period if f.period else '') for f in source.values()
                     if row.value in (show(f.value, f.unit, 'en'), show(f.value, f.unit, 'hi'))}
@@ -92,14 +92,23 @@ def verify(blocks: list[Block], results: list[SkillResult], *, ask: Ask | None =
     allowed = {text for row in COMMON.values() for versions in row.values() for text in versions if '{' not in text}
     allowed.update(say('talk.fallback', lang) for lang in ('en', 'hi'))
     number_exempt = {say('talk.fallback', lang) for lang in ('en', 'hi')}
-    allowed.update(text for result in results for text in result.missing)
+    approved = {text for result in results for text in result.missing}
     if ask:
         allowed.add(ask.text)
         number_exempt.add(ask.text)
     for result in results:
         for lang in ('en', 'hi'):
             for version in ['', *(str(n) for n in range(30))]:
-                allowed.update(result_sentences(result, lang, version))
+                approved.update(result_sentences(result, lang, version))
+        for section in result.rows.get('sections', ()):
+            for key in ('name', 'explanation'):
+                if key in section:
+                    text = str(section[key].value)
+                    approved.update((text, '**' + text + '**'))
+    allowed.update(approved)
+    number_exempt.update(approved)
+    number_exempt.update(text for key, versions in LABELS.items() if key.startswith('figure.') for texts in versions.values()
+                         for text in texts if '{' not in text)
     allowed |= {text.replace('**', '') for text in tuple(allowed)}
     number_exempt |= {text.replace('**', '') for text in tuple(number_exempt)}
     shown = {show(f.value, f.unit, lang) for f in figures for lang in ('en', 'hi')}

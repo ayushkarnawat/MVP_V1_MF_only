@@ -28,6 +28,7 @@ from app.services.mira.memory import confirmed_memory_texts
 from app.services.mira.money_text import show
 from app.services.mira.redact import redact
 from app.services.mira.registry import all_skills
+from app.services.mira.resolve import name_spans
 from app.services.mira.schemas import Lang
 from app.services.mira.skills.base import Figure, SkillContext, SkillResult
 from app.services.mira.status import load_status
@@ -173,10 +174,12 @@ def scrub_names(
     replacement = _child_label(language)
     for cname in child_names:
         if cname:
-            result = re.sub(r'(?<![\w\u0900-\u097f])' + re.escape(cname) + r'(?![\w\u0900-\u097f])', replacement, result, flags=re.I)
+            for start, end in sorted(name_spans(result, cname), reverse=True):
+                result = result[:start] + replacement + result[end:]
     for sname in surnames:
         if sname:
-            result = re.sub(r'(?<![\w\u0900-\u097f])' + re.escape(sname) + r'(?![\w\u0900-\u097f])', '', result, flags=re.I)
+            for start, end in sorted(name_spans(result, sname), reverse=True):
+                result = result[:start] + result[end:]
     return ' '.join(result.split())
 
 

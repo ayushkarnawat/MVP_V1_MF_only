@@ -11,6 +11,7 @@ from app.services.admin.degraded import record_degraded
 from app.services.dashboard.member_details import require_member
 from app.services.mira.advice_rules import is_advice
 from app.services.mira.errors import MiraError
+from app.services.mira.dates import MONTHS
 from app.services.mira.followups import carry_over
 from app.services.mira.guards import distress, pressure
 from app.services.mira.patterns import KEYS, matching_keys, match_pattern
@@ -72,9 +73,13 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
     language = _language(text, turn_in.language)
     pattern_text = everyday_form(text)
     current_key = match_pattern(pattern_text)
+    joining = bool(re.match(r'\s*(?:and|aur|और)(?![\w\u0900-\u097f])', text, re.I))
+    if not joining:
+        slots = replace(slots, amount=None)
     if current_key:
         slots = replace(slots, skill_key=current_key,
-                        period=slots.period if re.match(r'\s*(?:and|aur|और)\b', text, re.I) else None)
+                        amount=slots.amount if joining else None,
+                        period=slots.period if joining else None)
     family_chip = any(c.kind == 'person' and c.key == 'family' for c in turn_in.chips or [])
     if family_chip:
         slots = replace(slots, member_id=None)
@@ -102,7 +107,7 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
     facts = Facts(tuple(read_amounts(text)), tuple(read_periods(text, ctx.today)), tuple(people))
     if not current_key and not re.match(r'\s*(?:and|aur|और)\b', text, re.I) and not (
             len(text.split()) <= 4 and (facts.periods or facts.people)):
-        slots = replace(slots, period=None)
+        slots = replace(slots, period=None, amount=None)
     fund_chips = [c for c in turn_in.chips or [] if c.kind == 'fund']
     if fund_chips:
         slots = replace(slots, fund_id=fund_chips[0].key)
@@ -143,7 +148,11 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
             r'(?<!\w)(?:yesterday|kal|कल|parso\w*|परसों)(?!\w)|\d{4}\s*(?:mein|में)|'
             r'(?:जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)\s*\d|'
             r'\b(?:is|agli?|pichhli?)\s+(?:timahi|saal|mahine)\b|'
-            r'(?:अगले|अगली|पिछली|इस)\s*(?:साल|वर्ष|महीने|तिमाही)', text, re.I):
+            r'(?:अगले|अगली|पिछली|इस)\s*(?:साल|वर्ष|महीने|तिमाही)|'
+            r'(?:पिछले|पिछली|pichh?l[ei]).{0,30}(?:महीन|हफ्त|वर्ष|mahin|haft)|'
+            r'\b\d+\s+years?\s+ago\b|(?:' + '|'.join(MONTHS) + r')\s*(?:में|mein)|'
+            r'(?<![\w\u0900-\u097f])(?:' + '|'.join(word for word in MONTHS if re.search(r'[\u0900-\u097f]', word))
+            + r')(?![\w\u0900-\u097f])', text, re.I):
         slots = replace(slots, period=None)
         return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.year'][language][0]))
     # A member called Sona is not a question about gold.
@@ -166,6 +175,9 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
     key = keys[0] if keys else None
     amount_skill = (key or slots.skill_key) == 'tax.sale_what_if'
     if amount_skill:
+        if len({amount.value for amount in facts.amounts}) > 1:
+            slots = replace(slots, amount=None)
+            return result('asked', ask=Ask(kind='ask', text=TEXTS['ask.how_much'][language][0]))
         number = unread_amount_number(text)
         if number:
             slots = replace(slots, amount=None)
@@ -197,13 +209,13 @@ def understand(ctx, turn_in: TurnIn, slots: Slots, *, classifier: Classifier | N
                 slots, guessed = replace(slots, fund_id=None), True
             return result('asked', guessed=guessed, ask=Ask(kind='ask', text=TEXTS['ask.which_fund'][language][0]),
                           options=tuple(Option(key=o.key, label=o.label) for o in fund.options) if fund else ())
-    if key and not fund_skill and not followup_fund and not fund_chips:
+    if key and not fund_skill and not followup_fund and not fund_chips and not joining:
         slots = replace(slots, fund_id=None)
     if turn_in.page.scheme_id and not slots.fund_id and (fund_skill or not key):
         slots = replace(slots, fund_id=turn_in.page.scheme_id)
     if key:
         return result('pattern', key, guessed=guessed)
-    if (people or facts.periods or followup_fund) and slots.skill_key:
+    if (people or facts.periods or facts.amounts and joining or followup_fund) and slots.skill_key:
         return result('pattern', slots.skill_key)
     if re.search(r'weather|football|recipe|मौसम|खाना बनाने', text, re.I):
         return result('advice_rule', out_of_domain=True)
