@@ -198,7 +198,8 @@ services:
       retries: 3
 
   mira-llm:
-    image: ghcr.io/ggml-org/llama.cpp:server
+    # The version is fixed: a newer one is a change like any other.
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:32ba20005892c83df1b9f609a27b5ccf58aa45e2f7539694a95c7dc971548461
     profiles: ["mira"]
     restart: unless-stopped
     read_only: true
@@ -210,7 +211,7 @@ services:
     cpu_shares: 128
     volumes:
       - ${MIRA_MODELS_DIR:-/srv/data/mira-models}:/models:ro
-    command: ["--model", "/models/mira.gguf", "--host", "0.0.0.0", "--port", "8080", "--parallel", "2", "--cache-ram", "256", "--jinja", "--no-webui", "--log-disable"]
+    command: ["--model", "/models/mira.gguf", "--host", "0.0.0.0", "--port", "8080", "--ctx-size", "8192", "--parallel", "2", "--cache-ram", "256", "--jinja", "--no-webui", "--log-disable"]
     expose: ["8080"]
     networks: ["mira_internal"]
     healthcheck:

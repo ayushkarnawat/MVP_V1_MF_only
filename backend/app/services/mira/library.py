@@ -8,6 +8,38 @@ from app.models.mira import MiraLibrarySection as Section
 from app.services.admin import content
 from app.services.mira.dates import today_ist
 from app.services.mira.library_drafts import DRAFTS, REVIEW_DUE
+from app.services.mira.templates.consent import CONSENT
+
+
+def _explainer(en_heading, en_body, hi_heading, hi_body):
+    return {'en': {'heading': en_heading, 'body': en_body},
+            'hi': {'heading': hi_heading, 'body': hi_body}, 'review_due_on': REVIEW_DUE}
+
+
+def load_consent_drafts(db, actor):
+    """The six permission texts as drafts. A person approves and publishes them in Admin: no code path does."""
+    created = []
+    for key, text in CONSENT.items():
+        if db.scalar(select(ContentVersion.id).where(
+                ContentVersion.kind == 'consent', ContentVersion.key == key).limit(1)):
+            continue
+        created.append(content.draft(db, actor, kind='consent', key=key, body={'text': text['en'], 'text_hi': text['hi']},
+                                     effective_from=today_ist(), reason='Seed Mira consent for legal review',
+                                     needs_legal_ok=True))
+    return created
+
+
+def publish_library_drafts(db, actor):
+    """Approve and publish the explainers that still have the wording the owner approved; returns how many."""
+    content.authorize(actor, 'settings.approve')
+    wording = {topic: _explainer(*texts) for topic, *texts in DRAFTS}
+    rows = [row for row in db.scalars(select(ContentVersion).where(
+                ContentVersion.kind == 'mira_explainer', ContentVersion.status == 'draft').order_by(ContentVersion.id))
+            if row.body == wording.get(row.key)]
+    for row in rows:
+        content.approve(db, actor, row.id, reason='Wording approved by the owner on 29 December 2026')
+        content.publish(db, actor, row.id, reason='Wording approved by the owner on 29 December 2026')
+    return len(rows)
 
 
 def load_library_drafts(db, actor):
@@ -17,8 +49,7 @@ def load_library_drafts(db, actor):
         if db.scalar(select(ContentVersion.id).where(
                 ContentVersion.kind == 'mira_explainer', ContentVersion.key == topic).limit(1)):
             continue
-        body = {'en': {'heading': en_heading, 'body': en_body},
-                'hi': {'heading': hi_heading, 'body': hi_body}, 'review_due_on': REVIEW_DUE}
+        body = _explainer(en_heading, en_body, hi_heading, hi_body)
         row = content.draft(db, actor, kind='mira_explainer', key=topic, body=body,
                             effective_from=today_ist(), reason='Seed Mira explanations for review', needs_legal_ok=True)
         for language in ('en', 'hi'):

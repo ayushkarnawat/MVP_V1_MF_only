@@ -399,8 +399,8 @@ def test_move_watch_fires_on_second_price_day_and_stays_silent_without_new_nav(d
     assert not watches.evaluate_watch(db, watch, NOW+timedelta(days=2))
 
 
-@pytest.mark.parametrize('override', [False, True])
-def test_model_start_uses_compose_environment_and_shell_override(tmp_path, override):
+@pytest.mark.parametrize('override, old_compose', [(False, False), (True, False), (False, True), (True, True)])
+def test_model_start_uses_compose_environment_and_shell_override(tmp_path, override, old_compose):
     import os
     import shutil
     import subprocess
@@ -421,6 +421,7 @@ def test_model_start_uses_compose_environment_and_shell_override(tmp_path, overr
     docker.write_text('''#!/bin/sh
 case "$*" in
 'compose config --environment')
+    [ -z "$OLD_COMPOSE" ] || exit 16
     value=${MIRA_MODELS_DIR:-$(sed -n 's/^MIRA_MODELS_DIR=//p' .env | tr -d '\\042')}
     printf 'MIRA_MODELS_DIR=%s\\n' "$value"
     ;;
@@ -434,6 +435,7 @@ esac
     calls = tmp_path / 'calls'
     env = {**os.environ, 'PATH': str(tools) + os.pathsep + os.environ['PATH'], 'CALLS': calls.as_posix()}
     env.pop('MIRA_MODELS_DIR', None)
+    env['OLD_COMPOSE'] = 'yes' if old_compose else ''
     if override:
         env['MIRA_MODELS_DIR'] = selected.as_posix()
     result = subprocess.run([shell, script.as_posix(), 'start'], env=env, capture_output=True, text=True, timeout=10)

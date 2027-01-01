@@ -27,6 +27,9 @@ def test_compose_limits_network_and_no_ports():
     assert llm['cpu_shares'] == 128
     assert '--parallel' in llm['command'] and '2' in llm['command']
     assert '--cache-ram' in llm['command'] and '256' in llm['command']
+    # Without a size the program reserves room for the model's longest text, far more than this server has.
+    assert llm['command'][llm['command'].index('--ctx-size') + 1] == '8192'
+    assert '@sha256:' in llm['image'], 'a moving version would change under us'
 
 
 def test_checker_server_is_offline_and_unprivileged():
